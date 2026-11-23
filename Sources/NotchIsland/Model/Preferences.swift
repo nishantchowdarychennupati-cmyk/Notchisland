@@ -59,14 +59,13 @@ enum VisualizerAnimation: String, CaseIterable, Identifiable {
 }
 
 enum PreferredPlayer: String, CaseIterable, Identifiable {
-    case auto, music, spotify, cider
+    case auto, music, spotify
     var id: Self { self }
     var title: String {
         switch self {
         case .auto: return "Automatic"
         case .music: return "Apple Music"
         case .spotify: return "Spotify"
-        case .cider: return "Cider"
         }
     }
 }
@@ -107,7 +106,7 @@ enum GlowStyle: String, CaseIterable, Identifiable {
 
 enum IslandTab: String, CaseIterable, Identifiable {
     // `home` keeps its stored name so existing settings carry over; it's shown as "Now Playing".
-    case home, timer, agenda, shelf, clipboard, system, mirror, actions
+    case home, timer, agenda, shelf, clipboard, system, teleprompter, mirror, actions
     var id: Self { self }
 
     var title: String {
@@ -118,6 +117,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .shelf: return "File Shelf"
         case .clipboard: return "Clipboard"
         case .system: return "System"
+        case .teleprompter: return "Teleprompter"
         case .mirror: return "Mirror"
         case .actions: return "Shortcuts & Dictation"
         }
@@ -131,6 +131,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .shelf: return "tray.full.fill"
         case .clipboard: return "doc.on.clipboard.fill"
         case .system: return "cpu"
+        case .teleprompter: return "text.alignleft"
         case .mirror: return "camera.fill"
         case .actions: return "wand.and.stars"
         }
@@ -222,8 +223,6 @@ final class Preferences: ObservableObject {
     @Published var preferredPlayer: PreferredPlayer = .auto { didSet { save(preferredPlayer.rawValue, "preferredPlayer") } }
     @Published var showProgress: Bool = true { didSet { save(showProgress, "showProgress") } }
     @Published var artworkGlow: Bool = true { didSet { save(artworkGlow, "artworkGlow") } }
-    @Published var ciderEnabled: Bool = true { didSet { save(ciderEnabled, "ciderEnabled") } }
-    @Published var ciderToken: String = "" { didSet { save(ciderToken, "ciderToken") } }
 
     // Clipboard
     @Published var clipboardLimit: Int = 30 { didSet { save(clipboardLimit, "clipboardLimit") } }
@@ -260,6 +259,19 @@ final class Preferences: ObservableObject {
     @Published var glowIntensity: Double = 1 { didSet { save(glowIntensity, "glowIntensity") } }
     @Published var contentHeight: Double = 126 { didSet { save(contentHeight, "contentHeight") } }
 
+    // Teleprompter
+    @Published var teleprompterScripts: [String] = [Preferences.sampleScript] { didSet { save(teleprompterScripts, "teleprompterScripts") } }
+    @Published var teleprompterIndex: Int = 0 { didSet { save(teleprompterIndex, "teleprompterIndex") } }
+    @Published var tpSpeed: Double = 40 { didSet { save(tpSpeed, "tpSpeed") } }
+    @Published var tpFontSize: Double = 22 { didSet { save(tpFontSize, "tpFontSize") } }
+    @Published var tpMirror: Bool = false { didSet { save(tpMirror, "tpMirror") } }
+    @Published var tpCenter: Bool = false { didSet { save(tpCenter, "tpCenter") } }
+    @Published var tpCountdown: Int = 3 { didSet { save(tpCountdown, "tpCountdown") } }
+    @Published var tpLoop: Bool = false { didSet { save(tpLoop, "tpLoop") } }
+    @Published var tpKeepOpen: Bool = true { didSet { save(tpKeepOpen, "tpKeepOpen") } }
+    @Published var tpHeight: Double = 150 { didSet { save(tpHeight, "tpHeight") } }
+    @Published var tpReadingLine: Bool = true { didSet { save(tpReadingLine, "tpReadingLine") } }
+
     // Lyrics
     @Published var showLyrics: Bool = true { didSet { save(showLyrics, "showLyrics") } }
     @Published var lyricsStyle: LyricsStyle = .threeLines { didSet { save(lyricsStyle.rawValue, "lyricsStyle") } }
@@ -279,6 +291,25 @@ final class Preferences: ObservableObject {
     // MARK: Derived
 
     var timerPresets: [Int] { [timerPreset1, timerPreset2, timerPreset3] }
+
+    static let sampleScript = """
+    Welcome to the NotchIsland teleprompter.
+
+    Your script scrolls right under the camera, so you can read it while looking almost straight into the lens.
+
+    Press play to start. Swipe up or down with two fingers to move through the text, and use the plus and minus buttons to change the speed.
+
+    Paste your own script with the Paste button, or write and manage scripts in Settings → Teleprompter.
+    """
+
+    var currentScriptIndex: Int { min(max(teleprompterIndex, 0), max(teleprompterScripts.count - 1, 0)) }
+    var currentScript: String { teleprompterScripts.isEmpty ? "" : teleprompterScripts[currentScriptIndex] }
+
+    static func scriptTitle(_ script: String) -> String {
+        let first = script.split(whereSeparator: \.isNewline).first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
+        if first.isEmpty { return "Untitled script" }
+        return first.count > 40 ? String(first.prefix(40)) + "…" : first
+    }
 
     var enabledTabs: [IslandTab] {
         IslandTab.allCases.filter { $0 == .home || enabledTabsRaw.contains($0.rawValue) }
@@ -353,6 +384,13 @@ final class Preferences: ObservableObject {
             }
             d.set(true, forKey: "migratedTimerTab")
         }
+        if !d.bool(forKey: "migratedTeleprompterTab") {
+            if !enabledTabsRaw.contains(IslandTab.teleprompter.rawValue) {
+                enabledTabsRaw.append(IslandTab.teleprompter.rawValue)
+                d.set(enabledTabsRaw, forKey: "enabledTabs")
+            }
+            d.set(true, forKey: "migratedTeleprompterTab")
+        }
         defaultTab = e("defaultTab", IslandTab.home)
         shelfOpenOnDrag = v("shelfOpenOnDrag", true)
 
@@ -386,8 +424,6 @@ final class Preferences: ObservableObject {
         preferredPlayer = e("preferredPlayer", PreferredPlayer.auto)
         showProgress = v("showProgress", true)
         artworkGlow = v("artworkGlow", true)
-        ciderEnabled = v("ciderEnabled", true)
-        ciderToken = v("ciderToken", "")
 
         clipboardLimit = v("clipboardLimit", 30)
         clipboardPersist = v("clipboardPersist", false)
@@ -417,6 +453,19 @@ final class Preferences: ObservableObject {
         idleBreathing = v("idleBreathing", false)
         glowIntensity = v("glowIntensity", 1.0)
         contentHeight = v("contentHeight", 126.0)
+
+        teleprompterScripts = v("teleprompterScripts", [Preferences.sampleScript])
+        if teleprompterScripts.isEmpty { teleprompterScripts = [""] }
+        teleprompterIndex = v("teleprompterIndex", 0)
+        tpSpeed = v("tpSpeed", 40.0)
+        tpFontSize = v("tpFontSize", 22.0)
+        tpMirror = v("tpMirror", false)
+        tpCenter = v("tpCenter", false)
+        tpCountdown = v("tpCountdown", 3)
+        tpLoop = v("tpLoop", false)
+        tpKeepOpen = v("tpKeepOpen", true)
+        tpHeight = v("tpHeight", 150.0)
+        tpReadingLine = v("tpReadingLine", true)
 
         showLyrics = v("showLyrics", true)
         lyricsStyle = e("lyricsStyle", LyricsStyle.threeLines)

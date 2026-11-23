@@ -70,6 +70,12 @@ final class IslandWindowController {
             .dropFirst()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.applyCollectionBehavior() } }
             .store(in: &cancellables)
+        // When the teleprompter stops, close the island if the cursor already left.
+        model.teleprompter.$isPlaying
+            .dropFirst()
+            .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in self?.evaluate() }
+            .store(in: &cancellables)
         // When the island changes size under a still cursor, re-check hover state.
         model.$isOpen
             .dropFirst()
@@ -239,6 +245,12 @@ final class IslandWindowController {
             return true
         }
 
+        // Two-finger scroll over the teleprompter moves through the script.
+        if model.isOpen && model.tab == .teleprompter && !overHeader && !scrollingTabs && abs(fingerY) >= abs(fingerX) {
+            model.teleprompter.nudge(by: -fingerY)
+            return true
+        }
+
         if prefs.scrollToOpen && vertical && !scrollingTabs {
             if !model.isOpen && scrollY > 18 {
                 model.open()
@@ -252,6 +264,10 @@ final class IslandWindowController {
             }
         }
         return false
+    }
+
+    private var teleprompterHoldsOpen: Bool {
+        prefs.tpKeepOpen && model.tab == .teleprompter && model.teleprompter.isActive
     }
 
     private func finishSwipe() {
@@ -302,12 +318,14 @@ final class IslandWindowController {
         } else {
             openWork?.cancel()
             openWork = nil
-            // Stay open while a button is held (dragging a file out, scrubbing, etc.).
-            guard model.isOpen, !isButtonDown, closeWork == nil else { return }
+            // Stay open while a button is held (dragging a file out, scrubbing, etc.),
+            // and while the teleprompter is running so you can read without hovering.
+            guard model.isOpen, !isButtonDown, closeWork == nil, !teleprompterHoldsOpen else { return }
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.closeWork = nil
-                if !self.islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) && !self.isButtonDown {
+                if !self.islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) && !self.isButtonDown
+                    && !self.teleprompterHoldsOpen {
                     self.model.close()
                 }
             }

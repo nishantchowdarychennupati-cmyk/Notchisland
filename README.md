@@ -32,12 +32,13 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 **Expanded island tabs** (each can be switched off)
 | Tab | What it does |
 |---|---|
-| 🎵 Now Playing | Music only: large artwork, title/artist/album, **synced lyrics** (from LRCLIB), seeking, play controls and a volume slider (Apple Music, Spotify, Cider) |
+| 🎵 Now Playing | Music only: large artwork, title/artist/album, **synced lyrics** (from LRCLIB), seeking, play controls and a volume slider (Apple Music, Spotify) |
 | ⏱ Timer | Quick timers with 3 presets, **Focus/Pomodoro** sessions with a large progress ring and round tracker, and a **stopwatch** with laps |
 | 📅 Agenda | Upcoming events and today's reminders; tick reminders off from the notch |
 | 🗂 File Shelf | Drop files on the notch, drag them out later, AirDrop them all |
 | 📋 Clipboard | History of copied text, links, colours and files; pin items; reusable snippets; optional direct paste |
 | 🖥 System | Volume and brightness sliders, output device, live CPU (with graph), GPU, memory, network, battery time left, thermal state |
+| 📝 Teleprompter | Your script scrolls just under the camera: play/pause with countdown, speed, text size, two-finger scrolling, mirrored text, reading line, multiple scripts, paste from clipboard; stays open while playing |
 | 📷 Mirror | Front camera check in 6 shapes (rounded, circle, capsule, squircle, hexagon, heart), adjustable size and zoom, filters, ring light and accent border; turns off the moment the island closes |
 | ✨ Shortcuts & Dictation | Run pinned Siri Shortcuts; on-device voice-to-text that copies the result for you |
 
@@ -54,7 +55,7 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 
 ## Battery efficiency
 - Mouse tracking reacts to mouse events; nothing runs while the mouse is still
-- Music and Spotify announce track changes, so nothing polls them. Cider is checked only while it's running
+- Music and Spotify announce track changes, so nothing polls them
 - Volume, output device and battery changes come directly from macOS notifications
 - Camera, system stats and Shortcuts run only while their tab is open
 - Clipboard and brightness checks pause while the screen is asleep or locked
@@ -68,7 +69,7 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 - **Accessibility:** only if you turn on "paste directly" for the clipboard
 
 ## Notes
-- Now Playing works with **Apple Music, Spotify and Cider**. Apple blocks third-party apps from system-wide now-playing info on macOS 15.4 and later, so browser audio can't be shown.
+- Now Playing works with **Apple Music and Spotify**. Apple blocks third-party apps from system-wide now-playing info on macOS 15.4 and later, so browser audio can't be shown.
 - Requires macOS 14 or later. The Liquid Glass style needs macOS 26 or later and an app built with Xcode 26; older systems get a frosted blur instead.
 - macOS may still show its own small volume/brightness indicator next to NotchIsland's HUD. Hiding the system one isn't possible for third-party apps.
 - The app isn't signed with a developer certificate. Because of that, macOS may ask for permissions again after you rebuild.

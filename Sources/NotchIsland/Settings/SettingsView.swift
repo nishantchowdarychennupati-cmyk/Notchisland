@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, appearance, animation, gestures, tabs, activities, widgets, media, mirror, clipboard, actions, performance, about
+    case general, appearance, animation, gestures, tabs, activities, widgets, media, teleprompter, mirror, clipboard, actions, performance, about
     var id: Self { self }
 
     var title: String {
@@ -15,6 +15,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .activities: return "Live Activities & HUDs"
         case .widgets: return "Timer & Calendar"
         case .media: return "Media"
+        case .teleprompter: return "Teleprompter"
         case .mirror: return "Mirror"
         case .clipboard: return "Clipboard"
         case .actions: return "Shortcuts & Dictation"
@@ -33,6 +34,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .activities: return "slider.horizontal.below.rectangle"
         case .widgets: return "timer"
         case .media: return "music.note"
+        case .teleprompter: return "text.alignleft"
         case .mirror: return "camera.fill"
         case .clipboard: return "doc.on.clipboard.fill"
         case .actions: return "wand.and.stars"
@@ -51,6 +53,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .activities: return .orange
         case .widgets: return .red
         case .media: return .pink
+        case .teleprompter: return .yellow
         case .mirror: return .brown
         case .clipboard: return .teal
         case .actions: return .mint
@@ -91,6 +94,7 @@ struct SettingsView: View {
         case .animation: AnimationPane(model: model, prefs: prefs)
         case .gestures: GesturesPane(prefs: prefs)
         case .mirror: MirrorPane(prefs: prefs, accent: model.accent)
+        case .teleprompter: TeleprompterPane(prefs: prefs)
         case .tabs: TabsPane(prefs: prefs, shelf: model.shelf)
         case .activities: ActivitiesPane(prefs: prefs)
         case .widgets: WidgetsPane(prefs: prefs, calendar: model.calendar)
@@ -406,6 +410,97 @@ struct GesturesPane: View {
     }
 }
 
+// MARK: - Teleprompter
+
+struct TeleprompterPane: View {
+    @ObservedObject var prefs: Preferences
+    @State private var confirmDelete = false
+
+    private var scriptText: Binding<String> {
+        Binding(
+            get: { prefs.currentScript },
+            set: { newValue in
+                let index = prefs.currentScriptIndex
+                if prefs.teleprompterScripts.indices.contains(index) {
+                    prefs.teleprompterScripts[index] = newValue
+                } else {
+                    prefs.teleprompterScripts = [newValue]
+                    prefs.teleprompterIndex = 0
+                }
+            }
+        )
+    }
+
+    private var stats: String {
+        let words = prefs.currentScript.split { $0.isWhitespace || $0.isNewline }.count
+        let minutes = max(1, Int((Double(words) / 140).rounded()))
+        return "\(words) words · about \(minutes) min to read aloud"
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Script", selection: $prefs.teleprompterIndex) {
+                    ForEach(Array(prefs.teleprompterScripts.enumerated()), id: \.offset) { index, script in
+                        Text(Preferences.scriptTitle(script)).tag(index)
+                    }
+                }
+                TextEditor(text: scriptText)
+                    .font(.system(size: 13))
+                    .frame(minHeight: 200)
+                LabeledContent("Length", value: stats)
+                HStack {
+                    Button("New Script") {
+                        prefs.teleprompterScripts.append("")
+                        prefs.teleprompterIndex = prefs.teleprompterScripts.count - 1
+                    }
+                    Button("Paste from Clipboard") {
+                        guard let text = NSPasteboard.general.string(forType: .string)?
+                            .trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+                        prefs.teleprompterScripts.append(text)
+                        prefs.teleprompterIndex = prefs.teleprompterScripts.count - 1
+                    }
+                    Spacer()
+                    Button("Delete Script", role: .destructive) { confirmDelete = true }
+                        .disabled(prefs.teleprompterScripts.count <= 1)
+                }
+            } header: {
+                Text("Scripts")
+            } footer: {
+                Text("The first line is used as the script's name. Scripts are saved on this Mac only.")
+            }
+
+            Section("Playback") {
+                SliderRow(title: "Speed", value: $prefs.tpSpeed, range: 10...200) { "\(Int($0)) pt/s" }
+                Stepper(prefs.tpCountdown == 0 ? "No countdown" : "Countdown: \(prefs.tpCountdown) s",
+                        value: $prefs.tpCountdown, in: 0...10)
+                Toggle("Start again from the top when it ends", isOn: $prefs.tpLoop)
+                Toggle("Keep the island open while it plays", isOn: $prefs.tpKeepOpen)
+            }
+
+            Section {
+                SliderRow(title: "Text size", value: $prefs.tpFontSize, range: 14...44) { "\(Int($0)) pt" }
+                SliderRow(title: "Height", value: $prefs.tpHeight, range: 110...260) { "\(Int($0)) pt" }
+                Toggle("Center the text", isOn: $prefs.tpCenter)
+                Toggle("Reading line marker", isOn: $prefs.tpReadingLine)
+                Toggle("Mirror the text (for teleprompter glass)", isOn: $prefs.tpMirror)
+            } header: {
+                Text("Display")
+            } footer: {
+                Text("While reading: press play, swipe up or down with two fingers to move through the text, and use the tortoise and hare buttons to change speed. Keeping the island open means it stays put even when the cursor is elsewhere; press pause to let it close.")
+            }
+        }
+        .confirmationDialog("Delete \"\(Preferences.scriptTitle(prefs.currentScript))\"?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) {
+                let index = prefs.currentScriptIndex
+                guard prefs.teleprompterScripts.count > 1, prefs.teleprompterScripts.indices.contains(index) else { return }
+                prefs.teleprompterScripts.remove(at: index)
+                prefs.teleprompterIndex = max(0, index - 1)
+            }
+        }
+    }
+}
+
 // MARK: - Mirror
 
 struct MirrorPane: View {
@@ -637,7 +732,7 @@ struct MediaPane: View {
                     ForEach(PreferredPlayer.allCases) { Text($0.title).tag($0) }
                 }
             } footer: {
-                Text("Automatic shows whichever of Music, Spotify or Cider is playing.")
+                Text("Automatic shows whichever of Music or Spotify is playing.")
             }
 
             Section("Now Playing") {
@@ -658,18 +753,6 @@ struct MediaPane: View {
                 Text("Lyrics")
             } footer: {
                 Text("Synced lyrics come from LRCLIB (lrclib.net), a free community lyrics database. Only the song's title, artist, album and length are sent, once per song, while the Now Playing tab is open.")
-            }
-
-            Section {
-                Toggle("Cider support", isOn: $prefs.ciderEnabled)
-                if prefs.ciderEnabled {
-                    TextField("API token (optional)", text: $prefs.ciderToken)
-                        .textFieldStyle(.roundedBorder)
-                }
-            } header: {
-                Text("Cider")
-            } footer: {
-                Text("In Cider, open Settings → Connectivity and turn on WebSockets/RPC. If you set an API token there, paste it here.")
             }
 
             Section {

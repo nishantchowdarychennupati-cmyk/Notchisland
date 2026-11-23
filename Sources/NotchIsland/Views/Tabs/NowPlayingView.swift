@@ -139,7 +139,7 @@ struct NowPlayingView: View {
         VStack(alignment: .leading, spacing: 7) {
             Text("Nothing Playing")
                 .font(.system(size: 17, weight: .bold))
-            Text("Start a song in Apple Music, Spotify or Cider and it will appear here.")
+            Text("Start a song in Apple Music or Spotify and it will appear here.")
                 .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.55))
             HStack(spacing: 6) {

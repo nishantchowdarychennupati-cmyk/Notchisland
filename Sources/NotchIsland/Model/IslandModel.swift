@@ -100,6 +100,7 @@ final class IslandModel: ObservableObject {
     let camera = CameraController()
     let shortcuts = ShortcutsService()
     let lyrics = LyricsService()
+    let teleprompter = Teleprompter()
     let dictation: DictationService
 
     /// Set by the app delegate so views can open the settings window.
@@ -189,7 +190,8 @@ final class IslandModel: ObservableObject {
         let children: [ObservableObjectPublisher] = [
             media.objectWillChange, timer.objectWillChange, battery.objectWillChange,
             calendar.objectWillChange, shelf.objectWillChange, prefs.objectWillChange,
-            dictation.objectWillChange, power.objectWillChange, stopwatch.objectWillChange
+            dictation.objectWillChange, power.objectWillChange, stopwatch.objectWillChange,
+            teleprompter.objectWillChange
         ]
         for publisher in children {
             publisher.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
@@ -222,6 +224,8 @@ final class IslandModel: ObservableObject {
         }
         if visible == .mirror { camera.start() } else { camera.stop() }
         if visible == .actions { shortcuts.loadIfNeeded() }
+        // Keep your place: pause the teleprompter when it goes out of view.
+        if visible != .teleprompter && teleprompter.isActive { teleprompter.pause() }
         if visible == .agenda { calendar.reload() }
     }
 
@@ -353,9 +357,13 @@ final class IslandModel: ObservableObject {
         )
     }
 
-    /// Height of the tab content area; the Mirror tab can be taller.
+    /// Height of the tab content area; the Mirror and Teleprompter tabs can be taller.
     var contentHeight: CGFloat {
-        tab == .mirror ? CGFloat(max(prefs.mirrorSize, prefs.contentHeight)) : CGFloat(prefs.contentHeight)
+        switch tab {
+        case .mirror: return CGFloat(max(prefs.mirrorSize, prefs.contentHeight))
+        case .teleprompter: return CGFloat(max(prefs.tpHeight, prefs.contentHeight))
+        default: return CGFloat(prefs.contentHeight)
+        }
     }
 
     var topRadius: CGFloat { isOpen ? 14 : 6 }
