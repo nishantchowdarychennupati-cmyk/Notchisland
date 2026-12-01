@@ -1,4 +1,4 @@
-# NotchIsland 3.0
+# NotchIsland 5.0
 
 A refined Dynamic Island–style app for notched MacBooks, built for the **MacBook Air M4 15"**. It sits over the notch and blends into it. It expands with spring animations, shows live activities, and uses **Liquid Glass** on macOS 26 and later.
 
@@ -33,6 +33,8 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 | Tab | What it does |
 |---|---|
 | 🎵 Now Playing | Music only: large artwork, title/artist/album, **synced lyrics** (from LRCLIB), seeking, play controls with **shuffle and repeat**, and a volume slider (Apple Music, Spotify) |
+| 🌍 World | Weather (now + hourly, Open-Meteo), world clocks, live sports scores (ESPN) and flight tracking (adsb.lol) |
+| 📝 Notes | Scratchpad and to-dos at a glance; tick to-dos off in the notch, write in the Notes window |
 | ⏱ Timer | Quick timers with 3 presets, **Focus/Pomodoro** sessions with a large progress ring and round tracker, and a **stopwatch** with laps |
 | 📅 Agenda | Upcoming events and today's reminders; tick reminders off from the notch |
 | 🗂 File Shelf | Drop files on the notch, drag them out later, AirDrop them all |
@@ -41,6 +43,17 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 | 📝 Teleprompter | Write and paste speeches in the app's **Teleprompter editor window** (Paste, Paste & Play, Play in Notch); the notch shows the script scrolling just under the camera: play/pause with countdown, speed, text size, two-finger scrolling, mirrored text, reading line, multiple scripts; stays open while playing |
 | 📷 Camera | Live preview in 6 shapes and 4 sizes (up to 340 pt) or a **floating camera window**; **photos** (self-timer, screen flash, saved with filter/zoom/brightness) and **video recording** with sound (keeps recording when the island closes, timer in the notch); choose built-in, iPhone (Continuity Camera) or USB cameras; grid, brightness, filters, ring light, macOS Video Effects; recent captures strip |
 | ✨ Shortcuts & Dictation | Run pinned Siri Shortcuts; on-device voice-to-text that copies the result for you |
+
+## More in 5.0
+- **Keyboard shortcuts:** ⌥Space opens/closes the island from any app, ⌃⌥1–9 jump to a tab, ⌃⌥M mutes the microphone everywhere
+- **Notifications in the notch** (optional, needs Accessibility), **Focus** status and switching (via Shortcuts)
+- **Browser audio** (YouTube, SoundCloud…) in Now Playing via the included Chrome/Arc/Brave/Edge extension (`BrowserExtension/`)
+- **Calls:** a mic-in-use indicator with one-key mute; **AirPods battery** when they connect
+- **Screenshots & screen recording** from the Shortcuts tab; **download progress** in the notch
+- **Focus statistics** (today and streak), **themes** (built-in and your own, exportable), **rubber-band** hover and **wobble** alerts
+- **StandBy:** a full-screen clock, weather and music after you've been away
+- **Settings search** and **automatic updates** from GitHub Releases (Settings → About)
+- Download: https://github.com/nishantchowdarychennupati-cmyk/Notchisland/releases/latest
 
 ## Customisation
 - **Appearance:** Notch Black or Liquid Glass, accent colour (album art, system, preset swatches or any colour), width, corner radius, shadow, rounded font, visualizer style
