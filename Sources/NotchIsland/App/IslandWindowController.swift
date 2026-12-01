@@ -332,7 +332,7 @@ final class IslandWindowController {
     /// Where hovering opens the closed island.
     private func hoverZoneContains(_ point: NSPoint) -> Bool {
         if notchRect().contains(point) { return true }
-        return !prefs.openFromNotchOnly && !model.yieldsToMenuBar && islandRect(expandedForDrag: false).contains(point)
+        return !prefs.effectiveOpenFromNotchOnly && !model.yieldsToMenuBar && islandRect(expandedForDrag: false).contains(point)
     }
 
     private func setYield(_ yield: Bool) {
@@ -344,12 +344,12 @@ final class IslandWindowController {
 
         // Holding the pass-through key: get out of the way completely so menu bar items can be used
         // (including ⌘-dragging them to rearrange).
-        if prefs.passThroughKey.isPressed && !isDragging {
+        if prefs.effectivePassThroughKey.isPressed && !isDragging {
             openWork?.cancel()
             openWork = nil
             if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
             if model.isHovering { model.isHovering = false }
-            setYield(prefs.yieldToMenuBar && activityZone().contains(mouse))
+            setYield(prefs.effectiveYieldToMenuBar && activityZone().contains(mouse))
             if model.isOpen && !teleprompterHoldsOpen && !isButtonDown { model.close() }
             return
         }
@@ -361,7 +361,7 @@ final class IslandWindowController {
             inside = islandRect(expandedForDrag: draggingToShelf && !model.isOpen).contains(mouse)
         } else {
             let onNotch = notchRect().contains(mouse)
-            setYield(prefs.yieldToMenuBar && !onNotch && activityZone().contains(mouse))
+            setYield(prefs.effectiveYieldToMenuBar && !onNotch && activityZone().contains(mouse))
             inside = hoverZoneContains(mouse)
         }
 
@@ -381,7 +381,7 @@ final class IslandWindowController {
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.openWork = nil
-                if self.hoverZoneContains(NSEvent.mouseLocation) && !self.isButtonDown && !self.prefs.passThroughKey.isPressed {
+                if self.hoverZoneContains(NSEvent.mouseLocation) && !self.isButtonDown && !self.prefs.effectivePassThroughKey.isPressed {
                     self.model.open()
                 }
             }

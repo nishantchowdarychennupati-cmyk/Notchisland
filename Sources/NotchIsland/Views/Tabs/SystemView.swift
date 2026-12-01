@@ -8,6 +8,8 @@ struct SystemView: View {
     @ObservedObject var stats: SystemStats
     @ObservedObject var battery: BatteryMonitor
 
+    @AppStorage("systemShowsTopApps") private var showTopApps = false
+
     init(model: IslandModel) {
         self.model = model
         audio = model.audio
@@ -47,37 +49,79 @@ struct SystemView: View {
             .frame(maxHeight: .infinity)
             .islandCard()
 
-            HStack(spacing: 8) {
-                StatTile(title: "CPU", value: stats.cpu, color: .cyan) {
-                    Sparkline(values: stats.cpuHistory, color: .cyan).frame(height: 18)
-                }
-                StatTile(title: "GPU", value: stats.gpu ?? 0, color: .purple, unavailable: stats.gpu == nil) {
-                    EmptyView()
-                }
-                StatTile(title: "Memory", value: stats.memoryFraction, color: .green) {
-                    Text(formatBytes(stats.memoryUsed))
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.55))
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    Label(formatBytes(stats.downBytesPerSec, perSecond: true), systemImage: "arrow.down")
-                    Label(formatBytes(stats.upBytesPerSec, perSecond: true), systemImage: "arrow.up")
-                    if battery.hasBattery {
-                        Label(batteryText, systemImage: battery.isCharging ? "bolt.fill" : "battery.75")
-                    }
-                    if stats.thermal != .nominal {
-                        Label(thermalText, systemImage: "thermometer.medium").foregroundStyle(.orange)
+            ZStack(alignment: .topTrailing) {
+                Group {
+                    if showTopApps {
+                        topApps.transition(.opacity.combined(with: .move(edge: .trailing)))
+                    } else {
+                        overview.transition(.opacity.combined(with: .move(edge: .leading)))
                     }
                 }
-                .font(.system(size: 10, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.75))
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+                Button {
+                    withAnimation(islandSpring) { showTopApps.toggle() }
+                } label: {
+                    Image(systemName: showTopApps ? "gauge.with.dots.needle.33percent" : "list.number")
+                }
+                .buttonStyle(IconButtonStyle(size: 20))
+                .help(showTopApps ? "Show gauges" : "Show the apps using the most CPU, GPU and memory")
             }
             .padding(10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .islandCard()
         }
+        .onAppear { stats.processesVisible = showTopApps }
+        .onDisappear { stats.processesVisible = false }
+        .onChange(of: showTopApps) { _, show in stats.processesVisible = show }
+    }
+
+    // MARK: Gauges
+
+    private var overview: some View {
+        HStack(spacing: 8) {
+            StatTile(title: "CPU", value: stats.cpu, color: .cyan) {
+                VStack(spacing: 2) {
+                    Sparkline(values: stats.cpuHistory, color: .cyan).frame(height: 12)
+                    TemperatureLabel(celsius: stats.cpuTemperature)
+                }
+            }
+            StatTile(title: "GPU", value: stats.gpu ?? 0, color: .purple, unavailable: stats.gpu == nil) {
+                TemperatureLabel(celsius: stats.gpuTemperature)
+            }
+            StatTile(title: "Memory", value: stats.memoryFraction, color: .green) {
+                Text(formatBytes(stats.memoryUsed))
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Label(formatBytes(stats.downBytesPerSec, perSecond: true), systemImage: "arrow.down")
+                Label(formatBytes(stats.upBytesPerSec, perSecond: true), systemImage: "arrow.up")
+                if battery.hasBattery {
+                    Label(batteryText, systemImage: battery.isCharging ? "bolt.fill" : "battery.75")
+                }
+                if stats.thermal != .nominal {
+                    Label(thermalText, systemImage: "thermometer.medium").foregroundStyle(.orange)
+                }
+            }
+            .font(.system(size: 10, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(.white.opacity(0.75))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 22)
+        }
+    }
+
+    // MARK: Top apps
+
+    private var topApps: some View {
+        HStack(alignment: .top, spacing: 10) {
+            TopList(title: "CPU", color: .cyan, items: stats.topCPU) { "\(Int((max($0, 0) * 100).rounded()))%" }
+            TopList(title: "GPU", color: .purple, items: stats.topGPU,
+                    emptyText: "Idle") { "\(Int((max($0, 0) * 100).rounded()))%" }
+            TopList(title: "Memory", color: .green, items: stats.topMemory) { formatBytes($0) }
+        }
+        .padding(.trailing, 24)
     }
 
     private var batteryText: String {
@@ -120,5 +164,77 @@ struct StatTile<Extra: View>: View {
             extra()
         }
         .frame(width: 64)
+    }
+}
+
+/// Temperature in °C, coloured from cool to hot.
+struct TemperatureLabel: View {
+    let celsius: Double?
+
+    var body: some View {
+        if let celsius {
+            HStack(spacing: 2) {
+                Image(systemName: "thermometer.medium")
+                Text("\(Int(celsius.rounded()))°C")
+            }
+            .font(.system(size: 9, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(color(for: celsius))
+        }
+    }
+
+    private func color(for c: Double) -> Color {
+        if c < 55 { return .green }
+        if c < 75 { return .yellow }
+        if c < 90 { return .orange }
+        return .red
+    }
+}
+
+/// "Top 3" list with app icons.
+struct TopList: View {
+    let title: String
+    let color: Color
+    let items: [ProcessUsage]
+    var emptyText = "Measuring…"
+    let format: (Double) -> String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title.uppercased())
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(color)
+            if items.isEmpty {
+                Text(emptyText)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.4))
+            }
+            ForEach(items) { item in
+                HStack(spacing: 5) {
+                    Group {
+                        if let icon = item.icon {
+                            Image(nsImage: icon).resizable()
+                        } else {
+                            Image(systemName: "gearshape.fill")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.white.opacity(0.5))
+                        }
+                    }
+                    .frame(width: 14, height: 14)
+                    Text(item.name)
+                        .font(.system(size: 10, weight: .medium))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 2)
+                    Text(format(item.value))
+                        .font(.system(size: 10, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(color)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .animation(.easeOut(duration: 0.2), value: items)
     }
 }

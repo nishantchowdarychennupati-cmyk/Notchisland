@@ -171,15 +171,20 @@ struct GeneralPane: View {
             }
 
             Section {
-                Toggle("Open only from the notch itself", isOn: $prefs.openFromNotchOnly)
-                Toggle("Tuck live activities away near menu bar items", isOn: $prefs.yieldToMenuBar)
-                Picker("Hold to reach the menu bar", selection: $prefs.passThroughKey) {
-                    ForEach(PassThroughKey.allCases) { Text($0.title).tag($0) }
+                Toggle("Keep menu bar items usable", isOn: $prefs.menuBarFriendly)
+                if prefs.menuBarFriendly {
+                    Toggle("Open only from the notch itself", isOn: $prefs.openFromNotchOnly)
+                    Toggle("Tuck live activities away near menu bar items", isOn: $prefs.yieldToMenuBar)
+                    Picker("Hold to reach the menu bar", selection: $prefs.passThroughKey) {
+                        ForEach(PassThroughKey.allCases) { Text($0.title).tag($0) }
+                    }
                 }
             } header: {
                 Text("Menu bar")
             } footer: {
-                Text("Live activities (music, timers) cover a little of the menu bar beside the notch. With these on, clicks there go to the menu bar, the activity tucks into the notch when your pointer moves next to it, and holding the key makes the island ignore the mouse entirely, so you can click or ⌘-drag menu bar items underneath it.")
+                Text(prefs.menuBarFriendly
+                     ? "Live activities (music, timers) cover a little of the menu bar beside the notch. With this on, clicks there go to the menu bar, the activity tucks into the notch when your pointer moves next to it, and holding the key makes the island ignore the mouse entirely, so you can click or ⌘-drag menu bar items underneath it."
+                     : "Off: the whole island, including live activities beside the notch, responds to the pointer as it did before.")
             }
 
             Section("Display") {

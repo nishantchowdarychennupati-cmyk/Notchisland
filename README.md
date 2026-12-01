@@ -37,7 +37,7 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 | 📅 Agenda | Upcoming events and today's reminders; tick reminders off from the notch |
 | 🗂 File Shelf | Drop files on the notch, drag them out later, AirDrop them all |
 | 📋 Clipboard | History of copied text, links, colours and files; pin items; reusable snippets; optional direct paste |
-| 🖥 System | Volume and brightness sliders, output device, live CPU (with graph), GPU, memory, network, battery time left, thermal state |
+| 🖥 System | Volume and brightness sliders, output device, live CPU (with graph), GPU, memory, **CPU/GPU temperatures**, network, battery time left, thermal state, and **Top Apps** by CPU, GPU and memory |
 | 📝 Teleprompter | Write and paste speeches in the app's **Teleprompter editor window** (Paste, Paste & Play, Play in Notch); the notch shows the script scrolling just under the camera: play/pause with countdown, speed, text size, two-finger scrolling, mirrored text, reading line, multiple scripts; stays open while playing |
 | 📷 Mirror | Front camera check in 6 shapes (rounded, circle, capsule, squircle, hexagon, heart), adjustable size and zoom, filters, ring light and accent border; turns off the moment the island closes |
 | ✨ Shortcuts & Dictation | Run pinned Siri Shortcuts; on-device voice-to-text that copies the result for you |

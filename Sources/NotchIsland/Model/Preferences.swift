@@ -165,6 +165,7 @@ final class Preferences: ObservableObject {
     @Published var showMenuBarIcon: Bool = true { didSet { save(showMenuBarIcon, "showMenuBarIcon") } }
     @Published var showInFullScreen: Bool = true { didSet { save(showInFullScreen, "showInFullScreen") } }
     @Published var displayChoice: DisplayChoice = .builtIn { didSet { save(displayChoice.rawValue, "displayChoice") } }
+    @Published var menuBarFriendly: Bool = true { didSet { save(menuBarFriendly, "menuBarFriendly") } }
     @Published var openFromNotchOnly: Bool = true { didSet { save(openFromNotchOnly, "openFromNotchOnly") } }
     @Published var yieldToMenuBar: Bool = true { didSet { save(yieldToMenuBar, "yieldToMenuBar") } }
     @Published var passThroughKey: PassThroughKey = .command { didSet { save(passThroughKey.rawValue, "passThroughKey") } }
@@ -295,6 +296,11 @@ final class Preferences: ObservableObject {
 
     var timerPresets: [Int] { [timerPreset1, timerPreset2, timerPreset3] }
 
+    // Menu bar features, as they apply (all off when the master switch is off).
+    var effectiveOpenFromNotchOnly: Bool { menuBarFriendly && openFromNotchOnly }
+    var effectiveYieldToMenuBar: Bool { menuBarFriendly && yieldToMenuBar }
+    var effectivePassThroughKey: PassThroughKey { menuBarFriendly ? passThroughKey : .none }
+
     static let sampleScript = """
     Welcome to the NotchIsland teleprompter.
 
@@ -361,6 +367,7 @@ final class Preferences: ObservableObject {
         showMenuBarIcon = v("showMenuBarIcon", true)
         showInFullScreen = v("showInFullScreen", true)
         displayChoice = e("displayChoice", DisplayChoice.builtIn)
+        menuBarFriendly = v("menuBarFriendly", true)
         openFromNotchOnly = v("openFromNotchOnly", true)
         yieldToMenuBar = v("yieldToMenuBar", true)
         passThroughKey = e("passThroughKey", PassThroughKey.command)
