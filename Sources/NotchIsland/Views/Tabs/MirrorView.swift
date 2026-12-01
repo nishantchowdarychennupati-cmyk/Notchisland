@@ -1,38 +1,109 @@
 import AVFoundation
 import SwiftUI
 
-/// Quick camera check. The camera only runs while this tab is open and stops as soon as the island closes.
+/// Camera tab: live preview with capture controls. The camera only runs while this tab is open
+/// (or the floating camera window, or a recording) and stops as soon as nothing needs it.
 struct MirrorView: View {
+    @ObservedObject var model: IslandModel
     @ObservedObject var camera: CameraController
     @ObservedObject var prefs: Preferences
     let height: CGFloat
     let accent: Color
 
+    init(model: IslandModel, prefs: Preferences, height: CGFloat, accent: Color) {
+        self.model = model
+        camera = model.camera
+        self.prefs = prefs
+        self.height = height
+        self.accent = accent
+    }
+
     var body: some View {
         Group {
             if camera.status == .denied || camera.status == .restricted {
                 PermissionPrompt(symbol: "camera.fill", title: "Camera access is off",
-                                 message: "Allow NotchIsland to use the camera for the mirror.",
+                                 message: "Allow NotchIsland to use the camera in System Settings.",
                                  buttonTitle: "Open Settings") {
                     SystemSettingsLink.open("Privacy_Camera")
                 }
             } else if !camera.hasCamera {
                 PermissionPrompt(symbol: "video.slash.fill", title: "No camera found",
-                                 message: "Connect a camera or open your MacBook's lid.",
-                                 buttonTitle: "OK") {}
+                                 message: "Connect a camera, use your iPhone with Continuity Camera, or open your MacBook's lid.",
+                                 buttonTitle: "Try Again") { camera.refreshDevices() }
             } else {
-                HStack(spacing: 16) {
-                    Spacer(minLength: 0)
+                HStack(spacing: 14) {
                     MirrorCamera(camera: camera, prefs: prefs, height: height - 6, accent: accent)
-                    MirrorControls(prefs: prefs, accent: accent)
+                    captureColumn
+                    adjustColumn
                     Spacer(minLength: 0)
                 }
             }
         }
     }
+
+    /// Mode, shutter, recent captures.
+    private var captureColumn: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            CameraModePicker(prefs: prefs, camera: camera, accent: accent)
+            HStack(spacing: 10) {
+                ShutterButton(camera: camera, mode: prefs.cameraMode, size: 44)
+                VStack(alignment: .leading, spacing: 4) {
+                    Button { model.openCameraWindow() } label: {
+                        Label("Pop Out", systemImage: "arrow.up.left.and.arrow.down.right")
+                    }
+                    .buttonStyle(PillButtonStyle())
+                    .help("Open a larger floating camera window")
+                    sizePresets
+                }
+            }
+            CaptureStrip(store: model.captures,
+                         folder: prefs.cameraMode == .photo ? prefs.photoFolderURL : prefs.videoFolderURL,
+                         thumbSize: 30)
+                .frame(width: 168, height: 30)
+            if let error = camera.lastError {
+                Text(error).font(.system(size: 9)).foregroundStyle(.orange).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(width: 172)
+    }
+
+    private static let sizeLabels = ["S", "M", "L", "XL"]
+    private static let sizeValues: [Double] = [130, 180, 250, 340]
+
+    /// S / M / L / XL preview size.
+    private var sizePresets: some View {
+        HStack(spacing: 2) {
+            ForEach(0..<Self.sizeLabels.count, id: \.self) { i in
+                Button(Self.sizeLabels[i]) { withAnimation(islandSpring) { prefs.mirrorSize = Self.sizeValues[i] } }
+                    .buttonStyle(PillButtonStyle(tint: accent, prominent: abs(prefs.mirrorSize - Self.sizeValues[i]) < 1))
+            }
+        }
+        .help("Preview size")
+    }
+
+    /// Tools, shape, filter, zoom, brightness.
+    private var adjustColumn: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            CameraToolbar(prefs: prefs, camera: camera, accent: accent)
+            MirrorControls(prefs: prefs, accent: accent)
+            HStack(spacing: 6) {
+                Image(systemName: "sun.max").font(.system(size: 10))
+                Slider(value: $prefs.mirrorExposure, in: -1.5...1.5)
+                    .controlSize(.mini)
+                    .frame(width: 96)
+                    .help("Brightness")
+                Button { prefs.mirrorExposure = 0 } label: { Image(systemName: "arrow.counterclockwise") }
+                    .buttonStyle(IconButtonStyle(size: 18))
+                    .opacity(abs(prefs.mirrorExposure) > 0.01 ? 1 : 0)
+            }
+            .foregroundStyle(.white.opacity(0.7))
+            Spacer(minLength: 0)
+        }
+    }
 }
 
-/// The camera itself, clipped to the chosen shape, with optional ring light and border.
+/// The camera clipped to the chosen shape, with optional ring light and border.
 struct MirrorCamera: View {
     @ObservedObject var camera: CameraController
     @ObservedObject var prefs: Preferences
@@ -47,45 +118,29 @@ struct MirrorCamera: View {
 
         ZStack {
             if prefs.mirrorRingLight {
-                // Soft "ring light": a bright, warm glow behind the camera that lights your face in dark rooms.
                 shape
                     .fill(Color(red: 1, green: 0.97, blue: 0.9).opacity(0.35 + 0.6 * prefs.mirrorRingIntensity))
                     .frame(width: w + ringInset * 2, height: h + ringInset * 2)
                     .shadow(color: .white.opacity(0.8 * prefs.mirrorRingIntensity), radius: 18 * prefs.mirrorRingIntensity)
                     .transition(.scale.combined(with: .opacity))
             }
-
-            ZStack {
-                Color(white: 0.08)
-                CameraPreview(session: camera.session, filter: prefs.mirrorFilter)
-                    .scaleEffect(x: (prefs.mirrorFlip ? -1 : 1) * prefs.mirrorZoom, y: prefs.mirrorZoom)
-                    .opacity(camera.isRunning ? 1 : 0)
-                if !camera.isRunning {
-                    ProgressView().controlSize(.small)
+            CameraSurface(camera: camera, prefs: prefs)
+                .frame(width: w, height: h)
+                .clipShape(shape)
+                .overlay {
+                    if prefs.mirrorBorder {
+                        shape.stroke(camera.isRecording ? Color.red : accent.opacity(0.9), lineWidth: 2)
+                    }
                 }
-            }
-            .frame(width: w, height: h)
-            .clipShape(shape)
-            .overlay {
-                if prefs.mirrorBorder {
-                    shape.stroke(accent.opacity(0.9), lineWidth: 2)
-                }
-            }
-            .overlay(alignment: .top) {
-                if camera.isRunning {
-                    Circle().fill(Color.green).frame(width: 6, height: 6).padding(.top, 8)
-                }
-            }
         }
         .frame(width: w + ringInset * 2, height: h + ringInset * 2)
         .animation(islandSpring, value: prefs.mirrorShape)
         .animation(islandSpring, value: prefs.mirrorRingLight)
         .animation(islandSpring, value: prefs.mirrorSize)
-        .animation(.easeOut(duration: 0.25), value: camera.isRunning)
     }
 }
 
-/// Quick controls beside the mirror: shape, filter, zoom and ring light.
+/// Shape, filter, zoom and ring light.
 struct MirrorControls: View {
     @ObservedObject var prefs: Preferences
     let accent: Color
@@ -98,7 +153,7 @@ struct MirrorControls: View {
                         Image(systemName: shape.symbol)
                             .font(.system(size: 10))
                             .foregroundStyle(prefs.mirrorShape == shape ? accent : Color.white.opacity(0.55))
-                            .frame(width: 22, height: 20)
+                            .frame(width: 21, height: 20)
                             .background(Capsule().fill(.white.opacity(prefs.mirrorShape == shape ? 0.15 : 0)))
                     }
                     .buttonStyle(.plain)
@@ -130,6 +185,6 @@ struct MirrorControls: View {
             }
             .foregroundStyle(.white.opacity(0.7))
         }
-        .frame(width: 156)
+        .frame(width: 156, alignment: .leading)
     }
 }

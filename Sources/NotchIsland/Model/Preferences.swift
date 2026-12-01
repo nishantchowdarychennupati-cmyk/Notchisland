@@ -118,7 +118,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .clipboard: return "Clipboard"
         case .system: return "System"
         case .teleprompter: return "Teleprompter"
-        case .mirror: return "Mirror"
+        case .mirror: return "Camera"
         case .actions: return "Shortcuts & Dictation"
         }
     }
@@ -248,12 +248,25 @@ final class Preferences: ObservableObject {
 
     // Mirror
     @Published var mirrorShape: MirrorShape = .rounded { didSet { save(mirrorShape.rawValue, "mirrorShape") } }
-    @Published var mirrorSize: Double = 126 { didSet { save(mirrorSize, "mirrorSize") } }
+    @Published var mirrorSize: Double = 170 { didSet { save(mirrorSize, "mirrorSize") } }
     @Published var mirrorFilter: MirrorFilter = .none { didSet { save(mirrorFilter.rawValue, "mirrorFilter") } }
     @Published var mirrorZoom: Double = 1 { didSet { save(mirrorZoom, "mirrorZoom") } }
     @Published var mirrorRingLight: Bool = false { didSet { save(mirrorRingLight, "mirrorRingLight") } }
     @Published var mirrorRingIntensity: Double = 0.7 { didSet { save(mirrorRingIntensity, "mirrorRingIntensity") } }
     @Published var mirrorBorder: Bool = true { didSet { save(mirrorBorder, "mirrorBorder") } }
+    @Published var mirrorExposure: Double = 0 { didSet { save(mirrorExposure, "mirrorExposure") } }
+    @Published var mirrorGrid: Bool = false { didSet { save(mirrorGrid, "mirrorGrid") } }
+    @Published var cameraDeviceID: String = "" { didSet { save(cameraDeviceID, "cameraDeviceID") } }
+    @Published var cameraMode: CameraMode = .photo { didSet { save(cameraMode.rawValue, "cameraMode") } }
+    @Published var cameraTimer: Int = 0 { didSet { save(cameraTimer, "cameraTimer") } }
+    @Published var cameraFlash: Bool = true { didSet { save(cameraFlash, "cameraFlash") } }
+    @Published var cameraSound: Bool = true { didSet { save(cameraSound, "cameraSound") } }
+    @Published var photoFormat: PhotoFormat = .jpeg { didSet { save(photoFormat.rawValue, "photoFormat") } }
+    @Published var photoCopyToClipboard: Bool = false { didSet { save(photoCopyToClipboard, "photoCopyToClipboard") } }
+    @Published var recordAudio: Bool = true { didSet { save(recordAudio, "recordAudio") } }
+    @Published var cameraQuality: CameraQuality = .hd720 { didSet { save(cameraQuality.rawValue, "cameraQuality") } }
+    @Published var photoFolder: String = "" { didSet { save(photoFolder, "photoFolder") } }
+    @Published var videoFolder: String = "" { didSet { save(videoFolder, "videoFolder") } }
 
     // Motion & layout
     @Published var tabTransition: TabTransition = .slide { didSet { save(tabTransition.rawValue, "tabTransition") } }
@@ -295,6 +308,21 @@ final class Preferences: ObservableObject {
     // MARK: Derived
 
     var timerPresets: [Int] { [timerPreset1, timerPreset2, timerPreset3] }
+
+    /// Where photos and videos are saved (default: Pictures/NotchIsland and Movies/NotchIsland).
+    var photoFolderURL: URL {
+        if !photoFolder.isEmpty { return URL(fileURLWithPath: photoFolder, isDirectory: true) }
+        let base = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Pictures")
+        return base.appendingPathComponent("NotchIsland", isDirectory: true)
+    }
+
+    var videoFolderURL: URL {
+        if !videoFolder.isEmpty { return URL(fileURLWithPath: videoFolder, isDirectory: true) }
+        let base = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Movies")
+        return base.appendingPathComponent("NotchIsland", isDirectory: true)
+    }
 
     // Menu bar features, as they apply (all off when the master switch is off).
     var effectiveOpenFromNotchOnly: Bool { menuBarFriendly && openFromNotchOnly }
@@ -453,12 +481,25 @@ final class Preferences: ObservableObject {
         lowPowerReduce = v("lowPowerReduce", true)
         statsInterval = v("statsInterval", 2.0)
         mirrorShape = e("mirrorShape", MirrorShape.rounded)
-        mirrorSize = v("mirrorSize", 126.0)
+        mirrorSize = v("mirrorSize", 170.0)
         mirrorFilter = e("mirrorFilter", MirrorFilter.none)
         mirrorZoom = v("mirrorZoom", 1.0)
         mirrorRingLight = v("mirrorRingLight", false)
         mirrorRingIntensity = v("mirrorRingIntensity", 0.7)
         mirrorBorder = v("mirrorBorder", true)
+        mirrorExposure = v("mirrorExposure", 0.0)
+        mirrorGrid = v("mirrorGrid", false)
+        cameraDeviceID = v("cameraDeviceID", "")
+        cameraMode = e("cameraMode", CameraMode.photo)
+        cameraTimer = v("cameraTimer", 0)
+        cameraFlash = v("cameraFlash", true)
+        cameraSound = v("cameraSound", true)
+        photoFormat = e("photoFormat", PhotoFormat.jpeg)
+        photoCopyToClipboard = v("photoCopyToClipboard", false)
+        recordAudio = v("recordAudio", true)
+        cameraQuality = e("cameraQuality", CameraQuality.hd720)
+        photoFolder = v("photoFolder", "")
+        videoFolder = v("videoFolder", "")
 
         tabTransition = e("tabTransition", TabTransition.slide)
         contentEntrance = e("contentEntrance", ContentEntrance.rise)

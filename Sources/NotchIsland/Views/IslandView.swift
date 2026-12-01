@@ -134,6 +134,10 @@ struct CompactView: View {
             EmptyView()
         case .peek(let peek):
             peekLeading(peek)
+        case .cameraRecording:
+            Image(systemName: "record.circle")
+                .foregroundStyle(.red)
+                .symbolEffect(.pulse, isActive: !model.reduceEffects)
         case .recording:
             Image(systemName: "mic.fill")
                 .foregroundStyle(.red)
@@ -191,6 +195,9 @@ struct CompactView: View {
                 .foregroundStyle(ok ? Color.green : Color.red)
         case .copied:
             Image(systemName: "doc.on.clipboard.fill").foregroundStyle(model.accent)
+        case .captured(let video):
+            Image(systemName: video ? "video.fill" : "camera.fill").foregroundStyle(model.accent)
+                .symbolEffect(.bounce, value: bounce ? model.peek : nil)
         }
     }
 
@@ -200,6 +207,12 @@ struct CompactView: View {
             EmptyView()
         case .peek(let peek):
             peekTrailing(peek)
+        case .cameraRecording:
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Text(formatTime(context.date.timeIntervalSince(model.camera.recordingStartedAt ?? context.date)))
+                    .foregroundStyle(.red)
+                    .monospacedDigit()
+            }
         case .recording:
             AudioLevelDots(level: model.dictation.level)
         case .timer:
@@ -247,6 +260,8 @@ struct CompactView: View {
             Text(name).lineLimit(1).font(.system(size: 11, weight: .semibold)).padding(.horizontal, 8)
         case .copied:
             Text("Copied").foregroundStyle(model.accent)
+        case .captured:
+            Text("Saved").foregroundStyle(model.accent)
         }
     }
 

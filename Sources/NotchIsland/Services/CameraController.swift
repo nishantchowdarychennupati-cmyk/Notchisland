@@ -3,26 +3,72 @@ import AVFoundation
 import CoreImage
 import SwiftUI
 
-/// Front camera for the Mirror tab. Runs only while the Mirror tab is visible, at a low-power preset.
-final class CameraController: ObservableObject {
+/// Camera for the Camera tab and the floating camera window: preview, photos and video.
+///
+/// Battery & privacy: the session runs only while something needs it (the tab on screen, the
+/// floating window open, or a recording in progress) and stops the moment none do.
+final class CameraController: NSObject, ObservableObject {
     @Published private(set) var status: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
     @Published private(set) var isRunning = false
     @Published private(set) var hasCamera = true
+    @Published private(set) var devices: [AVCaptureDevice] = []
+    @Published private(set) var currentDeviceID: String?
+    @Published private(set) var isRecording = false
+    @Published private(set) var recordingStartedAt: Date?
+    @Published private(set) var countdown: Int?
+    /// Increments on every capture so views can play the flash.
+    @Published private(set) var flashCount = 0
+    @Published private(set) var lastError: String?
+
+    /// (file, isVideo)
+    var onCaptured: ((URL, Bool) -> Void)?
 
     let session = AVCaptureSession()
+    private let photoOutput = AVCapturePhotoOutput()
+    private let movieOutput = AVCaptureMovieFileOutput()
+    private var videoInput: AVCaptureDeviceInput?
+    private var audioInput: AVCaptureDeviceInput?
     private let queue = DispatchQueue(label: "notchisland.camera")
     private var configured = false
-    private var wanted = false
+    private var demands = Set<String>()
+    private var countdownTimer: Timer?
+    private let prefs: Preferences
+    private let ciContext = CIContext()
+    private var observers: [NSObjectProtocol] = []
 
-    func start() {
-        wanted = true
+    init(prefs: Preferences) {
+        self.prefs = prefs
+        super.init()
+        refreshDevices()
+        for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.refreshDevices()
+            })
+        }
+    }
+
+    var currentDevice: AVCaptureDevice? { videoInput?.device }
+
+    // MARK: - Running only while needed
+
+    /// Something ("island", "window", "recording") starts or stops needing the camera.
+    func setDemand(_ key: String, _ needed: Bool) {
+        if needed { demands.insert(key) } else { demands.remove(key) }
+        if demands.isEmpty {
+            stopSession()
+        } else {
+            startIfAllowed()
+        }
+    }
+
+    private func startIfAllowed() {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .video) { [weak self] _ in
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.status = AVCaptureDevice.authorizationStatus(for: .video)
-                    if self.wanted && self.status == .authorized { self.run() }
+                    if !self.demands.isEmpty && self.status == .authorized { self.run() }
                 }
             }
         case .authorized:
@@ -33,8 +79,8 @@ final class CameraController: ObservableObject {
         }
     }
 
-    func stop() {
-        wanted = false
+    private func stopSession() {
+        cancelCountdown()
         queue.async { [weak self] in
             guard let self, self.session.isRunning else { return }
             self.session.stopRunning()
@@ -45,34 +91,318 @@ final class CameraController: ObservableObject {
     private func run() {
         queue.async { [weak self] in
             guard let self else { return }
-            if !self.configured {
+            if !self.configured { self.configure() }
+            guard !self.session.isRunning, self.videoInput != nil else { return }
+            self.session.startRunning()
+            DispatchQueue.main.async {
+                self.isRunning = self.session.isRunning
+                // Everyone may have stopped needing it while it was starting.
+                if self.demands.isEmpty { self.stopSession() }
+            }
+        }
+    }
+
+    private var preset: AVCaptureSession.Preset {
+        prefs.cameraQuality == .hd1080 ? .hd1920x1080 : .hd1280x720
+    }
+
+    /// Runs on `queue`.
+    private func configure() {
+        session.beginConfiguration()
+        session.sessionPreset = session.canSetSessionPreset(preset) ? preset : .high
+        attachVideoDevice(preferredDevice())
+        if session.canAddOutput(photoOutput) { session.addOutput(photoOutput) }
+        if session.canAddOutput(movieOutput) { session.addOutput(movieOutput) }
+        session.commitConfiguration()
+        configured = true
+    }
+
+    /// Runs on `queue`, inside a configuration block.
+    private func attachVideoDevice(_ device: AVCaptureDevice?) {
+        if let videoInput { session.removeInput(videoInput) }
+        videoInput = nil
+        guard let device, let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
+            DispatchQueue.main.async { self.hasCamera = false }
+            return
+        }
+        session.addInput(input)
+        videoInput = input
+        DispatchQueue.main.async {
+            self.hasCamera = true
+            self.currentDeviceID = device.uniqueID
+        }
+    }
+
+    private func preferredDevice() -> AVCaptureDevice? {
+        let all = Self.discover()
+        if !prefs.cameraDeviceID.isEmpty, let chosen = all.first(where: { $0.uniqueID == prefs.cameraDeviceID }) {
+            return chosen
+        }
+        return AVCaptureDevice.default(for: .video) ?? all.first
+    }
+
+    // MARK: - Cameras
+
+    private static func discover() -> [AVCaptureDevice] {
+        AVCaptureDevice.DiscoverySession(
+            deviceTypes: [.builtInWideAngleCamera, .continuityCamera, .external],
+            mediaType: .video,
+            position: .unspecified
+        ).devices
+    }
+
+    func refreshDevices() {
+        devices = Self.discover()
+    }
+
+    /// Switches to another camera (built-in, iPhone Continuity Camera or an external webcam).
+    func select(_ device: AVCaptureDevice) {
+        guard !isRecording else { return }
+        prefs.cameraDeviceID = device.uniqueID
+        queue.async { [weak self] in
+            guard let self, self.configured else { return }
+            self.session.beginConfiguration()
+            self.attachVideoDevice(device)
+            self.session.commitConfiguration()
+        }
+        currentDeviceID = device.uniqueID
+    }
+
+    func applyQuality() {
+        queue.async { [weak self] in
+            guard let self, self.configured, !self.movieOutput.isRecording else { return }
+            self.session.beginConfiguration()
+            if self.session.canSetSessionPreset(self.preset) { self.session.sessionPreset = self.preset }
+            self.session.commitConfiguration()
+        }
+    }
+
+    /// Opens macOS's Video Effects (Portrait, Studio Light, Center Stage, backgrounds, reactions).
+    func showVideoEffects() {
+        AVCaptureDevice.showSystemUserInterface(.videoEffects)
+    }
+
+    // MARK: - Shutter (with optional self-timer)
+
+    /// Takes a photo or starts/stops a recording, depending on the mode.
+    func shutter() {
+        if countdown != nil { return cancelCountdown() }
+        if prefs.cameraMode == .video && isRecording { return stopRecording() }
+        let seconds = prefs.cameraTimer
+        guard seconds > 0 else { return fire() }
+        countdown = seconds
+        tick()
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] timer in
+            guard let self, let current = self.countdown else { timer.invalidate(); return }
+            if current <= 1 {
+                timer.invalidate()
+                self.countdownTimer = nil
+                self.countdown = nil
+                self.fire()
+            } else {
+                self.countdown = current - 1
+                self.tick()
+            }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        countdownTimer = t
+    }
+
+    func cancelCountdown() {
+        countdownTimer?.invalidate()
+        countdownTimer = nil
+        countdown = nil
+    }
+
+    private func fire() {
+        prefs.cameraMode == .photo ? takePhoto() : startRecording()
+    }
+
+    private func tick() {
+        if prefs.cameraSound { NSSound(named: "Tink")?.play() }
+    }
+
+    private func shutterSound() {
+        guard prefs.cameraSound else { return }
+        let candidates = [
+            "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Shutter.aif",
+            "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Grab.aif"
+        ]
+        if let path = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }),
+           let sound = NSSound(contentsOfFile: path, byReference: true) {
+            sound.play()
+        } else {
+            NSSound(named: "Pop")?.play()
+        }
+    }
+
+    // MARK: - Photos
+
+    func takePhoto() {
+        guard isRunning else { return }
+        flashCount += 1
+        shutterSound()
+        queue.async { [weak self] in
+            guard let self else { return }
+            let settings = AVCapturePhotoSettings()
+            self.photoOutput.capturePhoto(with: settings, delegate: self)
+        }
+    }
+
+    /// Applies the same look as the preview (mirroring, zoom, brightness, filter) and saves the file.
+    fileprivate func savePhoto(_ data: Data) {
+        guard var image = CIImage(data: data) else { return report("Couldn't read the photo.") }
+        if prefs.mirrorFlip { image = image.oriented(.upMirrored) }
+        let zoom = CGFloat(prefs.mirrorZoom)
+        if zoom > 1.01 {
+            let e = image.extent
+            let w = e.width / zoom, h = e.height / zoom
+            image = image.cropped(to: CGRect(x: e.midX - w / 2, y: e.midY - h / 2, width: w, height: h))
+        }
+        if abs(prefs.mirrorExposure) > 0.01 {
+            image = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: prefs.mirrorExposure])
+        }
+        if let name = prefs.mirrorFilter.ciName {
+            image = image.applyingFilter(name)
+        }
+        image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
+
+        let folder = prefs.photoFolderURL
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = Self.uniqueURL(in: folder, prefix: "Photo", ext: prefs.photoFormat.fileExtension)
+            let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+            if prefs.photoFormat == .heic {
+                try ciContext.writeHEIFRepresentation(of: image, to: url, format: .RGBA8, colorSpace: colorSpace)
+            } else {
+                try ciContext.writeJPEGRepresentation(of: image, to: url, colorSpace: colorSpace)
+            }
+            DispatchQueue.main.async {
+                if self.prefs.photoCopyToClipboard, let picture = NSImage(contentsOf: url) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.writeObjects([picture])
+                }
+                self.onCaptured?(url, false)
+            }
+        } catch {
+            report("Couldn't save the photo: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - Video
+
+    func startRecording() {
+        guard isRunning, !isRecording else { return }
+        let begin = { [weak self] (withAudio: Bool) in
+            guard let self else { return }
+            self.queue.async {
                 self.session.beginConfiguration()
-                self.session.sessionPreset = .medium
-                if let device = AVCaptureDevice.default(for: .video),
-                   let input = try? AVCaptureDeviceInput(device: device),
-                   self.session.canAddInput(input) {
+                if withAudio, self.audioInput == nil, let mic = AVCaptureDevice.default(for: .audio),
+                   let input = try? AVCaptureDeviceInput(device: mic), self.session.canAddInput(input) {
                     self.session.addInput(input)
-                } else {
-                    DispatchQueue.main.async { self.hasCamera = false }
+                    self.audioInput = input
+                } else if !withAudio, let input = self.audioInput {
+                    self.session.removeInput(input)
+                    self.audioInput = nil
                 }
                 self.session.commitConfiguration()
-                self.configured = true
+
+                if let connection = self.movieOutput.connection(with: .video), connection.isVideoMirroringSupported {
+                    connection.automaticallyAdjustsVideoMirroring = false
+                    connection.isVideoMirrored = self.prefs.mirrorFlip
+                }
+                let folder = self.prefs.videoFolderURL
+                do {
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                } catch {
+                    return self.report("Couldn't create the video folder.")
+                }
+                let url = Self.uniqueURL(in: folder, prefix: "Video", ext: "mov")
+                self.movieOutput.startRecording(to: url, recordingDelegate: self)
+                DispatchQueue.main.async {
+                    self.isRecording = true
+                    self.recordingStartedAt = Date()
+                    self.setDemand("recording", true)
+                    if self.prefs.cameraSound { NSSound(named: "Tink")?.play() }
+                }
             }
-            guard self.wanted, !self.session.isRunning, !self.session.inputs.isEmpty else { return }
-            self.session.startRunning()
-            DispatchQueue.main.async { self.isRunning = true }
         }
+        if prefs.recordAudio {
+            AVCaptureDevice.requestAccess(for: .audio) { granted in begin(granted) }
+        } else {
+            begin(false)
+        }
+    }
+
+    func stopRecording() {
+        queue.async { [weak self] in
+            guard let self, self.movieOutput.isRecording else { return }
+            self.movieOutput.stopRecording()
+        }
+    }
+
+    fileprivate func recordingFinished(_ url: URL, error: Error?) {
+        DispatchQueue.main.async {
+            self.isRecording = false
+            self.recordingStartedAt = nil
+            self.setDemand("recording", false)
+            if self.prefs.cameraSound { NSSound(named: "Pop")?.play() }
+            let finished = (error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool ?? (error == nil)
+            if finished, FileManager.default.fileExists(atPath: url.path) {
+                self.onCaptured?(url, true)
+            } else {
+                self.lastError = "The recording couldn't be saved."
+            }
+        }
+    }
+
+    // MARK: - Helpers
+
+    private func report(_ message: String) {
+        DispatchQueue.main.async { self.lastError = message }
+    }
+
+    private static func uniqueURL(in folder: URL, prefix: String, ext: String) -> URL {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
+        let base = "\(prefix) \(formatter.string(from: Date()))"
+        var url = folder.appendingPathComponent(base).appendingPathExtension(ext)
+        var n = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = folder.appendingPathComponent("\(base) \(n)").appendingPathExtension(ext)
+            n += 1
+        }
+        return url
     }
 }
 
-/// Hosts an AVCaptureVideoPreviewLayer, with an optional Core Image filter applied on the GPU.
+extension CameraController: AVCapturePhotoCaptureDelegate {
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        guard error == nil, let data = photo.fileDataRepresentation() else {
+            return report("The photo couldn't be taken.")
+        }
+        savePhoto(data)
+    }
+}
+
+extension CameraController: AVCaptureFileOutputRecordingDelegate {
+    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL,
+                    from connections: [AVCaptureConnection], error: Error?) {
+        recordingFinished(outputFileURL, error: error)
+    }
+}
+
+// MARK: - Preview
+
+/// Hosts an AVCaptureVideoPreviewLayer, with brightness and a Core Image filter applied on the GPU.
 struct CameraPreview: NSViewRepresentable {
     let session: AVCaptureSession
     var filter: MirrorFilter = .none
+    var exposure: Double = 0
 
     final class PreviewView: NSView {
         let previewLayer: AVCaptureVideoPreviewLayer
-        var appliedFilter: MirrorFilter = .none
+        private var applied: (MirrorFilter, Double)?
 
         init(session: AVCaptureSession) {
             previewLayer = AVCaptureVideoPreviewLayer(session: session)
@@ -90,24 +420,26 @@ struct CameraPreview: NSViewRepresentable {
             previewLayer.frame = bounds
         }
 
-        func apply(_ filter: MirrorFilter) {
-            guard filter != appliedFilter else { return }
-            appliedFilter = filter
-            if let name = filter.ciName, let ci = CIFilter(name: name) {
-                previewLayer.filters = [ci]
-            } else {
-                previewLayer.filters = nil
+        func apply(filter: MirrorFilter, exposure: Double) {
+            if let applied, applied.0 == filter, abs(applied.1 - exposure) < 0.001 { return }
+            applied = (filter, exposure)
+            var filters: [CIFilter] = []
+            if abs(exposure) > 0.01, let ev = CIFilter(name: "CIExposureAdjust") {
+                ev.setValue(exposure, forKey: kCIInputEVKey)
+                filters.append(ev)
             }
+            if let name = filter.ciName, let ci = CIFilter(name: name) { filters.append(ci) }
+            previewLayer.filters = filters.isEmpty ? nil : filters
         }
     }
 
     func makeNSView(context: Context) -> PreviewView {
         let view = PreviewView(session: session)
-        view.apply(filter)
+        view.apply(filter: filter, exposure: exposure)
         return view
     }
 
     func updateNSView(_ view: PreviewView, context: Context) {
-        view.apply(filter)
+        view.apply(filter: filter, exposure: exposure)
     }
 }

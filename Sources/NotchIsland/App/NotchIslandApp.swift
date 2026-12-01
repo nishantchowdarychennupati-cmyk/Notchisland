@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var editorWindow: NSWindow?
+    private var cameraWindow: NSWindow?
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -26,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         model.openSettingsHandler = { [weak self] in self?.openSettings() }
         model.openTeleprompterEditorHandler = { [weak self] in self?.openTeleprompterEditor() }
+        model.openCameraWindowHandler = { [weak self] in self?.openCameraWindow() }
         let controller = IslandWindowController(model: model)
         controller.show()
         self.controller = controller
@@ -68,6 +70,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let editor = NSMenuItem(title: "Teleprompter…", action: #selector(openTeleprompterEditor), keyEquivalent: "t")
             editor.target = self
             menu.addItem(editor)
+            let cameraItem = NSMenuItem(title: "Camera…", action: #selector(openCameraWindow), keyEquivalent: "k")
+            cameraItem.target = self
+            menu.addItem(cameraItem)
             menu.addItem(settings)
             menu.addItem(.separator())
             let quit = NSMenuItem(title: "Quit NotchIsland", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -126,8 +131,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         editorWindow?.makeKeyAndOrderFront(nil)
     }
 
+    // MARK: - Floating camera window
+
+    @objc func openCameraWindow() {
+        if cameraWindow == nil {
+            let hosting = NSHostingController(rootView: CameraWindowView(model: model, prefs: Preferences.shared))
+            hosting.sizingOptions = []
+            let window = NSWindow(contentViewController: hosting)
+            window.title = "Camera"
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.isMovableByWindowBackground = true
+            window.backgroundColor = .black
+            window.level = .floating
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            window.setContentSize(NSSize(width: 560, height: 420))
+            window.contentMinSize = NSSize(width: 260, height: 200)
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            window.setFrameAutosaveName("CameraWindow")
+            if !window.setFrameUsingName("CameraWindow") { window.center() }
+            cameraWindow = window
+        }
+        model.camera.setDemand("window", true)
+        model.captures.reload(photoFolder: Preferences.shared.photoFolderURL, videoFolder: Preferences.shared.videoFolderURL)
+        NSApp.activate(ignoringOtherApps: true)
+        cameraWindow?.makeKeyAndOrderFront(nil)
+    }
+
     func windowWillClose(_ notification: Notification) {
         let closing = notification.object as? NSWindow
+        if closing === cameraWindow {
+            model.camera.setDemand("window", false)
+            return
+        }
         guard closing === settingsWindow || closing === editorWindow else { return }
         // Drop the Dock icon once no NotchIsland windows are left open.
         let othersOpen = [settingsWindow, editorWindow].contains { $0 != nil && $0 !== closing && $0?.isVisible == true }

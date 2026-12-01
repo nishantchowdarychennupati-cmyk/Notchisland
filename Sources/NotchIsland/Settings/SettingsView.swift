@@ -16,7 +16,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .widgets: return "Timer & Calendar"
         case .media: return "Media"
         case .teleprompter: return "Teleprompter"
-        case .mirror: return "Mirror"
+        case .mirror: return "Camera"
         case .clipboard: return "Clipboard"
         case .actions: return "Shortcuts & Dictation"
         case .performance: return "Battery & Performance"
@@ -93,7 +93,7 @@ struct SettingsView: View {
         case .appearance: AppearancePane(model: model, prefs: prefs)
         case .animation: AnimationPane(model: model, prefs: prefs)
         case .gestures: GesturesPane(prefs: prefs)
-        case .mirror: MirrorPane(prefs: prefs, accent: model.accent)
+        case .mirror: MirrorPane(model: model, prefs: prefs)
         case .teleprompter: TeleprompterPane(model: model, prefs: prefs)
         case .tabs: TabsPane(prefs: prefs, shelf: model.shelf)
         case .activities: ActivitiesPane(prefs: prefs)
@@ -470,11 +470,41 @@ struct TeleprompterPane: View {
 // MARK: - Mirror
 
 struct MirrorPane: View {
+    @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
+    @ObservedObject var camera: CameraController
     let accent: Color
+
+    init(model: IslandModel, prefs: Preferences) {
+        self.model = model
+        self.prefs = prefs
+        camera = model.camera
+        accent = model.accent
+    }
 
     var body: some View {
         Form {
+            Section {
+                Picker("Camera", selection: Binding(
+                    get: { camera.currentDeviceID ?? prefs.cameraDeviceID },
+                    set: { id in if let device = camera.devices.first(where: { $0.uniqueID == id }) { camera.select(device) } }
+                )) {
+                    if camera.devices.isEmpty { Text("No cameras found").tag(prefs.cameraDeviceID) }
+                    ForEach(camera.devices, id: \.uniqueID) { device in
+                        Text(device.localizedName).tag(device.uniqueID)
+                    }
+                }
+                HStack {
+                    Button("Open Camera Window") { model.openCameraWindow() }
+                    Button("Video Effects…") { camera.showVideoEffects() }
+                    Button("Refresh") { camera.refreshDevices() }
+                }
+            } header: {
+                Text("Camera")
+            } footer: {
+                Text("Includes your iPhone through Continuity Camera and USB webcams. Video Effects opens macOS's Portrait, Studio Light, Center Stage and background controls.")
+            }
+
             Section {
                 HStack(spacing: 14) {
                     ForEach(MirrorShape.allCases) { shape in
@@ -498,17 +528,16 @@ struct MirrorPane: View {
                 Text("Shape")
             }
 
-            Section("Size & framing") {
-                SliderRow(title: "Size", value: $prefs.mirrorSize, range: 100...230) { "\(Int($0)) pt" }
+            Section("Preview") {
+                SliderRow(title: "Size in the notch", value: $prefs.mirrorSize, range: 100...380) { "\(Int($0)) pt" }
                 SliderRow(title: "Zoom", value: $prefs.mirrorZoom, range: 1...2) { String(format: "%.1f×", $0) }
-                Toggle("Mirror the image", isOn: $prefs.mirrorFlip)
-                Toggle("Accent border", isOn: $prefs.mirrorBorder)
-            }
-
-            Section("Look") {
+                SliderRow(title: "Brightness", value: $prefs.mirrorExposure, range: -1.5...1.5) { String(format: "%+.1f", $0) }
                 Picker("Filter", selection: $prefs.mirrorFilter) {
                     ForEach(MirrorFilter.allCases) { Text($0.title).tag($0) }
                 }
+                Toggle("Mirror the image", isOn: $prefs.mirrorFlip)
+                Toggle("Grid", isOn: $prefs.mirrorGrid)
+                Toggle("Accent border", isOn: $prefs.mirrorBorder)
                 Toggle("Ring light", isOn: $prefs.mirrorRingLight)
                 if prefs.mirrorRingLight {
                     SliderRow(title: "Ring brightness", value: $prefs.mirrorRingIntensity, range: 0.2...1) { "\(Int($0 * 100))%" }
@@ -516,9 +545,65 @@ struct MirrorPane: View {
             }
 
             Section {
+                Picker("Self-timer", selection: $prefs.cameraTimer) {
+                    Text("Off").tag(0)
+                    Text("3 seconds").tag(3)
+                    Text("10 seconds").tag(10)
+                }
+                Toggle("Screen flash", isOn: $prefs.cameraFlash)
+                Toggle("Shutter sounds", isOn: $prefs.cameraSound)
+                Picker("Photo format", selection: $prefs.photoFormat) {
+                    ForEach(PhotoFormat.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Toggle("Copy each photo to the clipboard", isOn: $prefs.photoCopyToClipboard)
+                folderRow("Save photos to", url: prefs.photoFolderURL) { prefs.photoFolder = $0 }
+            } header: {
+                Text("Photos")
+            } footer: {
+                Text("Photos are saved with your filter, zoom, brightness and mirroring applied.")
+            }
+
+            Section {
+                Toggle("Record sound from the microphone", isOn: $prefs.recordAudio)
+                Picker("Quality", selection: $prefs.cameraQuality) {
+                    ForEach(CameraQuality.allCases) { Text($0.title).tag($0) }
+                }
+                .onChange(of: prefs.cameraQuality) { _, _ in camera.applyQuality() }
+                folderRow("Save videos to", url: prefs.videoFolderURL) { prefs.videoFolder = $0 }
+            } header: {
+                Text("Video")
+            } footer: {
+                Text("Recording keeps going if the island closes; the notch shows a red timer. Click it to come back and stop. Filters apply to the preview and photos; videos are saved unfiltered.")
+            }
+
+            Section {
                 EmptyView()
             } footer: {
-                Text("The camera only runs while the Mirror tab is open and turns off the moment the island closes. Larger sizes make the island taller while the Mirror tab is showing. Shape, filter, zoom and ring light can also be changed right in the Mirror tab.")
+                Text("The camera only runs while the Camera tab or camera window is open, or while recording, and turns off the moment nothing needs it.")
+            }
+        }
+    }
+
+    private func folderRow(_ title: String, url: URL, set: @escaping (String) -> Void) -> some View {
+        LabeledContent(title) {
+            HStack {
+                Text(url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundStyle(.secondary)
+                Button("Choose…") {
+                    let panel = NSOpenPanel()
+                    panel.canChooseDirectories = true
+                    panel.canChooseFiles = false
+                    panel.canCreateDirectories = true
+                    panel.directoryURL = url
+                    if panel.runModal() == .OK, let chosen = panel.url { set(chosen.path) }
+                }
+                Button("Show") {
+                    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(url)
+                }
             }
         }
     }

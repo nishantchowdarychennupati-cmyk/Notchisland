@@ -248,3 +248,24 @@ enum PassThroughKey: String, CaseIterable, Identifiable {
         }
     }
 }
+
+// MARK: - Camera capture
+
+enum CameraMode: String, CaseIterable, Identifiable {
+    case photo, video
+    var id: Self { self }
+    var title: String { self == .photo ? "Photo" : "Video" }
+}
+
+enum PhotoFormat: String, CaseIterable, Identifiable {
+    case jpeg, heic
+    var id: Self { self }
+    var title: String { self == .jpeg ? "JPEG" : "HEIC" }
+    var fileExtension: String { self == .jpeg ? "jpg" : "heic" }
+}
+
+enum CameraQuality: String, CaseIterable, Identifiable {
+    case hd720, hd1080
+    var id: Self { self }
+    var title: String { self == .hd720 ? "720p (lighter on battery)" : "1080p" }
+}

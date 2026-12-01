@@ -29,7 +29,7 @@ struct ExpandedView: View {
         case .clipboard: ClipboardView(store: model.clipboard, prefs: prefs, accent: model.accent)
         case .system: SystemView(model: model)
         case .teleprompter: TeleprompterView(model: model, prefs: prefs, accent: model.accent)
-        case .mirror: MirrorView(camera: model.camera, prefs: prefs, height: model.contentHeight, accent: model.accent)
+        case .mirror: MirrorView(model: model, prefs: prefs, height: model.contentHeight, accent: model.accent)
         case .actions: ActionsView(shortcuts: model.shortcuts, dictation: model.dictation, prefs: prefs, accent: model.accent)
         }
     }

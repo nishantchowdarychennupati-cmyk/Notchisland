@@ -16,6 +16,7 @@ enum Peek: Equatable {
     case track(title: String, artist: String)
     case shortcut(name: String, ok: Bool)
     case copied
+    case captured(video: Bool)
 
     /// Identity used for transitions: values of the same kind update in place (e.g. a volume bar).
     var key: String {
@@ -32,6 +33,7 @@ enum Peek: Equatable {
         case .track: return "track"
         case .shortcut: return "shortcut"
         case .copied: return "copied"
+        case .captured: return "captured"
         }
     }
 
@@ -50,6 +52,7 @@ enum Peek: Equatable {
 enum CompactContent: Equatable {
     case none
     case peek(Peek)
+    case cameraRecording
     case recording
     case timer
     case stopwatch
@@ -60,6 +63,7 @@ enum CompactContent: Equatable {
         switch self {
         case .none: return "none"
         case .peek(let p): return "peek-" + p.key
+        case .cameraRecording: return "camrec"
         case .recording: return "recording"
         case .timer: return "timer"
         case .stopwatch: return "stopwatch"
@@ -100,7 +104,8 @@ final class IslandModel: ObservableObject {
     let audio = SystemAudio()
     let brightness = BrightnessController()
     let stats = SystemStats()
-    let camera = CameraController()
+    let camera: CameraController
+    let captures = CaptureStore()
     let shortcuts = ShortcutsService()
     let lyrics = LyricsService()
     let teleprompter = Teleprompter()
@@ -109,6 +114,7 @@ final class IslandModel: ObservableObject {
     /// Set by the app delegate so views can open the settings and teleprompter editor windows.
     var openSettingsHandler: (() -> Void)?
     var openTeleprompterEditorHandler: (() -> Void)?
+    var openCameraWindowHandler: (() -> Void)?
 
     private var peekWork: DispatchWorkItem?
     private var lowBatteryShown = false
@@ -120,6 +126,7 @@ final class IslandModel: ObservableObject {
         calendar = CalendarService(prefs: prefs)
         clipboard = ClipboardStore(prefs: prefs)
         dictation = DictationService(prefs: prefs)
+        camera = CameraController(prefs: prefs)
         // Start on the tab you last used (if enabled), otherwise the default tab.
         if prefs.rememberTab, let raw = UserDefaults.standard.string(forKey: "lastTab"),
            let last = IslandTab(rawValue: raw), prefs.isEnabled(last) {
@@ -178,6 +185,11 @@ final class IslandModel: ObservableObject {
         shortcuts.onFinish = { [weak self] name, ok in
             self?.showPeek(.shortcut(name: name, ok: ok), for: 2.5)
         }
+        camera.onCaptured = { [weak self] url, isVideo in
+            guard let self else { return }
+            self.captures.add(url, isVideo: isVideo)
+            if !self.isOpen { self.showPeek(.captured(video: isVideo), for: 2.5) }
+        }
         dictation.onFinished = { [weak self] text in
             guard let self, self.prefs.dictationAutoCopy else { return }
             self.clipboard.copyText(text)
@@ -195,7 +207,7 @@ final class IslandModel: ObservableObject {
             media.objectWillChange, timer.objectWillChange, battery.objectWillChange,
             calendar.objectWillChange, shelf.objectWillChange, prefs.objectWillChange,
             dictation.objectWillChange, power.objectWillChange, stopwatch.objectWillChange,
-            teleprompter.objectWillChange
+            teleprompter.objectWillChange, camera.objectWillChange
         ]
         for publisher in children {
             publisher.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
@@ -226,7 +238,8 @@ final class IslandModel: ObservableObject {
         } else {
             stats.stop()
         }
-        if visible == .mirror { camera.start() } else { camera.stop() }
+        camera.setDemand("island", visible == .mirror)
+        if visible == .mirror { captures.reload(photoFolder: prefs.photoFolderURL, videoFolder: prefs.videoFolderURL) }
         if visible == .actions { shortcuts.loadIfNeeded() }
         // Keep your place: pause the teleprompter when it goes out of view.
         if visible != .teleprompter && teleprompter.isActive { teleprompter.pause() }
@@ -291,6 +304,12 @@ final class IslandModel: ObservableObject {
         openSettingsHandler?()
     }
 
+    /// Opens the large floating camera window.
+    func openCameraWindow() {
+        close()
+        openCameraWindowHandler?()
+    }
+
     func openTeleprompterEditor() {
         teleprompter.pause()
         close()
@@ -342,6 +361,7 @@ final class IslandModel: ObservableObject {
 
     var compact: CompactContent {
         if let peek { return .peek(peek) }
+        if camera.isRecording { return .cameraRecording }
         if dictation.isRecording { return .recording }
         if timer.isRunning && prefs.timerActivity { return .timer }
         if stopwatch.isRunning && prefs.timerActivity { return .stopwatch }
@@ -360,6 +380,7 @@ final class IslandModel: ObservableObject {
         switch compact {
         case .none: return 0
         case .peek(let p): return p.side
+        case .cameraRecording: return 70
         case .recording: return 60
         case .timer: return 70
         case .stopwatch: return 70
