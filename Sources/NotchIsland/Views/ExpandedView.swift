@@ -35,22 +35,39 @@ struct ExpandedView: View {
     }
 
     /// Header row sits beside the physical notch.
+    /// Header row: tabs on the left of the physical notch, battery and settings on the right.
+    /// Each side gets exactly the space beside the notch, so nothing is ever pushed out of view.
     private var header: some View {
-        HStack(spacing: 8) {
-            TabSwitcher(model: model, tabs: prefs.enabledTabs, style: prefs.tabIndicator,
-                        shelfCount: model.shelf.items.count, accent: model.accent)
-            Spacer(minLength: model.notchSize.width + 20)
-            if prefs.batteryInHeader {
-                BatteryBadge(battery: model.battery, showPercent: prefs.batteryPercent)
+        let side = max((model.currentSize.width - model.notchSize.width) / 2, 60)
+        return HStack(spacing: 0) {
+            HStack(spacing: 0) {
+                TabSwitcher(model: model, tabs: prefs.enabledTabs, style: prefs.tabIndicator,
+                            shelfCount: model.shelf.items.count, accent: model.accent,
+                            maxWidth: side - 26)
+                Spacer(minLength: 0)
             }
-            Button { model.openSettings() } label: {
-                Image(systemName: "gearshape.fill")
+            .padding(.leading, 16)
+            .padding(.trailing, 10)
+            .frame(width: side)
+
+            Color.clear.frame(width: model.notchSize.width)
+
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                if prefs.batteryInHeader {
+                    BatteryBadge(battery: model.battery, showPercent: prefs.batteryPercent)
+                }
+                Button { model.openSettings() } label: {
+                    Image(systemName: "gearshape.fill")
+                }
+                .buttonStyle(IconButtonStyle(size: 24))
+                .help("NotchIsland Settings")
             }
-            .buttonStyle(IconButtonStyle(size: 24))
-            .help("NotchIsland Settings")
+            .padding(.leading, 10)
+            .padding(.trailing, 16)
+            .frame(width: side)
         }
         .frame(height: model.notchSize.height)
-        .padding(.horizontal, 16)
     }
 }
 
@@ -63,13 +80,19 @@ struct TabSwitcher: View {
     let style: TabIndicator
     let shelfCount: Int
     let accent: Color
+    /// Space available beside the notch; segments shrink to fit so every tab stays visible.
+    var maxWidth: CGFloat = 240
 
     /// Thumb centre while the pointer is dragging it (nil when resting).
     @State private var dragCenter: CGFloat?
     @State private var dragSpeed: CGFloat = 0
     @State private var pressed = false
 
-    private var segment: CGFloat { tabs.count > 7 ? 22 : 26 }
+    private var segment: CGFloat {
+        let fit = (maxWidth - 4) / CGFloat(max(tabs.count, 1))
+        return floor(min(26, max(15, fit)))
+    }
+    private var iconSize: CGFloat { min(11, segment * 0.46) }
     private let height: CGFloat = 22
 
     var body: some View {
@@ -96,7 +119,7 @@ struct TabSwitcher: View {
                     let lensScale = moving && style == .glass ? 1 + 0.3 * max(0, 1 - distance) : 1
                     let lit = distance < 0.5
                     Image(systemName: tab.symbol)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: iconSize, weight: .semibold))
                         .foregroundStyle(lit ? (style == .underline || style == .dot ? accent : Color.white) : Color.white.opacity(0.45))
                         .scaleEffect(lensScale)
                         .frame(width: segment, height: height)

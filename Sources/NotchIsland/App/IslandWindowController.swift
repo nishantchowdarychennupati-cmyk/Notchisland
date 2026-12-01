@@ -33,6 +33,8 @@ final class IslandWindowController {
     private var scrollY: CGFloat = 0
     private var gestureConsumed = false
     private var scrollingTabs = false
+    /// Settles the slider if a swipe ends without a momentum glide following it.
+    private var pendingSettle: DispatchWorkItem?
     private var cancellables = Set<AnyCancellable>()
 
     /// Fixed canvas; the island grows inside it. Transparent areas pass clicks through.
@@ -181,12 +183,15 @@ final class IslandWindowController {
             guard scrollingTabs && continuous && prefs.swipeMomentum && model.isOpen else {
                 return gestureConsumed || scrollingTabs
             }
+            pendingSettle?.cancel()
+            pendingSettle = nil
             if event.momentumPhase == .ended || event.momentumPhase == .cancelled {
                 finishSwipe()
                 return true
             }
         } else {
             if event.phase == .began || event.phase == .mayBegin {
+                if pendingSettle != nil { finishSwipe() }
                 scrollX = 0
                 scrollY = 0
                 gestureConsumed = false
@@ -195,8 +200,16 @@ final class IslandWindowController {
             if event.phase == .ended || event.phase == .cancelled {
                 let consumed = gestureConsumed || scrollingTabs
                 scrollY = 0
-                // Keep the swipe alive for momentum; otherwise settle now.
-                if !(scrollingTabs && continuous && prefs.swipeMomentum) { finishSwipe() }
+                // Keep the swipe alive for momentum; otherwise settle now. A slow lift produces no
+                // momentum at all, so settle shortly afterwards if none arrives.
+                if scrollingTabs && continuous && prefs.swipeMomentum {
+                    pendingSettle?.cancel()
+                    let work = DispatchWorkItem { [weak self] in self?.finishSwipe() }
+                    pendingSettle = work
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+                } else {
+                    finishSwipe()
+                }
                 return consumed
             }
             if gestureConsumed { return true }
@@ -273,9 +286,17 @@ final class IslandWindowController {
     }
 
 
+    /// Ends a swipe and snaps the slider onto an icon: if it was dragged more than halfway
+    /// towards the next tab, it moves there; otherwise it springs back.
     private func finishSwipe() {
+        pendingSettle?.cancel()
+        pendingSettle = nil
+        let progress = model.swipeProgress
         scrollX = 0
         scrollingTabs = false
+        if abs(progress) >= 0.5 {
+            model.switchTab(by: progress > 0 ? 1 : -1)
+        }
         if model.swipeProgress != 0 {
             withAnimation(islandSpring) { model.swipeProgress = 0 }
         }
