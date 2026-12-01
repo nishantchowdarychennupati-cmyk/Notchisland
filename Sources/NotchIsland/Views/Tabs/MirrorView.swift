@@ -34,7 +34,7 @@ struct MirrorView: View {
                 GeometryReader { geo in
                     HStack(spacing: 14) {
                         // Never wider than the space left beside the controls, so nothing gets cut off.
-                        MirrorCamera(camera: camera, prefs: prefs, height: height - 6, accent: accent,
+                        MirrorCamera(camera: camera, prefs: prefs, height: model.cameraHeight - 6, accent: accent,
                                      maxWidth: max(geo.size.width - MirrorView.controlsWidth, 80))
                         captureColumn
                         adjustColumn

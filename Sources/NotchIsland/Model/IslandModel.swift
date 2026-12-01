@@ -111,6 +111,8 @@ final class IslandModel: ObservableObject {
     @Published private(set) var tabForward = true
     @Published var hasNotch = true
     @Published var notchSize = CGSize(width: 200, height: 32)
+    /// Widest the open island may get on this screen (set when the panel is positioned).
+    @Published var maxOpenWidth: CGFloat = 1100
     @Published private(set) var peek: Peek?
     /// Opened with the keyboard shortcut: stays open until dismissed (shortcut again or a click elsewhere).
     @Published var keyboardHold = false
@@ -525,12 +527,8 @@ final class IslandModel: ObservableObject {
     var currentSize: CGSize {
         if isOpen {
             var width = max(CGFloat(prefs.expandedWidth), notchSize.width + 300)
-            if tab == .mirror {
-                // Make room for big camera previews (up to the island's maximum width).
-                let ring: CGFloat = prefs.mirrorRingLight ? 2 * (10 * CGFloat(prefs.mirrorRingIntensity) + 4) : 0
-                let camera = CGFloat(prefs.mirrorSize) * prefs.mirrorShape.aspect + ring
-                width = min(max(width, camera + MirrorView.controlsWidth + 40), Self.maxOpenWidth)
-            }
+            // The Camera tab widens to fit the preview plus its controls (up to the screen's width).
+            if tab == .mirror { width = min(max(width, cameraContentWidth), maxOpenWidth) }
             return CGSize(width: width, height: notchSize.height + 32 + contentHeight)
         }
         let grow = isHovering && prefs.hoverGrow
@@ -545,14 +543,37 @@ final class IslandModel: ObservableObject {
     /// Height of the tab content area; the Mirror and Teleprompter tabs can be taller.
     var contentHeight: CGFloat {
         switch tab {
-        case .mirror: return CGFloat(max(prefs.mirrorSize, prefs.contentHeight))
+        case .mirror: return max(cameraHeight, CGFloat(prefs.contentHeight))
         case .teleprompter: return CGFloat(max(prefs.tpHeight, prefs.contentHeight))
         default: return CGFloat(prefs.contentHeight)
         }
     }
 
-    /// The widest the open island can get (the window it lives in is 1000 pt wide).
-    static let maxOpenWidth: CGFloat = 960
+    // MARK: Camera tab sizing
+
+    /// Everything beside the preview in the Camera tab: two control columns, gaps and side padding.
+    private static let cameraControlsWidth: CGFloat = MirrorView.controlsWidth + 36
+
+    private var cameraRingInset: CGFloat {
+        prefs.mirrorRingLight ? 10 * CGFloat(prefs.mirrorRingIntensity) + 4 : 0
+    }
+
+    /// Preview height to use: the chosen size, reduced only if it wouldn't fit across the screen.
+    var cameraHeight: CGFloat {
+        let aspect = prefs.mirrorShape.aspect
+        let ring = cameraRingInset
+        let available = maxOpenWidth - Self.cameraControlsWidth
+        // Preview width for height h (the tab draws it 6 pt shorter): (h - 6 - 2·ring) · aspect + 2·ring
+        let fittingHeight = (available - 2 * ring) / aspect + 2 * ring + 6
+        return max(100, min(CGFloat(prefs.mirrorSize), fittingHeight))
+    }
+
+    /// Island width the Camera tab needs at the current preview size.
+    var cameraContentWidth: CGFloat {
+        let ring = cameraRingInset
+        let previewWidth = (cameraHeight - 6 - 2 * ring) * prefs.mirrorShape.aspect + 2 * ring
+        return previewWidth + Self.cameraControlsWidth + 8
+    }
 
     var topRadius: CGFloat { isOpen ? 14 : 6 }
     var bottomRadius: CGFloat { isOpen ? CGFloat(prefs.cornerRadius) : 10 }

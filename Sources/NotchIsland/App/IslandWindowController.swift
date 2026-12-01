@@ -38,7 +38,7 @@ final class IslandWindowController {
     private var cancellables = Set<AnyCancellable>()
 
     /// Fixed canvas; the island grows inside it. Transparent areas pass clicks through.
-    private static let panelSize = NSSize(width: 1000, height: 560)
+    private static let panelSize = NSSize(width: 1800, height: 600)
 
     init(model: IslandModel) {
         self.model = model
@@ -154,6 +154,8 @@ final class IslandWindowController {
 
         model.hasNotch = topInset > 0
         model.notchSize = CGSize(width: notchWidth, height: height)
+        // Leave a margin at the screen edges for the island's shadow and corners.
+        model.maxOpenWidth = min(screen.frame.width - 60, Self.panelSize.width - 60)
 
         let size = Self.panelSize
         panel.setFrame(NSRect(
