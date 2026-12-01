@@ -1,3 +1,4 @@
+import AppKit
 import CoreImage
 import SwiftUI
 
@@ -221,4 +222,29 @@ enum SwipeStyle: String, CaseIterable, Identifiable {
     case single, continuous
     var id: Self { self }
     var title: String { self == .single ? "One Tab per Swipe" : "Continuous (Slider)" }
+}
+
+/// Modifier key that makes the island ignore the mouse so menu bar items underneath can be used.
+enum PassThroughKey: String, CaseIterable, Identifiable {
+    case none, command, option, control
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .none: return "Off"
+        case .command: return "⌘ Command"
+        case .option: return "⌥ Option"
+        case .control: return "⌃ Control"
+        }
+    }
+
+    var isPressed: Bool {
+        let flags = NSEvent.modifierFlags
+        switch self {
+        case .none: return false
+        case .command: return flags.contains(.command)
+        case .option: return flags.contains(.option)
+        case .control: return flags.contains(.control)
+        }
+    }
 }

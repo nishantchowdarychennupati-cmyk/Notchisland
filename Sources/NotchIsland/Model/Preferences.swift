@@ -165,6 +165,9 @@ final class Preferences: ObservableObject {
     @Published var showMenuBarIcon: Bool = true { didSet { save(showMenuBarIcon, "showMenuBarIcon") } }
     @Published var showInFullScreen: Bool = true { didSet { save(showInFullScreen, "showInFullScreen") } }
     @Published var displayChoice: DisplayChoice = .builtIn { didSet { save(displayChoice.rawValue, "displayChoice") } }
+    @Published var openFromNotchOnly: Bool = true { didSet { save(openFromNotchOnly, "openFromNotchOnly") } }
+    @Published var yieldToMenuBar: Bool = true { didSet { save(yieldToMenuBar, "yieldToMenuBar") } }
+    @Published var passThroughKey: PassThroughKey = .command { didSet { save(passThroughKey.rawValue, "passThroughKey") } }
 
     // Appearance
     @Published var islandStyle: IslandStyle = .black { didSet { save(islandStyle.rawValue, "islandStyle") } }
@@ -358,6 +361,9 @@ final class Preferences: ObservableObject {
         showMenuBarIcon = v("showMenuBarIcon", true)
         showInFullScreen = v("showInFullScreen", true)
         displayChoice = e("displayChoice", DisplayChoice.builtIn)
+        openFromNotchOnly = v("openFromNotchOnly", true)
+        yieldToMenuBar = v("yieldToMenuBar", true)
+        passThroughKey = e("passThroughKey", PassThroughKey.command)
 
         islandStyle = e("islandStyle", IslandStyle.black)
         accentMode = e("accentMode", AccentMode.artwork)

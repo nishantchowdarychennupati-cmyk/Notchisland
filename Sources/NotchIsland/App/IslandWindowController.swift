@@ -90,7 +90,8 @@ final class IslandWindowController {
 
     func show() {
         panel.orderFrontRegardless()
-        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged]
+        // flagsChanged lets the pass-through key take effect without moving the mouse (where macOS delivers it).
+        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged, .flagsChanged]
         if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
             self?.handle(event)
         }) {
@@ -312,10 +313,57 @@ final class IslandWindowController {
         return rect
     }
 
+    /// The physical notch (plus a small margin). Nothing in the menu bar lives here.
+    private func notchRect() -> NSRect {
+        let frame = panel.frame
+        let w = model.notchSize.width + 8
+        return NSRect(x: frame.midX - w / 2, y: frame.maxY - model.notchSize.height - 2,
+                      width: w, height: model.notchSize.height + 4)
+    }
+
+    /// The menu bar strip covered by a live activity beside the notch.
+    private func activityZone() -> NSRect {
+        let frame = panel.frame
+        let w = model.notchSize.width + 2 * model.fullCompactSide + 24
+        return NSRect(x: frame.midX - w / 2, y: frame.maxY - model.notchSize.height - 4,
+                      width: w, height: model.notchSize.height + 6)
+    }
+
+    /// Where hovering opens the closed island.
+    private func hoverZoneContains(_ point: NSPoint) -> Bool {
+        if notchRect().contains(point) { return true }
+        return !prefs.openFromNotchOnly && !model.yieldsToMenuBar && islandRect(expandedForDrag: false).contains(point)
+    }
+
+    private func setYield(_ yield: Bool) {
+        if model.yieldsToMenuBar != yield { model.yieldsToMenuBar = yield }
+    }
+
     private func evaluate() {
         let mouse = NSEvent.mouseLocation
+
+        // Holding the pass-through key: get out of the way completely so menu bar items can be used
+        // (including ⌘-dragging them to rearrange).
+        if prefs.passThroughKey.isPressed && !isDragging {
+            openWork?.cancel()
+            openWork = nil
+            if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
+            if model.isHovering { model.isHovering = false }
+            setYield(prefs.yieldToMenuBar && activityZone().contains(mouse))
+            if model.isOpen && !teleprompterHoldsOpen && !isButtonDown { model.close() }
+            return
+        }
+
         let draggingToShelf = isDragging && prefs.shelfOpenOnDrag && prefs.isEnabled(.shelf)
-        let inside = islandRect(expandedForDrag: draggingToShelf && !model.isOpen).contains(mouse)
+        let inside: Bool
+        if model.isOpen || draggingToShelf {
+            setYield(false)
+            inside = islandRect(expandedForDrag: draggingToShelf && !model.isOpen).contains(mouse)
+        } else {
+            let onNotch = notchRect().contains(mouse)
+            setYield(prefs.yieldToMenuBar && !onNotch && activityZone().contains(mouse))
+            inside = hoverZoneContains(mouse)
+        }
 
         if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
         let hovering = inside && !model.isOpen
@@ -333,7 +381,7 @@ final class IslandWindowController {
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.openWork = nil
-                if self.islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) && !self.isButtonDown {
+                if self.hoverZoneContains(NSEvent.mouseLocation) && !self.isButtonDown && !self.prefs.passThroughKey.isPressed {
                     self.model.open()
                 }
             }

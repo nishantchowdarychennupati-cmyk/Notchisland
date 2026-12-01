@@ -79,6 +79,9 @@ final class IslandModel: ObservableObject {
     @Published var timerMode: TimerMode = .timer
     @Published var isDropTargeted = false
     @Published var isHovering = false
+    /// True while the pointer is in the menu bar beside a live activity: the activity tucks back
+    /// into the notch so the menu bar items underneath can be seen and clicked.
+    @Published var yieldsToMenuBar = false
     /// Direction of the last tab change, used for directional transitions.
     @Published private(set) var tabForward = true
     @Published var hasNotch = true
@@ -347,8 +350,13 @@ final class IslandModel: ObservableObject {
         return .none
     }
 
-    /// Width added on each side of the notch while closed.
+    /// Width added on each side of the notch while closed (0 while stepping aside for the menu bar).
     var compactSide: CGFloat {
+        yieldsToMenuBar && !isOpen ? 0 : fullCompactSide
+    }
+
+    /// Width the current live activity wants beside the notch.
+    var fullCompactSide: CGFloat {
         switch compact {
         case .none: return 0
         case .peek(let p): return p.side
