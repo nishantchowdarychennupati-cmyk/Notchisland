@@ -77,8 +77,6 @@ final class IslandModel: ObservableObject {
     /// -1...1 while a continuous swipe is between tabs; drives the sliding tab indicator.
     @Published var swipeProgress: Double = 0
     @Published var timerMode: TimerMode = .timer
-    /// True while typing in the island (Teleprompter's Write mode); the island takes keyboard focus.
-    @Published var isEditingText = false
     @Published var isDropTargeted = false
     @Published var isHovering = false
     /// Direction of the last tab change, used for directional transitions.
@@ -105,8 +103,9 @@ final class IslandModel: ObservableObject {
     let teleprompter = Teleprompter()
     let dictation: DictationService
 
-    /// Set by the app delegate so views can open the settings window.
+    /// Set by the app delegate so views can open the settings and teleprompter editor windows.
     var openSettingsHandler: (() -> Void)?
+    var openTeleprompterEditorHandler: (() -> Void)?
 
     private var peekWork: DispatchWorkItem?
     private var lowBatteryShown = false
@@ -228,7 +227,6 @@ final class IslandModel: ObservableObject {
         if visible == .actions { shortcuts.loadIfNeeded() }
         // Keep your place: pause the teleprompter when it goes out of view.
         if visible != .teleprompter && teleprompter.isActive { teleprompter.pause() }
-        if visible != .teleprompter && isEditingText { isEditingText = false }
         if visible == .agenda { calendar.reload() }
     }
 
@@ -256,7 +254,6 @@ final class IslandModel: ObservableObject {
 
     func close() {
         guard isOpen else { return }
-        isEditingText = false
         isOpen = false
     }
 
@@ -289,6 +286,21 @@ final class IslandModel: ObservableObject {
     func openSettings() {
         close()
         openSettingsHandler?()
+    }
+
+    func openTeleprompterEditor() {
+        teleprompter.pause()
+        close()
+        openTeleprompterEditorHandler?()
+    }
+
+    /// Shows the current script in the island and starts reading (used by the editor window).
+    func playTeleprompterInNotch() {
+        teleprompter.reset()
+        // Start first (the countdown counts as playing), so the island stays open even though
+        // the pointer is over the editor window rather than the notch.
+        teleprompter.play(speed: prefs.tpSpeed, countdown: max(prefs.tpCountdown, 1))
+        open(tab: .teleprompter)
     }
 
     // MARK: - Alerts

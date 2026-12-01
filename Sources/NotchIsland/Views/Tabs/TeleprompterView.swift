@@ -18,38 +18,21 @@ struct TeleprompterView: View {
     private var script: String { prefs.currentScript }
 
     var body: some View {
-        Group {
-            if model.isEditingText {
-                ScriptEditor(model: model, prefs: prefs, accent: accent) { play in
-                    model.isEditingText = false
-                    tp.reset()
-                    if play {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                            tp.play(speed: prefs.tpSpeed, countdown: prefs.tpCountdown)
+        HStack(spacing: 12) {
+            viewport
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .islandCard()
+                .overlay {
+                    if script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Button { model.openTeleprompterEditor() } label: {
+                            Label("Write or paste your speech", systemImage: "square.and.pencil")
                         }
+                        .buttonStyle(PillButtonStyle(tint: accent, prominent: true))
                     }
                 }
-                .transition(.opacity.combined(with: .scale(scale: 0.97)))
-            } else {
-                HStack(spacing: 12) {
-                    viewport
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .islandCard()
-                        .overlay {
-                            if script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                Button { startWriting() } label: {
-                                    Label("Write or paste your speech", systemImage: "square.and.pencil")
-                                }
-                                .buttonStyle(PillButtonStyle(tint: accent, prominent: true))
-                            }
-                        }
-                    controls
-                        .frame(width: 124)
-                }
-                .transition(.opacity)
-            }
+            controls
+                .frame(width: 124)
         }
-        .animation(islandSpring, value: model.isEditingText)
         .onAppear { tp.loop = prefs.tpLoop }
         .onChange(of: prefs.tpLoop) { _, loop in tp.loop = loop }
         .onChange(of: prefs.teleprompterIndex) { _, _ in tp.reset() }
@@ -159,8 +142,8 @@ struct TeleprompterView: View {
             HStack(spacing: 2) {
                 Button { prefs.tpFontSize = max(14, prefs.tpFontSize - 2) } label: { Image(systemName: "textformat.size.smaller") }
                 Button { prefs.tpFontSize = min(44, prefs.tpFontSize + 2) } label: { Image(systemName: "textformat.size.larger") }
-                Button { startWriting() } label: { Image(systemName: "square.and.pencil") }
-                    .help("Write or paste your speech")
+                Button { model.openTeleprompterEditor() } label: { Image(systemName: "square.and.pencil") }
+                    .help("Open the Teleprompter editor to write or paste your speech")
             }
             .buttonStyle(IconButtonStyle(size: 22))
 
@@ -181,10 +164,6 @@ struct TeleprompterView: View {
         .foregroundStyle(.white)
     }
 
-    private func startWriting() {
-        tp.pause()
-        model.isEditingText = true
-    }
 
     private func changeSpeed(_ delta: Double) {
         prefs.tpSpeed = min(200, max(10, prefs.tpSpeed + delta))
@@ -197,130 +176,6 @@ struct TeleprompterView: View {
         prefs.teleprompterIndex = (prefs.currentScriptIndex + delta + count) % count
     }
 
-}
-
-/// "Write" mode: type or paste your speech right in the island, then play it.
-struct ScriptEditor: View {
-    @ObservedObject var model: IslandModel
-    @ObservedObject var prefs: Preferences
-    let accent: Color
-    /// Called when leaving the editor; `true` means start playing.
-    let onDone: (Bool) -> Void
-
-    @FocusState private var focused: Bool
-
-    private var text: Binding<String> {
-        Binding(
-            get: { prefs.currentScript },
-            set: { newValue in
-                let index = prefs.currentScriptIndex
-                if prefs.teleprompterScripts.indices.contains(index) {
-                    prefs.teleprompterScripts[index] = newValue
-                } else {
-                    prefs.teleprompterScripts = [newValue]
-                    prefs.teleprompterIndex = 0
-                }
-            }
-        )
-    }
-
-    private var wordCount: Int {
-        prefs.currentScript.split { $0.isWhitespace || $0.isNewline }.count
-    }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            ZStack(alignment: .topLeading) {
-                TextEditor(text: text)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.white)
-                    .scrollContentBackground(.hidden)
-                    .scrollIndicators(.never)
-                    .focused($focused)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                if prefs.currentScript.isEmpty {
-                    Text("Type or paste (⌘V) your speech here…")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.35))
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 6)
-                        .allowsHitTesting(false)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(.white.opacity(0.08))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(accent.opacity(focused ? 0.7 : 0.2), lineWidth: 1))
-            )
-
-            VStack(spacing: 6) {
-                Button { pasteAndPlay() } label: {
-                    Label("Paste & Play", systemImage: "play.fill").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(PillButtonStyle(tint: accent, prominent: true))
-                .help("Replace the script with what's on your clipboard and start reading")
-
-                Button { onDone(true) } label: {
-                    Label("Play", systemImage: "play.circle").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(PillButtonStyle())
-                .disabled(prefs.currentScript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                HStack(spacing: 2) {
-                    Button { paste() } label: { Image(systemName: "doc.on.clipboard") }
-                        .help("Paste at the end")
-                    Button { newScript() } label: { Image(systemName: "plus") }
-                        .help("New script")
-                    Button { text.wrappedValue = "" } label: { Image(systemName: "trash") }
-                        .help("Clear")
-                }
-                .buttonStyle(IconButtonStyle(size: 22))
-
-                Text("\(wordCount) words")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
-                    .monospacedDigit()
-
-                Spacer(minLength: 0)
-
-                Button { onDone(false) } label: {
-                    Text("Done").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(PillButtonStyle())
-                .keyboardShortcut(.escape, modifiers: [])
-            }
-            .frame(width: 124)
-        }
-        .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { focused = true }
-        }
-    }
-
-    private var clipboardText: String? {
-        guard let value = NSPasteboard.general.string(forType: .string)?
-            .trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
-        return value
-    }
-
-    private func paste() {
-        guard let value = clipboardText else { return }
-        let current = prefs.currentScript
-        text.wrappedValue = current.isEmpty ? value : current + "\n\n" + value
-    }
-
-    private func pasteAndPlay() {
-        guard let value = clipboardText else { return }
-        text.wrappedValue = value
-        onDone(true)
-    }
-
-    private func newScript() {
-        prefs.teleprompterScripts.append("")
-        prefs.teleprompterIndex = prefs.teleprompterScripts.count - 1
-    }
 }
 
 private struct ScriptHeightKey: PreferenceKey {

@@ -18,12 +18,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var controller: IslandWindowController?
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
+    private var editorWindow: NSWindow?
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
 
         model.openSettingsHandler = { [weak self] in self?.openSettings() }
+        model.openTeleprompterEditorHandler = { [weak self] in self?.openTeleprompterEditor() }
         let controller = IslandWindowController(model: model)
         controller.show()
         self.controller = controller
@@ -63,6 +65,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let menu = NSMenu()
             let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
             settings.target = self
+            let editor = NSMenuItem(title: "Teleprompter…", action: #selector(openTeleprompterEditor), keyEquivalent: "t")
+            editor.target = self
+            menu.addItem(editor)
             menu.addItem(settings)
             menu.addItem(.separator())
             let quit = NSMenuItem(title: "Quit NotchIsland", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -98,9 +103,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
+    // MARK: - Teleprompter editor window
+
+    @objc func openTeleprompterEditor() {
+        if editorWindow == nil {
+            let hosting = NSHostingController(rootView: TeleprompterEditorView(model: model, prefs: Preferences.shared))
+            hosting.sceneBridgingOptions = [.title, .toolbars]
+            let window = NSWindow(contentViewController: hosting)
+            window.title = "Teleprompter"
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.toolbarStyle = .unified
+            window.setContentSize(NSSize(width: 820, height: 560))
+            window.contentMinSize = NSSize(width: 640, height: 420)
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            window.setFrameAutosaveName("TeleprompterEditor")
+            if !window.setFrameUsingName("TeleprompterEditor") { window.center() }
+            editorWindow = window
+        }
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        editorWindow?.makeKeyAndOrderFront(nil)
+    }
+
     func windowWillClose(_ notification: Notification) {
-        guard (notification.object as? NSWindow) === settingsWindow else { return }
-        NSApp.setActivationPolicy(.accessory)
+        let closing = notification.object as? NSWindow
+        guard closing === settingsWindow || closing === editorWindow else { return }
+        // Drop the Dock icon once no NotchIsland windows are left open.
+        let othersOpen = [settingsWindow, editorWindow].contains { $0 != nil && $0 !== closing && $0?.isVisible == true }
+        if !othersOpen { NSApp.setActivationPolicy(.accessory) }
     }
 }
 

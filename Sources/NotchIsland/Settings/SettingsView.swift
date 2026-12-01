@@ -94,7 +94,7 @@ struct SettingsView: View {
         case .animation: AnimationPane(model: model, prefs: prefs)
         case .gestures: GesturesPane(prefs: prefs)
         case .mirror: MirrorPane(prefs: prefs, accent: model.accent)
-        case .teleprompter: TeleprompterPane(prefs: prefs)
+        case .teleprompter: TeleprompterPane(model: model, prefs: prefs)
         case .tabs: TabsPane(prefs: prefs, shelf: model.shelf)
         case .activities: ActivitiesPane(prefs: prefs)
         case .widgets: WidgetsPane(prefs: prefs, calendar: model.calendar)
@@ -413,61 +413,18 @@ struct GesturesPane: View {
 // MARK: - Teleprompter
 
 struct TeleprompterPane: View {
+    @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
-    @State private var confirmDelete = false
-
-    private var scriptText: Binding<String> {
-        Binding(
-            get: { prefs.currentScript },
-            set: { newValue in
-                let index = prefs.currentScriptIndex
-                if prefs.teleprompterScripts.indices.contains(index) {
-                    prefs.teleprompterScripts[index] = newValue
-                } else {
-                    prefs.teleprompterScripts = [newValue]
-                    prefs.teleprompterIndex = 0
-                }
-            }
-        )
-    }
-
-    private var stats: String {
-        let words = prefs.currentScript.split { $0.isWhitespace || $0.isNewline }.count
-        let minutes = max(1, Int((Double(words) / 140).rounded()))
-        return "\(words) words · about \(minutes) min to read aloud"
-    }
 
     var body: some View {
         Form {
             Section {
-                Picker("Script", selection: $prefs.teleprompterIndex) {
-                    ForEach(Array(prefs.teleprompterScripts.enumerated()), id: \.offset) { index, script in
-                        Text(Preferences.scriptTitle(script)).tag(index)
-                    }
+                LabeledContent("Scripts") {
+                    Button("Open Teleprompter Editor…") { model.openTeleprompterEditor() }
                 }
-                TextEditor(text: scriptText)
-                    .font(.system(size: 13))
-                    .frame(minHeight: 200)
-                LabeledContent("Length", value: stats)
-                HStack {
-                    Button("New Script") {
-                        prefs.teleprompterScripts.append("")
-                        prefs.teleprompterIndex = prefs.teleprompterScripts.count - 1
-                    }
-                    Button("Paste from Clipboard") {
-                        guard let text = NSPasteboard.general.string(forType: .string)?
-                            .trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
-                        prefs.teleprompterScripts.append(text)
-                        prefs.teleprompterIndex = prefs.teleprompterScripts.count - 1
-                    }
-                    Spacer()
-                    Button("Delete Script", role: .destructive) { confirmDelete = true }
-                        .disabled(prefs.teleprompterScripts.count <= 1)
-                }
-            } header: {
-                Text("Scripts")
+                LabeledContent("Current script", value: Preferences.scriptTitle(prefs.currentScript))
             } footer: {
-                Text("The first line is used as the script's name. Scripts are saved on this Mac only.")
+                Text("Write, paste and manage your speeches in the Teleprompter editor (also in the menu bar icon's menu). The notch only shows the script and plays it.")
             }
 
             Section("Playback") {
@@ -488,14 +445,6 @@ struct TeleprompterPane: View {
                 Text("Display")
             } footer: {
                 Text("While reading: press play, swipe up or down with two fingers to move through the text, and use the tortoise and hare buttons to change speed. Keeping the island open means it stays put even when the cursor is elsewhere; press pause to let it close.")
-            }
-        }
-        .confirmationDialog("Delete \"\(Preferences.scriptTitle(prefs.currentScript))\"?", isPresented: $confirmDelete) {
-            Button("Delete", role: .destructive) {
-                let index = prefs.currentScriptIndex
-                guard prefs.teleprompterScripts.count > 1, prefs.teleprompterScripts.indices.contains(index) else { return }
-                prefs.teleprompterScripts.remove(at: index)
-                prefs.teleprompterIndex = max(0, index - 1)
             }
         }
     }
