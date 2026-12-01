@@ -3,9 +3,39 @@ import Combine
 import SwiftUI
 
 /// Borderless, transparent panel that sits over the notch and never steals focus.
+/// It only accepts keyboard focus while you're writing in the island (Teleprompter's Write mode).
 final class IslandPanel: NSPanel {
-    override var canBecomeKey: Bool { false }
+    var allowsKeyboard = false
+
+    override var canBecomeKey: Bool { allowsKeyboard }
     override var canBecomeMain: Bool { false }
+
+    /// NotchIsland has no visible menu bar, so handle the standard editing shortcuts here.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if allowsKeyboard,
+           event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.shift) == .command,
+           let key = event.charactersIgnoringModifiers?.lowercased() {
+            var action: Selector?
+            switch key {
+            case "v": action = #selector(NSText.paste(_:))
+            case "c": action = #selector(NSText.copy(_:))
+            case "x": action = #selector(NSText.cut(_:))
+            case "a": action = #selector(NSText.selectAll(_:))
+            case "z": action = event.modifierFlags.contains(.shift) ? Selector(("redo:")) : Selector(("undo:"))
+            default: action = nil
+            }
+            if let action, NSApp.sendAction(action, to: nil, from: self) { return true }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        NotificationCenter.default.post(name: .islandEndEditing, object: nil)
+    }
+}
+
+extension Notification.Name {
+    static let islandEndEditing = Notification.Name("NotchIslandEndEditing")
 }
 
 /// Lets buttons respond to the first click even though the panel is never key.
@@ -70,6 +100,20 @@ final class IslandWindowController {
             .dropFirst()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.applyCollectionBehavior() } }
             .store(in: &cancellables)
+        // Writing in the island: take keyboard focus only for as long as it's needed.
+        model.$isEditingText
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] editing in self?.setKeyboardFocus(editing) }
+            .store(in: &cancellables)
+        NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
+            // Clicking anywhere else ends editing (the text is already saved).
+            if self?.model.isEditingText == true { self?.model.isEditingText = false }
+        }
+        NotificationCenter.default.addObserver(forName: .islandEndEditing, object: nil, queue: .main) { [weak self] _ in
+            self?.model.isEditingText = false
+        }
         // When the teleprompter stops, close the island if the cursor already left.
         model.teleprompter.$isPlaying
             .dropFirst()
@@ -245,6 +289,9 @@ final class IslandWindowController {
             return true
         }
 
+        // While writing, scrolling belongs to the text editor.
+        if model.isEditingText { return false }
+
         // Two-finger scroll over the teleprompter moves through the script.
         if model.isOpen && model.tab == .teleprompter && !overHeader && !scrollingTabs && abs(fingerY) >= abs(fingerX) {
             model.teleprompter.nudge(by: -fingerY)
@@ -267,7 +314,18 @@ final class IslandWindowController {
     }
 
     private var teleprompterHoldsOpen: Bool {
-        prefs.tpKeepOpen && model.tab == .teleprompter && model.teleprompter.isActive
+        model.isEditingText || (prefs.tpKeepOpen && model.tab == .teleprompter && model.teleprompter.isActive)
+    }
+
+    private func setKeyboardFocus(_ editing: Bool) {
+        panel.allowsKeyboard = editing
+        if editing {
+            panel.ignoresMouseEvents = false
+            panel.makeKey()
+        } else {
+            if panel.isKeyWindow { panel.resignKey() }
+            evaluate()
+        }
     }
 
     private func finishSwipe() {

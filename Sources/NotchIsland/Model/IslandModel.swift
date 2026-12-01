@@ -77,6 +77,8 @@ final class IslandModel: ObservableObject {
     /// -1...1 while a continuous swipe is between tabs; drives the sliding tab indicator.
     @Published var swipeProgress: Double = 0
     @Published var timerMode: TimerMode = .timer
+    /// True while typing in the island (Teleprompter's Write mode); the island takes keyboard focus.
+    @Published var isEditingText = false
     @Published var isDropTargeted = false
     @Published var isHovering = false
     /// Direction of the last tab change, used for directional transitions.
@@ -226,6 +228,7 @@ final class IslandModel: ObservableObject {
         if visible == .actions { shortcuts.loadIfNeeded() }
         // Keep your place: pause the teleprompter when it goes out of view.
         if visible != .teleprompter && teleprompter.isActive { teleprompter.pause() }
+        if visible != .teleprompter && isEditingText { isEditingText = false }
         if visible == .agenda { calendar.reload() }
     }
 
@@ -253,6 +256,7 @@ final class IslandModel: ObservableObject {
 
     func close() {
         guard isOpen else { return }
+        isEditingText = false
         isOpen = false
     }
 

@@ -28,7 +28,7 @@ struct ExpandedView: View {
         case .shelf: ShelfView(shelf: model.shelf, accent: model.accent, isTargeted: model.isDropTargeted)
         case .clipboard: ClipboardView(store: model.clipboard, prefs: prefs, accent: model.accent)
         case .system: SystemView(model: model)
-        case .teleprompter: TeleprompterView(tp: model.teleprompter, prefs: prefs, accent: model.accent)
+        case .teleprompter: TeleprompterView(model: model, prefs: prefs, accent: model.accent)
         case .mirror: MirrorView(camera: model.camera, prefs: prefs, height: model.contentHeight, accent: model.accent)
         case .actions: ActionsView(shortcuts: model.shortcuts, dictation: model.dictation, prefs: prefs, accent: model.accent)
         }

@@ -38,7 +38,7 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 | 🗂 File Shelf | Drop files on the notch, drag them out later, AirDrop them all |
 | 📋 Clipboard | History of copied text, links, colours and files; pin items; reusable snippets; optional direct paste |
 | 🖥 System | Volume and brightness sliders, output device, live CPU (with graph), GPU, memory, network, battery time left, thermal state |
-| 📝 Teleprompter | Your script scrolls just under the camera: play/pause with countdown, speed, text size, two-finger scrolling, mirrored text, reading line, multiple scripts, paste from clipboard; stays open while playing |
+| 📝 Teleprompter | **Write mode**: type or paste (⌘V) your speech right in the island, or press **Paste & Play**. Your script scrolls just under the camera: play/pause with countdown, speed, text size, two-finger scrolling, mirrored text, reading line, multiple scripts, paste from clipboard; stays open while playing |
 | 📷 Mirror | Front camera check in 6 shapes (rounded, circle, capsule, squircle, hexagon, heart), adjustable size and zoom, filters, ring light and accent border; turns off the moment the island closes |
 | ✨ Shortcuts & Dictation | Run pinned Siri Shortcuts; on-device voice-to-text that copies the result for you |
 
