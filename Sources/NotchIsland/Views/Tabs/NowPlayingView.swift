@@ -83,7 +83,7 @@ struct NowPlayingView: View {
                 VStack(alignment: .trailing, spacing: 6) {
                     AudioVisualizer(style: prefs.visualizer, playing: track.isPlaying, animate: animate,
                                     color: accent, height: 16)
-                    Text(track.source.appName)
+                    Text(track.sourceLabel)
                         .font(.system(size: 9, weight: .bold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -106,8 +106,10 @@ struct NowPlayingView: View {
 
             HStack(spacing: 0) {
                 HStack(spacing: 16) {
-                    ModeButton(symbol: "shuffle", isOn: track.shuffle, accent: accent, help: "Shuffle",
-                               action: media.toggleShuffle)
+                    if track.supportsModes {
+                        ModeButton(symbol: "shuffle", isOn: track.shuffle, accent: accent, help: "Shuffle",
+                                   action: media.toggleShuffle)
+                    }
                     controlButton("backward.fill", size: 18, action: media.previousTrack)
                     Button(action: media.playPause) {
                         Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
@@ -119,8 +121,10 @@ struct NowPlayingView: View {
                     }
                     .buttonStyle(PressableStyle())
                     controlButton("forward.fill", size: 18, action: media.nextTrack)
-                    ModeButton(symbol: track.repeatMode.symbol, isOn: track.repeatMode != .off, accent: accent,
-                               help: repeatHelp(track), action: media.cycleRepeat)
+                    if track.supportsModes {
+                        ModeButton(symbol: track.repeatMode.symbol, isOn: track.repeatMode != .off, accent: accent,
+                                   help: repeatHelp(track), action: media.cycleRepeat)
+                    }
                 }
                 Spacer(minLength: 12)
                 IslandSlider(
@@ -143,7 +147,7 @@ struct NowPlayingView: View {
         VStack(alignment: .leading, spacing: 7) {
             Text("Nothing Playing")
                 .font(.system(size: 17, weight: .bold))
-            Text("Start a song in Apple Music or Spotify and it will appear here.")
+            Text("Play something in Apple Music, Spotify, or your browser (with the NotchIsland extension).")
                 .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.55))
             HStack(spacing: 6) {

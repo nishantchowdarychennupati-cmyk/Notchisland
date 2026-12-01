@@ -269,3 +269,82 @@ enum CameraQuality: String, CaseIterable, Identifiable {
     var id: Self { self }
     var title: String { self == .hd720 ? "720p (lighter on battery)" : "1080p" }
 }
+
+// MARK: - Weather, shortcuts, live activities
+
+enum TemperatureUnit: String, CaseIterable, Identifiable {
+    case celsius, fahrenheit
+    var id: Self { self }
+    var title: String { self == .celsius ? "°C" : "°F" }
+    static var localeDefault: TemperatureUnit {
+        Locale.current.measurementSystem == .us ? .fahrenheit : .celsius
+    }
+}
+
+/// Global keyboard shortcut that opens or closes the island.
+enum HotKeyChoice: String, CaseIterable, Identifiable {
+    case optionSpace, controlOptionSpace, commandShiftSpace, controlOptionN, off
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .optionSpace: return "⌥ Space"
+        case .controlOptionSpace: return "⌃⌥ Space"
+        case .commandShiftSpace: return "⇧⌘ Space"
+        case .controlOptionN: return "⌃⌥ N"
+        case .off: return "Off"
+        }
+    }
+
+    /// (virtual key code, Carbon modifier mask)
+    var combo: (key: UInt32, modifiers: UInt32)? {
+        let option: UInt32 = 0x0800, control: UInt32 = 0x1000, command: UInt32 = 0x0100, shift: UInt32 = 0x0200
+        switch self {
+        case .optionSpace: return (49, option)
+        case .controlOptionSpace: return (49, control | option)
+        case .commandShiftSpace: return (49, command | shift)
+        case .controlOptionN: return (45, control | option)
+        case .off: return nil
+        }
+    }
+}
+
+enum SportsLeague: String, CaseIterable, Identifiable {
+    case epl, laliga, seriea, bundesliga, ucl, mls, nba, wnba, nfl, ncaaf, mlb, nhl
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .epl: return "Premier League"
+        case .laliga: return "La Liga"
+        case .seriea: return "Serie A"
+        case .bundesliga: return "Bundesliga"
+        case .ucl: return "Champions League"
+        case .mls: return "MLS"
+        case .nba: return "NBA"
+        case .wnba: return "WNBA"
+        case .nfl: return "NFL"
+        case .ncaaf: return "College Football"
+        case .mlb: return "MLB"
+        case .nhl: return "NHL"
+        }
+    }
+
+    /// ESPN scoreboard path.
+    var path: String {
+        switch self {
+        case .epl: return "soccer/eng.1"
+        case .laliga: return "soccer/esp.1"
+        case .seriea: return "soccer/ita.1"
+        case .bundesliga: return "soccer/ger.1"
+        case .ucl: return "soccer/uefa.champions"
+        case .mls: return "soccer/usa.1"
+        case .nba: return "basketball/nba"
+        case .wnba: return "basketball/wnba"
+        case .nfl: return "football/nfl"
+        case .ncaaf: return "football/college-football"
+        case .mlb: return "baseball/mlb"
+        case .nhl: return "hockey/nhl"
+        }
+    }
+}

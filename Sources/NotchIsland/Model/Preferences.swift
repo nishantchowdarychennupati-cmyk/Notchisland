@@ -106,13 +106,15 @@ enum GlowStyle: String, CaseIterable, Identifiable {
 
 enum IslandTab: String, CaseIterable, Identifiable {
     // `home` keeps its stored name so existing settings carry over; it's shown as "Now Playing".
-    case home, timer, agenda, shelf, clipboard, system, teleprompter, mirror, actions
+    case home, timer, world, agenda, notes, shelf, clipboard, system, teleprompter, mirror, actions
     var id: Self { self }
 
     var title: String {
         switch self {
         case .home: return "Now Playing"
         case .timer: return "Timer"
+        case .world: return "World"
+        case .notes: return "Notes"
         case .agenda: return "Agenda"
         case .shelf: return "File Shelf"
         case .clipboard: return "Clipboard"
@@ -127,6 +129,8 @@ enum IslandTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "music.note"
         case .timer: return "timer"
+        case .world: return "globe"
+        case .notes: return "note.text"
         case .agenda: return "calendar"
         case .shelf: return "tray.full.fill"
         case .clipboard: return "doc.on.clipboard.fill"
@@ -240,6 +244,47 @@ final class Preferences: ObservableObject {
     @Published var pinnedShortcuts: [String] = [] { didSet { save(pinnedShortcuts, "pinnedShortcuts") } }
     @Published var dictationAutoCopy: Bool = true { didSet { save(dictationAutoCopy, "dictationAutoCopy") } }
     @Published var dictationOnDevice: Bool = true { didSet { save(dictationOnDevice, "dictationOnDevice") } }
+
+    // Weather & world clocks
+    @Published var weatherUseLocation: Bool = true { didSet { save(weatherUseLocation, "weatherUseLocation") } }
+    @Published var weatherCity: String = "" { didSet { save(weatherCity, "weatherCity") } }
+    @Published var weatherUnit: TemperatureUnit = .localeDefault { didSet { save(weatherUnit.rawValue, "weatherUnit") } }
+    @Published var weatherInNotch: Bool = true { didSet { save(weatherInNotch, "weatherInNotch") } }
+    @Published var weatherInHeader: Bool = true { didSet { save(weatherInHeader, "weatherInHeader") } }
+    @Published var worldClocks: [String] = ["America/New_York", "Europe/London", "Asia/Tokyo"] { didSet { save(worldClocks, "worldClocks") } }
+
+    // Live activities: sports & flights
+    @Published var sportsEnabled: Bool = false { didSet { save(sportsEnabled, "sportsEnabled") } }
+    @Published var sportsLeague: SportsLeague = .epl { didSet { save(sportsLeague.rawValue, "sportsLeague") } }
+    @Published var sportsTeam: String = "" { didSet { save(sportsTeam, "sportsTeam") } }
+    @Published var sportsInNotch: Bool = true { didSet { save(sportsInNotch, "sportsInNotch") } }
+    @Published var flightNumber: String = "" { didSet { save(flightNumber, "flightNumber") } }
+
+    // Keyboard shortcuts
+    @Published var hotKey: HotKeyChoice = .optionSpace { didSet { save(hotKey.rawValue, "hotKey") } }
+    @Published var tabHotKeys: Bool = true { didSet { save(tabHotKeys, "tabHotKeys") } }
+    @Published var muteHotKey: Bool = true { didSet { save(muteHotKey, "muteHotKey") } }
+
+    // System integrations
+    @Published var notificationMirror: Bool = false { didSet { save(notificationMirror, "notificationMirror") } }
+    @Published var focusAlerts: Bool = true { didSet { save(focusAlerts, "focusAlerts") } }
+    @Published var focusOnShortcut: String = "" { didSet { save(focusOnShortcut, "focusOnShortcut") } }
+    @Published var focusOffShortcut: String = "" { didSet { save(focusOffShortcut, "focusOffShortcut") } }
+    @Published var browserMedia: Bool = true { didSet { save(browserMedia, "browserMedia") } }
+    @Published var micIndicator: Bool = true { didSet { save(micIndicator, "micIndicator") } }
+    @Published var airpodsBattery: Bool = true { didSet { save(airpodsBattery, "airpodsBattery") } }
+    @Published var downloadActivity: Bool = true { didSet { save(downloadActivity, "downloadActivity") } }
+    @Published var downloadsToShelf: Bool = false { didSet { save(downloadsToShelf, "downloadsToShelf") } }
+    @Published var screenRecordClicks: Bool = true { didSet { save(screenRecordClicks, "screenRecordClicks") } }
+    @Published var screenRecordAudio: Bool = false { didSet { save(screenRecordAudio, "screenRecordAudio") } }
+
+    // Polish
+    @Published var hoverStretch: Bool = true { didSet { save(hoverStretch, "hoverStretch") } }
+    @Published var alertWobble: Bool = true { didSet { save(alertWobble, "alertWobble") } }
+    @Published var standbyEnabled: Bool = false { didSet { save(standbyEnabled, "standbyEnabled") } }
+    @Published var standbyMinutes: Int = 5 { didSet { save(standbyMinutes, "standbyMinutes") } }
+    @Published var standbyOnlyCharging: Bool = true { didSet { save(standbyOnlyCharging, "standbyOnlyCharging") } }
+    @Published var autoCheckUpdates: Bool = true { didSet { save(autoCheckUpdates, "autoCheckUpdates") } }
 
     // Battery & performance
     @Published var visualizerAnimation: VisualizerAnimation = .always { didSet { save(visualizerAnimation.rawValue, "visualizerAnimation") } }
@@ -425,6 +470,20 @@ final class Preferences: ObservableObject {
             }
             d.set(true, forKey: "migratedTimerTab")
         }
+        // Any tab added in an update is switched on once for existing setups.
+        // (Setups from before this list existed knew every tab except World and Notes.)
+        var known = Set(d.stringArray(forKey: "knownTabs") ?? [])
+        if known.isEmpty && d.object(forKey: "enabledTabs") != nil {
+            known = Set(IslandTab.allCases.map(\.rawValue)).subtracting([IslandTab.world.rawValue, IslandTab.notes.rawValue])
+        }
+        if !known.isEmpty {
+            let fresh = IslandTab.allCases.map(\.rawValue).filter { !known.contains($0) && !enabledTabsRaw.contains($0) }
+            if !fresh.isEmpty {
+                enabledTabsRaw.append(contentsOf: fresh)
+                d.set(enabledTabsRaw, forKey: "enabledTabs")
+            }
+        }
+        d.set(IslandTab.allCases.map(\.rawValue), forKey: "knownTabs")
         if !d.bool(forKey: "migratedTeleprompterTab") {
             if !enabledTabsRaw.contains(IslandTab.teleprompter.rawValue) {
                 enabledTabsRaw.append(IslandTab.teleprompter.rawValue)
@@ -480,6 +539,42 @@ final class Preferences: ObservableObject {
         visualizerAnimation = e("visualizerAnimation", VisualizerAnimation.always)
         lowPowerReduce = v("lowPowerReduce", true)
         statsInterval = v("statsInterval", 2.0)
+
+        weatherUseLocation = v("weatherUseLocation", true)
+        weatherCity = v("weatherCity", "")
+        weatherUnit = e("weatherUnit", TemperatureUnit.localeDefault)
+        weatherInNotch = v("weatherInNotch", true)
+        weatherInHeader = v("weatherInHeader", true)
+        worldClocks = v("worldClocks", ["America/New_York", "Europe/London", "Asia/Tokyo"])
+
+        sportsEnabled = v("sportsEnabled", false)
+        sportsLeague = e("sportsLeague", SportsLeague.epl)
+        sportsTeam = v("sportsTeam", "")
+        sportsInNotch = v("sportsInNotch", true)
+        flightNumber = v("flightNumber", "")
+
+        hotKey = e("hotKey", HotKeyChoice.optionSpace)
+        tabHotKeys = v("tabHotKeys", true)
+        muteHotKey = v("muteHotKey", true)
+
+        notificationMirror = v("notificationMirror", false)
+        focusAlerts = v("focusAlerts", true)
+        focusOnShortcut = v("focusOnShortcut", "")
+        focusOffShortcut = v("focusOffShortcut", "")
+        browserMedia = v("browserMedia", true)
+        micIndicator = v("micIndicator", true)
+        airpodsBattery = v("airpodsBattery", true)
+        downloadActivity = v("downloadActivity", true)
+        downloadsToShelf = v("downloadsToShelf", false)
+        screenRecordClicks = v("screenRecordClicks", true)
+        screenRecordAudio = v("screenRecordAudio", false)
+
+        hoverStretch = v("hoverStretch", true)
+        alertWobble = v("alertWobble", true)
+        standbyEnabled = v("standbyEnabled", false)
+        standbyMinutes = v("standbyMinutes", 5)
+        standbyOnlyCharging = v("standbyOnlyCharging", true)
+        autoCheckUpdates = v("autoCheckUpdates", true)
         mirrorShape = e("mirrorShape", MirrorShape.rounded)
         mirrorSize = v("mirrorSize", 170.0)
         mirrorFilter = e("mirrorFilter", MirrorFilter.none)

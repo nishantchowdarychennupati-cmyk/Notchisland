@@ -1,0 +1,79 @@
+import SwiftUI
+
+/// Notes tab: your scratchpad and to-dos at a glance. Tick to-dos off right here;
+/// write in the Notes window (the island never takes your keyboard).
+struct NotesView: View {
+    @ObservedObject var model: IslandModel
+    @ObservedObject var notes: NotesStore
+    let accent: Color
+
+    init(model: IslandModel, accent: Color) {
+        self.model = model
+        notes = model.notes
+        self.accent = accent
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Label("Scratchpad", systemImage: "note.text")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.yellow)
+                    Spacer()
+                    Button { model.openNotes() } label: { Image(systemName: "square.and.pencil") }
+                        .buttonStyle(IconButtonStyle(size: 20))
+                        .help("Open the Notes window")
+                }
+                ScrollView(.vertical, showsIndicators: false) {
+                    Text(notes.scratchpad.isEmpty ? "Jot things down in the Notes window." : notes.scratchpad)
+                        .font(.system(size: 11))
+                        .foregroundStyle(notes.scratchpad.isEmpty ? Color.white.opacity(0.4) : Color.white.opacity(0.85))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .islandCard()
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Label("To-Do", systemImage: "checklist")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(accent)
+                    Spacer()
+                    Text("\(notes.openTodos.count) left")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+                if notes.todos.isEmpty {
+                    Text("Add to-dos in the Notes window.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.4))
+                }
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        ForEach(notes.todos) { item in
+                            Button { withAnimation(islandSpring) { notes.toggle(item) } } label: {
+                                HStack(spacing: 7) {
+                                    Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(item.done ? accent : Color.white.opacity(0.6))
+                                        .contentTransition(.symbolEffect(.replace))
+                                    Text(item.text)
+                                        .font(.system(size: 11, weight: .medium))
+                                        .strikethrough(item.done)
+                                        .foregroundStyle(item.done ? Color.white.opacity(0.4) : Color.white)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .buttonStyle(RowButtonStyle())
+                        }
+                    }
+                }
+            }
+            .padding(10)
+            .frame(width: 240)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+            .islandCard()
+        }
+    }
+}

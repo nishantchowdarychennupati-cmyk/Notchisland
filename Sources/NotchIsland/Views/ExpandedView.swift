@@ -24,13 +24,15 @@ struct ExpandedView: View {
         switch tab {
         case .home: NowPlayingView(model: model, prefs: prefs)
         case .timer: TimerTabView(model: model)
+        case .world: WorldView(model: model, prefs: prefs)
+        case .notes: NotesView(model: model, accent: model.accent)
         case .agenda: AgendaView(calendar: model.calendar, prefs: prefs)
         case .shelf: ShelfView(shelf: model.shelf, accent: model.accent, isTargeted: model.isDropTargeted)
         case .clipboard: ClipboardView(store: model.clipboard, prefs: prefs, accent: model.accent)
         case .system: SystemView(model: model)
         case .teleprompter: TeleprompterView(model: model, prefs: prefs, accent: model.accent)
         case .mirror: MirrorView(model: model, prefs: prefs, height: model.contentHeight, accent: model.accent)
-        case .actions: ActionsView(shortcuts: model.shortcuts, dictation: model.dictation, prefs: prefs, accent: model.accent)
+        case .actions: ActionsView(model: model, prefs: prefs, accent: model.accent)
         }
     }
 
@@ -54,6 +56,22 @@ struct ExpandedView: View {
 
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
+                if model.focus.isOn == true {
+                    Image(systemName: "moon.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.indigo)
+                        .help(model.focus.modeName ?? "Focus is on")
+                }
+                if prefs.weatherInHeader, let now = model.weather.current {
+                    HStack(spacing: 3) {
+                        Image(systemName: WeatherService.symbol(code: now.code, isDay: now.isDay))
+                            .symbolRenderingMode(.multicolor)
+                        Text(model.weather.formatted(now.temperature)).monospacedDigit()
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .help("\(WeatherService.describe(code: now.code))\(model.weather.place.isEmpty ? "" : " in " + model.weather.place)")
+                }
                 if prefs.batteryInHeader {
                     BatteryBadge(battery: model.battery, showPercent: prefs.batteryPercent)
                 }

@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct IslandView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
+    @State private var wobble = false
 
     var body: some View {
         let size = model.currentSize
@@ -50,8 +51,22 @@ struct IslandView: View {
         .frame(width: size.width + 2 * flare, height: size.height)
         .opacity(model.isVisible ? 1 : 0)
         .contentShape(shape)
+        .scaleEffect(x: wobble ? 1.06 : 1, y: wobble ? 0.94 : 1, anchor: .top)
         .onTapGesture {
-            if !model.isOpen { model.open() }
+            if case .peek(.notification) = model.compact {
+                model.activateNotification()
+            } else if !model.isOpen {
+                model.open()
+            }
+        }
+        // A quick liquid wobble when an alert arrives.
+        .onChange(of: model.peek?.key) { _, key in
+            guard key != nil, prefs.alertWobble, !model.reduceEffects, !model.isOpen,
+                  key != "volume", key != "brightness" else { return }
+            withAnimation(.spring(response: 0.16, dampingFraction: 0.5)) { wobble = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.32)) { wobble = false }
+            }
         }
         .onDrop(of: [UTType.fileURL], isTargeted: $model.isDropTargeted) { providers in
             model.handleDrop(providers)
@@ -138,10 +153,36 @@ struct CompactView: View {
             Image(systemName: "record.circle")
                 .foregroundStyle(.red)
                 .symbolEffect(.pulse, isActive: !model.reduceEffects)
+        case .screenRecording:
+            Image(systemName: "record.circle.fill")
+                .foregroundStyle(.red)
+                .symbolEffect(.pulse, isActive: !model.reduceEffects)
         case .recording:
             Image(systemName: "mic.fill")
                 .foregroundStyle(.red)
                 .symbolEffect(.pulse, isActive: !model.reduceEffects)
+        case .micLive:
+            Image(systemName: model.mic.isMuted ? "mic.slash.fill" : "mic.fill")
+                .foregroundStyle(model.mic.isMuted ? Color.red : Color.orange)
+        case .download:
+            ZStack {
+                Circle().stroke(.white.opacity(0.2), lineWidth: 2.5)
+                Circle()
+                    .trim(from: 0, to: model.downloads.overallFraction ?? 0)
+                    .stroke(model.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: "arrow.down").font(.system(size: 8, weight: .bold))
+            }
+            .frame(width: 18, height: 18)
+        case .sports:
+            if let game = model.live.game {
+                Text("\(game.away.abbreviation) \(game.away.score)").monospacedDigit().lineLimit(1)
+            }
+        case .weather:
+            if let now = model.weather.current {
+                Image(systemName: WeatherService.symbol(code: now.code, isDay: now.isDay))
+                    .symbolRenderingMode(.multicolor)
+            }
         case .timer:
             Image(systemName: model.timer.isPaused ? "pause.circle.fill" : (model.timer.kind.isPomodoro ? "brain.head.profile" : "timer"))
                 .foregroundStyle(model.timer.kind.isBreak ? Color.green : Color.orange)
@@ -198,6 +239,16 @@ struct CompactView: View {
         case .captured(let video):
             Image(systemName: video ? "video.fill" : "camera.fill").foregroundStyle(model.accent)
                 .symbolEffect(.bounce, value: bounce ? model.peek : nil)
+        case .notification:
+            Image(systemName: "bell.badge.fill").foregroundStyle(model.accent)
+                .symbolEffect(.bounce, value: bounce ? model.peek : nil)
+        case .focus(let on, _):
+            Image(systemName: on ? "moon.fill" : "moon").foregroundStyle(.indigo)
+        case .downloaded:
+            Image(systemName: "arrow.down.circle.fill").foregroundStyle(.green)
+                .symbolEffect(.bounce, value: bounce ? model.peek : nil)
+        case .score:
+            Image(systemName: "sportscourt.fill").foregroundStyle(.green)
         }
     }
 
@@ -213,8 +264,29 @@ struct CompactView: View {
                     .foregroundStyle(.red)
                     .monospacedDigit()
             }
+        case .screenRecording:
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Text(formatTime(context.date.timeIntervalSince(model.screenCapture.recordingStartedAt ?? context.date)))
+                    .foregroundStyle(.red)
+                    .monospacedDigit()
+            }
         case .recording:
             AudioLevelDots(level: model.dictation.level)
+        case .micLive:
+            Text(model.mic.isMuted ? "Muted" : "Live")
+                .foregroundStyle(model.mic.isMuted ? Color.red : Color.orange)
+        case .download:
+            Text("\(Int(((model.downloads.overallFraction ?? 0) * 100).rounded()))%")
+                .monospacedDigit()
+                .foregroundStyle(model.accent)
+        case .sports:
+            if let game = model.live.game {
+                Text("\(game.home.score) \(game.home.abbreviation)").monospacedDigit().lineLimit(1)
+            }
+        case .weather:
+            if let now = model.weather.current {
+                Text(model.weather.formatted(now.temperature)).monospacedDigit()
+            }
         case .timer:
             Text(model.timer.formatted)
                 .foregroundStyle(model.timer.kind.isBreak ? Color.green : Color.orange)
@@ -262,6 +334,22 @@ struct CompactView: View {
             Text("Copied").foregroundStyle(model.accent)
         case .captured:
             Text("Saved").foregroundStyle(model.accent)
+        case .notification(let title, let body):
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.system(size: 10, weight: .bold)).lineLimit(1)
+                if !body.isEmpty {
+                    Text(body).font(.system(size: 9)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 8)
+        case .focus(let on, let name):
+            Text(on ? (name ?? "Focus") : "Focus Off").lineLimit(1).font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.indigo).padding(.horizontal, 6)
+        case .downloaded:
+            Text("Done").foregroundStyle(.green)
+        case .score(let text):
+            Text(text).lineLimit(1).font(.system(size: 10, weight: .bold)).monospacedDigit().padding(.horizontal, 6)
         }
     }
 

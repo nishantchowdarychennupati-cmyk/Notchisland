@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, appearance, animation, gestures, tabs, activities, widgets, media, teleprompter, mirror, clipboard, actions, performance, about
+    case general, appearance, animation, gestures, tabs, activities, world, widgets, media, teleprompter, mirror, clipboard, actions, integrations, performance, about
     var id: Self { self }
 
     var title: String {
@@ -10,15 +10,17 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general: return "General"
         case .appearance: return "Appearance"
         case .animation: return "Animation"
-        case .gestures: return "Trackpad Gestures"
+        case .gestures: return "Keyboard & Trackpad"
         case .tabs: return "Tabs"
         case .activities: return "Live Activities & HUDs"
+        case .world: return "Weather, Clocks & Live"
         case .widgets: return "Timer & Calendar"
         case .media: return "Media"
         case .teleprompter: return "Teleprompter"
         case .mirror: return "Camera"
         case .clipboard: return "Clipboard"
         case .actions: return "Shortcuts & Dictation"
+        case .integrations: return "Integrations"
         case .performance: return "Battery & Performance"
         case .about: return "About"
         }
@@ -32,15 +34,44 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .gestures: return "hand.draw.fill"
         case .tabs: return "square.grid.3x1.below.line.grid.1x2.fill"
         case .activities: return "slider.horizontal.below.rectangle"
+        case .world: return "globe"
         case .widgets: return "timer"
         case .media: return "music.note"
         case .teleprompter: return "text.alignleft"
         case .mirror: return "camera.fill"
         case .clipboard: return "doc.on.clipboard.fill"
         case .actions: return "wand.and.stars"
+        case .integrations: return "puzzlepiece.extension.fill"
         case .performance: return "leaf.fill"
         case .about: return "info.circle.fill"
         }
+    }
+
+    /// Extra words that find this pane in Settings search.
+    var keywords: String {
+        switch self {
+        case .general: return "login menu bar hover click delay haptics display full screen standby reset"
+        case .appearance: return "theme style glass black color accent width corner shadow font visualizer preset export import"
+        case .animation: return "spring bouncy glow rainbow wobble stretch rubber band transition indicator breathing"
+        case .gestures: return "keyboard shortcut hotkey swipe trackpad scroll mute"
+        case .tabs: return "tabs default remember shelf"
+        case .activities: return "hud volume brightness airpods battery charging alert calendar"
+        case .world: return "weather temperature location city clocks time zones sports scores football soccer basketball flight"
+        case .widgets: return "timer pomodoro focus reminders presets sound"
+        case .media: return "music spotify lyrics browser youtube player"
+        case .teleprompter: return "script speech speed"
+        case .mirror: return "camera photo video record filter shape"
+        case .clipboard: return "history snippets paste"
+        case .actions: return "shortcuts dictation voice focus"
+        case .integrations: return "notifications focus do not disturb browser extension microphone mute downloads screenshot screen recording"
+        case .performance: return "battery power low power stats"
+        case .about: return "version update check token github"
+        }
+    }
+
+    func matches(_ query: String) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        return q.isEmpty || title.lowercased().contains(q) || keywords.contains(q)
     }
 
     var color: Color {
@@ -51,12 +82,14 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .gestures: return .cyan
         case .tabs: return .purple
         case .activities: return .orange
+        case .world: return .cyan
         case .widgets: return .red
         case .media: return .pink
         case .teleprompter: return .yellow
         case .mirror: return .brown
         case .clipboard: return .teal
         case .actions: return .mint
+        case .integrations: return .indigo
         case .performance: return .green
         case .about: return .gray
         }
@@ -67,10 +100,11 @@ struct SettingsView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
     @State private var pane: SettingsPane? = .general
+    @State private var query = ""
 
     var body: some View {
         NavigationSplitView {
-            List(SettingsPane.allCases, selection: $pane) { item in
+            List(SettingsPane.allCases.filter { $0.matches(query) }, selection: $pane) { item in
                 Label {
                     Text(item.title)
                 } icon: {
@@ -79,6 +113,11 @@ struct SettingsView: View {
                 .tag(item)
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
+            .searchable(text: $query, placement: .sidebar, prompt: "Search settings")
+            .onChange(of: query) { _, q in
+                let found = SettingsPane.allCases.filter { $0.matches(q) }
+                if let first = found.first, let current = pane, !found.contains(current) { pane = first }
+            }
         } detail: {
             detail(pane ?? .general)
                 .formStyle(.grouped)
@@ -102,7 +141,9 @@ struct SettingsView: View {
         case .clipboard: ClipboardPane(prefs: prefs, store: model.clipboard)
         case .actions: ActionsPane(prefs: prefs, shortcuts: model.shortcuts)
         case .performance: PerformancePane(prefs: prefs, power: model.power)
-        case .about: AboutPane()
+        case .world: WorldPane(model: model, prefs: prefs)
+        case .integrations: IntegrationsPane(model: model, prefs: prefs)
+        case .about: AboutPane(updater: model.updater, prefs: prefs)
         }
     }
 }
@@ -187,6 +228,18 @@ struct GeneralPane: View {
                      : "Off: the whole island, including live activities beside the notch, responds to the pointer as it did before.")
             }
 
+            Section {
+                Toggle("Show StandBy when I've been away", isOn: $prefs.standbyEnabled)
+                if prefs.standbyEnabled {
+                    Stepper("After \(prefs.standbyMinutes) minutes", value: $prefs.standbyMinutes, in: 1...60)
+                    Toggle("Only while charging", isOn: $prefs.standbyOnlyCharging)
+                }
+            } header: {
+                Text("StandBy")
+            } footer: {
+                Text("A full-screen clock with the date, weather and what's playing, like StandBy on iPhone. It never appears while a video is playing, and any movement brings your desktop back. (macOS doesn't let apps draw on the lock screen itself.)")
+            }
+
             Section("Display") {
                 Picker("Show on", selection: $prefs.displayChoice) {
                     ForEach(DisplayChoice.allCases) { Text($0.title).tag($0) }
@@ -226,6 +279,8 @@ struct AppearancePane: View {
                     .frame(height: 170)
                     .listRowInsets(EdgeInsets())
             }
+
+            ThemesSection(themes: model.themes)
 
             Section {
                 Picker("Material", selection: $prefs.islandStyle) {
@@ -385,6 +440,8 @@ struct AnimationPane: View {
                 Toggle("Grow slightly when hovering", isOn: $prefs.hoverGrow)
                 Toggle("Bounce icons on alerts", isOn: $prefs.alertBounce)
                 Toggle("Spin album art like a record", isOn: $prefs.artworkSpin)
+                Toggle("Stretch toward the pointer as it approaches (rubber band)", isOn: $prefs.hoverStretch)
+                Toggle("Liquid wobble when an alert arrives", isOn: $prefs.alertWobble)
             }
         }
     }
@@ -397,6 +454,18 @@ struct GesturesPane: View {
 
     var body: some View {
         Form {
+            Section {
+                Picker("Open or close the island", selection: $prefs.hotKey) {
+                    ForEach(HotKeyChoice.allCases) { Text($0.title).tag($0) }
+                }
+                Toggle("⌃⌥1 – ⌃⌥9 jump straight to a tab", isOn: $prefs.tabHotKeys)
+                Toggle("⌃⌥M mutes the microphone for every app", isOn: $prefs.muteHotKey)
+            } header: {
+                Text("Keyboard shortcuts")
+            } footer: {
+                Text("These work from any app. Opened with the keyboard, the island stays open until you press the shortcut again or click elsewhere. Tab numbers follow the order of your tabs (\(prefs.enabledTabs.prefix(9).enumerated().map { "\($0.offset + 1) \($0.element.title)" }.joined(separator: ", "))).")
+            }
+
             Section {
                 Toggle("Swipe left or right to switch tabs", isOn: $prefs.swipeTabs)
                 if prefs.swipeTabs {
@@ -928,6 +997,21 @@ struct ActionsPane: View {
             }
 
             Section {
+                Picker("Turn Focus on with", selection: $prefs.focusOnShortcut) {
+                    Text("Not set").tag("")
+                    ForEach(shortcuts.all, id: \.self) { Text($0).tag($0) }
+                }
+                Picker("Turn Focus off with", selection: $prefs.focusOffShortcut) {
+                    Text("Not set").tag("")
+                    ForEach(shortcuts.all, id: \.self) { Text($0).tag($0) }
+                }
+            } header: {
+                Text("Focus")
+            } footer: {
+                Text("macOS only lets apps switch Focus through Shortcuts. In the Shortcuts app, make two shortcuts with the “Set Focus” action (one turning it on, one off), then choose them here. The moon button in the Shortcuts & Dictation tab runs them.")
+            }
+
+            Section {
                 Toggle("Copy the text when I stop", isOn: $prefs.dictationAutoCopy)
                 Toggle("Process speech on this Mac when possible", isOn: $prefs.dictationOnDevice)
                 LabeledContent("Permissions") {
@@ -984,37 +1068,91 @@ struct PerformancePane: View {
 // MARK: - About
 
 struct AboutPane: View {
-    private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-    }
+    @ObservedObject var updater: Updater
+    @ObservedObject var prefs: Preferences
+    @State private var token = ""
+    @State private var hasToken = Keychain.token != nil
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable()
-                .frame(width: 96, height: 96)
-            Text("NotchIsland")
-                .font(.system(size: 24, weight: .bold, design: .rounded))
-            Text("Version \(version)")
-                .foregroundStyle(.secondary)
-            Text("Turns the MacBook notch into a live, interactive island.")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            VStack(alignment: .leading, spacing: 6) {
-                tip("cursorarrow.motionlines", "Hover over the notch to expand it.")
-                tip("doc.on.doc", "Drag files onto the notch to add them to the shelf.")
-                tip("music.note", "Click or drag the progress bar to seek.")
-                tip("gearshape", "Use the gear in the island to come back here.")
+        Form {
+            Section {
+                HStack(spacing: 16) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: 72, height: 72)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("NotchIsland").font(.system(size: 22, weight: .bold, design: .rounded))
+                        Text("Version \(updater.currentVersion)").foregroundStyle(.secondary)
+                        Text("Turns the MacBook notch into a live, interactive island.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 6)
             }
-            .padding(.top, 8)
+
+            Section {
+                Toggle("Check for updates automatically", isOn: $prefs.autoCheckUpdates)
+                LabeledContent("Status") {
+                    HStack {
+                        Text(statusText).foregroundStyle(.secondary)
+                        if case .available = updater.status {
+                            Button("Install & Relaunch") { updater.install() }
+                                .buttonStyle(.borderedProminent)
+                        } else {
+                            Button("Check Now") { updater.check(userInitiated: true) }
+                                .disabled(updater.status == .checking || updater.status == .downloading || updater.status == .installing)
+                        }
+                    }
+                }
+                if case .available = updater.status, !updater.latestNotes.isEmpty {
+                    Text(updater.latestNotes).font(.callout).foregroundStyle(.secondary).lineLimit(6)
+                }
+            } header: {
+                Text("Updates")
+            } footer: {
+                Text("Updates come from the GitHub releases of \(Updater.repository). Installing replaces the app and relaunches it; your settings stay.")
+            }
+
+            Section {
+                SecureField(hasToken ? "Token saved in your Keychain" : "github_pat_…", text: $token)
+                HStack {
+                    Button("Save Token") {
+                        Keychain.setToken(token)
+                        token = ""
+                        hasToken = Keychain.token != nil
+                    }
+                    .disabled(token.isEmpty)
+                    if hasToken {
+                        Button("Remove Token", role: .destructive) {
+                            Keychain.setToken("")
+                            hasToken = false
+                        }
+                    }
+                }
+            } header: {
+                Text("GitHub token (only for a private repository)")
+            } footer: {
+                Text("While the repository is private, GitHub needs a read-only token to share releases. Create a fine-grained token with read access to this repository's Contents, and paste it here. If you make the repository public, you don't need one.")
+            }
+
+            Section("Tips") {
+                Label("Hover over the notch (or press ⌥ Space) to open the island.", systemImage: "cursorarrow.motionlines")
+                Label("Swipe with two fingers to change tabs; drag files onto the notch to shelve them.", systemImage: "hand.draw")
+                Label("Hold ⌘ to reach menu bar items underneath the island.", systemImage: "command")
+            }
+            .foregroundStyle(.secondary)
         }
-        .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func tip(_ symbol: String, _ text: String) -> some View {
-        Label(text, systemImage: symbol)
-            .font(.callout)
-            .foregroundStyle(.secondary)
+    private var statusText: String {
+        switch updater.status {
+        case .idle: return "Not checked yet"
+        case .checking: return "Checking…"
+        case .upToDate: return "You're up to date"
+        case .available(let version): return "Version \(version) is available"
+        case .downloading: return "Downloading…"
+        case .installing: return "Installing…"
+        case .failed(let message): return message
+        }
     }
 }

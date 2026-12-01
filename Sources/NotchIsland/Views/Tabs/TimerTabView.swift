@@ -43,7 +43,7 @@ struct TimerTabView: View {
             ZStack {
                 switch model.timerMode {
                 case .timer:
-                    CountdownView(timer: model.timer, prefs: model.prefs)
+                    CountdownView(stats: model.focusStats, timer: model.timer, prefs: model.prefs)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 case .stopwatch:
                     StopwatchView(stopwatch: stopwatch)
@@ -58,6 +58,7 @@ struct TimerTabView: View {
 
 /// Quick countdowns and Focus (Pomodoro) sessions.
 struct CountdownView: View {
+    @ObservedObject var stats: FocusStats
     @ObservedObject var timer: QuickTimer
     @ObservedObject var prefs: Preferences
 
@@ -131,6 +132,15 @@ struct CountdownView: View {
                 Text("\(prefs.pomodoroFocus) min focus · \(prefs.pomodoroShortBreak) min break · \(prefs.pomodoroRounds) rounds")
                     .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.6))
+                HStack(spacing: 8) {
+                    Label("Today \(stats.todayMinutes) min", systemImage: "checkmark.seal.fill")
+                    if stats.streak > 0 {
+                        Label("\(stats.streak)-day streak", systemImage: "flame.fill").foregroundStyle(.orange)
+                    }
+                }
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.6))
+                .help("This week: \(stats.weekMinutes) min")
                 Button {
                     timer.startPomodoro(.init(
                         focus: Double(prefs.pomodoroFocus), shortBreak: Double(prefs.pomodoroShortBreak),

@@ -20,6 +20,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var settingsWindow: NSWindow?
     private var editorWindow: NSWindow?
     private var cameraWindow: NSWindow?
+    private var notesWindow: NSWindow?
+    private var standbyWindow: NSWindow?
+    private var standbyMonitors: [Any] = []
+    private let hotKeys = HotKeyManager()
+    private let idle = IdleMonitor()
+    private var lastHotKeyConfig = ""
+    private var lastStandbyConfig = ""
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -28,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.openSettingsHandler = { [weak self] in self?.openSettings() }
         model.openTeleprompterEditorHandler = { [weak self] in self?.openTeleprompterEditor() }
         model.openCameraWindowHandler = { [weak self] in self?.openCameraWindow() }
+        model.openNotesHandler = { [weak self] in self?.openNotesWindow() }
         let controller = IslandWindowController(model: model)
         controller.show()
         self.controller = controller
@@ -35,6 +43,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Preferences.shared.$showMenuBarIcon
             .sink { [weak self] show in DispatchQueue.main.async { self?.setStatusItemVisible(show) } }
             .store(in: &cancellables)
+
+        // Keyboard shortcuts, StandBy and updates follow their settings.
+        applySystemSettings()
+        Preferences.shared.objectWillChange
+            .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in self?.applySystemSettings() }
+            .store(in: &cancellables)
+        idle.onIdle = { [weak self] in self?.showStandBy() }
+        model.updater.startAutomaticChecks(Preferences.shared.autoCheckUpdates)
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(screensChanged),
@@ -73,6 +90,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let cameraItem = NSMenuItem(title: "Camera…", action: #selector(openCameraWindow), keyEquivalent: "k")
             cameraItem.target = self
             menu.addItem(cameraItem)
+            let notesItem = NSMenuItem(title: "Notes…", action: #selector(openNotesWindow), keyEquivalent: "n")
+            notesItem.target = self
+            menu.addItem(notesItem)
             menu.addItem(settings)
             menu.addItem(.separator())
             let quit = NSMenuItem(title: "Quit NotchIsland", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -131,6 +151,122 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         editorWindow?.makeKeyAndOrderFront(nil)
     }
 
+    // MARK: - Keyboard shortcuts, StandBy, updates
+
+    private func applySystemSettings() {
+        let prefs = Preferences.shared
+        let hotKeyConfig = "\(prefs.hotKey.rawValue)|\(prefs.tabHotKeys)|\(prefs.muteHotKey)|\(prefs.enabledTabsRaw)"
+        if hotKeyConfig != lastHotKeyConfig {
+            lastHotKeyConfig = hotKeyConfig
+            registerHotKeys()
+        }
+        let standbyConfig = "\(prefs.standbyEnabled)|\(prefs.standbyMinutes)"
+        if standbyConfig != lastStandbyConfig {
+            lastStandbyConfig = standbyConfig
+            idle.threshold = TimeInterval(max(prefs.standbyMinutes, 1) * 60)
+            if prefs.standbyEnabled { idle.start() } else { idle.stop() }
+        }
+    }
+
+    private func registerHotKeys() {
+        let prefs = Preferences.shared
+        hotKeys.unregisterAll()
+        if let combo = prefs.hotKey.combo {
+            hotKeys.register(keyCode: combo.key, modifiers: combo.modifiers) { [weak self] in
+                self?.model.toggleFromKeyboard()
+            }
+        }
+        let controlOption: UInt32 = 0x1000 | 0x0800
+        if prefs.tabHotKeys {
+            for (index, tab) in prefs.enabledTabs.prefix(9).enumerated() {
+                hotKeys.register(keyCode: HotKeyManager.numberKeys[index], modifiers: controlOption) { [weak self] in
+                    self?.model.toggleFromKeyboard(tab: tab)
+                }
+            }
+        }
+        if prefs.muteHotKey {
+            hotKeys.register(keyCode: HotKeyManager.mKey, modifiers: controlOption) { [weak self] in
+                guard let self else { return }
+                self.model.mic.toggleMute()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    let muted = self.model.mic.isMuted
+                    self.model.showPeek(.shortcut(name: muted ? "Mic muted" : "Mic on", ok: !muted), for: 1.8)
+                }
+            }
+        }
+    }
+
+    private func showStandBy() {
+        let prefs = Preferences.shared
+        guard standbyWindow == nil, prefs.standbyEnabled, !model.power.isScreenAsleep,
+              !prefs.standbyOnlyCharging || model.battery.isPluggedIn || !model.battery.hasBattery,
+              let screen = NSScreen.main else { return }
+        let window = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = NSHostingView(rootView: StandByView(model: model))
+        window.level = .screenSaver
+        window.backgroundColor = .black
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        window.isReleasedWhenClosed = false
+        window.setFrame(screen.frame, display: true)
+        window.alphaValue = 0
+        window.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.8
+            window.animator().alphaValue = 1
+        }
+        standbyWindow = window
+        NSCursor.setHiddenUntilMouseMoves(true)
+
+        // Any movement, click or key press brings the desktop back.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, self.standbyWindow != nil else { return }
+            let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .rightMouseDown, .keyDown, .scrollWheel]
+            if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in self?.hideStandBy() }) {
+                self.standbyMonitors.append(global)
+            }
+            if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
+                self?.hideStandBy()
+                return event
+            }) {
+                self.standbyMonitors.append(local)
+            }
+        }
+    }
+
+    private func hideStandBy() {
+        standbyMonitors.forEach { NSEvent.removeMonitor($0) }
+        standbyMonitors.removeAll()
+        guard let window = standbyWindow else { return }
+        standbyWindow = nil
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.25
+            window.animator().alphaValue = 0
+        }, completionHandler: {
+            window.orderOut(nil)
+        })
+    }
+
+    // MARK: - Notes window
+
+    @objc func openNotesWindow() {
+        if notesWindow == nil {
+            let hosting = NSHostingController(rootView: NotesEditorView(notes: model.notes))
+            hosting.sceneBridgingOptions = [.title, .toolbars]
+            let window = NSWindow(contentViewController: hosting)
+            window.title = "Notes"
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.setContentSize(NSSize(width: 720, height: 460))
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            window.setFrameAutosaveName("NotesWindow")
+            if !window.setFrameUsingName("NotesWindow") { window.center() }
+            notesWindow = window
+        }
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        notesWindow?.makeKeyAndOrderFront(nil)
+    }
+
     // MARK: - Floating camera window
 
     @objc func openCameraWindow() {
@@ -166,9 +302,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.camera.setDemand("window", false)
             return
         }
-        guard closing === settingsWindow || closing === editorWindow else { return }
+        guard closing === settingsWindow || closing === editorWindow || closing === notesWindow else { return }
         // Drop the Dock icon once no NotchIsland windows are left open.
-        let othersOpen = [settingsWindow, editorWindow].contains { $0 != nil && $0 !== closing && $0?.isVisible == true }
+        let othersOpen = [settingsWindow, editorWindow, notesWindow].contains { $0 != nil && $0 !== closing && $0?.isVisible == true }
         if !othersOpen { NSApp.setActivationPolicy(.accessory) }
     }
 }

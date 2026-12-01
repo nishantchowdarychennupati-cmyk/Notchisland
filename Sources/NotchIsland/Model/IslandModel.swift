@@ -17,6 +17,10 @@ enum Peek: Equatable {
     case shortcut(name: String, ok: Bool)
     case copied
     case captured(video: Bool)
+    case notification(title: String, body: String)
+    case focus(on: Bool, name: String?)
+    case downloaded(name: String)
+    case score(String)
 
     /// Identity used for transitions: values of the same kind update in place (e.g. a volume bar).
     var key: String {
@@ -34,6 +38,10 @@ enum Peek: Equatable {
         case .shortcut: return "shortcut"
         case .copied: return "copied"
         case .captured: return "captured"
+        case .notification: return "notification"
+        case .focus: return "focus"
+        case .downloaded: return "downloaded"
+        case .score: return "score"
         }
     }
 
@@ -42,7 +50,10 @@ enum Peek: Equatable {
         switch self {
         case .volume, .brightness: return 104
         case .device, .track: return 116
-        case .shortcut, .pomodoro: return 100
+        case .notification: return 150
+        case .score: return 110
+        case .shortcut, .pomodoro, .downloaded: return 100
+        case .focus: return 92
         default: return 78
         }
     }
@@ -53,22 +64,32 @@ enum CompactContent: Equatable {
     case none
     case peek(Peek)
     case cameraRecording
+    case screenRecording
     case recording
+    case micLive
     case timer
     case stopwatch
+    case download
     case media
+    case sports
     case shelf
+    case weather
 
     var key: String {
         switch self {
         case .none: return "none"
         case .peek(let p): return "peek-" + p.key
         case .cameraRecording: return "camrec"
+        case .screenRecording: return "screenrec"
         case .recording: return "recording"
+        case .micLive: return "mic"
         case .timer: return "timer"
         case .stopwatch: return "stopwatch"
+        case .download: return "download"
         case .media: return "media"
+        case .sports: return "sports"
         case .shelf: return "shelf"
+        case .weather: return "weather"
         }
     }
 }
@@ -91,6 +112,10 @@ final class IslandModel: ObservableObject {
     @Published var hasNotch = true
     @Published var notchSize = CGSize(width: 200, height: 32)
     @Published private(set) var peek: Peek?
+    /// Opened with the keyboard shortcut: stays open until dismissed (shortcut again or a click elsewhere).
+    @Published var keyboardHold = false
+    /// 0…1 as the pointer approaches the closed notch, for the "rubber band" stretch.
+    @Published var approach: CGFloat = 0
 
     let prefs = Preferences.shared
     let power = PowerManager()
@@ -110,15 +135,30 @@ final class IslandModel: ObservableObject {
     let lyrics = LyricsService()
     let teleprompter = Teleprompter()
     let dictation: DictationService
+    let weather: WeatherService
+    let notes = NotesStore()
+    let focusStats = FocusStats()
+    let themes: ThemeStore
+    let focus = FocusMonitor()
+    let mic = MicMonitor()
+    let screenCapture: ScreenCaptureService
+    let downloads = DownloadMonitor()
+    let browser = BrowserBridge()
+    let live: LiveActivitiesService
+    let notifications = NotificationMirror()
+    let updater = Updater()
 
     /// Set by the app delegate so views can open the settings and teleprompter editor windows.
     var openSettingsHandler: (() -> Void)?
     var openTeleprompterEditorHandler: (() -> Void)?
     var openCameraWindowHandler: (() -> Void)?
+    var openNotesHandler: (() -> Void)?
 
     private var peekWork: DispatchWorkItem?
     private var lowBatteryShown = false
     private var cancellables = Set<AnyCancellable>()
+    private var lastLiveKey = ""
+    private var lastWeatherKey = ""
 
     init() {
         let prefs = Preferences.shared
@@ -127,6 +167,10 @@ final class IslandModel: ObservableObject {
         clipboard = ClipboardStore(prefs: prefs)
         dictation = DictationService(prefs: prefs)
         camera = CameraController(prefs: prefs)
+        weather = WeatherService(prefs: prefs)
+        themes = ThemeStore(prefs: prefs)
+        screenCapture = ScreenCaptureService(prefs: prefs)
+        live = LiveActivitiesService(prefs: prefs)
         // Start on the tab you last used (if enabled), otherwise the default tab.
         if prefs.rememberTab, let raw = UserDefaults.standard.string(forKey: "lastTab"),
            let last = IslandTab(rawValue: raw), prefs.isEnabled(last) {
@@ -172,6 +216,13 @@ final class IslandModel: ObservableObject {
         audio.onOutputChange = { [weak self] name, symbol in
             guard let self, self.prefs.hudDevices else { return }
             self.showPeek(.device(name: name, symbol: symbol), for: 3)
+            // AirPods / Beats: follow up with battery levels once System Information reports them.
+            if self.prefs.airpodsBattery && (symbol.contains("airpods") || symbol.contains("beats")) {
+                AirPodsBattery.read(deviceName: name) { [weak self] text in
+                    guard let self, let text, self.peek?.key == "device" else { return }
+                    self.showPeek(.device(name: text, symbol: symbol), for: 4)
+                }
+            }
         }
         brightness.onChange = { [weak self] value in
             guard let self, self.prefs.hudBrightness else { return }
@@ -190,6 +241,33 @@ final class IslandModel: ObservableObject {
             self.captures.add(url, isVideo: isVideo)
             if !self.isOpen { self.showPeek(.captured(video: isVideo), for: 2.5) }
         }
+        timer.onFocusCompleted = { [weak self] minutes in
+            self?.focusStats.record(minutes: minutes)
+        }
+        screenCapture.onCaptured = { [weak self] url, isVideo in
+            guard let self else { return }
+            self.captures.add(url, isVideo: isVideo)
+            self.showPeek(.captured(video: isVideo), for: 2.5)
+        }
+        downloads.onFinished = { [weak self] url in
+            guard let self else { return }
+            if self.prefs.downloadsToShelf { self.shelf.add([url]) }
+            if !self.isOpen { self.showPeek(.downloaded(name: url.lastPathComponent), for: 3) }
+        }
+        live.onScoreChange = { [weak self] text in
+            self?.showPeek(.score(text), for: 6)
+        }
+        focus.onChange = { [weak self] on, name in
+            guard let self, self.prefs.focusAlerts else { return }
+            self.showPeek(.focus(on: on, name: name), for: 3)
+        }
+        notifications.onNotification = { [weak self] title, body in
+            self?.showPeek(.notification(title: title, body: body), for: 5)
+        }
+        media.browser = browser
+        browser.onState = { [weak self] state in
+            self?.media.updateBrowser(state)
+        }
         dictation.onFinished = { [weak self] text in
             guard let self, self.prefs.dictationAutoCopy else { return }
             self.clipboard.copyText(text)
@@ -207,7 +285,9 @@ final class IslandModel: ObservableObject {
             media.objectWillChange, timer.objectWillChange, battery.objectWillChange,
             calendar.objectWillChange, shelf.objectWillChange, prefs.objectWillChange,
             dictation.objectWillChange, power.objectWillChange, stopwatch.objectWillChange,
-            teleprompter.objectWillChange, camera.objectWillChange
+            teleprompter.objectWillChange, camera.objectWillChange, weather.objectWillChange,
+            notes.objectWillChange, focus.objectWillChange, mic.objectWillChange, screenCapture.objectWillChange,
+            downloads.objectWillChange, live.objectWillChange, focusStats.objectWillChange
         ]
         for publisher in children {
             publisher.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
@@ -250,6 +330,25 @@ final class IslandModel: ObservableObject {
         let awake = !power.isScreenAsleep
         if prefs.isEnabled(.clipboard) && awake { clipboard.start() } else { clipboard.stop() }
         if prefs.hudBrightness && awake { brightness.startMonitoring() } else { brightness.stopMonitoring() }
+        if prefs.downloadActivity && awake { downloads.start() } else { downloads.stop() }
+        if prefs.browserMedia { browser.start() } else { browser.stop() }
+        if prefs.notificationMirror && awake { notifications.start() } else { notifications.stop() }
+        if prefs.focusAlerts && awake { focus.start() } else { focus.stop() }
+
+        let wantsWeather = prefs.isEnabled(.world) || prefs.weatherInNotch || prefs.weatherInHeader
+        weather.setActive(wantsWeather && awake)
+        let weatherKey = "\(prefs.weatherUseLocation)|\(prefs.weatherCity)|\(prefs.weatherUnit.rawValue)"
+        if weatherKey != lastWeatherKey {
+            if !lastWeatherKey.isEmpty && wantsWeather { weather.refresh() }
+            lastWeatherKey = weatherKey
+        }
+
+        // Only restart live activities when their own settings change (not on every preference tweak).
+        let liveKey = "\(prefs.sportsEnabled)|\(prefs.sportsLeague.rawValue)|\(prefs.sportsTeam)|\(prefs.flightNumber)|\(awake)"
+        if liveKey != lastLiveKey {
+            lastLiveKey = liveKey
+            if awake { live.restart() }
+        }
     }
 
     // MARK: - Open / close
@@ -269,8 +368,31 @@ final class IslandModel: ObservableObject {
     }
 
     func close() {
+        keyboardHold = false
         guard isOpen else { return }
         isOpen = false
+    }
+
+    /// The global shortcut: opens (and holds open) or closes the island, optionally on a given tab.
+    func toggleFromKeyboard(tab target: IslandTab? = nil) {
+        if isOpen && (target == nil || target == tab) {
+            close()
+            return
+        }
+        if let target { select(target) }
+        open(tab: target)
+        keyboardHold = true
+    }
+
+    /// Clicking a mirrored notification opens it in its app.
+    func activateNotification() {
+        notifications.activateLast()
+        peek = nil
+    }
+
+    func openNotes() {
+        close()
+        openNotesHandler?()
     }
 
     /// Selects a tab, remembering the direction for the transition.
@@ -362,11 +484,16 @@ final class IslandModel: ObservableObject {
     var compact: CompactContent {
         if let peek { return .peek(peek) }
         if camera.isRecording { return .cameraRecording }
+        if screenCapture.isRecording { return .screenRecording }
         if dictation.isRecording { return .recording }
+        if prefs.micIndicator && mic.isInUse { return .micLive }
         if timer.isRunning && prefs.timerActivity { return .timer }
         if stopwatch.isRunning && prefs.timerActivity { return .stopwatch }
+        if prefs.downloadActivity && !downloads.items.isEmpty { return .download }
         if prefs.mediaActivity, let track = media.current, track.isPlaying || prefs.showPausedMedia { return .media }
+        if prefs.sportsEnabled && prefs.sportsInNotch, let game = live.game, game.isLive { return .sports }
         if prefs.isEnabled(.shelf) && prefs.shelfBadge && !shelf.items.isEmpty { return .shelf }
+        if prefs.weatherInNotch && weather.current != nil { return .weather }
         return .none
     }
 
@@ -380,12 +507,16 @@ final class IslandModel: ObservableObject {
         switch compact {
         case .none: return 0
         case .peek(let p): return p.side
-        case .cameraRecording: return 70
+        case .cameraRecording, .screenRecording: return 70
         case .recording: return 60
+        case .micLive: return 58
         case .timer: return 70
         case .stopwatch: return 70
+        case .download: return 62
         case .media: return 44
+        case .sports: return 86
         case .shelf: return 40
+        case .weather: return 48
         }
     }
 
@@ -396,9 +527,11 @@ final class IslandModel: ObservableObject {
             return CGSize(width: width, height: notchSize.height + 32 + contentHeight)
         }
         let grow = isHovering && prefs.hoverGrow
+        // "Rubber band": the island leans out a little as the pointer approaches.
+        let stretch = prefs.hoverStretch && !isHovering ? approach : 0
         return CGSize(
-            width: notchSize.width + 2 * compactSide + (grow ? 14 : 0),
-            height: notchSize.height + (grow ? 3 : 0)
+            width: notchSize.width + 2 * compactSide + (grow ? 14 : 0) + stretch * 12,
+            height: notchSize.height + (grow ? 3 : 0) + stretch * 4
         )
     }
 

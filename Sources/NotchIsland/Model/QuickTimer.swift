@@ -40,6 +40,8 @@ final class QuickTimer: ObservableObject {
     var onFinish: (() -> Void)?
     /// Called when a Pomodoro phase changes (new phase).
     var onPhaseChange: ((Kind) -> Void)?
+    /// Called with the minutes of each Focus phase that runs to completion (for statistics).
+    var onFocusCompleted: ((Double) -> Void)?
 
     private var ticker: Timer?
     private var config = PomodoroConfig(focus: 25, shortBreak: 5, longBreak: 15, rounds: 4)
@@ -128,6 +130,7 @@ final class QuickTimer: ObservableObject {
         remaining = left
         guard left <= 0.05 else { return }
         if kind.isPomodoro {
+            if case .focus = kind { onFocusCompleted?(config.focus) }
             advancePomodoro()
         } else {
             cancel()

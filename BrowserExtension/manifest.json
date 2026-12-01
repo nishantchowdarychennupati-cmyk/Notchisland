@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "NotchIsland Now Playing",
+  "version": "1.0",
+  "description": "Shows what's playing in your browser (YouTube, SoundCloud, web players) in NotchIsland on your Mac, and lets you control it from the notch.",
+  "host_permissions": ["http://127.0.0.1:52741/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

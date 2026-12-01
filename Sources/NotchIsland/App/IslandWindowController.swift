@@ -153,6 +153,10 @@ final class IslandWindowController {
     private func handle(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDown:
+            // Opened with the keyboard: a click anywhere else dismisses it.
+            if model.keyboardHold && !islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) {
+                model.close()
+            }
             isButtonDown = true
             isDragging = false
             dragCountAtMouseDown = NSPasteboard(name: .drag).changeCount
@@ -335,6 +339,21 @@ final class IslandWindowController {
         return !prefs.effectiveOpenFromNotchOnly && !model.yieldsToMenuBar && islandRect(expandedForDrag: false).contains(point)
     }
 
+    /// "Rubber band": 0…1 as the pointer comes within ~70 pt of the closed notch.
+    private func updateApproach(mouse: NSPoint, inside: Bool) {
+        var value: CGFloat = 0
+        if prefs.hoverStretch && !model.isOpen && !inside && !model.yieldsToMenuBar {
+            let notch = notchRect()
+            let dx = max(notch.minX - mouse.x, 0, mouse.x - notch.maxX)
+            let dy = max(notch.minY - mouse.y, 0)
+            let distance = (dx * dx + dy * dy).squareRoot()
+            value = max(0, 1 - distance / 70)
+        }
+        if abs(value - model.approach) > 0.08 || (value == 0 && model.approach != 0) {
+            model.approach = value
+        }
+    }
+
     private func setYield(_ yield: Bool) {
         if model.yieldsToMenuBar != yield { model.yieldsToMenuBar = yield }
     }
@@ -366,6 +385,9 @@ final class IslandWindowController {
         }
 
         if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
+        updateApproach(mouse: mouse, inside: inside)
+        // Once the pointer reaches an island opened from the keyboard, it behaves normally again.
+        if inside && model.keyboardHold { model.keyboardHold = false }
         let hovering = inside && !model.isOpen
         if model.isHovering != hovering { model.isHovering = hovering }
 
@@ -392,12 +414,12 @@ final class IslandWindowController {
             openWork = nil
             // Stay open while a button is held (dragging a file out, scrubbing, etc.),
             // and while the teleprompter is running so you can read without hovering.
-            guard model.isOpen, !isButtonDown, closeWork == nil, !teleprompterHoldsOpen else { return }
+            guard model.isOpen, !isButtonDown, closeWork == nil, !teleprompterHoldsOpen, !model.keyboardHold else { return }
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.closeWork = nil
                 if !self.islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) && !self.isButtonDown
-                    && !self.teleprompterHoldsOpen {
+                    && !self.teleprompterHoldsOpen && !self.model.keyboardHold {
                     self.model.close()
                 }
             }

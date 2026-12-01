@@ -2,13 +2,30 @@ import AppKit
 
 struct NowPlaying: Equatable {
     enum Source: String, CaseIterable {
-        case spotify, music
+        case spotify, music, browser
 
-        var appName: String { self == .spotify ? "Spotify" : "Music" }
-        var bundleID: String { self == .spotify ? "com.spotify.client" : "com.apple.Music" }
+        var appName: String {
+            switch self {
+            case .spotify: return "Spotify"
+            case .music: return "Music"
+            case .browser: return "Browser"
+            }
+        }
+
+        var bundleID: String? {
+            switch self {
+            case .spotify: return "com.spotify.client"
+            case .music: return "com.apple.Music"
+            case .browser: return nil
+            }
+        }
+
+        /// Apps queried with AppleScript (the browser reports through the extension instead).
+        static let appleScriptSources: [Source] = [.spotify, .music]
 
         func isRunning() -> Bool {
-            !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
+            guard let bundleID else { return false }
+            return !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
         }
     }
 
@@ -22,6 +39,11 @@ struct NowPlaying: Equatable {
     var artworkURL: String
     var shuffle = false
     var repeatMode: RepeatMode = .off
+    /// For browser playback: the site, e.g. "YouTube".
+    var site = ""
+
+    var sourceLabel: String { source == .browser ? (site.isEmpty ? "Browser" : site) : source.appName }
+    var supportsModes: Bool { source != .browser }
 
     enum RepeatMode: String {
         case off, all, one
@@ -53,6 +75,8 @@ final class MediaController: ObservableObject {
     private var holdUntil = Date.distantPast
     private var resyncTimer: Timer?
     private var observers: [NSObjectProtocol] = []
+    /// Set by the model so browser commands reach the extension.
+    weak var browser: BrowserBridge?
 
     init(prefs: Preferences) {
         self.prefs = prefs
@@ -69,7 +93,7 @@ final class MediaController: ObservableObject {
         observers.append(ws.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             guard let self else { return }
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            for source in NowPlaying.Source.allCases where source.bundleID == app?.bundleIdentifier {
+            for source in NowPlaying.Source.appleScriptSources where source.bundleID == app?.bundleIdentifier {
                 self.states[source] = nil
             }
             self.publish()
@@ -103,7 +127,7 @@ final class MediaController: ObservableObject {
     // MARK: - Fetching
 
     func refreshAll() {
-        for source in NowPlaying.Source.allCases { refresh(source) }
+        for source in NowPlaying.Source.appleScriptSources { refresh(source) }
     }
 
     private func refresh(_ source: NowPlaying.Source) {
@@ -180,7 +204,7 @@ final class MediaController: ObservableObject {
             case .spotify: return track.source == .spotify
             }
         }
-        let order: [NowPlaying.Source] = [.music, .spotify]
+        let order: [NowPlaying.Source] = [.music, .spotify, .browser]
         let pick = candidates.first(where: \.isPlaying)
             ?? candidates.sorted { (order.firstIndex(of: $0.source) ?? 0) < (order.firstIndex(of: $1.source) ?? 0) }.first
 
@@ -215,7 +239,7 @@ final class MediaController: ObservableObject {
             }
         }
         switch track.source {
-        case .spotify:
+        case .spotify, .browser:
             guard let url = URL(string: track.artworkURL), !track.artworkURL.isEmpty else { return deliver(nil) }
             URLSession.shared.dataTask(with: url) { data, _, _ in
                 deliver(data.flatMap(NSImage.init(data:)))
@@ -247,7 +271,7 @@ final class MediaController: ObservableObject {
     func previousTrack() { send("previous track") }
 
     func toggleShuffle() {
-        guard var track = current else { return }
+        guard var track = current, track.supportsModes else { return }
         track.shuffle.toggle()
         current = track
         states[track.source] = track
@@ -257,7 +281,7 @@ final class MediaController: ObservableObject {
 
     /// Off → All → One → Off in Music; Spotify only supports off and all.
     func cycleRepeat() {
-        guard var track = current else { return }
+        guard var track = current, track.supportsModes else { return }
         switch (track.source, track.repeatMode) {
         case (.music, .off): track.repeatMode = .all
         case (.music, .all): track.repeatMode = .one
@@ -285,17 +309,44 @@ final class MediaController: ObservableObject {
     }
 
     func launch(_ source: NowPlaying.Source) {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: source.bundleID) else { return }
+        guard let id = source.bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
     }
 
     func isInstalled(_ source: NowPlaying.Source) -> Bool {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: source.bundleID) != nil
+        guard let id = source.bundleID else { return false }
+        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil
+    }
+
+    // MARK: - Browser (via the NotchIsland extension)
+
+    /// Called by the browser bridge whenever a tab reports what it's playing.
+    func updateBrowser(_ state: BrowserBridge.State?) {
+        if let state {
+            states[.browser] = NowPlaying(
+                source: .browser, title: state.title, artist: state.artist, album: "",
+                isPlaying: state.isPlaying, duration: state.duration, position: state.position,
+                artworkURL: state.artwork, site: state.site
+            )
+        } else {
+            states[.browser] = nil
+        }
+        publish()
     }
 
     private func send(_ command: String) {
         guard let source = current?.source else { return }
         holdUntil = Date().addingTimeInterval(0.6)
+        if source == .browser {
+            if command == "playpause" { browser?.send("playpause") }
+            else if command == "next track" { browser?.send("next") }
+            else if command == "previous track" { browser?.send("previous") }
+            else if command.hasPrefix("set player position to "),
+                    let seconds = Double(command.replacingOccurrences(of: "set player position to ", with: "")) {
+                browser?.send("seek", value: seconds)
+            }
+            return
+        }
         queue.async { [weak self] in
             var error: NSDictionary?
             NSAppleScript(source: "tell application \"\(source.appName)\" to \(command)")?.executeAndReturnError(&error)

@@ -16,6 +16,7 @@ mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
 cp "$BIN" "${APP}/Contents/MacOS/NotchIsland"
 cp Info.plist "${APP}/Contents/Info.plist"
 cp Resources/AppIcon.icns "${APP}/Contents/Resources/AppIcon.icns"
+cp -R BrowserExtension "${APP}/Contents/Resources/BrowserExtension"
 codesign --force --deep --sign - "${APP}"
 
 echo "▸ Creating build/NotchIsland.dmg..."
