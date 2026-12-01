@@ -31,11 +31,16 @@ struct MirrorView: View {
                                  message: "Connect a camera, use your iPhone with Continuity Camera, or open your MacBook's lid.",
                                  buttonTitle: "Try Again") { camera.refreshDevices() }
             } else {
-                HStack(spacing: 14) {
-                    MirrorCamera(camera: camera, prefs: prefs, height: height - 6, accent: accent)
-                    captureColumn
-                    adjustColumn
-                    Spacer(minLength: 0)
+                GeometryReader { geo in
+                    HStack(spacing: 14) {
+                        // Never wider than the space left beside the controls, so nothing gets cut off.
+                        MirrorCamera(camera: camera, prefs: prefs, height: height - 6, accent: accent,
+                                     maxWidth: max(geo.size.width - MirrorView.controlsWidth, 80))
+                        captureColumn
+                        adjustColumn
+                        Spacer(minLength: 0)
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
         }
@@ -67,6 +72,9 @@ struct MirrorView: View {
         }
         .frame(width: 172)
     }
+
+    /// Width of the two control columns plus spacing.
+    static let controlsWidth: CGFloat = 172 + 156 + 14 * 3
 
     private static let sizeLabels = ["S", "M", "L", "XL"]
     private static let sizeValues: [Double] = [130, 180, 250, 340]
@@ -109,12 +117,15 @@ struct MirrorCamera: View {
     @ObservedObject var prefs: Preferences
     let height: CGFloat
     let accent: Color
+    var maxWidth: CGFloat = .infinity
 
     var body: some View {
         let shape = prefs.mirrorShape.shape
         let ringInset: CGFloat = prefs.mirrorRingLight ? 10 * CGFloat(prefs.mirrorRingIntensity) + 4 : 0
-        let h = max(height - ringInset * 2, 40)
-        let w = h * prefs.mirrorShape.aspect
+        let aspect = prefs.mirrorShape.aspect
+        // Fit both the height and the available width, keeping the shape's proportions.
+        let h = max(min(height - ringInset * 2, (maxWidth - ringInset * 2) / aspect), 40)
+        let w = h * aspect
 
         ZStack {
             if prefs.mirrorRingLight {

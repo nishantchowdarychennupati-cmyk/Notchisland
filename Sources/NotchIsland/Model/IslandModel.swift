@@ -335,9 +335,9 @@ final class IslandModel: ObservableObject {
         if prefs.notificationMirror && awake { notifications.start() } else { notifications.stop() }
         if prefs.focusAlerts && awake { focus.start() } else { focus.stop() }
 
-        let wantsWeather = prefs.isEnabled(.world) || prefs.weatherInNotch || prefs.weatherInHeader
+        let wantsWeather = prefs.weatherEnabled && (prefs.isEnabled(.world) || prefs.weatherInNotch || prefs.weatherInHeader)
         weather.setActive(wantsWeather && awake)
-        let weatherKey = "\(prefs.weatherUseLocation)|\(prefs.weatherCity)|\(prefs.weatherUnit.rawValue)"
+        let weatherKey = "\(prefs.weatherEnabled)|\(prefs.weatherUseLocation)|\(prefs.weatherCity)|\(prefs.weatherUnit.rawValue)"
         if weatherKey != lastWeatherKey {
             if !lastWeatherKey.isEmpty && wantsWeather { weather.refresh() }
             lastWeatherKey = weatherKey
@@ -375,6 +375,7 @@ final class IslandModel: ObservableObject {
 
     /// The global shortcut: opens (and holds open) or closes the island, optionally on a given tab.
     func toggleFromKeyboard(tab target: IslandTab? = nil) {
+        guard prefs.islandEnabled else { return }
         if isOpen && (target == nil || target == tab) {
             close()
             return
@@ -493,7 +494,7 @@ final class IslandModel: ObservableObject {
         if prefs.mediaActivity, let track = media.current, track.isPlaying || prefs.showPausedMedia { return .media }
         if prefs.sportsEnabled && prefs.sportsInNotch, let game = live.game, game.isLive { return .sports }
         if prefs.isEnabled(.shelf) && prefs.shelfBadge && !shelf.items.isEmpty { return .shelf }
-        if prefs.weatherInNotch && weather.current != nil { return .weather }
+        if prefs.weatherEnabled && prefs.weatherInNotch && weather.current != nil { return .weather }
         return .none
     }
 
@@ -523,7 +524,13 @@ final class IslandModel: ObservableObject {
     /// Size of the island body (excluding the small flares at the top corners).
     var currentSize: CGSize {
         if isOpen {
-            let width = max(CGFloat(prefs.expandedWidth), notchSize.width + 300)
+            var width = max(CGFloat(prefs.expandedWidth), notchSize.width + 300)
+            if tab == .mirror {
+                // Make room for big camera previews (up to the island's maximum width).
+                let ring: CGFloat = prefs.mirrorRingLight ? 2 * (10 * CGFloat(prefs.mirrorRingIntensity) + 4) : 0
+                let camera = CGFloat(prefs.mirrorSize) * prefs.mirrorShape.aspect + ring
+                width = min(max(width, camera + MirrorView.controlsWidth + 40), Self.maxOpenWidth)
+            }
             return CGSize(width: width, height: notchSize.height + 32 + contentHeight)
         }
         let grow = isHovering && prefs.hoverGrow
@@ -543,6 +550,9 @@ final class IslandModel: ObservableObject {
         default: return CGFloat(prefs.contentHeight)
         }
     }
+
+    /// The widest the open island can get (the window it lives in is 1000 pt wide).
+    static let maxOpenWidth: CGFloat = 960
 
     var topRadius: CGFloat { isOpen ? 14 : 6 }
     var bottomRadius: CGFloat { isOpen ? CGFloat(prefs.cornerRadius) : 10 }

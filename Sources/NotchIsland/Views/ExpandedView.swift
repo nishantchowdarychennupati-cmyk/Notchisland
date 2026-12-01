@@ -62,7 +62,7 @@ struct ExpandedView: View {
                         .foregroundStyle(.indigo)
                         .help(model.focus.modeName ?? "Focus is on")
                 }
-                if prefs.weatherInHeader, let now = model.weather.current {
+                if prefs.weatherEnabled && prefs.weatherInHeader, let now = model.weather.current {
                     HStack(spacing: 3) {
                         Image(systemName: WeatherService.symbol(code: now.code, isDay: now.isDay))
                             .symbolRenderingMode(.multicolor)

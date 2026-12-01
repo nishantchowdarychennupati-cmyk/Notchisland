@@ -16,10 +16,12 @@ struct WorldView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            weatherCard
-                .frame(width: 232)
-                .frame(maxHeight: .infinity)
-                .islandCard()
+            if prefs.weatherEnabled {
+                weatherCard
+                    .frame(width: 232)
+                    .frame(maxHeight: .infinity)
+                    .islandCard()
+            }
             clocksCard
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .islandCard()

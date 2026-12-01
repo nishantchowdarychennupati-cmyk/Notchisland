@@ -191,6 +191,7 @@ struct GeneralPane: View {
     var body: some View {
         Form {
             Section {
+                Toggle("Show the island", isOn: $prefs.islandEnabled)
                 Toggle("Launch at login", isOn: $login.isEnabled)
                 Toggle("Show icon in menu bar", isOn: $prefs.showMenuBarIcon)
             } footer: {

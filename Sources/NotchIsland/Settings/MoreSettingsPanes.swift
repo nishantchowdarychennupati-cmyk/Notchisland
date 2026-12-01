@@ -105,6 +105,13 @@ struct WorldPane: View {
     var body: some View {
         Form {
             Section {
+                Toggle("Show weather", isOn: $prefs.weatherEnabled)
+            } footer: {
+                Text("Off: no weather anywhere (World tab, top bar or beside the notch), and nothing is fetched.")
+            }
+
+            if prefs.weatherEnabled {
+            Section {
                 Toggle("Use my location", isOn: $prefs.weatherUseLocation)
                 TextField(prefs.weatherUseLocation ? "City (used if location is off)" : "City", text: $prefs.weatherCity)
                     .onSubmit { weather.refresh() }
@@ -129,6 +136,7 @@ struct WorldPane: View {
                 Text("Weather")
             } footer: {
                 Text("From Open-Meteo, free and without an account. Your approximate location (or city) is sent to it about every 30 minutes, only while weather is shown somewhere.")
+            }
             }
 
             Section {

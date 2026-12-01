@@ -166,6 +166,7 @@ final class Preferences: ObservableObject {
     @Published var hoverDelay: Double = 0.12 { didSet { save(hoverDelay, "hoverDelay") } }
     @Published var closeDelay: Double = 0.35 { didSet { save(closeDelay, "closeDelay") } }
     @Published var haptics: Bool = true { didSet { save(haptics, "haptics") } }
+    @Published var islandEnabled: Bool = true { didSet { save(islandEnabled, "islandEnabled") } }
     @Published var showMenuBarIcon: Bool = true { didSet { save(showMenuBarIcon, "showMenuBarIcon") } }
     @Published var showInFullScreen: Bool = true { didSet { save(showInFullScreen, "showInFullScreen") } }
     @Published var displayChoice: DisplayChoice = .builtIn { didSet { save(displayChoice.rawValue, "displayChoice") } }
@@ -246,6 +247,7 @@ final class Preferences: ObservableObject {
     @Published var dictationOnDevice: Bool = true { didSet { save(dictationOnDevice, "dictationOnDevice") } }
 
     // Weather & world clocks
+    @Published var weatherEnabled: Bool = false { didSet { save(weatherEnabled, "weatherEnabled") } }
     @Published var weatherUseLocation: Bool = true { didSet { save(weatherUseLocation, "weatherUseLocation") } }
     @Published var weatherCity: String = "" { didSet { save(weatherCity, "weatherCity") } }
     @Published var weatherUnit: TemperatureUnit = .localeDefault { didSet { save(weatherUnit.rawValue, "weatherUnit") } }
@@ -437,6 +439,7 @@ final class Preferences: ObservableObject {
         hoverDelay = v("hoverDelay", 0.12)
         closeDelay = v("closeDelay", 0.35)
         haptics = v("haptics", true)
+        islandEnabled = v("islandEnabled", true)
         showMenuBarIcon = v("showMenuBarIcon", true)
         showInFullScreen = v("showInFullScreen", true)
         displayChoice = e("displayChoice", DisplayChoice.builtIn)
@@ -540,6 +543,7 @@ final class Preferences: ObservableObject {
         lowPowerReduce = v("lowPowerReduce", true)
         statsInterval = v("statsInterval", 2.0)
 
+        weatherEnabled = v("weatherEnabled", false)
         weatherUseLocation = v("weatherUseLocation", true)
         weatherCity = v("weatherCity", "")
         weatherUnit = e("weatherUnit", TemperatureUnit.localeDefault)

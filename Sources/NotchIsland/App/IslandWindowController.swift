@@ -70,6 +70,12 @@ final class IslandWindowController {
             .dropFirst()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.reposition() } }
             .store(in: &cancellables)
+        // Show or hide the whole island.
+        prefs.$islandEnabled
+            .dropFirst()
+            .removeDuplicates()
+            .sink { [weak self] enabled in DispatchQueue.main.async { self?.setIslandVisible(enabled) } }
+            .store(in: &cancellables)
         prefs.$showInFullScreen
             .dropFirst()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.applyCollectionBehavior() } }
@@ -88,8 +94,18 @@ final class IslandWindowController {
             .store(in: &cancellables)
     }
 
+    private func setIslandVisible(_ visible: Bool) {
+        if visible {
+            panel.orderFrontRegardless()
+        } else {
+            model.close()
+            panel.ignoresMouseEvents = true
+            panel.orderOut(nil)
+        }
+    }
+
     func show() {
-        panel.orderFrontRegardless()
+        if prefs.islandEnabled { panel.orderFrontRegardless() }
         // flagsChanged lets the pass-through key take effect without moving the mouse (where macOS delivers it).
         let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged, .flagsChanged]
         if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
@@ -359,6 +375,7 @@ final class IslandWindowController {
     }
 
     private func evaluate() {
+        guard prefs.islandEnabled else { return }
         let mouse = NSEvent.mouseLocation
 
         // Holding the pass-through key: get out of the way completely so menu bar items can be used

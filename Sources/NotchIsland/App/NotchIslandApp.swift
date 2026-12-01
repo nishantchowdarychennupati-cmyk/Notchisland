@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var standbyWindow: NSWindow?
     private var standbyMonitors: [Any] = []
     private let hotKeys = HotKeyManager()
+    private var islandMenuItem: NSMenuItem?
     private let idle = IdleMonitor()
     private var lastHotKeyConfig = ""
     private var lastStandbyConfig = ""
@@ -82,6 +83,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             item.button?.image = NSImage(systemSymbolName: "capsule.fill", accessibilityDescription: "NotchIsland")
 
             let menu = NSMenu()
+            let showIsland = NSMenuItem(title: "Show Island", action: #selector(toggleIsland), keyEquivalent: "")
+            showIsland.target = self
+            showIsland.state = Preferences.shared.islandEnabled ? .on : .off
+            menu.addItem(showIsland)
+            menu.addItem(.separator())
+            islandMenuItem = showIsland
             let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
             settings.target = self
             let editor = NSMenuItem(title: "Teleprompter…", action: #selector(openTeleprompterEditor), keyEquivalent: "t")
@@ -151,10 +158,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         editorWindow?.makeKeyAndOrderFront(nil)
     }
 
+    @objc private func toggleIsland() {
+        Preferences.shared.islandEnabled.toggle()
+    }
+
     // MARK: - Keyboard shortcuts, StandBy, updates
 
     private func applySystemSettings() {
         let prefs = Preferences.shared
+        islandMenuItem?.state = prefs.islandEnabled ? .on : .off
         let hotKeyConfig = "\(prefs.hotKey.rawValue)|\(prefs.tabHotKeys)|\(prefs.muteHotKey)|\(prefs.enabledTabsRaw)"
         if hotKeyConfig != lastHotKeyConfig {
             lastHotKeyConfig = hotKeyConfig
