@@ -254,7 +254,7 @@ final class Preferences: ObservableObject {
     // Motion & layout
     @Published var tabTransition: TabTransition = .slide { didSet { save(tabTransition.rawValue, "tabTransition") } }
     @Published var contentEntrance: ContentEntrance = .rise { didSet { save(contentEntrance.rawValue, "contentEntrance") } }
-    @Published var tabIndicator: TabIndicator = .pill { didSet { save(tabIndicator.rawValue, "tabIndicator") } }
+    @Published var tabIndicator: TabIndicator = .glass { didSet { save(tabIndicator.rawValue, "tabIndicator") } }
     @Published var idleBreathing: Bool = false { didSet { save(idleBreathing, "idleBreathing") } }
     @Published var glowIntensity: Double = 1 { didSet { save(glowIntensity, "glowIntensity") } }
     @Published var contentHeight: Double = 126 { didSet { save(contentHeight, "contentHeight") } }
@@ -449,7 +449,7 @@ final class Preferences: ObservableObject {
 
         tabTransition = e("tabTransition", TabTransition.slide)
         contentEntrance = e("contentEntrance", ContentEntrance.rise)
-        tabIndicator = e("tabIndicator", TabIndicator.pill)
+        tabIndicator = e("tabIndicator", TabIndicator.glass)
         idleBreathing = v("idleBreathing", false)
         glowIntensity = v("glowIntensity", 1.0)
         contentHeight = v("contentHeight", 126.0)

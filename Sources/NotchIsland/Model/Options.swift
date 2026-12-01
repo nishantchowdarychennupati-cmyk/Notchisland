@@ -191,15 +191,15 @@ enum ContentEntrance: String, CaseIterable, Identifiable {
 }
 
 enum TabIndicator: String, CaseIterable, Identifiable {
-    case pill, underline, dot, labels
+    case glass, pill, underline, dot
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .glass: return "Liquid Glass"
         case .pill: return "Pill"
         case .underline: return "Underline"
         case .dot: return "Dot"
-        case .labels: return "Pill + Name"
         }
     }
 }

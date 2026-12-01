@@ -54,109 +54,120 @@ struct ExpandedView: View {
     }
 }
 
+/// Segmented tab slider modelled on the macOS 26/27 segmented control (e.g. Activity Monitor):
+/// a glass "lens" that you can grab and drag. It follows the pointer or your fingers continuously,
+/// stretches with speed, magnifies the icon beneath it, and springs into the nearest tab when released.
 struct TabSwitcher: View {
     @ObservedObject var model: IslandModel
     let tabs: [IslandTab]
     let style: TabIndicator
     let shelfCount: Int
     let accent: Color
-    @Namespace private var ns
-    @State private var frames: [IslandTab: CGRect] = [:]
+
+    /// Thumb centre while the pointer is dragging it (nil when resting).
+    @State private var dragCenter: CGFloat?
+    @State private var dragSpeed: CGFloat = 0
+    @State private var pressed = false
+
+    private var segment: CGFloat { tabs.count > 7 ? 22 : 26 }
+    private let height: CGFloat = 22
 
     var body: some View {
-        HStack(spacing: 1) {
-            ForEach(tabs) { tab in
-                let selected = model.tab == tab
-                Button {
-                    model.select(tab)
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: tab.symbol)
-                            .font(.system(size: 10, weight: .semibold))
-                        if style == .labels && selected {
-                            Text(shortTitle(tab))
-                                .font(.system(size: 10, weight: .semibold))
-                                .lineLimit(1)
-                                .fixedSize()
-                                .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
+        let index = CGFloat(tabs.firstIndex(of: model.tab) ?? 0)
+        let width = segment * CGFloat(tabs.count)
+        let swipeShift = CGFloat(model.swipeProgress) * segment
+        let center = dragCenter ?? ((index + 0.5) * segment + swipeShift)
+        let moving = dragCenter != nil || model.swipeProgress != 0
+        // Stretch along the direction of travel, like a drop of liquid.
+        let stretch = moving ? min(0.12 + abs(dragSpeed) / 2400, 0.4) : 0
+
+        ZStack(alignment: .topLeading) {
+            Capsule()
+                .fill(.white.opacity(0.07))
+                .overlay(Capsule().strokeBorder(.white.opacity(0.06), lineWidth: 0.5))
+
+            thumb(moving: moving)
+                .frame(width: segment * (1 + stretch) + 2, height: height * (moving ? 1.12 : 1))
+                .position(x: center, y: height / 2)
+
+            HStack(spacing: 0) {
+                ForEach(Array(tabs.enumerated()), id: \.element) { i, tab in
+                    let distance = abs((CGFloat(i) + 0.5) * segment - center) / segment
+                    let lensScale = moving && style == .glass ? 1 + 0.3 * max(0, 1 - distance) : 1
+                    let lit = distance < 0.5
+                    Image(systemName: tab.symbol)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(lit ? (style == .underline || style == .dot ? accent : Color.white) : Color.white.opacity(0.45))
+                        .scaleEffect(lensScale)
+                        .frame(width: segment, height: height)
+                        .overlay(alignment: .topTrailing) {
+                            if tab == .shelf && shelfCount > 0 {
+                                Circle().fill(accent).frame(width: 4, height: 4).offset(x: -3, y: 3)
+                            }
                         }
-                    }
-                    .foregroundStyle(selected ? (style == .pill || style == .labels ? Color.white : accent) : Color.white.opacity(0.5))
-                    .padding(.horizontal, style == .labels && selected ? 8 : 0)
-                    .frame(minWidth: 22, minHeight: 20)
-                    .background { indicator(selected: selected) }
-                    .overlay(alignment: .topTrailing) {
-                        if tab == .shelf && shelfCount > 0 {
-                            Circle().fill(accent).frame(width: 5, height: 5).offset(x: -2, y: 2)
-                        }
-                    }
-                    .contentShape(Capsule())
-                    .scaleEffect(selected ? 1.05 : 1)
+                        .help(tab.title)
                 }
-                .buttonStyle(.plain)
-                .help(tab.title)
-                .background(GeometryReader { geo in
-                    Color.clear.preference(key: TabFrameKey.self, value: [tab: geo.frame(in: .named("tabs"))])
-                })
             }
         }
+        .frame(width: width, height: height)
         .padding(2)
-        .coordinateSpace(name: "tabs")
-        .background(Capsule().fill(.white.opacity(0.08)))
-        .onPreferenceChange(TabFrameKey.self) { frames = $0 }
-        // Drag across the tab bar to scrub through tabs like a slider.
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 4, coordinateSpace: .named("tabs"))
+        .background(Capsule().fill(.black.opacity(0.001)))
+        .contentShape(Capsule())
+        .gesture(
+            DragGesture(minimumDistance: 0)
                 .onChanged { value in
-                    let x = value.location.x
-                    if let hit = frames.first(where: { $0.value.minX - 1 <= x && x < $0.value.maxX + 1 })?.key,
-                       hit != model.tab {
-                        model.select(hit)
+                    pressed = true
+                    let x = min(max(value.location.x - 2, segment * 0.5), width - segment * 0.5)
+                    if abs(value.translation.width) > 2 || dragCenter != nil {
+                        dragCenter = x
+                        dragSpeed = value.velocity.width
+                        selectTab(at: x)
                     }
                 }
+                .onEnded { value in
+                    pressed = false
+                    selectTab(at: min(max(value.location.x - 2, 0), width - 1))
+                    dragSpeed = 0
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.68)) { dragCenter = nil }
+                }
         )
-        .animation(islandSpring, value: model.tab)
+        .animation(moving ? .interactiveSpring(response: 0.16, dampingFraction: 0.86) : islandSpring, value: center)
+        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: moving)
     }
 
-    @ViewBuilder private func indicator(selected: Bool) -> some View {
-        if selected {
-            indicatorShape
-                .offset(x: CGFloat(model.swipeProgress) * 14)
-        }
+    private func selectTab(at x: CGFloat) {
+        let i = Int(x / segment)
+        guard tabs.indices.contains(i), tabs[i] != model.tab else { return }
+        model.select(tabs[i])
     }
 
-    @ViewBuilder private var indicatorShape: some View {
+    @ViewBuilder private func thumb(moving: Bool) -> some View {
         switch style {
-        case .pill, .labels:
-            Capsule().fill(.white.opacity(0.18)).matchedGeometryEffect(id: "tab", in: ns)
+        case .glass:
+            Capsule()
+                .fill(.white.opacity(moving ? 0.22 : 0.16))
+                .liquidGlass(in: Capsule(), interactive: true)
+                .overlay(
+                    Capsule().strokeBorder(
+                        LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.05), .white.opacity(0.2)],
+                                       startPoint: .top, endPoint: .bottom),
+                        lineWidth: 0.8
+                    )
+                )
+                .shadow(color: .black.opacity(0.35), radius: moving ? 6 : 3, y: moving ? 3 : 1)
+        case .pill:
+            Capsule().fill(.white.opacity(0.18))
         case .underline:
             VStack {
                 Spacer()
-                Capsule().fill(accent).frame(width: 12, height: 2.5)
+                Capsule().fill(accent).frame(width: segment * 0.55, height: 2.5)
             }
-            .matchedGeometryEffect(id: "tab", in: ns)
         case .dot:
             VStack {
                 Spacer()
                 Circle().fill(accent).frame(width: 4, height: 4).offset(y: 2)
             }
-            .matchedGeometryEffect(id: "tab", in: ns)
         }
-    }
-
-    private func shortTitle(_ tab: IslandTab) -> String {
-        switch tab {
-        case .actions: return "Actions"
-        case .shelf: return "Shelf"
-        default: return tab.title
-        }
-    }
-}
-
-private struct TabFrameKey: PreferenceKey {
-    static var defaultValue: [IslandTab: CGRect] = [:]
-    static func reduce(value: inout [IslandTab: CGRect], nextValue: () -> [IslandTab: CGRect]) {
-        value.merge(nextValue()) { $1 }
     }
 }
 

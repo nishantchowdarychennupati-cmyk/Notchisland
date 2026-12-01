@@ -20,6 +20,14 @@ struct NowPlaying: Equatable {
     var duration: Double
     var position: Double
     var artworkURL: String
+    var shuffle = false
+    var repeatMode: RepeatMode = .off
+
+    enum RepeatMode: String {
+        case off, all, one
+
+        var symbol: String { self == .one ? "repeat.1" : "repeat" }
+    }
 }
 
 /// Now-playing info for Apple Music and Spotify.
@@ -116,6 +124,10 @@ final class MediaController: ObservableObject {
     private func queryAppleScript(_ source: NowPlaying.Source) -> NowPlaying? {
         let artExpr = source == .spotify ? "(artwork url of current track)" : "\"\""
         let durExpr = source == .spotify ? "((duration of current track) / 1000)" : "(duration of current track)"
+        // Shuffle/repeat live under different names in each app; wrapped in `try` so older versions still work.
+        let modeExpr = source == .spotify
+            ? "set sh to shuffling as string\n        set rp to repeating as string"
+            : "set sh to shuffle enabled as string\n        set rp to song repeat as string"
         let script = """
         tell application "\(source.appName)"
             if player state is stopped then return "stopped"
@@ -124,7 +136,12 @@ final class MediaController: ObservableObject {
             set al to album of current track
             set d to \(durExpr) as string
             set p to player position as string
-            return (player state as string) & "||" & t & "||" & a & "||" & \(artExpr) & "||" & d & "||" & p & "||" & al
+            set sh to "false"
+            set rp to "off"
+            try
+                \(modeExpr)
+            end try
+            return (player state as string) & "||" & t & "||" & a & "||" & \(artExpr) & "||" & d & "||" & p & "||" & al & "||" & sh & "||" & rp
         end tell
         """
         var error: NSDictionary?
@@ -136,10 +153,19 @@ final class MediaController: ObservableObject {
         guard parts.count >= 7 else { return nil }
         func number(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
 
+        let shuffle = parts.count > 7 && parts[7] == "true"
+        var repeatMode = NowPlaying.RepeatMode.off
+        if parts.count > 8 {
+            switch parts[8] {
+            case "all", "true": repeatMode = .all
+            case "one": repeatMode = .one
+            default: repeatMode = .off
+            }
+        }
         return NowPlaying(
             source: source, title: parts[1], artist: parts[2], album: parts[6],
             isPlaying: parts[0] == "playing", duration: number(parts[4]), position: number(parts[5]),
-            artworkURL: parts[3]
+            artworkURL: parts[3], shuffle: shuffle, repeatMode: repeatMode
         )
     }
 
@@ -219,6 +245,34 @@ final class MediaController: ObservableObject {
 
     func nextTrack() { send("next track") }
     func previousTrack() { send("previous track") }
+
+    func toggleShuffle() {
+        guard var track = current else { return }
+        track.shuffle.toggle()
+        current = track
+        states[track.source] = track
+        let value = track.shuffle ? "true" : "false"
+        send(track.source == .spotify ? "set shuffling to \(value)" : "set shuffle enabled to \(value)")
+    }
+
+    /// Off → All → One → Off in Music; Spotify only supports off and all.
+    func cycleRepeat() {
+        guard var track = current else { return }
+        switch (track.source, track.repeatMode) {
+        case (.music, .off): track.repeatMode = .all
+        case (.music, .all): track.repeatMode = .one
+        case (.music, .one): track.repeatMode = .off
+        case (.spotify, .off): track.repeatMode = .all
+        default: track.repeatMode = .off
+        }
+        current = track
+        states[track.source] = track
+        if track.source == .spotify {
+            send("set repeating to \(track.repeatMode == .off ? "false" : "true")")
+        } else {
+            send("set song repeat to \(track.repeatMode.rawValue)")
+        }
+    }
 
     func seek(to seconds: Double) {
         if var track = current {

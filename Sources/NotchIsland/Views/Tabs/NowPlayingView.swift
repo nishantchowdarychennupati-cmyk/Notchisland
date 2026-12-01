@@ -105,7 +105,9 @@ struct NowPlayingView: View {
             }
 
             HStack(spacing: 0) {
-                HStack(spacing: 22) {
+                HStack(spacing: 16) {
+                    ModeButton(symbol: "shuffle", isOn: track.shuffle, accent: accent, help: "Shuffle",
+                               action: media.toggleShuffle)
                     controlButton("backward.fill", size: 18, action: media.previousTrack)
                     Button(action: media.playPause) {
                         Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
@@ -117,14 +119,16 @@ struct NowPlayingView: View {
                     }
                     .buttonStyle(PressableStyle())
                     controlButton("forward.fill", size: 18, action: media.nextTrack)
+                    ModeButton(symbol: track.repeatMode.symbol, isOn: track.repeatMode != .off, accent: accent,
+                               help: repeatHelp(track), action: media.cycleRepeat)
                 }
-                Spacer(minLength: 16)
+                Spacer(minLength: 12)
                 IslandSlider(
                     value: audio.isMuted ? 0 : Double(audio.volume),
                     symbol: CompactView.volumeSymbol(audio.volume, muted: audio.isMuted),
                     color: .white
                 ) { audio.setVolume(Float($0)) }
-                .frame(width: 150)
+                .frame(width: 130)
             }
         }
         .animation(islandSpring, value: track.title)
@@ -155,6 +159,14 @@ struct NowPlayingView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private func repeatHelp(_ track: NowPlaying) -> String {
+        switch track.repeatMode {
+        case .off: return "Repeat: Off"
+        case .all: return "Repeat: All"
+        case .one: return "Repeat: One"
+        }
+    }
+
     private func controlButton(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
@@ -162,6 +174,35 @@ struct NowPlayingView: View {
                 .frame(width: 32, height: 32)
         }
         .buttonStyle(PressableStyle())
+    }
+}
+
+/// Shuffle / repeat toggle: tinted with a small dot underneath when on, like Apple Music.
+struct ModeButton: View {
+    let symbol: String
+    let isOn: Bool
+    let accent: Color
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Image(systemName: symbol)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(isOn ? accent : Color.white.opacity(0.5))
+                    .contentTransition(.symbolEffect(.replace))
+                Circle()
+                    .fill(accent)
+                    .frame(width: 3.5, height: 3.5)
+                    .opacity(isOn ? 1 : 0)
+            }
+            .frame(width: 26, height: 30)
+        }
+        .buttonStyle(PressableStyle())
+        .help(help)
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isOn)
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: symbol)
     }
 }
 
