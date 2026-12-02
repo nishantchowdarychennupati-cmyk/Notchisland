@@ -40,7 +40,7 @@ struct MirrorView: View {
                         adjustColumn
                         Spacer(minLength: 0)
                     }
-                    .frame(width: geo.size.width, height: geo.size.height)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                 }
             }
         }

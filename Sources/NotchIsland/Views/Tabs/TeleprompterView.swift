@@ -59,6 +59,10 @@ struct TeleprompterView: View {
                         })
                         .offset(x: 16, y: readingY - offset)
                 }
+                // The script is much taller than the window: pin it to the top-left of a window-sized
+                // frame (instead of centring it), so the first line starts at the reading line.
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                .clipped()
                 .scaleEffect(x: prefs.tpMirror ? -1 : 1, y: 1)
                 .mask(
                     LinearGradient(stops: [
@@ -79,6 +83,7 @@ struct TeleprompterView: View {
                             .frame(height: 1)
                     }
                     .padding(.leading, 4)
+                    .frame(width: geo.size.width, alignment: .leading)
                     .offset(y: readingY + prefs.tpFontSize * 0.55)
                     .allowsHitTesting(false)
                 }
@@ -94,7 +99,7 @@ struct TeleprompterView: View {
                         .transition(.opacity)
                 }
             }
-            .frame(width: geo.size.width, height: geo.size.height)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             .clipped()
             .onPreferenceChange(ScriptHeightKey.self) { tp.setContentHeight($0) }
         }
@@ -104,6 +109,7 @@ struct TeleprompterView: View {
     // MARK: Controls
 
     private var controls: some View {
+        ScrollView(.vertical, showsIndicators: false) {
         VStack(spacing: 7) {
             HStack(spacing: 10) {
                 Button { tp.restart() } label: { Image(systemName: "backward.end.fill") }
@@ -160,6 +166,7 @@ struct TeleprompterView: View {
                 .help(Preferences.scriptTitle(script))
             }
             Spacer(minLength: 0)
+        }
         }
         .foregroundStyle(.white)
     }
