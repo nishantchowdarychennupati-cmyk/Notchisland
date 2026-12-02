@@ -41,7 +41,7 @@ struct WorldView: View {
         case .needsLocation:
             VStack(alignment: .leading, spacing: 6) {
                 Label("Weather", systemImage: "cloud.sun.fill").font(.system(size: 11, weight: .semibold))
-                Text("Allow location, or set a city in Settings → World.")
+                Text("Allow location, or set a city in Settings → Weather, Clocks & Live.")
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
                 Button("Use My Location") { weather.requestLocationAccess() }
                     .buttonStyle(PillButtonStyle())
@@ -106,12 +106,13 @@ struct WorldView: View {
 
     private var clocksCard: some View {
         TimelineView(.everyMinute) { context in
+            ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 5) {
                 Label("World Clock", systemImage: "globe")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.cyan)
                 if prefs.worldClocks.isEmpty {
-                    Text("Add cities in Settings → World.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+                    Text("Add cities in Settings → Weather, Clocks & Live.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
                 }
                 ForEach(prefs.worldClocks.prefix(4), id: \.self) { identifier in
                     if let zone = TimeZone(identifier: identifier) {
@@ -121,12 +122,14 @@ struct WorldView: View {
                 Spacer(minLength: 0)
             }
             .padding(10)
+            }
         }
     }
 
     // MARK: Live
 
     private var liveCard: some View {
+        ScrollView(.vertical, showsIndicators: false) {
         VStack(alignment: .leading, spacing: 6) {
             if prefs.sportsEnabled {
                 Label(prefs.sportsLeague.title, systemImage: "sportscourt.fill")
@@ -172,6 +175,7 @@ struct WorldView: View {
             Spacer(minLength: 0)
         }
         .padding(10)
+        }
     }
 }
 

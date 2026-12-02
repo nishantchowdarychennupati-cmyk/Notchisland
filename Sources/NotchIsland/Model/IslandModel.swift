@@ -356,6 +356,7 @@ final class IslandModel: ObservableObject {
     // MARK: - Open / close
 
     func open(tab: IslandTab? = nil) {
+        guard prefs.islandEnabled else { return }
         if let tab {
             self.tab = tab
         } else if !isOpen, !prefs.rememberTab, prefs.isEnabled(prefs.defaultTab) {

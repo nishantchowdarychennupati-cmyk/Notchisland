@@ -43,7 +43,7 @@ struct TeleprompterView: View {
 
     private var viewport: some View {
         GeometryReader { geo in
-            let readingY = geo.size.height * 0.32
+            let readingY = geo.size.height * 0.24
             ZStack(alignment: .topLeading) {
                 TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !tp.isPlaying)) { context in
                     let offset = tp.offset(at: context.date)
@@ -63,7 +63,7 @@ struct TeleprompterView: View {
                 .mask(
                     LinearGradient(stops: [
                         .init(color: .clear, location: 0),
-                        .init(color: .black, location: 0.16),
+                        .init(color: .black, location: 0.08),
                         .init(color: .black, location: 0.78),
                         .init(color: .clear, location: 1)
                     ], startPoint: .top, endPoint: .bottom)

@@ -25,7 +25,8 @@ final class IdleMonitor {
     var threshold: TimeInterval = 300
 
     static var secondsIdle: TimeInterval {
-        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+        let kinds: [CGEventType] = [.mouseMoved, .leftMouseDown, .rightMouseDown, .keyDown, .scrollWheel, .leftMouseDragged]
+        return kinds.map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
     }
 
     /// True while an app (a video player, a presentation) asks macOS to keep the display awake.

@@ -7,12 +7,14 @@ struct ExpandedView: View {
     var body: some View {
         VStack(spacing: 6) {
             header
-            ZStack {
+            ZStack(alignment: .top) {
                 content(for: model.tab)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .id(model.tab)
                     .transition(prefs.tabTransition.transition(forward: model.tabForward))
             }
-            .frame(height: model.contentHeight)
+            // Top-anchored: if a tab is ever taller than this, only its bottom can be clipped, never the top.
+            .frame(height: model.contentHeight, alignment: .top)
             .padding(.horizontal, 18)
             .clipped()
             Spacer(minLength: 0)

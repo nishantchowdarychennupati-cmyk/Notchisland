@@ -120,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             hosting.sceneBridgingOptions = [.title, .toolbars]
             let window = NSWindow(contentViewController: hosting)
             window.title = "NotchIsland Settings"
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.toolbarStyle = .unified
             window.setContentSize(NSSize(width: 780, height: 560))
             window.contentMinSize = NSSize(width: 680, height: 460)
@@ -143,7 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             hosting.sceneBridgingOptions = [.title, .toolbars]
             let window = NSWindow(contentViewController: hosting)
             window.title = "Teleprompter"
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.toolbarStyle = .unified
             window.setContentSize(NSSize(width: 820, height: 560))
             window.contentMinSize = NSSize(width: 640, height: 420)

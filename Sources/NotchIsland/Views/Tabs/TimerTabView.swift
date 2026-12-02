@@ -131,6 +131,8 @@ struct CountdownView: View {
                     .foregroundStyle(.orange)
                 Text("\(prefs.pomodoroFocus) min focus · \(prefs.pomodoroShortBreak) min break · \(prefs.pomodoroRounds) rounds")
                     .font(.system(size: 11))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
                     .foregroundStyle(.white.opacity(0.6))
                 HStack(spacing: 8) {
                     Label("Today \(stats.todayMinutes) min", systemImage: "checkmark.seal.fill")

@@ -135,6 +135,7 @@ struct ActionsView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.55))
             } else {
+                ScrollView(.vertical, showsIndicators: false) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6)], spacing: 6) {
                     ForEach(pinned, id: \.self) { name in
                         Button { shortcuts.run(name) } label: {
@@ -156,12 +157,13 @@ struct ActionsView: View {
                         .disabled(shortcuts.running != nil)
                     }
                 }
+                }
             }
         }
     }
 
     private var dictationPanel: some View {
-        HStack(spacing: 10) {
+        HStack(alignment: .top, spacing: 10) {
             Button { dictation.toggle() } label: {
                 ZStack {
                     Circle()
@@ -194,12 +196,21 @@ struct ActionsView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.5))
                 } else {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        Text(dictation.transcript)
-                            .font(.system(size: 11))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .textSelection(.enabled)
+                    ScrollViewReader { proxy in
+                        ScrollView(.vertical, showsIndicators: false) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(dictation.transcript)
+                                    .font(.system(size: 11))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .textSelection(.enabled)
+                                Color.clear.frame(height: 1).id("end")
+                            }
+                        }
+                        .onChange(of: dictation.transcript) { _, _ in
+                            withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("end", anchor: .bottom) }
+                        }
                     }
+                    .frame(maxHeight: .infinity)
                     if !dictation.isRecording {
                         HStack(spacing: 4) {
                             Button("Copy") {

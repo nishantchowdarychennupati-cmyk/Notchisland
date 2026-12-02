@@ -48,6 +48,7 @@ struct MirrorView: View {
 
     /// Mode, shutter, recent captures.
     private var captureColumn: some View {
+        ScrollView(.vertical, showsIndicators: false) {
         VStack(alignment: .leading, spacing: 7) {
             CameraModePicker(prefs: prefs, camera: camera, accent: accent)
             HStack(spacing: 10) {
@@ -69,6 +70,7 @@ struct MirrorView: View {
                 Text(error).font(.system(size: 9)).foregroundStyle(.orange).lineLimit(2)
             }
             Spacer(minLength: 0)
+        }
         }
         .frame(width: 172)
     }
@@ -92,6 +94,7 @@ struct MirrorView: View {
 
     /// Tools, shape, filter, zoom, brightness.
     private var adjustColumn: some View {
+        ScrollView(.vertical, showsIndicators: false) {
         VStack(alignment: .leading, spacing: 7) {
             CameraToolbar(prefs: prefs, camera: camera, accent: accent)
             MirrorControls(prefs: prefs, accent: accent)
@@ -108,6 +111,8 @@ struct MirrorView: View {
             .foregroundStyle(.white.opacity(0.7))
             Spacer(minLength: 0)
         }
+        }
+        .frame(width: 156)
     }
 }
 
