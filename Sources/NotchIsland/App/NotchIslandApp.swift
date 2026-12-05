@@ -66,6 +66,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     /// Opening the app again (e.g. from Finder or Spotlight) shows settings.
+    func applicationWillTerminate(_ notification: Notification) {
+        model.notes.saveNow()
+        model.clipboard.save()
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         openSettings()
         return true

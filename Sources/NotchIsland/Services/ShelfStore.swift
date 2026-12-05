@@ -30,6 +30,15 @@ final class ShelfStore: ObservableObject {
         save()
     }
 
+    /// Removes items whose files no longer exist (moved or deleted since they were shelved).
+    func pruneMissing() {
+        let existing = items.filter { FileManager.default.fileExists(atPath: $0.path) }
+        if existing.count != items.count {
+            items = existing
+            save()
+        }
+    }
+
     func airDropAll() {
         guard !items.isEmpty, let service = NSSharingService(named: .sendViaAirDrop) else { return }
         NSApp.activate(ignoringOtherApps: true)

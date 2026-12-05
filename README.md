@@ -45,7 +45,7 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 | ✨ Shortcuts & Dictation | Run pinned Siri Shortcuts; on-device voice-to-text that copies the result for you |
 
 ## More in 5.0
-- **Keyboard shortcuts:** ⌥Space opens/closes the island from any app, ⌃⌥1–9 jump to a tab, ⌃⌥M mutes the microphone everywhere
+- **Keyboard shortcuts:** ⌃⌥Space opens/closes the island from any app, ⌃⌥1–9 jump to a tab, ⌃⌥M mutes the microphone everywhere
 - **Notifications in the notch** (optional, needs Accessibility), **Focus** status and switching (via Shortcuts)
 - **Browser audio** (YouTube, SoundCloud…) in Now Playing via the included Chrome/Arc/Brave/Edge extension (`BrowserExtension/`)
 - **Calls:** a mic-in-use indicator with one-key mute; **AirPods battery** when they connect

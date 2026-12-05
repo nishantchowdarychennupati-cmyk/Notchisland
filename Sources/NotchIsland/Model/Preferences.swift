@@ -263,7 +263,7 @@ final class Preferences: ObservableObject {
     @Published var flightNumber: String = "" { didSet { save(flightNumber, "flightNumber") } }
 
     // Keyboard shortcuts
-    @Published var hotKey: HotKeyChoice = .optionSpace { didSet { save(hotKey.rawValue, "hotKey") } }
+    @Published var hotKey: HotKeyChoice = .controlOptionSpace { didSet { save(hotKey.rawValue, "hotKey") } }
     @Published var tabHotKeys: Bool = true { didSet { save(tabHotKeys, "tabHotKeys") } }
     @Published var muteHotKey: Bool = true { didSet { save(muteHotKey, "muteHotKey") } }
 
@@ -557,7 +557,7 @@ final class Preferences: ObservableObject {
         sportsInNotch = v("sportsInNotch", true)
         flightNumber = v("flightNumber", "")
 
-        hotKey = e("hotKey", HotKeyChoice.optionSpace)
+        hotKey = e("hotKey", HotKeyChoice.controlOptionSpace)
         tabHotKeys = v("tabHotKeys", true)
         muteHotKey = v("muteHotKey", true)
 

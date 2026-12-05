@@ -326,6 +326,7 @@ final class IslandModel: ObservableObject {
         // Keep your place: pause the teleprompter when it goes out of view.
         if visible != .teleprompter && teleprompter.isActive { teleprompter.pause() }
         if visible == .agenda { calendar.reload() }
+        if visible == .shelf { shelf.pruneMissing() }
     }
 
     private func updateBackgroundServices() {

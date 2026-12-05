@@ -137,6 +137,10 @@ struct ClipCard: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: copied)
-        .help("Click to copy")
+        .onDrag {
+            item.kind == .file ? FileDrag.provider(for: URL(fileURLWithPath: item.text))
+                               : NSItemProvider(object: item.text as NSString)
+        }
+        .help("Click to copy, or drag into another app")
     }
 }

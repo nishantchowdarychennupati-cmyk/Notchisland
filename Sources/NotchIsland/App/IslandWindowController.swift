@@ -27,7 +27,9 @@ final class IslandWindowController {
     private var openWork: DispatchWorkItem?
     private var closeWork: DispatchWorkItem?
     private var dragCountAtMouseDown = NSPasteboard(name: .drag).changeCount
-    private var isButtonDown = false
+    /// The real state of the left mouse button. (Tracking down/up events isn't reliable: when a drag
+    /// ends in another app, the island often never sees the mouse-up and would stay open.)
+    private var isButtonDown: Bool { NSEvent.pressedMouseButtons & 1 != 0 }
     private var isDragging = false
     private var scrollX: CGFloat = 0
     private var scrollY: CGFloat = 0
@@ -175,11 +177,9 @@ final class IslandWindowController {
             if model.keyboardHold && !islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) {
                 model.close()
             }
-            isButtonDown = true
             isDragging = false
             dragCountAtMouseDown = NSPasteboard(name: .drag).changeCount
         case .leftMouseUp:
-            isButtonDown = false
             isDragging = false
         case .leftMouseDragged:
             if NSPasteboard(name: .drag).changeCount != dragCountAtMouseDown { isDragging = true }
@@ -379,6 +379,7 @@ final class IslandWindowController {
     private func evaluate() {
         guard prefs.islandEnabled else { return }
         let mouse = NSEvent.mouseLocation
+        if isDragging && !isButtonDown { isDragging = false }
 
         // Holding the pass-through key: get out of the way completely so menu bar items can be used
         // (including ⌘-dragging them to rearrange).

@@ -1137,7 +1137,7 @@ struct AboutPane: View {
             }
 
             Section("Tips") {
-                Label("Hover over the notch (or press ⌥ Space) to open the island.", systemImage: "cursorarrow.motionlines")
+                Label("Hover over the notch (or press ⌃⌥ Space) to open the island.", systemImage: "cursorarrow.motionlines")
                 Label("Swipe with two fingers to change tabs; drag files onto the notch to shelve them.", systemImage: "hand.draw")
                 Label("Hold ⌘ to reach menu bar items underneath the island.", systemImage: "command")
             }

@@ -30,11 +30,16 @@ struct ShelfView: View {
                     }
                 }
 
-                VStack(spacing: 8) {
+                VStack(spacing: 6) {
                     Button { shelf.airDropAll() } label: {
                         Label("AirDrop", systemImage: "dot.radiowaves.left.and.right")
                             .frame(maxWidth: .infinity)
                     }
+                    Button { FileDrag.copy(shelf.items) } label: {
+                        Label("Copy All", systemImage: "doc.on.doc")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .help("Copies the files so you can paste them with ⌘V (WhatsApp, Mail, Finder…)")
                     Button { shelf.clear() } label: {
                         Label("Clear", systemImage: "trash")
                             .frame(maxWidth: .infinity)
@@ -105,10 +110,11 @@ struct ShelfItemView: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(url) }
-        .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
+        .onDrag { FileDrag.provider(for: url) }
         .contextMenu {
             Button("Open") { NSWorkspace.shared.open(url) }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            Button("Copy") { FileDrag.copy([url]) }
             Button("Copy Path") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(url.path, forType: .string)

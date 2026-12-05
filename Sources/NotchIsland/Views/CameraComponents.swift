@@ -238,18 +238,11 @@ struct CaptureStrip: View {
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                     .contentShape(Rectangle())
                     .onTapGesture { NSWorkspace.shared.open(item.url) }
-                    .onDrag { NSItemProvider(contentsOf: item.url) ?? NSItemProvider() }
+                    .onDrag { FileDrag.provider(for: item.url) }
                     .contextMenu {
                         Button("Open") { NSWorkspace.shared.open(item.url) }
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
-                        if !item.isVideo {
-                            Button("Copy") {
-                                if let image = NSImage(contentsOf: item.url) {
-                                    NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.writeObjects([image])
-                                }
-                            }
-                        }
+                        Button("Copy") { FileDrag.copy([item.url]) }
                         Divider()
                         Button("Move to Trash") { store.moveToTrash(item) }
                     }

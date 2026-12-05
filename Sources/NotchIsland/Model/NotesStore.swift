@@ -65,6 +65,13 @@ final class NotesStore: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
     }
 
+    /// Writes immediately (used when the app quits, so the last few keystrokes aren't lost).
+    func saveNow() {
+        saveWork?.cancel()
+        saveWork = nil
+        save()
+    }
+
     private func save() {
         guard let url else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
