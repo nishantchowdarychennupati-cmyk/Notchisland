@@ -5,10 +5,15 @@ struct ShelfView: View {
     @ObservedObject var shelf: ShelfStore
     let accent: Color
     let isTargeted: Bool
+    /// Files are being dragged in from another app: show the drop zones.
+    var fileDragActive = false
 
     var body: some View {
         HStack(spacing: 12) {
-            if shelf.items.isEmpty {
+            if fileDragActive {
+                DropZones(shelf: shelf, accent: accent)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            } else if shelf.items.isEmpty {
                 dropZone
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -30,7 +35,7 @@ struct ShelfView: View {
                     }
                 }
 
-                VStack(spacing: 6) {
+                VStack(spacing: 5) {
                     Button { shelf.airDropAll() } label: {
                         Label("AirDrop", systemImage: "dot.radiowaves.left.and.right")
                             .frame(maxWidth: .infinity)
@@ -40,6 +45,14 @@ struct ShelfView: View {
                             .frame(maxWidth: .infinity)
                     }
                     .help("Copies the files so you can paste them with ⌘V (WhatsApp, Mail, Finder…)")
+                    // Not a button: press and drag from here to drop every file into another app at once.
+                    Label("Drag All", systemImage: "hand.draw.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                        .background(Capsule().strokeBorder(.white.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+                        .overlay(DragAllHandle(urls: shelf.items))
+                        .help("Drag from here to drop all \(shelf.items.count) files into another app at once")
                     Button { shelf.clear() } label: {
                         Label("Clear", systemImage: "trash")
                             .frame(maxWidth: .infinity)
@@ -49,6 +62,7 @@ struct ShelfView: View {
                 .frame(width: 92)
             }
         }
+        .animation(islandSpring, value: fileDragActive)
     }
 
     private var dropZone: some View {
@@ -123,5 +137,46 @@ struct ShelfItemView: View {
             Button("Remove from Shelf", action: onRemove)
         }
         .help(url.path)
+    }
+}
+
+/// Shown while you drag something onto the island: keep it on the shelf, or AirDrop it straight away.
+struct DropZones: View {
+    @ObservedObject var shelf: ShelfStore
+    let accent: Color
+    @State private var overShelf = false
+    @State private var overAirDrop = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            zone(title: "Keep on Shelf", symbol: "tray.and.arrow.down.fill", tint: accent, active: overShelf)
+                .onDrop(of: ShelfStore.acceptedTypes, isTargeted: $overShelf) { providers in
+                    shelf.handleDrop(providers) { _ in }
+                }
+            zone(title: "AirDrop", symbol: "dot.radiowaves.left.and.right", tint: .cyan, active: overAirDrop)
+                .onDrop(of: ShelfStore.acceptedTypes, isTargeted: $overAirDrop) { providers in
+                    guard ShelfStore.canLoad(providers) else { return false }
+                    ShelfStore.loadFiles(from: providers) { urls in shelf.airDrop(urls) }
+                    return true
+                }
+        }
+    }
+
+    private func zone(title: String, symbol: String, tint: Color, active: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .strokeBorder(style: StrokeStyle(lineWidth: active ? 2 : 1.5, dash: active ? [] : [6, 5]))
+            .foregroundStyle(active ? tint : Color.white.opacity(0.3))
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(tint.opacity(active ? 0.18 : 0.05)))
+            .overlay {
+                VStack(spacing: 6) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 24, weight: .medium))
+                        .foregroundStyle(active ? tint : Color.white.opacity(0.7))
+                        .symbolEffect(.bounce, value: active)
+                    Text(title).font(.system(size: 12, weight: .semibold))
+                }
+            }
+            .scaleEffect(active ? 1.03 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: active)
     }
 }

@@ -140,15 +140,27 @@ final class IslandWindowController {
             return NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main
         case .main:
             return NSScreen.screens.first ?? NSScreen.main
+        case .active:
+            return Self.screenWithPointer ?? NSScreen.main
         }
     }
+
+    private static var screenWithPointer: NSScreen? {
+        let mouse = NSEvent.mouseLocation
+        return NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) }
+    }
+
+    /// Frame of the screen the island is on, to notice when the pointer moves to another display.
+    private var currentScreenFrame = NSRect.zero
 
     /// Places the panel at the top-centre of the chosen display and measures its notch.
     func reposition() {
         guard let screen = targetScreen else { return }
+        currentScreenFrame = screen.frame
 
         let topInset = screen.safeAreaInsets.top
-        var notchWidth: CGFloat = 200
+        // Macs without a notch (and external displays) get a slimmer virtual notch.
+        var notchWidth: CGFloat = 180
         if topInset > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             notchWidth = screen.frame.width - left.width - right.width
         }
@@ -289,6 +301,14 @@ final class IslandWindowController {
             return true
         }
 
+        // Closed island with several live activities: swipe sideways to bring another one to the front.
+        if !model.isOpen && horizontal && model.activities.count > 1 {
+            guard abs(scrollX) > 40 / sensitivity else { return true }
+            model.cycleActivity(by: (scrollX < 0 ? 1 : -1) * flip)
+            gestureConsumed = true
+            return true
+        }
+
         if prefs.scrollToOpen && vertical && !scrollingTabs {
             if !model.isOpen && scrollY > 18 {
                 model.open()
@@ -372,6 +392,15 @@ final class IslandWindowController {
         }
     }
 
+    /// The small bubble for a second live activity, just right of the closed island.
+    private func bubbleRect() -> NSRect {
+        let frame = panel.frame
+        let size = model.currentSize
+        let diameter = model.notchSize.height
+        let x = frame.midX + (size.width + 2 * model.topRadius) / 2 + 6
+        return NSRect(x: x - 3, y: frame.maxY - diameter - 3, width: diameter + 6, height: diameter + 6)
+    }
+
     private func setYield(_ yield: Bool) {
         if model.yieldsToMenuBar != yield { model.yieldsToMenuBar = yield }
     }
@@ -379,7 +408,15 @@ final class IslandWindowController {
     private func evaluate() {
         guard prefs.islandEnabled else { return }
         let mouse = NSEvent.mouseLocation
-        if isDragging && !isButtonDown { isDragging = false }
+        if isDragging && !isButtonDown {
+            isDragging = false
+            FileDrag.outgoing = false
+        }
+        // "Display with the pointer": follow the pointer to another screen (only while closed).
+        if prefs.displayChoice == .active, !model.isOpen, let screen = Self.screenWithPointer,
+           screen.frame != currentScreenFrame {
+            reposition()
+        }
 
         // Holding the pass-through key: get out of the way completely so menu bar items can be used
         // (including ⌘-dragging them to rearrange).
@@ -393,8 +430,10 @@ final class IslandWindowController {
             return
         }
 
-        let draggingToShelf = isDragging && prefs.shelfOpenOnDrag && prefs.isEnabled(.shelf)
+        // Files coming in from other apps (not ones being dragged out of the island).
+        let draggingToShelf = isDragging && !FileDrag.outgoing && prefs.shelfOpenOnDrag && prefs.isEnabled(.shelf)
         let inside: Bool
+        var onBubble = false
         if model.isOpen || draggingToShelf {
             setYield(false)
             inside = islandRect(expandedForDrag: draggingToShelf && !model.isOpen).contains(mouse)
@@ -402,9 +441,13 @@ final class IslandWindowController {
             let onNotch = notchRect().contains(mouse)
             setYield(prefs.effectiveYieldToMenuBar && !onNotch && activityZone().contains(mouse))
             inside = hoverZoneContains(mouse)
+            onBubble = model.secondaryActivity != nil && bubbleRect().contains(mouse)
         }
 
-        if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
+        let acceptsMouse = inside || onBubble
+        if panel.ignoresMouseEvents == acceptsMouse { panel.ignoresMouseEvents = !acceptsMouse }
+        let fileDrag = draggingToShelf && inside
+        if model.isFileDragActive != fileDrag { model.isFileDragActive = fileDrag }
         updateApproach(mouse: mouse, inside: inside)
         // Once the pointer reaches an island opened from the keyboard, it behaves normally again.
         if inside && model.keyboardHold { model.keyboardHold = false }

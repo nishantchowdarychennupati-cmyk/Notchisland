@@ -99,6 +99,10 @@ final class IslandModel: ObservableObject {
     @Published var tab: IslandTab = .home {
         didSet { UserDefaults.standard.set(tab.rawValue, forKey: "lastTab") }
     }
+    /// The live activity you chose to keep in front (by key), when several are running.
+    @Published var chosenActivity: String?
+    /// True while files are being dragged over the island from another app (shows the drop zones).
+    @Published var isFileDragActive = false
     /// -1...1 while a continuous swipe is between tabs; drives the sliding tab indicator.
     @Published var swipeProgress: Double = 0
     @Published var timerMode: TimerMode = .timer
@@ -486,20 +490,61 @@ final class IslandModel: ObservableObject {
 
     // MARK: - Geometry
 
-    var compact: CompactContent {
-        if let peek { return .peek(peek) }
-        if camera.isRecording { return .cameraRecording }
-        if screenCapture.isRecording { return .screenRecording }
-        if dictation.isRecording { return .recording }
-        if prefs.micIndicator && mic.isInUse { return .micLive }
-        if timer.isRunning && prefs.timerActivity { return .timer }
-        if stopwatch.isRunning && prefs.timerActivity { return .stopwatch }
-        if prefs.downloadActivity && !downloads.items.isEmpty { return .download }
-        if prefs.mediaActivity, let track = media.current, track.isPlaying || prefs.showPausedMedia { return .media }
-        if prefs.sportsEnabled && prefs.sportsInNotch, let game = live.game, game.isLive { return .sports }
+    /// Every live activity happening right now, most important first.
+    var activities: [CompactContent] {
+        var list: [CompactContent] = []
+        if camera.isRecording { list.append(.cameraRecording) }
+        if screenCapture.isRecording { list.append(.screenRecording) }
+        if dictation.isRecording { list.append(.recording) }
+        if prefs.micIndicator && mic.isInUse { list.append(.micLive) }
+        if timer.isRunning && prefs.timerActivity { list.append(.timer) }
+        if stopwatch.isRunning && prefs.timerActivity { list.append(.stopwatch) }
+        if prefs.downloadActivity && !downloads.items.isEmpty { list.append(.download) }
+        if prefs.mediaActivity, let track = media.current, track.isPlaying || prefs.showPausedMedia { list.append(.media) }
+        if prefs.sportsEnabled && prefs.sportsInNotch, let game = live.game, game.isLive { list.append(.sports) }
+        return list
+    }
+
+    /// Shown only when no live activity is running.
+    private var ambient: CompactContent {
         if prefs.isEnabled(.shelf) && prefs.shelfBadge && !shelf.items.isEmpty { return .shelf }
         if prefs.weatherEnabled && prefs.weatherInNotch && weather.current != nil { return .weather }
         return .none
+    }
+
+    /// The activity in front: the one you picked (while it's still running), otherwise the most important.
+    var primaryActivity: CompactContent {
+        let list = activities
+        if let chosen = chosenActivity, let match = list.first(where: { $0.key == chosen }) { return match }
+        return list.first ?? ambient
+    }
+
+    /// The next activity, shown as a small bubble beside the island (like iPhone's split Dynamic Island).
+    var secondaryActivity: CompactContent? {
+        guard prefs.activityBubble, !isOpen, peek == nil, !yieldsToMenuBar else { return nil }
+        let primary = primaryActivity
+        return activities.first { $0 != primary }
+    }
+
+    var compact: CompactContent {
+        if let peek { return .peek(peek) }
+        return primaryActivity
+    }
+
+    /// Swipe on the closed island (or click the bubble) to bring another activity to the front.
+    func cycleActivity(by offset: Int) {
+        let list = activities
+        guard list.count > 1 else { return }
+        let index = list.firstIndex(of: primaryActivity) ?? 0
+        let next = list[((index + offset) % list.count + list.count) % list.count]
+        chooseActivity(next)
+    }
+
+    func chooseActivity(_ activity: CompactContent) {
+        withAnimation(islandSpring) { chosenActivity = activity.key }
+        if prefs.haptics {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
     }
 
     /// Width added on each side of the notch while closed (0 while stepping aside for the menu bar).
@@ -580,8 +625,8 @@ final class IslandModel: ObservableObject {
     var topRadius: CGFloat { isOpen ? 14 : 6 }
     var bottomRadius: CGFloat { isOpen ? CGFloat(prefs.cornerRadius) : 10 }
 
-    /// Hide the closed pill on screens without a notch when there's nothing to show.
-    var isVisible: Bool { hasNotch || isOpen || compactSide > 0 }
+    /// Hide the closed pill on screens without a notch when there's nothing to show (unless you asked for a pill).
+    var isVisible: Bool { hasNotch || isOpen || compactSide > 0 || prefs.noNotchPill }
 
     /// Fewer moving parts in Low Power Mode, if the user wants that.
     var reduceEffects: Bool { prefs.lowPowerReduce && power.isLowPowerMode }

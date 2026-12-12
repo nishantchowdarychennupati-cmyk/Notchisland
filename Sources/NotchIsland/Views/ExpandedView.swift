@@ -29,7 +29,8 @@ struct ExpandedView: View {
         case .world: WorldView(model: model, prefs: prefs)
         case .notes: NotesView(model: model, accent: model.accent)
         case .agenda: AgendaView(calendar: model.calendar, prefs: prefs)
-        case .shelf: ShelfView(shelf: model.shelf, accent: model.accent, isTargeted: model.isDropTargeted)
+        case .shelf: ShelfView(shelf: model.shelf, accent: model.accent, isTargeted: model.isDropTargeted,
+                                fileDragActive: model.isFileDragActive)
         case .clipboard: ClipboardView(store: model.clipboard, prefs: prefs, accent: model.accent)
         case .system: SystemView(model: model)
         case .teleprompter: TeleprompterView(model: model, prefs: prefs, accent: model.accent)

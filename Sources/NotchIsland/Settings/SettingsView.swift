@@ -246,6 +246,8 @@ struct GeneralPane: View {
                     ForEach(DisplayChoice.allCases) { Text($0.title).tag($0) }
                 }
                 Toggle("Show over full-screen apps", isOn: $prefs.showInFullScreen)
+                Toggle("On screens without a notch, always show a small pill", isOn: $prefs.noNotchPill)
+                    .help("Otherwise the island stays invisible there until something is happening or you hover the top centre of the screen")
             }
 
             Section {
@@ -744,6 +746,8 @@ struct ActivitiesPane: View {
             }
 
             Section {
+                Toggle("Show a second activity as a bubble beside the island", isOn: $prefs.activityBubble)
+                    .help("When several things are happening (music, a timer, a download…), the next one sits in a small bubble. Click it, or swipe sideways on the notch, to switch.")
                 Toggle("Now playing", isOn: $prefs.mediaActivity)
                 if prefs.mediaActivity {
                     Toggle("Keep showing when paused", isOn: $prefs.showPausedMedia)

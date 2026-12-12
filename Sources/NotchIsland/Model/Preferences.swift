@@ -10,9 +10,15 @@ enum OpenMode: String, CaseIterable, Identifiable {
 }
 
 enum DisplayChoice: String, CaseIterable, Identifiable {
-    case builtIn, main
+    case builtIn, main, active
     var id: Self { self }
-    var title: String { self == .builtIn ? "Built-in Display" : "Main Display" }
+    var title: String {
+        switch self {
+        case .builtIn: return "Built-in Display"
+        case .main: return "Main Display"
+        case .active: return "Display with the Pointer"
+        }
+    }
 }
 
 enum IslandStyle: String, CaseIterable, Identifiable {
@@ -171,6 +177,8 @@ final class Preferences: ObservableObject {
     @Published var showInFullScreen: Bool = true { didSet { save(showInFullScreen, "showInFullScreen") } }
     @Published var displayChoice: DisplayChoice = .builtIn { didSet { save(displayChoice.rawValue, "displayChoice") } }
     @Published var menuBarFriendly: Bool = true { didSet { save(menuBarFriendly, "menuBarFriendly") } }
+    @Published var activityBubble: Bool = true { didSet { save(activityBubble, "activityBubble") } }
+    @Published var noNotchPill: Bool = false { didSet { save(noNotchPill, "noNotchPill") } }
     @Published var openFromNotchOnly: Bool = true { didSet { save(openFromNotchOnly, "openFromNotchOnly") } }
     @Published var yieldToMenuBar: Bool = true { didSet { save(yieldToMenuBar, "yieldToMenuBar") } }
     @Published var passThroughKey: PassThroughKey = .command { didSet { save(passThroughKey.rawValue, "passThroughKey") } }
@@ -444,6 +452,8 @@ final class Preferences: ObservableObject {
         showInFullScreen = v("showInFullScreen", true)
         displayChoice = e("displayChoice", DisplayChoice.builtIn)
         menuBarFriendly = v("menuBarFriendly", true)
+        activityBubble = v("activityBubble", true)
+        noNotchPill = v("noNotchPill", false)
         openFromNotchOnly = v("openFromNotchOnly", true)
         yieldToMenuBar = v("yieldToMenuBar", true)
         passThroughKey = e("passThroughKey", PassThroughKey.command)

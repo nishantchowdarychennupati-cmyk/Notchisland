@@ -1,4 +1,4 @@
-# NotchIsland 5.0
+# NotchIsland 6.0
 
 A refined Dynamic Island–style app for notched MacBooks, built for the **MacBook Air M4 15"**. It sits over the notch and blends into it. It expands with spring animations, shows live activities, and uses **Liquid Glass** on macOS 26 and later.
 
@@ -44,6 +44,11 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 | 📷 Camera | Live preview in 6 shapes and 4 sizes (up to 340 pt) or a **floating camera window**; **photos** (self-timer, screen flash, saved with filter/zoom/brightness) and **video recording** with sound (keeps recording when the island closes, timer in the notch); choose built-in, iPhone (Continuity Camera) or USB cameras; grid, brightness, filters, ring light, macOS Video Effects; recent captures strip |
 | ✨ Shortcuts & Dictation | Run pinned Siri Shortcuts; on-device voice-to-text that copies the result for you |
 
+## New in 6.0
+- **Several live activities at once:** the next one shows as a bubble beside the island (like iPhone); swipe sideways on the notch or click the bubble to choose which one is in front
+- **Every Mac:** one universal app for Apple silicon and Intel (macOS 14 Sonoma or later); slimmer virtual notch on Macs and displays without one, optional always-visible pill, and "Display with the Pointer" to follow you across screens
+- **Drag & drop:** drop files, photos from WhatsApp/Messages/Photos, images from web pages, links and text onto the island; drop zones to keep it on the Shelf or AirDrop it straight away; **Drag All** to drop every shelf file into another app at once
+
 ## More in 5.0
 - **Keyboard shortcuts:** ⌃⌥Space opens/closes the island from any app, ⌃⌥1–9 jump to a tab, ⌃⌥M mutes the microphone everywhere
 - **Notifications in the notch** (optional, needs Accessibility), **Focus** status and switching (via Shortcuts)
@@ -83,7 +88,7 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 
 ## Notes
 - Now Playing works with **Apple Music and Spotify**. Apple blocks third-party apps from system-wide now-playing info on macOS 15.4 and later, so browser audio can't be shown.
-- Requires macOS 14 or later. The Liquid Glass style needs macOS 26 or later and an app built with Xcode 26; older systems get a frosted blur instead.
+- Requires macOS 14 or later, on any Mac (Apple silicon or Intel). The Liquid Glass style needs macOS 26 or later and an app built with Xcode 26; older systems get a frosted blur instead.
 - macOS may still show its own small volume/brightness indicator next to NotchIsland's HUD. Hiding the system one isn't possible for third-party apps.
 - The app isn't signed with a developer certificate. Because of that, macOS may ask for permissions again after you rebuild.
 

@@ -5,15 +5,17 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-echo "▸ Compiling (release, Apple silicon)..."
-swift build -c release --arch arm64
-BIN="$(swift build -c release --arch arm64 --show-bin-path)/NotchIsland"
+# Universal app: runs natively on Apple silicon and Intel Macs.
+echo "▸ Compiling (release, Apple silicon + Intel)..."
+swift build -c release --arch arm64 --arch x86_64
+BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/NotchIsland"
 
 APP="build/NotchIsland.app"
 echo "▸ Assembling ${APP}..."
 rm -rf build
 mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
 cp "$BIN" "${APP}/Contents/MacOS/NotchIsland"
+lipo -info "${APP}/Contents/MacOS/NotchIsland"
 cp Info.plist "${APP}/Contents/Info.plist"
 cp Resources/AppIcon.icns "${APP}/Contents/Resources/AppIcon.icns"
 cp -R BrowserExtension "${APP}/Contents/Resources/BrowserExtension"

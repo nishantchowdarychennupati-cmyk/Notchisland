@@ -68,9 +68,19 @@ struct IslandView: View {
                 withAnimation(.spring(response: 0.42, dampingFraction: 0.32)) { wobble = false }
             }
         }
-        .onDrop(of: [UTType.fileURL], isTargeted: $model.isDropTargeted) { providers in
+        .onDrop(of: ShelfStore.acceptedTypes, isTargeted: $model.isDropTargeted) { providers in
             model.handleDrop(providers)
         }
+        // (Added after the island's hit area so the bubble is clickable.)
+        // A second live activity sits in its own little bubble beside the island (click it to swap).
+        .overlay(alignment: .topTrailing) {
+            if let second = model.secondaryActivity {
+                ActivityBubble(model: model, prefs: prefs, activity: second)
+                    .offset(x: model.notchSize.height + 6)
+                    .transition(.scale(scale: 0.3, anchor: .leading).combined(with: .opacity))
+            }
+        }
+        .animation(islandSpring, value: model.secondaryActivity?.key)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .fontDesign(prefs.roundedFont ? .rounded : .default)
         .environment(\.colorScheme, .dark)
@@ -143,7 +153,7 @@ struct CompactView: View {
 
     private var bounce: Bool { prefs.alertBounce && !model.reduceEffects }
 
-    @ViewBuilder private func leading(_ content: CompactContent) -> some View {
+    @ViewBuilder func leading(_ content: CompactContent) -> some View {
         switch content {
         case .none:
             EmptyView()
@@ -375,5 +385,32 @@ struct AudioLevelDots: View {
         }
         .frame(height: 14)
         .animation(.easeOut(duration: 0.1), value: level)
+    }
+}
+
+/// The second live activity, shown as a small circle beside the island like iPhone's split Dynamic Island.
+struct ActivityBubble: View {
+    @ObservedObject var model: IslandModel
+    @ObservedObject var prefs: Preferences
+    let activity: CompactContent
+    @State private var hovering = false
+
+    var body: some View {
+        let size = model.notchSize.height
+        ZStack {
+            Circle().fill(Color.black)
+            CompactView(model: model, prefs: prefs)
+                .leading(activity)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white)
+                .scaleEffect(0.85)
+        }
+        .frame(width: size, height: size)
+        .scaleEffect(hovering ? 1.12 : 1)
+        .contentShape(Circle())
+        .onHover { hovering = $0 }
+        .onTapGesture { model.chooseActivity(activity) }
+        .help("Show this activity in the island")
+        .animation(.spring(response: 0.25, dampingFraction: 0.6), value: hovering)
     }
 }
