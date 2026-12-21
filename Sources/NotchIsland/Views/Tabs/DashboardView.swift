@@ -117,11 +117,35 @@ struct DashboardWidgetView: View {
             Text(model.battery.isCharging ? "Charging" : (model.battery.minutesRemaining.map { formatDuration(Double($0 * 60)) + " left" } ?? "On battery"))
                 .font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
         case .cpu:
-            Text("\(Int(model.stats.cpu * 100))%").font(.system(size: 20, weight: .semibold)).monospacedDigit()
-            Sparkline(values: model.stats.cpuHistory, color: .cyan).frame(height: 18)
+            LiveStats(stats: model.stats) { stats in
+                Text("\(Int(stats.cpu * 100))%").font(.system(size: 20, weight: .semibold)).monospacedDigit()
+                    .contentTransition(.numericText())
+                Sparkline(values: stats.cpuHistory, color: .cyan).frame(height: 18)
+            }
         case .memory:
-            Text(formatBytes(model.stats.memoryUsed)).font(.system(size: 18, weight: .semibold))
-            LevelBar(value: model.stats.memoryFraction, color: .green)
+            LiveStats(stats: model.stats) { stats in
+                Text(formatBytes(stats.memoryUsed)).font(.system(size: 18, weight: .semibold))
+                LevelBar(value: stats.memoryFraction, color: .green)
+            }
+        case .network:
+            LiveStats(stats: model.stats) { stats in
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.cyan)
+                    Text(formatBytes(stats.downBytesPerSec, perSecond: true)).font(.system(size: 14, weight: .semibold)).monospacedDigit()
+                }
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.up").font(.system(size: 10, weight: .bold)).foregroundStyle(.orange)
+                    Text(formatBytes(stats.upBytesPerSec, perSecond: true)).font(.system(size: 12, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.75))
+                }
+            }
+        case .storage:
+            let disk = DiskSpace.current()
+            Text(formatBytes(disk.free) + " free").font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                .minimumScaleFactor(0.7)
+            LevelBar(value: disk.total > 0 ? (disk.total - disk.free) / disk.total : 0,
+                     color: disk.total > 0 && disk.free / disk.total < 0.1 ? .red : .purple)
+            Text("of \(formatBytes(disk.total))").font(.system(size: 9)).foregroundStyle(.white.opacity(0.5))
         case .screenTime:
             Text(formatDuration(model.screenTime.todayTotal)).font(.system(size: 20, weight: .semibold))
             if let top = model.screenTime.today().first {
@@ -213,5 +237,26 @@ struct DayProgressBars: View {
               let end = calendar.date(bySettingHour: prefs.workEndHour, minute: 0, second: 0, of: now),
               end > start else { return 0 }
         return min(max(now.timeIntervalSince(start) / end.timeIntervalSince(start), 0), 1)
+    }
+}
+
+/// Re-draws just its content whenever the system stats update (they aren't part of the island model).
+struct LiveStats<Content: View>: View {
+    @ObservedObject var stats: SystemStats
+    @ViewBuilder let content: (SystemStats) -> Content
+
+    var body: some View {
+        content(stats)
+    }
+}
+
+/// Free and total space on the startup disk.
+enum DiskSpace {
+    static func current() -> (free: Double, total: Double) {
+        let url = URL(fileURLWithPath: NSHomeDirectory())
+        let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
+        let free = Double(values?.volumeAvailableCapacityForImportantUsage ?? 0)
+        let total = Double(values?.volumeTotalCapacity ?? 0)
+        return (free, total)
     }
 }

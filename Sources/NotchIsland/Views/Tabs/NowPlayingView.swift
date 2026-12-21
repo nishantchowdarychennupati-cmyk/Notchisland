@@ -83,12 +83,29 @@ struct NowPlayingView: View {
                 VStack(alignment: .trailing, spacing: 6) {
                     AudioVisualizer(style: prefs.visualizer, playing: track.isPlaying, animate: animate,
                                     color: accent, height: 16, tap: model.audioTap)
-                    Text(track.sourceLabel)
+                    Button {
+                        // Bring the player to the front.
+                        if let id = track.source.bundleID,
+                           let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
+                            model.close()
+                            app.activate()
+                        }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text(track.sourceLabel)
+                            if track.source.bundleID != nil {
+                                Image(systemName: "arrow.up.forward").font(.system(size: 7, weight: .heavy))
+                            }
+                        }
                         .font(.system(size: 9, weight: .bold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Capsule().fill(.white.opacity(0.12)))
                         .foregroundStyle(.white.opacity(0.7))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .disabled(track.source.bundleID == nil)
+                    .help(track.source.bundleID == nil ? track.sourceLabel : "Open \(track.sourceLabel)")
                 }
             }
 

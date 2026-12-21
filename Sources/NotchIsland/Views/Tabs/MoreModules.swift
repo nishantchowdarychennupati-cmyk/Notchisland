@@ -79,16 +79,29 @@ struct ScreenTimeView: View {
 struct BluetoothView: View {
     @ObservedObject var bluetooth: BluetoothService
     let accent: Color
-    @State private var first = 0
+
+    /// Connected devices first, then the rest alphabetically.
+    private var sorted: [BluetoothService.Device] {
+        bluetooth.devices.sorted {
+            if $0.connected != $1.connected { return $0.connected }
+            return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right")
                     .font(.system(size: 11, weight: .semibold)).foregroundStyle(.blue)
+                let connected = bluetooth.devices.filter(\.connected).count
+                if !bluetooth.devices.isEmpty {
+                    Text("\(connected) connected · \(bluetooth.devices.count) paired")
+                        .font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.45))
+                }
                 Spacer()
                 Button { bluetooth.refresh() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(IconButtonStyle(size: 20))
+                    .help("Refresh")
                 Button { SystemSettingsLink.openPane("com.apple.BluetoothSettings") } label: { Image(systemName: "gearshape") }
                     .buttonStyle(IconButtonStyle(size: 20))
                     .help("Bluetooth settings")
@@ -97,72 +110,58 @@ struct BluetoothView: View {
                 Text("No paired devices yet (or NotchIsland needs Bluetooth permission).")
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
             }
-            ScrollViewReader { proxy in
-            HStack(spacing: 4) {
-                if bluetooth.devices.count > 4 {
-                    pageButton("chevron.left", disabled: first == 0) {
-                        first = max(first - 3, 0)
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                            proxy.scrollTo(bluetooth.devices[first].id, anchor: .leading)
-                        }
+            // Scrolls up and down — with a mouse wheel, trackpad or the scroll bar.
+            ScrollView(.vertical, showsIndicators: true) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 168), spacing: 6)], spacing: 6) {
+                    ForEach(sorted) { device in
+                        row(device)
                     }
                 }
-            ScrollView(.horizontal, showsIndicators: true) {
-                HStack(spacing: 8) {
-                    ForEach(bluetooth.devices) { device in
-                        Button { bluetooth.toggle(device) } label: {
-                            VStack(spacing: 4) {
-                                ZStack {
-                                    Circle().fill(device.connected ? accent : Color.white.opacity(0.12)).frame(width: 40, height: 40)
-                                    if bluetooth.busy.contains(device.id) {
-                                        ProgressView().controlSize(.small)
-                                    } else {
-                                        Image(systemName: device.symbol).font(.system(size: 17))
-                                            .foregroundStyle(device.connected ? Color.black : Color.white)
-                                    }
-                                }
-                                Text(device.name).font(.system(size: 10, weight: .semibold)).lineLimit(1)
-                                Text(device.battery ?? (device.connected ? "Connected" : "Not connected"))
-                                    .font(.system(size: 9)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
-                            }
-                            .frame(width: 92)
-                        }
-                        .buttonStyle(PressableStyle())
-                        .help(device.connected ? "Disconnect \(device.name)" : "Connect \(device.name)")
-                        .id(device.id)
-                    }
-                }
-                .padding(.horizontal, 6)
-                .padding(.bottom, 6)
-            }
-            // Soft fade at the edges hints that there's more to scroll.
-            .mask(
-                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04),
-                                       .init(color: .black, location: 0.96), .init(color: .clear, location: 1)],
-                               startPoint: .leading, endPoint: .trailing)
-            )
-                if bluetooth.devices.count > 4 {
-                    pageButton("chevron.right", disabled: first >= bluetooth.devices.count - 1) {
-                        first = min(first + 3, bluetooth.devices.count - 1)
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                            proxy.scrollTo(bluetooth.devices[first].id, anchor: .leading)
-                        }
-                    }
-                }
-            }
+                .padding(.trailing, 6)
+                .padding(.bottom, 4)
+                .animation(.spring(response: 0.35, dampingFraction: 0.85), value: sorted.map(\.id))
             }
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .islandCard()
-        .onChange(of: bluetooth.devices.count) { _, _ in first = 0 }
     }
 
-    private func pageButton(_ symbol: String, disabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol) }
-            .buttonStyle(IconButtonStyle(size: 22))
-            .disabled(disabled)
-            .opacity(disabled ? 0.3 : 1)
+    private func row(_ device: BluetoothService.Device) -> some View {
+        Button { bluetooth.toggle(device) } label: {
+            HStack(spacing: 8) {
+                ZStack {
+                    Circle()
+                        .fill(device.connected ? accent : Color.white.opacity(0.12))
+                        .frame(width: 30, height: 30)
+                    if bluetooth.busy.contains(device.id) {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: device.symbol)
+                            .font(.system(size: 13))
+                            .foregroundStyle(device.connected ? Color.black : Color.white)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(device.name).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                    Text(device.battery ?? (device.connected ? "Connected" : "Not connected"))
+                        .font(.system(size: 9))
+                        .foregroundStyle(device.connected ? Color.green.opacity(0.9) : Color.white.opacity(0.5))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: device.connected ? "link" : "plus.circle")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.4))
+            }
+            .padding(6)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(.white.opacity(device.connected ? 0.09 : 0.04))
+            )
+        }
+        .buttonStyle(RowButtonStyle())
+        .help(device.connected ? "Disconnect \(device.name)" : "Connect \(device.name)")
     }
 }
 

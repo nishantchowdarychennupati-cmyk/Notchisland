@@ -239,6 +239,7 @@ final class Preferences: ObservableObject {
 
     // HUDs
     @Published var hudVolume: Bool = true { didSet { save(hudVolume, "hudVolume") } }
+    @Published var hudCapsLock: Bool = true { didSet { save(hudCapsLock, "hudCapsLock") } }
     @Published var hudBrightness: Bool = true { didSet { save(hudBrightness, "hudBrightness") } }
     @Published var hudDevices: Bool = true { didSet { save(hudDevices, "hudDevices") } }
 
@@ -600,6 +601,7 @@ final class Preferences: ObservableObject {
         shelfBadge = v("shelfBadge", true)
 
         hudVolume = v("hudVolume", true)
+        hudCapsLock = v("hudCapsLock", true)
         hudBrightness = v("hudBrightness", true)
         hudDevices = v("hudDevices", true)
 

@@ -2,7 +2,7 @@ import Foundation
 
 /// A widget that can sit in one of the Dashboard's four slots.
 enum DashboardWidget: String, CaseIterable, Identifiable, Codable {
-    case clock, weather, nextEvent, todos, dayProgress, focus, battery, cpu, memory, screenTime, apps, media, quickTimer, worldClock, empty
+    case clock, weather, nextEvent, todos, dayProgress, focus, battery, cpu, memory, network, storage, screenTime, apps, media, quickTimer, worldClock, empty
     var id: Self { self }
 
     var title: String {
@@ -21,6 +21,8 @@ enum DashboardWidget: String, CaseIterable, Identifiable, Codable {
         case .media: return "Music"
         case .quickTimer: return "Quick Timer"
         case .worldClock: return "World Clock"
+        case .network: return "Network"
+        case .storage: return "Storage"
         case .empty: return "Empty"
         }
     }
@@ -41,6 +43,8 @@ enum DashboardWidget: String, CaseIterable, Identifiable, Codable {
         case .media: return "music.note"
         case .quickTimer: return "timer"
         case .worldClock: return "globe"
+        case .network: return "arrow.up.arrow.down"
+        case .storage: return "internaldrive"
         case .empty: return "square.dashed"
         }
     }

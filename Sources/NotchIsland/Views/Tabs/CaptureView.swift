@@ -5,12 +5,14 @@ import SwiftUI
 struct CaptureView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var capture: ScreenCaptureService
+    @ObservedObject var captures: CaptureStore
     @ObservedObject var prefs: Preferences
     let accent: Color
 
     init(model: IslandModel, prefs: Preferences) {
         self.model = model
         capture = model.screenCapture
+        captures = model.captures
         self.prefs = prefs
         accent = model.accent
     }
@@ -233,7 +235,7 @@ struct CaptureView: View {
                     .font(.system(size: 9))
                     .foregroundStyle(.white.opacity(0.4))
             }
-            if model.captures.items.isEmpty {
+            if captures.items.isEmpty {
                 Text("Your screenshots and recordings appear here.")
                     .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.5))

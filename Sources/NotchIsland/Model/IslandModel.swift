@@ -520,6 +520,17 @@ final class IslandModel: ObservableObject {
         }
     }
 
+    private var capsLockOn = NSEvent.modifierFlags.contains(.capsLock)
+
+    /// Shows "Caps Lock On/Off" in the notch when it changes.
+    func checkCapsLock() {
+        let on = NSEvent.modifierFlags.contains(.capsLock)
+        guard on != capsLockOn else { return }
+        capsLockOn = on
+        guard prefs.hudCapsLock else { return }
+        showPeek(.info(symbol: on ? "capslock.fill" : "capslock", text: on ? "Caps Lock On" : "Caps Lock Off"), for: 1.6)
+    }
+
     /// Volume or brightness level to show as an overlay while the island is open.
     var openHUD: Peek? {
         guard isOpen, let peek else { return nil }

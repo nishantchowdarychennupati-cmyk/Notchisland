@@ -132,6 +132,7 @@ final class IslandWindowController {
         if let local = NSEvent.addLocalMonitorForEvents(matching: mask.union(.scrollWheel), handler: { [weak self] event in
             guard let self else { return event }
             if event.type == .scrollWheel {
+                if let turned = self.mouseWheelSideways(event) { return turned }
                 return self.handleScroll(event) ? nil : event
             }
             self.handle(event)
@@ -199,6 +200,8 @@ final class IslandWindowController {
     // MARK: - Mouse handling
 
     private func handle(_ event: NSEvent) {
+        // Caps Lock arrives as a modifier change (or is noticed on the next mouse move).
+        model.checkCapsLock()
         switch event.type {
         case .leftMouseDown where prefs.snapEnabled:
             model.snapper.mouseDown(at: NSEvent.mouseLocation)
@@ -291,7 +294,7 @@ final class IslandWindowController {
             if !scrollingTabs {
                 // Tabs whose content scrolls sideways keep their own scrolling unless you swipe on the header.
                 let contentScrollsSideways = model.tab == .clipboard || (model.tab == .shelf && !model.shelf.items.isEmpty)
-                    || model.tab == .bluetooth || (model.tab == .capture && !model.captures.items.isEmpty)
+                    || (model.tab == .capture && !model.captures.items.isEmpty)
                 if contentScrollsSideways && !overHeader { return false }
             }
 
@@ -355,6 +358,26 @@ final class IslandWindowController {
             }
         }
         return false
+    }
+
+    /// A regular mouse wheel only scrolls up and down. Over modules whose lists run sideways
+    /// (Clipboard, File Shelf, Capture's recent strip) turn it into a sideways scroll — as Shift does.
+    private func mouseWheelSideways(_ event: NSEvent) -> NSEvent? {
+        guard !event.hasPreciseScrollingDeltas, model.isOpen,
+              [.clipboard, .shelf, .capture].contains(model.tab),
+              abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX),
+              NSEvent.mouseLocation.y < panel.frame.maxY - model.notchSize.height - 4,
+              let cg = event.cgEvent?.copy() else { return nil }
+        let lines = cg.getIntegerValueField(.scrollWheelEventDeltaAxis1)
+        cg.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: lines)
+        cg.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: 0)
+        let points = cg.getDoubleValueField(.scrollWheelEventPointDeltaAxis1)
+        cg.setDoubleValueField(.scrollWheelEventPointDeltaAxis2, value: points)
+        cg.setDoubleValueField(.scrollWheelEventPointDeltaAxis1, value: 0)
+        let fixed = cg.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1)
+        cg.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: fixed)
+        cg.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: 0)
+        return NSEvent(cgEvent: cg)
     }
 
     private var teleprompterHoldsOpen: Bool {

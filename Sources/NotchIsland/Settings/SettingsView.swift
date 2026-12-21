@@ -804,6 +804,7 @@ struct ActivitiesPane: View {
 
             Section {
                 Toggle("Volume", isOn: $prefs.hudVolume)
+                Toggle("Caps Lock", isOn: $prefs.hudCapsLock)
                 Toggle("Brightness", isOn: $prefs.hudBrightness)
                 Toggle("Audio device connected (AirPods, speakers…)", isOn: $prefs.hudDevices)
             } header: {
