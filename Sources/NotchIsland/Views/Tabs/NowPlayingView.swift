@@ -33,19 +33,25 @@ struct NowPlayingView: View {
 
     private var artwork: some View {
         ZStack {
+            // The glow is drawn behind the art and kept inside this box (see the clip below) so it
+            // never bleeds into the island's edges or across into the scrub bar.
             if prefs.artworkGlow, let art = media.artwork {
                 Image(nsImage: art)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .frame(width: 116, height: 116)
-                    .blur(radius: 22)
-                    .opacity(media.isPlaying ? 0.65 : 0.25)
+                    .blur(radius: 16)
+                    .opacity(media.isPlaying ? 0.55 : 0.22)
             }
             ArtworkView(image: media.artwork, cornerRadius: 20, accent: accent,
                         spinning: prefs.artworkSpin && animate)
                 .frame(width: 116, height: 116)
-                .shadow(color: .black.opacity(0.45), radius: 8, y: 4)
         }
+        // Contain the halo to a neat rounded box just larger than the art, then add a real drop
+        // shadow outside the clip so the artwork still lifts off the surface.
+        .frame(width: 132, height: 132)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: .black.opacity(0.45), radius: 8, y: 4)
         .scaleEffect(media.isPlaying || media.current == nil ? 1 : 0.9)
         .animation(.spring(response: 0.38, dampingFraction: 0.62), value: media.isPlaying)
     }
