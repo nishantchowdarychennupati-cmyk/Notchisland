@@ -79,6 +79,7 @@ struct ScreenTimeView: View {
 struct BluetoothView: View {
     @ObservedObject var bluetooth: BluetoothService
     let accent: Color
+    @State private var first = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -96,7 +97,17 @@ struct BluetoothView: View {
                 Text("No paired devices yet (or NotchIsland needs Bluetooth permission).")
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
             }
-            ScrollView(.horizontal, showsIndicators: false) {
+            ScrollViewReader { proxy in
+            HStack(spacing: 4) {
+                if bluetooth.devices.count > 4 {
+                    pageButton("chevron.left", disabled: first == 0) {
+                        first = max(first - 3, 0)
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                            proxy.scrollTo(bluetooth.devices[first].id, anchor: .leading)
+                        }
+                    }
+                }
+            ScrollView(.horizontal, showsIndicators: true) {
                 HStack(spacing: 8) {
                     ForEach(bluetooth.devices) { device in
                         Button { bluetooth.toggle(device) } label: {
@@ -118,13 +129,40 @@ struct BluetoothView: View {
                         }
                         .buttonStyle(PressableStyle())
                         .help(device.connected ? "Disconnect \(device.name)" : "Connect \(device.name)")
+                        .id(device.id)
                     }
                 }
+                .padding(.horizontal, 6)
+                .padding(.bottom, 6)
+            }
+            // Soft fade at the edges hints that there's more to scroll.
+            .mask(
+                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04),
+                                       .init(color: .black, location: 0.96), .init(color: .clear, location: 1)],
+                               startPoint: .leading, endPoint: .trailing)
+            )
+                if bluetooth.devices.count > 4 {
+                    pageButton("chevron.right", disabled: first >= bluetooth.devices.count - 1) {
+                        first = min(first + 3, bluetooth.devices.count - 1)
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                            proxy.scrollTo(bluetooth.devices[first].id, anchor: .leading)
+                        }
+                    }
+                }
+            }
             }
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .islandCard()
+        .onChange(of: bluetooth.devices.count) { _, _ in first = 0 }
+    }
+
+    private func pageButton(_ symbol: String, disabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol) }
+            .buttonStyle(IconButtonStyle(size: 22))
+            .disabled(disabled)
+            .opacity(disabled ? 0.3 : 1)
     }
 }
 

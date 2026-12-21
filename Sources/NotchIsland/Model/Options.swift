@@ -380,9 +380,9 @@ struct DepthModifier: ViewModifier {
     let dx: CGFloat
 
     func body(content: Content) -> some View {
+        // No blur here: blurring whole pages is costly when you flick through tabs quickly.
         content
-            .blur(radius: 5 * amount)
-            .scaleEffect(1 - 0.05 * amount)
+            .scaleEffect(1 - 0.04 * amount)
             .offset(x: dx * amount)
             .opacity(1 - Double(amount))
     }

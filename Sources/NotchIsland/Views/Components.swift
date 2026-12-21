@@ -74,7 +74,6 @@ struct IslandCardSurface: View {
                     lineWidth: 0.75
                 )
             )
-            .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
             .onHover { inside in withAnimation(.easeOut(duration: 0.18)) { hovering = inside } }
     }
 }

@@ -565,7 +565,9 @@ final class IslandModel: ObservableObject {
         // Direction follows the order you see in the tab bar (which you can rearrange).
         let all = prefs.enabledTabs.contains(tab) ? prefs.enabledTabs : IslandTab.allCases
         tabForward = (all.firstIndex(of: newTab) ?? 0) > (all.firstIndex(of: tab) ?? 0)
-        withAnimation(islandSpring) { tab = newTab }
+        // A quick, well-damped spring for tab changes so fast switching never piles up animations.
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        withAnimation(reduce ? .easeInOut(duration: 0.15) : .spring(response: 0.26, dampingFraction: 0.9)) { tab = newTab }
         if prefs.tabHaptics {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }

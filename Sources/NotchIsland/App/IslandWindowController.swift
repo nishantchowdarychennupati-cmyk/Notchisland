@@ -291,6 +291,7 @@ final class IslandWindowController {
             if !scrollingTabs {
                 // Tabs whose content scrolls sideways keep their own scrolling unless you swipe on the header.
                 let contentScrollsSideways = model.tab == .clipboard || (model.tab == .shelf && !model.shelf.items.isEmpty)
+                    || model.tab == .bluetooth || (model.tab == .capture && !model.captures.items.isEmpty)
                 if contentScrollsSideways && !overHeader { return false }
             }
 
