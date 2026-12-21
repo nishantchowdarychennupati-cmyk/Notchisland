@@ -119,11 +119,12 @@ struct HeartShape: Shape {
 // MARK: - Motion
 
 enum TabTransition: String, CaseIterable, Identifiable {
-    case slide, fade, zoom, flip, blur
+    case depth, slide, fade, zoom, flip, blur
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .depth: return "Depth"
         case .slide: return "Slide"
         case .fade: return "Fade"
         case .zoom: return "Zoom"
@@ -134,6 +135,14 @@ enum TabTransition: String, CaseIterable, Identifiable {
 
     func transition(forward: Bool) -> AnyTransition {
         switch self {
+        case .depth:
+            // The new page glides in from the side while coming into focus; the old one recedes.
+            return .asymmetric(
+                insertion: .modifier(active: DepthModifier(amount: 1, dx: forward ? 28 : -28),
+                                     identity: DepthModifier(amount: 0, dx: 0)),
+                removal: .modifier(active: DepthModifier(amount: 1, dx: forward ? -20 : 20),
+                                   identity: DepthModifier(amount: 0, dx: 0))
+            )
         case .slide:
             return .asymmetric(
                 insertion: .opacity.combined(with: .move(edge: forward ? .trailing : .leading)),
@@ -167,11 +176,12 @@ struct FlipModifier: ViewModifier {
 }
 
 enum ContentEntrance: String, CaseIterable, Identifiable {
-    case rise, zoom, fade, blur, drop
+    case materialize, rise, zoom, fade, blur, drop
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .materialize: return "Materialize"
         case .rise: return "Rise"
         case .zoom: return "Zoom"
         case .fade: return "Fade"
@@ -182,6 +192,8 @@ enum ContentEntrance: String, CaseIterable, Identifiable {
 
     var transition: AnyTransition {
         switch self {
+        case .materialize:
+            return .modifier(active: MaterializeModifier(amount: 1), identity: MaterializeModifier(amount: 0))
         case .rise: return .opacity.combined(with: .scale(scale: 0.92, anchor: .top)).combined(with: .offset(y: -6))
         case .zoom: return .opacity.combined(with: .scale(scale: 0.7, anchor: .top))
         case .fade: return .opacity
@@ -346,5 +358,32 @@ enum SportsLeague: String, CaseIterable, Identifiable {
         case .mlb: return "baseball/mlb"
         case .nhl: return "hockey/nhl"
         }
+    }
+}
+
+/// Content condensing out of a soft blur as the island opens.
+struct MaterializeModifier: ViewModifier {
+    let amount: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .blur(radius: 9 * amount)
+            .scaleEffect(1 - 0.07 * amount, anchor: .top)
+            .offset(y: -10 * amount)
+            .opacity(1 - Double(amount))
+    }
+}
+
+/// Page change with depth: slight blur, scale and sideways drift.
+struct DepthModifier: ViewModifier {
+    let amount: CGFloat
+    let dx: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .blur(radius: 5 * amount)
+            .scaleEffect(1 - 0.05 * amount)
+            .offset(x: dx * amount)
+            .opacity(1 - Double(amount))
     }
 }

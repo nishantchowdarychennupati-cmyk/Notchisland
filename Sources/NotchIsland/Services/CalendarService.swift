@@ -103,3 +103,21 @@ final class CalendarService: ObservableObject {
         }
     }
 }
+
+extension EKEvent {
+    /// A video-call link found in the event (Zoom, Google Meet, Teams, Webex, Whereby, FaceTime).
+    var meetingURL: URL? {
+        var texts: [String] = []
+        if let url { texts.append(url.absoluteString) }
+        if let location { texts.append(location) }
+        if let notes { texts.append(notes) }
+        let pattern = #"https?://[^\s<>"']*(zoom\.us/(j|my)/|meet\.google\.com/|teams\.microsoft\.com/l/meetup-join|teams\.live\.com/meet|webex\.com/|whereby\.com/|facetime\.apple\.com/join)[^\s<>"']*"#
+        for text in texts {
+            if let range = text.range(of: pattern, options: .regularExpression),
+               let url = URL(string: String(text[range])) {
+                return url
+            }
+        }
+        return nil
+    }
+}

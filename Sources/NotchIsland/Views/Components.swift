@@ -49,16 +49,33 @@ extension View {
         #endif
     }
 
-    /// Subtle translucent card used for widgets inside the island.
+    /// Translucent card used for widgets inside the island: a soft top-lit surface with a fine rim
+    /// that catches the light along its top edge, like frosted glass.
     func islandCard(cornerRadius: CGFloat = 16) -> some View {
-        self.background(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(.white.opacity(0.07))
-                .overlay(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(.white.opacity(0.06), lineWidth: 1)
+        self.background(IslandCardSurface(cornerRadius: cornerRadius))
+    }
+}
+
+struct IslandCardSurface: View {
+    let cornerRadius: CGFloat
+    @State private var hovering = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        shape
+            .fill(
+                LinearGradient(colors: [.white.opacity(hovering ? 0.105 : 0.085), .white.opacity(hovering ? 0.065 : 0.05)],
+                               startPoint: .top, endPoint: .bottom)
+            )
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0.04), .white.opacity(0.07)],
+                                   startPoint: .top, endPoint: .bottom),
+                    lineWidth: 0.75
                 )
-        )
+            )
+            .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+            .onHover { inside in withAnimation(.easeOut(duration: 0.18)) { hovering = inside } }
     }
 }
 
@@ -388,10 +405,15 @@ struct IconButtonStyle: ButtonStyle {
                 .font(.system(size: size * 0.48, weight: .semibold))
                 .foregroundStyle(.white.opacity(hovering ? 1 : 0.8))
                 .frame(width: size, height: size)
-                .background(Circle().fill(.white.opacity(configuration.isPressed ? 0.22 : (hovering ? 0.12 : 0))))
+                .background(
+                    Circle()
+                        .fill(.white.opacity(configuration.isPressed ? 0.22 : (hovering ? 0.12 : 0)))
+                        .overlay(Circle().strokeBorder(.white.opacity(hovering ? 0.12 : 0), lineWidth: 0.5))
+                )
                 .contentShape(Circle())
-                .scaleEffect(configuration.isPressed ? 0.88 : 1)
+                .scaleEffect(configuration.isPressed ? 0.88 : (hovering ? 1.06 : 1))
                 .animation(.spring(response: 0.2, dampingFraction: 0.6), value: configuration.isPressed)
+                .animation(.spring(response: 0.25, dampingFraction: 0.7), value: hovering)
                 .onHover { hovering = $0 }
         }
     }
@@ -428,6 +450,9 @@ struct RowButtonStyle: ButtonStyle {
                         .fill(.white.opacity(configuration.isPressed ? 0.16 : (hovering ? 0.09 : 0)))
                 )
                 .contentShape(Rectangle())
+                .scaleEffect(configuration.isPressed ? 0.98 : 1)
+                .animation(.easeOut(duration: 0.15), value: hovering)
+                .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
                 .onHover { hovering = $0 }
         }
     }

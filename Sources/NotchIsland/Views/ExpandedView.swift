@@ -17,6 +17,15 @@ struct ExpandedView: View {
             .frame(height: model.contentHeight, alignment: .top)
             .padding(.horizontal, 18)
             .clipped()
+            // Volume/brightness keys still show feedback while the island is open.
+            .overlay(alignment: .top) {
+                if let hud = model.openHUD {
+                    OpenHUD(peek: hud, accent: model.accent)
+                        .padding(.top, 2)
+                        .transition(.move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.9, anchor: .top)))
+                }
+            }
+            .animation(.spring(response: 0.32, dampingFraction: 0.8), value: model.openHUD?.key)
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)
@@ -46,6 +55,17 @@ struct ExpandedView: View {
 
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
+                if model.keepAwake.isOn {
+                    Button { model.keepAwake.stop() } label: {
+                        Image(systemName: "cup.and.saucer.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.orange)
+                    }
+                    .buttonStyle(PressableStyle())
+                    .help(model.keepAwake.until.map { "Keeping the Mac awake until \($0.formatted(date: .omitted, time: .shortened)) — click to stop" }
+                          ?? "Keeping the Mac awake — click to stop")
+                    .transition(.scale.combined(with: .opacity))
+                }
                 if model.focus.isOn == true {
                     Image(systemName: "moon.fill")
                         .font(.system(size: 11))
@@ -281,5 +301,51 @@ struct ModuleContent: View {
         case .code: CodeView(model: model, prefs: prefs)
         case .capture: CaptureView(model: model, prefs: prefs)
         }
+    }
+}
+
+/// Floating level pill for volume and brightness while the island is open.
+struct OpenHUD: View {
+    let peek: Peek
+    let accent: Color
+
+    var body: some View {
+        let (symbol, level): (String, Float) = {
+            switch peek {
+            case .volume(let v, let muted): return (CompactView.volumeSymbol(v, muted: muted), muted ? 0 : v)
+            case .brightness(let v): return (v < 0.5 ? "sun.min.fill" : "sun.max.fill", v)
+            default: return ("circle", 0)
+            }
+        }()
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 18)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.15))
+                    Capsule()
+                        .fill(LinearGradient(colors: [.white, .white.opacity(0.85)], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(6, geo.size.width * CGFloat(min(max(level, 0), 1))))
+                        .animation(.spring(response: 0.25, dampingFraction: 0.85), value: level)
+                }
+            }
+            .frame(width: 150, height: 6)
+            Text("\(Int((min(max(level, 0), 1) * 100).rounded()))")
+                .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                .foregroundStyle(.white.opacity(0.75))
+                .frame(width: 26, alignment: .trailing)
+                .contentTransition(.numericText())
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(
+            Capsule()
+                .fill(Color.black.opacity(0.82))
+                .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.75))
+                .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
+        )
+        .foregroundStyle(.white)
     }
 }

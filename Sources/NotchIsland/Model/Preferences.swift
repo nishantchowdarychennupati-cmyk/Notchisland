@@ -77,10 +77,11 @@ enum PreferredPlayer: String, CaseIterable, Identifiable {
 }
 
 enum AnimationStyle: String, CaseIterable, Identifiable {
-    case snappy, bouncy, smooth, gentle
+    case dynamic, snappy, bouncy, smooth, gentle
     var id: Self { self }
     var title: String {
         switch self {
+        case .dynamic: return "Dynamic"
         case .snappy: return "Snappy"
         case .bouncy: return "Bouncy"
         case .smooth: return "Smooth"
@@ -90,6 +91,8 @@ enum AnimationStyle: String, CaseIterable, Identifiable {
 
     var animation: Animation {
         switch self {
+        // Tuned like the iPhone's Dynamic Island: quick to move, one soft overshoot, settles cleanly.
+        case .dynamic: return .spring(response: 0.42, dampingFraction: 0.76, blendDuration: 0.1)
         case .snappy: return .spring(response: 0.3, dampingFraction: 0.86)
         case .bouncy: return .spring(response: 0.46, dampingFraction: 0.62)
         case .smooth: return .spring(response: 0.42, dampingFraction: 0.82)
@@ -211,7 +214,7 @@ final class Preferences: ObservableObject {
     @Published var compactArtwork: Bool = true { didSet { save(compactArtwork, "compactArtwork") } }
 
     // Animation
-    @Published var animationStyle: AnimationStyle = .bouncy { didSet { save(animationStyle.rawValue, "animationStyle") } }
+    @Published var animationStyle: AnimationStyle = .dynamic { didSet { save(animationStyle.rawValue, "animationStyle") } }
     @Published var glowStyle: GlowStyle = .off { didSet { save(glowStyle.rawValue, "glowStyle") } }
     @Published var hoverGrow: Bool = true { didSet { save(hoverGrow, "hoverGrow") } }
     @Published var alertBounce: Bool = true { didSet { save(alertBounce, "alertBounce") } }
@@ -387,8 +390,9 @@ final class Preferences: ObservableObject {
     @Published var videoFolder: String = "" { didSet { save(videoFolder, "videoFolder") } }
 
     // Motion & layout
-    @Published var tabTransition: TabTransition = .slide { didSet { save(tabTransition.rawValue, "tabTransition") } }
-    @Published var contentEntrance: ContentEntrance = .rise { didSet { save(contentEntrance.rawValue, "contentEntrance") } }
+    @Published var tabTransition: TabTransition = .depth { didSet { save(tabTransition.rawValue, "tabTransition") } }
+    @Published var ambientLight: Bool = true { didSet { save(ambientLight, "ambientLight") } }
+    @Published var contentEntrance: ContentEntrance = .materialize { didSet { save(contentEntrance.rawValue, "contentEntrance") } }
     @Published var tabIndicator: TabIndicator = .glass { didSet { save(tabIndicator.rawValue, "tabIndicator") } }
     @Published var idleBreathing: Bool = false { didSet { save(idleBreathing, "idleBreathing") } }
     @Published var glowIntensity: Double = 1 { didSet { save(glowIntensity, "glowIntensity") } }
@@ -543,7 +547,7 @@ final class Preferences: ObservableObject {
         visualizer = e("visualizer", VisualizerStyle.bars)
         compactArtwork = v("compactArtwork", true)
 
-        animationStyle = e("animationStyle", AnimationStyle.bouncy)
+        animationStyle = e("animationStyle", AnimationStyle.dynamic)
         glowStyle = e("glowStyle", GlowStyle.off)
         hoverGrow = v("hoverGrow", true)
         alertBounce = v("alertBounce", true)
@@ -725,8 +729,16 @@ final class Preferences: ObservableObject {
         photoFolder = v("photoFolder", "")
         videoFolder = v("videoFolder", "")
 
-        tabTransition = e("tabTransition", TabTransition.slide)
-        contentEntrance = e("contentEntrance", ContentEntrance.rise)
+        tabTransition = e("tabTransition", TabTransition.depth)
+        contentEntrance = e("contentEntrance", ContentEntrance.materialize)
+        ambientLight = v("ambientLight", true)
+        // 7.3: move anyone still on the old default motion to the new, smoother one (once).
+        if !d.bool(forKey: "motionUpgrade73") {
+            d.set(true, forKey: "motionUpgrade73")
+            if animationStyle == .bouncy { animationStyle = .dynamic }
+            if tabTransition == .slide { tabTransition = .depth }
+            if contentEntrance == .rise { contentEntrance = .materialize }
+        }
         tabIndicator = e("tabIndicator", TabIndicator.glass)
         idleBreathing = v("idleBreathing", false)
         glowIntensity = v("glowIntensity", 1.0)

@@ -513,6 +513,21 @@ final class IslandModel: ObservableObject {
         keyboardHold = false
         guard isOpen else { return }
         isOpen = false
+        // A volume/brightness change made while open has already been shown; don't replay it on close.
+        if let key = peek?.key, key == "volume" || key == "brightness" {
+            peekWork?.cancel()
+            peek = nil
+        }
+    }
+
+    /// Volume or brightness level to show as an overlay while the island is open.
+    var openHUD: Peek? {
+        guard isOpen, let peek else { return nil }
+        switch peek {
+        case .volume: return tab == .home ? nil : peek   // Now Playing already has its own volume slider
+        case .brightness: return peek
+        default: return nil
+        }
     }
 
     /// The global shortcut: opens (and holds open) or closes the island, optionally on a given tab.
@@ -547,7 +562,8 @@ final class IslandModel: ObservableObject {
     /// Selects a tab, remembering the direction for the transition.
     func select(_ newTab: IslandTab) {
         guard newTab != tab else { return }
-        let all = IslandTab.allCases
+        // Direction follows the order you see in the tab bar (which you can rearrange).
+        let all = prefs.enabledTabs.contains(tab) ? prefs.enabledTabs : IslandTab.allCases
         tabForward = (all.firstIndex(of: newTab) ?? 0) > (all.firstIndex(of: tab) ?? 0)
         withAnimation(islandSpring) { tab = newTab }
         if prefs.tabHaptics {

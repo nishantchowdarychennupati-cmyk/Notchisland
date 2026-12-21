@@ -9,6 +9,15 @@ final class SystemAudio: ObservableObject {
     @Published private(set) var outputName = ""
     @Published private(set) var outputSymbol = "speaker.wave.2.fill"
 
+    struct OutputDevice: Identifiable, Hashable {
+        let id: AudioObjectID
+        let name: String
+        let symbol: String
+    }
+    /// Every device you can play sound through (speakers, AirPods, AirPlay, displays…).
+    @Published private(set) var outputs: [OutputDevice] = []
+    var currentOutputID: AudioObjectID { deviceID }
+
     var onVolumeChange: ((Float, Bool) -> Void)?
     var onOutputChange: ((String, String) -> Void)?
 
@@ -38,6 +47,13 @@ final class SystemAudio: ObservableObject {
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defaultDeviceAddress, DispatchQueue.main) { [weak self] _, _ in
             self?.attachToDefaultDevice(announce: true)
         }
+        var devicesAddress = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices,
+                                                        mScope: kAudioObjectPropertyScopeGlobal,
+                                                        mElement: kAudioObjectPropertyElementMain)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &devicesAddress, DispatchQueue.main) { [weak self] _, _ in
+            self?.refreshOutputs()
+        }
+        refreshOutputs()
         // Ignore the burst of callbacks that can happen right after launch.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.ready = true }
     }
@@ -55,6 +71,43 @@ final class SystemAudio: ObservableObject {
     func toggleMute() {
         var value: UInt32 = isMuted ? 0 : 1
         AudioObjectSetPropertyData(deviceID, &muteAddress, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value)
+    }
+
+    /// Makes a device the Mac's sound output (and alert sound output).
+    func selectOutput(_ id: AudioObjectID) {
+        var device = id
+        let size = UInt32(MemoryLayout<AudioObjectID>.size)
+        AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &defaultDeviceAddress, 0, nil, size, &device)
+        var systemAddress = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultSystemOutputDevice,
+                                                       mScope: kAudioObjectPropertyScopeGlobal,
+                                                       mElement: kAudioObjectPropertyElementMain)
+        AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &systemAddress, 0, nil, size, &device)
+    }
+
+    func refreshOutputs() {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices,
+                                                 mScope: kAudioObjectPropertyScopeGlobal,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size) == noErr else { return }
+        var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &ids) == noErr else { return }
+        let list: [OutputDevice] = ids.compactMap { id in
+            guard hasOutput(id) else { return nil }
+            let name = deviceName(id)
+            // Leave out NotchIsland's own (hidden) visualizer device and system helper devices.
+            guard !name.hasPrefix("NotchIsland"), !name.hasPrefix("CADefaultDevice") else { return nil }
+            return OutputDevice(id: id, name: name, symbol: symbol(for: name, transport: transportType(id)))
+        }
+        if list != outputs { outputs = list }
+    }
+
+    private func hasOutput(_ id: AudioObjectID) -> Bool {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreams,
+                                                 mScope: kAudioDevicePropertyScopeOutput,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        return AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size) == noErr && size > 0
     }
 
     private func attachToDefaultDevice(announce: Bool) {

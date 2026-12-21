@@ -127,9 +127,27 @@ struct EventRow: View {
                     .font(.system(size: 12, weight: .semibold))
                     .lineLimit(2)
                 TimelineView(.everyMinute) { context in
-                    Text(Self.timeText(for: event, now: context.date))
-                        .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(0.6))
+                    HStack(spacing: 6) {
+                        Text(Self.timeText(for: event, now: context.date))
+                            .font(.system(size: 10))
+                            .foregroundStyle(.white.opacity(0.6))
+                        // Join the call straight from the island, from 30 minutes before until it ends.
+                        if let link = event.meetingURL,
+                           event.startDate.timeIntervalSince(context.date) < 30 * 60, event.endDate > context.date {
+                            Button {
+                                NSWorkspace.shared.open(link)
+                            } label: {
+                                Label("Join", systemImage: "video.fill")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(Color.green))
+                                    .foregroundStyle(.white)
+                            }
+                            .buttonStyle(PressableStyle())
+                            .help("Join \(link.host ?? "the call")")
+                        }
+                    }
                 }
             }
         }

@@ -313,6 +313,7 @@ struct AppearancePane: View {
                 }
                 .pickerStyle(.segmented)
                 Toggle("Drop shadow", isOn: $prefs.showShadow)
+                Toggle("Ambient light from the album art", isOn: $prefs.ambientLight)
                 Toggle("Rounded font", isOn: $prefs.roundedFont)
             } header: {
                 Text("Style")

@@ -5,6 +5,7 @@ struct IslandView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
     @State private var wobble = false
+    @State private var bloom: Double = 0
 
     var body: some View {
         let size = model.currentSize
@@ -18,9 +19,13 @@ struct IslandView: View {
                 isOpen: model.isOpen,
                 notchHeight: model.notchSize.height,
                 accent: model.accent,
-                dropTargeted: model.isDropTargeted
+                dropTargeted: model.isDropTargeted,
+                ambient: prefs.ambientLight && !model.reduceEffects ? model.accent : nil,
+                ambientStrength: model.media.isPlaying ? 1 : 0.55
             )
-            .shadow(color: .black.opacity(model.isOpen && prefs.showShadow ? 0.55 : 0), radius: 20, y: 8)
+            // Two shadows — a tight contact shadow and a wide soft one — read as real depth.
+            .shadow(color: .black.opacity(model.isOpen && prefs.showShadow ? 0.45 : 0), radius: 6, y: 3)
+            .shadow(color: .black.opacity(model.isOpen && prefs.showShadow ? 0.4 : 0), radius: 28, y: 14)
 
             if model.isOpen || model.compactSide > 0 {
                 GlowBorder(shape: shape, style: prefs.glowStyle, accent: model.accent,
@@ -30,6 +35,15 @@ struct IslandView: View {
 
             if prefs.idleBreathing && !model.isOpen && model.compact == .media && model.animateVisualizer {
                 BreathingGlow(shape: shape, color: model.accent, intensity: prefs.glowIntensity)
+                    .allowsHitTesting(false)
+            }
+
+            // A soft flash of light around the island when an alert arrives.
+            if bloom > 0 {
+                shape
+                    .stroke(model.accent, lineWidth: 2)
+                    .blur(radius: 5)
+                    .opacity(bloom)
                     .allowsHitTesting(false)
             }
 
@@ -60,6 +74,14 @@ struct IslandView: View {
                 model.screenCapture.stopRecording()
             } else if !model.isOpen {
                 model.open()
+            }
+        }
+        .onChange(of: model.peek?.key) { _, key in
+            guard key != nil, !model.reduceEffects, !model.isOpen, key != "volume", key != "brightness",
+                  prefs.glowStyle != .off else { return }
+            withAnimation(.easeOut(duration: 0.2)) { bloom = 0.9 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                withAnimation(.easeInOut(duration: 1.0)) { bloom = 0 }
             }
         }
         // A quick liquid wobble when an alert arrives.
@@ -151,6 +173,9 @@ struct IslandBackground: View {
     let notchHeight: CGFloat
     let accent: Color
     let dropTargeted: Bool
+    /// Soft light from the artwork's colour, rising from the bottom edge of the open island.
+    var ambient: Color? = nil
+    var ambientStrength: Double = 1
 
     var body: some View {
         ZStack {
@@ -166,6 +191,27 @@ struct IslandBackground: View {
                 .transition(.opacity)
             } else {
                 shape.fill(Color.black)
+                if isOpen {
+                    // A whisper of lift towards the bottom so the surface doesn't look flat.
+                    shape.fill(LinearGradient(colors: [.clear, .white.opacity(0.03)], startPoint: .top, endPoint: .bottom))
+                        .transition(.opacity)
+                }
+            }
+
+            if isOpen, let ambient {
+                shape
+                    .fill(EllipticalGradient(colors: [ambient.opacity(0.2 * ambientStrength), ambient.opacity(0.05 * ambientStrength), .clear],
+                                             center: .bottom, startRadiusFraction: 0, endRadiusFraction: 0.8))
+                    .transition(.opacity)
+                    .animation(.easeInOut(duration: 0.8), value: ambientStrength)
+            }
+
+            if isOpen {
+                // Rim light: a hairline that catches the light along the sides and bottom edge.
+                shape
+                    .stroke(LinearGradient(colors: [.clear, .white.opacity(0.05), .white.opacity(0.13)],
+                                           startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    .transition(.opacity)
             }
 
             if dropTargeted {

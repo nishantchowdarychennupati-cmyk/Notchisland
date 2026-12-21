@@ -132,7 +132,8 @@ struct NowPlayingView: View {
                     symbol: CompactView.volumeSymbol(audio.volume, muted: audio.isMuted),
                     color: .white
                 ) { audio.setVolume(Float($0)) }
-                .frame(width: 130)
+                .frame(width: 112)
+                OutputPicker(audio: audio, accent: accent)
             }
         }
         .animation(islandSpring, value: track.title)
@@ -358,5 +359,45 @@ struct SyncedLyricsLines: View {
         .frame(maxHeight: .infinity)
         .clipped()
         .animation(.spring(response: 0.45, dampingFraction: 0.85), value: index)
+    }
+}
+
+/// Choose where sound plays: speakers, AirPods, AirPlay, a display…
+struct OutputPicker: View {
+    @ObservedObject var audio: SystemAudio
+    let accent: Color
+
+    var body: some View {
+        Menu {
+            Section("Play Sound Through") {
+                ForEach(audio.outputs) { device in
+                    Button {
+                        audio.selectOutput(device.id)
+                    } label: {
+                        if device.id == audio.currentOutputID {
+                            Label(device.name, systemImage: "checkmark")
+                        } else {
+                            Label(device.name, systemImage: device.symbol)
+                        }
+                    }
+                }
+            }
+            Divider()
+            Button("Sound Settings…") {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+        } label: {
+            Image(systemName: audio.outputSymbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .frame(width: 24, height: 24)
+        .help("Sound output: \(audio.outputName)")
+        .onAppear { audio.refreshOutputs() }
     }
 }
