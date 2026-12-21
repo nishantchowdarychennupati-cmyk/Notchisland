@@ -807,10 +807,18 @@ struct ActivitiesPane: View {
                 Toggle("Caps Lock", isOn: $prefs.hudCapsLock)
                 Toggle("Brightness", isOn: $prefs.hudBrightness)
                 Toggle("Audio device connected (AirPods, speakers…)", isOn: $prefs.hudDevices)
+                Toggle("Replace the macOS volume & brightness popup", isOn: $prefs.replaceSystemHUD)
+                    .onChange(of: prefs.replaceSystemHUD) { _, on in
+                        if on && !MediaKeyInterceptor.hasPermission { MediaKeyInterceptor.requestPermission() }
+                    }
+                if prefs.replaceSystemHUD && !MediaKeyInterceptor.hasPermission {
+                    Label("Allow NotchIsland in System Settings → Privacy & Security → Accessibility, then toggle this off and on.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.orange)
+                }
             } header: {
                 Text("HUDs")
             } footer: {
-                Text("Shows a sleek slider in the notch when you change volume or brightness with the keys. Automatic brightness changes from the light sensor are ignored. macOS may still show its own indicator as well.")
+                Text("Shows a sleek slider in the notch when you change volume or brightness with the keys. Automatic brightness changes from the light sensor are ignored. With “Replace” on, the island handles the keys itself so the big macOS popup no longer appears (⌥⇧ + key for fine steps; ⌥ + key still opens Sound/Displays settings).")
             }
 
             Section {
@@ -924,8 +932,12 @@ struct MediaPane: View {
                 Picker("Player", selection: $prefs.preferredPlayer) {
                     ForEach(PreferredPlayer.allCases) { Text($0.title).tag($0) }
                 }
+                Toggle("Any app (Safari, Chrome, Podcasts, TV, VLC…)", isOn: $prefs.systemMedia)
+                Toggle("Media controls on the lock screen", isOn: $prefs.lockScreenMedia)
             } footer: {
-                Text("Automatic shows whichever of Music or Spotify is playing.")
+                Text(SystemNowPlaying.isBundled
+                     ? "Automatic shows whatever is playing. “Any app” reads the system’s Now Playing through MediaRemote, so websites and other players show up with artwork and controls. The lock-screen card appears below the clock while something plays."
+                     : "Automatic shows whichever of Music or Spotify is playing. (This build doesn't include the system-wide Now Playing helper.) The lock-screen card appears below the clock while something plays.")
             }
 
             Section("Now Playing") {

@@ -65,13 +65,14 @@ enum VisualizerAnimation: String, CaseIterable, Identifiable {
 }
 
 enum PreferredPlayer: String, CaseIterable, Identifiable {
-    case auto, music, spotify
+    case auto, music, spotify, system
     var id: Self { self }
     var title: String {
         switch self {
         case .auto: return "Automatic"
         case .music: return "Apple Music"
         case .spotify: return "Spotify"
+        case .system: return "Other Apps"
         }
     }
 }
@@ -242,6 +243,12 @@ final class Preferences: ObservableObject {
     @Published var hudCapsLock: Bool = true { didSet { save(hudCapsLock, "hudCapsLock") } }
     @Published var hudBrightness: Bool = true { didSet { save(hudBrightness, "hudBrightness") } }
     @Published var hudDevices: Bool = true { didSet { save(hudDevices, "hudDevices") } }
+    /// Swallow the volume/brightness keys so the island's HUD replaces the macOS popup (needs Accessibility).
+    @Published var replaceSystemHUD: Bool = false { didSet { save(replaceSystemHUD, "replaceSystemHUD") } }
+    /// Read Now Playing from every app through MediaRemote, not just Music, Spotify and the browser extension.
+    @Published var systemMedia: Bool = true { didSet { save(systemMedia, "systemMedia") } }
+    /// Show a media card on the lock screen while something is playing.
+    @Published var lockScreenMedia: Bool = true { didSet { save(lockScreenMedia, "lockScreenMedia") } }
 
     // Widgets
     @Published var batteryInHeader: Bool = true { didSet { save(batteryInHeader, "batteryInHeader") } }
@@ -604,6 +611,9 @@ final class Preferences: ObservableObject {
         hudCapsLock = v("hudCapsLock", true)
         hudBrightness = v("hudBrightness", true)
         hudDevices = v("hudDevices", true)
+        replaceSystemHUD = v("replaceSystemHUD", false)
+        systemMedia = v("systemMedia", true)
+        lockScreenMedia = v("lockScreenMedia", true)
 
         batteryInHeader = v("batteryInHeader", true)
         batteryPercent = v("batteryPercent", true)

@@ -16,6 +16,7 @@ struct NotchIslandApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private lazy var model = IslandModel()
     private var controller: IslandWindowController?
+    private var lockScreen: LockScreenController?
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var editorWindow: NSWindow?
@@ -42,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let controller = IslandWindowController(model: model)
         controller.show()
         self.controller = controller
+        lockScreen = LockScreenController(model: model)
 
         Preferences.shared.$showMenuBarIcon
             .sink { [weak self] show in DispatchQueue.main.async { self?.setStatusItemVisible(show) } }

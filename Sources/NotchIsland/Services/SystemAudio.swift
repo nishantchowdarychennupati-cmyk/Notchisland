@@ -68,6 +68,12 @@ final class SystemAudio: ObservableObject {
         }
     }
 
+    /// False for outputs without a software volume (e.g. many HDMI/DisplayPort monitors).
+    var canSetVolume: Bool {
+        var settable: DarwinBoolean = false
+        return AudioObjectIsPropertySettable(deviceID, &volumeAddress, &settable) == noErr && settable.boolValue
+    }
+
     func toggleMute() {
         var value: UInt32 = isMuted ? 0 : 1
         AudioObjectSetPropertyData(deviceID, &muteAddress, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value)

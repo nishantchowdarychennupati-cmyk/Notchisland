@@ -218,6 +218,7 @@ final class IslandModel: ObservableObject {
     let snapper = WindowSnapper()
     let audioTap = AudioTap()
     let notifier = Notifier()
+    let mediaKeys = MediaKeyInterceptor()
     /// Modules open in their own windows (they count as visible for services that only run on screen).
     @Published var moduleWindows: Set<IslandTab> = []
 
@@ -302,6 +303,9 @@ final class IslandModel: ObservableObject {
                     self.showPeek(.device(name: text, symbol: symbol), for: 4)
                 }
             }
+        }
+        mediaKeys.handler = { [weak self] key, fine in
+            self?.handleMediaKey(key, fine: fine) ?? false
         }
         brightness.onChange = { [weak self] value in
             guard let self, self.prefs.hudBrightness else { return }
@@ -471,6 +475,10 @@ final class IslandModel: ObservableObject {
         if prefs.isEnabled(.clipboard) && awake { clipboard.start() } else { clipboard.stop() }
         if prefs.hudBrightness && awake { brightness.startMonitoring() } else { brightness.stopMonitoring() }
         if prefs.downloadActivity && awake { downloads.start() } else { downloads.stop() }
+        media.setSystemWide(prefs.systemMedia)
+        mediaKeys.wantsVolume = prefs.hudVolume
+        mediaKeys.wantsBrightness = prefs.hudBrightness && brightness.isAvailable
+        if prefs.replaceSystemHUD && (prefs.hudVolume || prefs.hudBrightness) { mediaKeys.start() } else { mediaKeys.stop() }
         if prefs.browserMedia || prefs.aiCodingEnabled { browser.start() } else { browser.stop() }
         if prefs.screenTimeEnabled { screenTime.start() } else { screenTime.stop() }
         if prefs.notificationMirror && awake { notifications.start() } else { notifications.stop() }
@@ -489,6 +497,38 @@ final class IslandModel: ObservableObject {
         if liveKey != lastLiveKey {
             lastLiveKey = liveKey
             if awake { live.restart() }
+        }
+    }
+
+    // MARK: - Media keys (replacing the macOS volume/brightness popup)
+
+    /// One step is 1/16 like macOS; ⌥⇧ gives quarter steps.
+    private func handleMediaKey(_ key: MediaKeyInterceptor.Key, fine: Bool) -> Bool {
+        let step: Float = fine ? 1 / 64 : 1 / 16
+        switch key {
+        case .volumeUp, .volumeDown, .mute:
+            guard audio.canSetVolume else { return false }   // let macOS handle e.g. HDMI monitors
+            if key == .mute {
+                audio.toggleMute()
+            } else {
+                let current = audio.volume
+                let next = (current + (key == .volumeUp ? step : -step) * 1.0001)
+                let snapped = (next / step).rounded() * step
+                audio.setVolume(min(max(snapped, 0), 1))
+                if snapped <= 0 && !audio.isMuted { audio.toggleMute() }
+            }
+            // Holding the key at 0 % or 100 % doesn't change anything, so show the HUD anyway.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                guard let self else { return }
+                self.showPeek(.volume(self.audio.volume, muted: self.audio.isMuted), for: 1.6)
+            }
+            return true
+        case .brightnessUp, .brightnessDown:
+            guard brightness.isAvailable else { return false }
+            let next = brightness.brightness + (key == .brightnessUp ? step : -step)
+            brightness.set((next / step).rounded() * step)
+            showPeek(.brightness(brightness.brightness), for: 1.6)
+            return true
         }
     }
 

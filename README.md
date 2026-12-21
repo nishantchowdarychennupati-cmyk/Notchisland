@@ -112,3 +112,10 @@ Sources/NotchIsland/
   Settings/   SettingsView (all settings panes)
 Resources/AppIcon.icns, Info.plist, build.sh, Install.command
 ```
+
+## Third-party components
+
+- [ungive/mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) (BSD-3-Clause), vendored in `ThirdParty/mediaremote-adapter`. It provides system-wide Now Playing via MediaRemote.
+- [Lakr233/SkyLightWindow](https://github.com/Lakr233/SkyLightWindow) (MIT), a Swift package dependency. It draws the lock-screen media card.
+
+Some techniques were inspired by open-source notch apps (boring.notch, Atoll, DynamicNotch and NotchDrop). No code was copied from the GPL-licensed projects.

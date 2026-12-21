@@ -85,7 +85,7 @@ struct NowPlayingView: View {
                                     color: accent, height: 16, tap: model.audioTap)
                     Button {
                         // Bring the player to the front.
-                        if let id = track.source.bundleID,
+                        if let id = track.appID,
                            let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
                             model.close()
                             app.activate()
@@ -93,7 +93,7 @@ struct NowPlayingView: View {
                     } label: {
                         HStack(spacing: 3) {
                             Text(track.sourceLabel)
-                            if track.source.bundleID != nil {
+                            if track.appID != nil {
                                 Image(systemName: "arrow.up.forward").font(.system(size: 7, weight: .heavy))
                             }
                         }
@@ -104,8 +104,8 @@ struct NowPlayingView: View {
                         .foregroundStyle(.white.opacity(0.7))
                     }
                     .buttonStyle(PressableStyle())
-                    .disabled(track.source.bundleID == nil)
-                    .help(track.source.bundleID == nil ? track.sourceLabel : "Open \(track.sourceLabel)")
+                    .disabled(track.appID == nil)
+                    .help(track.appID == nil ? track.sourceLabel : "Open \(track.sourceLabel)")
                 }
             }
 

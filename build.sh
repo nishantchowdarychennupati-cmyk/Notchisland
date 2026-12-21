@@ -19,6 +19,25 @@ lipo -info "${APP}/Contents/MacOS/NotchIsland"
 cp Info.plist "${APP}/Contents/Info.plist"
 cp Resources/AppIcon.icns "${APP}/Contents/Resources/AppIcon.icns"
 cp -R BrowserExtension "${APP}/Contents/Resources/BrowserExtension"
+
+# System-wide Now Playing helper (ungive/mediaremote-adapter, BSD-3-Clause).
+# Optional: if it can't be built the app falls back to Music/Spotify/browser only.
+if command -v cmake >/dev/null 2>&1; then
+  echo "▸ Building MediaRemoteAdapter.framework..."
+  MRA_BUILD="$(mktemp -d)"
+  if cmake -S ThirdParty/mediaremote-adapter -B "$MRA_BUILD" -DCMAKE_BUILD_TYPE=Release >/dev/null \
+     && cmake --build "$MRA_BUILD" --target MediaRemoteAdapter --config Release >/dev/null; then
+    mkdir -p "${APP}/Contents/Frameworks"
+    cp -R "$MRA_BUILD/MediaRemoteAdapter.framework" "${APP}/Contents/Frameworks/"
+    cp ThirdParty/mediaremote-adapter/bin/mediaremote-adapter.pl "${APP}/Contents/Resources/"
+    cp ThirdParty/mediaremote-adapter/LICENSE "${APP}/Contents/Resources/mediaremote-adapter-LICENSE.txt"
+  else
+    echo "⚠︎ MediaRemoteAdapter build failed; continuing without system-wide Now Playing."
+  fi
+  rm -rf "$MRA_BUILD"
+else
+  echo "⚠︎ cmake not found; skipping system-wide Now Playing helper."
+fi
 codesign --force --deep --sign - "${APP}"
 
 echo "▸ Creating build/NotchIsland.dmg..."

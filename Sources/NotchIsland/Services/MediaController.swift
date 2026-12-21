@@ -3,12 +3,15 @@ import AppKit
 struct NowPlaying: Equatable {
     enum Source: String, CaseIterable {
         case spotify, music, browser
+        /// Any other app, read system-wide through MediaRemote (Safari, Chrome, Podcasts, TV, VLC…).
+        case system
 
         var appName: String {
             switch self {
             case .spotify: return "Spotify"
             case .music: return "Music"
             case .browser: return "Browser"
+            case .system: return "Media"
             }
         }
 
@@ -16,7 +19,7 @@ struct NowPlaying: Equatable {
             switch self {
             case .spotify: return "com.spotify.client"
             case .music: return "com.apple.Music"
-            case .browser: return nil
+            case .browser, .system: return nil
             }
         }
 
@@ -39,10 +42,20 @@ struct NowPlaying: Equatable {
     var artworkURL: String
     var shuffle = false
     var repeatMode: RepeatMode = .off
-    /// For browser playback: the site, e.g. "YouTube".
+    /// For browser playback: the site, e.g. "YouTube". For system playback: the app's name.
     var site = ""
+    /// For system playback: the app that is playing.
+    var appBundleID = ""
 
-    var sourceLabel: String { source == .browser ? (site.isEmpty ? "Browser" : site) : source.appName }
+    var sourceLabel: String {
+        switch source {
+        case .browser: return site.isEmpty ? "Browser" : site
+        case .system: return site.isEmpty ? "Media" : site
+        default: return source.appName
+        }
+    }
+    /// The app to bring forward when the source badge is clicked.
+    var appID: String? { source.bundleID ?? (appBundleID.isEmpty ? nil : appBundleID) }
     var supportsModes: Bool { source != .browser }
 
     enum RepeatMode: String {
@@ -52,7 +65,8 @@ struct NowPlaying: Equatable {
     }
 }
 
-/// Now-playing info for Apple Music and Spotify.
+/// Now-playing info for Apple Music and Spotify (AppleScript), the browser extension, and every other
+/// app through MediaRemote (see `SystemNowPlaying`).
 ///
 /// Battery: both apps broadcast distributed notifications on every change, so we only run a single
 /// AppleScript query when something actually changes. Nothing is polled.
@@ -77,6 +91,8 @@ final class MediaController: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     /// Set by the model so browser commands reach the extension.
     weak var browser: BrowserBridge?
+    private let system = SystemNowPlaying()
+    private var systemArtwork: Data?
 
     init(prefs: Preferences) {
         self.prefs = prefs
@@ -99,7 +115,44 @@ final class MediaController: ObservableObject {
             self.publish()
         })
 
+        system.onUpdate = { [weak self] info in self?.updateSystem(info) }
+        setSystemWide(prefs.systemMedia)
         refreshAll()
+    }
+
+    /// Turns system-wide Now Playing on or off.
+    func setSystemWide(_ on: Bool) {
+        if on { system.start() } else { system.stop() }
+    }
+
+    /// True when the MediaRemote helper is bundled with this build.
+    var systemWideAvailable: Bool { SystemNowPlaying.isBundled }
+
+    private func updateSystem(_ info: SystemNowPlaying.Info?) {
+        guard let info else {
+            states[.system] = nil
+            systemArtwork = nil
+            return publish()
+        }
+        // Music and Spotify are read directly (richer data and controls), so skip them here.
+        let direct = NowPlaying.Source.appleScriptSources.contains { $0.bundleID == info.bundleID && states[$0] != nil }
+        if direct {
+            states[.system] = nil
+            return publish()
+        }
+        systemArtwork = info.artwork
+        states[.system] = NowPlaying(
+            source: .system, title: info.title, artist: info.artist, album: info.album,
+            isPlaying: info.isPlaying, duration: info.duration, position: info.position,
+            artworkURL: "", shuffle: info.shuffle, repeatMode: info.repeatMode,
+            site: info.appName, appBundleID: info.bundleID
+        )
+        publish()
+        // An optimistic update may be holding publishes back; show the real state once it ends.
+        if Date() < holdUntil {
+            let wait = holdUntil.timeIntervalSinceNow + 0.05
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.publish() }
+        }
     }
 
     /// Called by the island so positions stay accurate only while someone is looking.
@@ -202,11 +255,15 @@ final class MediaController: ObservableObject {
             case .auto: return true
             case .music: return track.source == .music
             case .spotify: return track.source == .spotify
+            case .system: return track.source == .system
             }
         }
-        let order: [NowPlaying.Source] = [.music, .spotify, .browser]
-        let pick = candidates.first(where: \.isPlaying)
-            ?? candidates.sorted { (order.firstIndex(of: $0.source) ?? 0) < (order.firstIndex(of: $1.source) ?? 0) }.first
+        let order: [NowPlaying.Source] = [.music, .spotify, .browser, .system]
+        let sorted = candidates.sorted { (order.firstIndex(of: $0.source) ?? 0) < (order.firstIndex(of: $1.source) ?? 0) }
+        // Keep showing the current source while it plays, so two players don't flip-flop.
+        let pick = sorted.first { $0.isPlaying && $0.source == current?.source }
+            ?? sorted.first(where: \.isPlaying)
+            ?? sorted.first
 
         sampledAt = Date()
         if current != pick { current = pick }
@@ -217,7 +274,7 @@ final class MediaController: ObservableObject {
             if accentColor != nil { accentColor = nil }
             return
         }
-        let key = "\(pick.source.rawValue)|\(pick.title)|\(pick.artist)|\(pick.album)"
+        let key = "\(pick.source.rawValue)|\(pick.title)|\(pick.artist)|\(pick.album)|\(pick.source == .system ? systemArtwork?.count ?? 0 : 0)"
         if key != artworkKey {
             artworkKey = key
             loadArtwork(for: pick, key: key)
@@ -239,6 +296,9 @@ final class MediaController: ObservableObject {
             }
         }
         switch track.source {
+        case .system:
+            let data = systemArtwork
+            queue.async { deliver(data.flatMap(NSImage.init(data:))) }
         case .spotify, .browser:
             guard let url = URL(string: track.artworkURL), !track.artworkURL.isEmpty else { return deliver(nil) }
             URLSession.shared.dataTask(with: url) { data, _, _ in
@@ -275,6 +335,7 @@ final class MediaController: ObservableObject {
         track.shuffle.toggle()
         current = track
         states[track.source] = track
+        if track.source == .system { holdUntil = Date().addingTimeInterval(0.6); return system.setShuffle(track.shuffle) }
         let value = track.shuffle ? "true" : "false"
         send(track.source == .spotify ? "set shuffling to \(value)" : "set shuffle enabled to \(value)")
     }
@@ -287,10 +348,13 @@ final class MediaController: ObservableObject {
         case (.music, .all): track.repeatMode = .one
         case (.music, .one): track.repeatMode = .off
         case (.spotify, .off): track.repeatMode = .all
+        case (.system, .off): track.repeatMode = .all
+        case (.system, .all): track.repeatMode = .one
         default: track.repeatMode = .off
         }
         current = track
         states[track.source] = track
+        if track.source == .system { holdUntil = Date().addingTimeInterval(0.6); return system.setRepeat(track.repeatMode) }
         if track.source == .spotify {
             send("set repeating to \(track.repeatMode == .off ? "false" : "true")")
         } else {
@@ -337,6 +401,16 @@ final class MediaController: ObservableObject {
     private func send(_ command: String) {
         guard let source = current?.source else { return }
         holdUntil = Date().addingTimeInterval(0.6)
+        if source == .system {
+            if command == "playpause" { system.send(.toggle) }
+            else if command == "next track" { system.send(.next) }
+            else if command == "previous track" { system.send(.previous) }
+            else if command.hasPrefix("set player position to "),
+                    let seconds = Double(command.replacingOccurrences(of: "set player position to ", with: "")) {
+                system.seek(to: seconds)
+            }
+            return
+        }
         if source == .browser {
             if command == "playpause" { browser?.send("playpause") }
             else if command == "next track" { browser?.send("next") }
