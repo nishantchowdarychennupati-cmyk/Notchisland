@@ -518,6 +518,8 @@ struct GesturesPane: View {
 
             Section {
                 Toggle("Scroll down on the notch to open", isOn: $prefs.scrollToOpen)
+                Toggle("Swipe sideways on the closed notch to change track", isOn: $prefs.swipeTrack)
+                Toggle("Hover the closed notch for a play/pause button (when opening by click)", isOn: $prefs.hoverControls)
             } footer: {
                 Text("Swipe down with two fingers over the notch to open the island; swipe up over the top row to close it.")
             }

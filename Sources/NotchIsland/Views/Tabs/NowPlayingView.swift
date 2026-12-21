@@ -116,8 +116,13 @@ struct NowPlayingView: View {
                             .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(.black)
                             .frame(width: 40, height: 40)
-                            .background(Circle().fill(.white))
+                            .background(
+                                Circle()
+                                    .fill(LinearGradient(colors: [.white, Color(white: 0.86)], startPoint: .top, endPoint: .bottom))
+                                    .shadow(color: accent.opacity(track.isPlaying ? 0.55 : 0.2), radius: track.isPlaying ? 12 : 5)
+                            )
                             .contentTransition(.symbolEffect(.replace))
+                            .animation(.easeInOut(duration: 0.5), value: track.isPlaying)
                     }
                     .buttonStyle(PressableStyle())
                     controlButton("forward.fill", size: 18, action: media.nextTrack)

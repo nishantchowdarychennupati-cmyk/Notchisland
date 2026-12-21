@@ -422,6 +422,8 @@ final class Preferences: ObservableObject {
     @Published var swipeSensitivity: Double = 1 { didSet { save(swipeSensitivity, "swipeSensitivity") } }
     @Published var wrapTabs: Bool = false { didSet { save(wrapTabs, "wrapTabs") } }
     @Published var scrollToOpen: Bool = true { didSet { save(scrollToOpen, "scrollToOpen") } }
+    @Published var swipeTrack: Bool = true { didSet { save(swipeTrack, "swipeTrack") } }
+    @Published var hoverControls: Bool = true { didSet { save(hoverControls, "hoverControls") } }
     @Published var tabHaptics: Bool = true { didSet { save(tabHaptics, "tabHaptics") } }
     @Published var swipeStyle: SwipeStyle = .continuous { didSet { save(swipeStyle.rawValue, "swipeStyle") } }
     @Published var swipeMomentum: Bool = true { didSet { save(swipeMomentum, "swipeMomentum") } }
@@ -766,6 +768,8 @@ final class Preferences: ObservableObject {
         swipeSensitivity = v("swipeSensitivity", 1.0)
         wrapTabs = v("wrapTabs", false)
         scrollToOpen = v("scrollToOpen", true)
+        swipeTrack = v("swipeTrack", true)
+        hoverControls = v("hoverControls", true)
         tabHaptics = v("tabHaptics", true)
         swipeStyle = e("swipeStyle", SwipeStyle.continuous)
         swipeMomentum = v("swipeMomentum", true)

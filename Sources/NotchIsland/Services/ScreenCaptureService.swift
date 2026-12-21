@@ -624,10 +624,13 @@ private final class StreamRecorder: NSObject, SCStreamOutput, SCStreamDelegate, 
 final class AreaSelector {
     private var windows: [NSWindow] = []
     private var completion: ((NSRect?, NSScreen?) -> Void)?
+    /// The app you were using, so it gets the keyboard back afterwards.
+    private var previousApp: NSRunningApplication?
 
     func begin(completion: @escaping (NSRect?, NSScreen?) -> Void) {
         finish(nil, nil)
         self.completion = completion
+        previousApp = NSWorkspace.shared.frontmostApplication
         for screen in NSScreen.screens {
             let window = SelectionWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             window.isOpaque = false
@@ -658,8 +661,13 @@ final class AreaSelector {
     }
 
     private func finish(_ rect: NSRect?, _ screen: NSScreen?) {
+        let hadWindows = !windows.isEmpty
         windows.forEach { $0.orderOut(nil) }
         windows = []
+        if hadWindows, let app = previousApp, app.bundleIdentifier != Bundle.main.bundleIdentifier {
+            app.activate()
+        }
+        previousApp = nil
         let done = completion
         completion = nil
         done?(rect, screen)

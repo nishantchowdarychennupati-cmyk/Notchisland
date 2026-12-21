@@ -318,6 +318,15 @@ final class IslandWindowController {
             return true
         }
 
+        // Closed island showing music: swipe sideways to skip or go back a track.
+        if !model.isOpen && horizontal && prefs.swipeTrack && model.compact == .media && model.activities.count <= 1 {
+            guard abs(scrollX) > 50 / sensitivity else { return true }
+            if (scrollX < 0 ? 1 : -1) * flip > 0 { model.media.nextTrack() } else { model.media.previousTrack() }
+            if prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+            gestureConsumed = true
+            return true
+        }
+
         // Closed island with several live activities: swipe sideways to bring another one to the front.
         if !model.isOpen && horizontal && model.activities.count > 1 {
             guard abs(scrollX) > 40 / sensitivity else { return true }

@@ -437,8 +437,24 @@ struct CompactView: View {
                     .monospacedDigit()
             }
         case .media:
-            AudioVisualizer(style: prefs.visualizer, playing: model.media.isPlaying,
-                            animate: model.animateVisualizer, color: model.accent, tap: model.audioTap)
+            if model.isHovering && prefs.hoverControls && prefs.openMode != .hover {
+                // Hovering the closed island turns the visualizer into a play/pause button.
+                Button { model.media.playPause() } label: {
+                    Image(systemName: model.media.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(model.accent)
+                        .frame(width: 26, height: 22)
+                        .contentShape(Rectangle())
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(PressableStyle())
+                .help(model.media.isPlaying ? "Pause" : "Play")
+                .transition(.scale(scale: 0.5).combined(with: .opacity))
+            } else {
+                AudioVisualizer(style: prefs.visualizer, playing: model.media.isPlaying,
+                                animate: model.animateVisualizer, color: model.accent, tap: model.audioTap)
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+            }
         case .shelf:
             Text("\(model.shelf.items.count)").foregroundStyle(.white.opacity(0.8)).monospacedDigit()
         }
@@ -545,6 +561,10 @@ struct ActivityBubble: View {
         let size = model.notchSize.height
         ZStack {
             Circle().fill(Color.black)
+            Circle().strokeBorder(
+                LinearGradient(colors: [.white.opacity(0.05), .white.opacity(0.16)], startPoint: .top, endPoint: .bottom),
+                lineWidth: 0.75
+            )
             CompactView(model: model, prefs: prefs)
                 .leading(activity)
                 .font(.system(size: 11, weight: .semibold))
@@ -553,7 +573,8 @@ struct ActivityBubble: View {
         }
         .frame(width: size, height: size)
         // With three or more activities, a small count shows how many more are waiting.
-        .overlay(alignment: .topTrailing) {
+        // (Bottom corner: the top edge of the bubble touches the top of the screen.)
+        .overlay(alignment: .bottomTrailing) {
             let extra = model.activities.count - 2
             if extra > 0 {
                 Text("+\(extra)")
@@ -562,7 +583,7 @@ struct ActivityBubble: View {
                     .padding(.vertical, 1)
                     .background(Capsule().fill(model.accent))
                     .foregroundStyle(.black)
-                    .offset(x: 4, y: -2)
+                    .offset(x: 4, y: 2)
             }
         }
         .scaleEffect(hovering ? 1.12 : 1)
