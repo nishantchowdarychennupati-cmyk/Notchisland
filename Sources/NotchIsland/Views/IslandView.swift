@@ -613,5 +613,6 @@ struct ModuleWindowView: View {
             .fontDesign(prefs.roundedFont ? .rounded : .default)
             .background(Color.black)
             .environment(\.colorScheme, .dark)
+            .environment(\.inModuleWindow, true)
     }
 }

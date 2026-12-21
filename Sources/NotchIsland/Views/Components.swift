@@ -555,3 +555,17 @@ struct StaggerIn: ViewModifier {
 extension View {
     func staggerIn(_ index: Int) -> some View { modifier(StaggerIn(index: index)) }
 }
+
+// MARK: - Environment
+
+private struct InModuleWindowKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True when a module is shown in its own window rather than inside the island.
+    var inModuleWindow: Bool {
+        get { self[InModuleWindowKey.self] }
+        set { self[InModuleWindowKey.self] = newValue }
+    }
+}

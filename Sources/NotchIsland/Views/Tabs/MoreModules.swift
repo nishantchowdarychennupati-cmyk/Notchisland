@@ -1,4 +1,5 @@
 import AppKit
+import NaturalLanguage
 import SwiftUI
 #if canImport(Translation)
 import Translation
@@ -165,10 +166,15 @@ struct TranslateView: View {
 struct TranslatePanel: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
+    @Environment(\.inModuleWindow) private var inWindow
     @State private var source = ""
     @State private var result = ""
     @State private var error: String?
     @State private var configuration: TranslationSession.Configuration?
+    /// A language that has to be downloaded once before translating (source → target).
+    @State private var missing: (source: Locale.Language, target: Locale.Language)?
+    @State private var downloading = false
+    @State private var working = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -196,18 +202,23 @@ struct TranslatePanel: View {
                     .labelsHidden()
                     .controlSize(.small)
                     .frame(width: 120)
+                    if working || downloading { ProgressView().controlSize(.mini) }
                     Spacer()
                     Button { model.clipboard.copyText(result) } label: { Image(systemName: "doc.on.doc") }
                         .buttonStyle(IconButtonStyle(size: 18))
                         .disabled(result.isEmpty)
                         .help("Copy the translation")
                 }
-                ScrollView {
-                    Text(error ?? (result.isEmpty ? "…" : result))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(error == nil ? Color.white : Color.orange)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
+                if let missing {
+                    downloadPrompt(missing)
+                } else {
+                    ScrollView {
+                        Text(error ?? (result.isEmpty ? "…" : result))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(error == nil ? Color.white : Color.orange)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                    }
                 }
             }
             .padding(10)
@@ -218,13 +229,55 @@ struct TranslatePanel: View {
         .onChange(of: prefs.translateTarget) { _, _ in translate() }
         .translationTask(configuration) { session in
             do {
+                if missing != nil {
+                    // Shows macOS's download prompt (only ever from the Translate window, which stays open).
+                    downloading = true
+                    try await session.prepareTranslation()
+                    downloading = false
+                    missing = nil
+                }
                 let response = try await session.translate(source)
                 result = response.targetText
                 error = nil
             } catch {
-                self.error = "Couldn't translate. The language may need downloading in System Settings → General → Language & Region → Translation Languages."
+                downloading = false
+                self.error = missing != nil
+                    ? "The download didn't finish. Try again, or add the language in System Settings → General → Language & Region → Translation Languages."
+                    : "Couldn't translate this text."
+            }
+            working = false
+        }
+    }
+
+    @ViewBuilder private func downloadPrompt(_ pair: (source: Locale.Language, target: Locale.Language)) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("\(Self.name(pair.source)) → \(Self.name(pair.target)) needs a one-time download (it then works offline).")
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.75))
+                .fixedSize(horizontal: false, vertical: true)
+            if downloading {
+                Text("Downloading…").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+            } else {
+                Button {
+                    if inWindow {
+                        start(source: pair.source, target: pair.target)
+                    } else {
+                        // The download prompt needs a window that stays put while you click it —
+                        // the island would close as soon as the pointer left it.
+                        model.openModuleWindow(.translate)
+                    }
+                } label: {
+                    Label(inWindow ? "Download" : "Download…", systemImage: "arrow.down.circle.fill")
+                }
+                .buttonStyle(PillButtonStyle(tint: .white, prominent: true))
+                .help(inWindow ? "Download the language" : "Opens Translate in its own window to download the language")
             }
         }
+    }
+
+    private static func name(_ language: Locale.Language) -> String {
+        let code = language.languageCode?.identifier ?? ""
+        return Locale.current.localizedString(forLanguageCode: code) ?? code
     }
 
     private func loadClipboard() {
@@ -234,14 +287,56 @@ struct TranslatePanel: View {
         translate()
     }
 
+    /// Checks the language first: if it isn't downloaded yet, offer the download instead of
+    /// starting a translation that would pop up a prompt inside the island.
     private func translate() {
         guard !source.isEmpty else { return }
         result = ""
+        error = nil
         let target = Locale.Language(identifier: prefs.translateTarget)
-        if configuration?.target == target {
-            configuration?.invalidate()
+        let text = source
+        working = true
+        Task { @MainActor in
+            let recognizer = NLLanguageRecognizer()
+            recognizer.processString(text)
+            let detected = recognizer.dominantLanguage.map { Locale.Language(identifier: $0.rawValue) }
+            guard let detected else {
+                missing = nil
+                start(source: nil, target: target)
+                return
+            }
+            if detected.languageCode == target.languageCode {
+                missing = nil
+                result = text
+                working = false
+                return
+            }
+            switch await LanguageAvailability().status(from: detected, to: target) {
+            case .installed:
+                missing = nil
+                start(source: detected, target: target)
+            case .supported:
+                missing = (detected, target)
+                working = false
+                // In the Translate window the download can start straight away.
+                if inWindow { start(source: detected, target: target) }
+            case .unsupported:
+                missing = nil
+                working = false
+                error = "Translating \(Self.name(detected)) to \(Self.name(target)) isn't supported."
+            @unknown default:
+                missing = nil
+                start(source: detected, target: target)
+            }
+        }
+    }
+
+    private func start(source: Locale.Language?, target: Locale.Language) {
+        working = true
+        if let configuration, configuration.source == source, configuration.target == target {
+            self.configuration?.invalidate()
         } else {
-            configuration = TranslationSession.Configuration(source: nil, target: target)
+            configuration = TranslationSession.Configuration(source: source, target: target)
         }
     }
 }
