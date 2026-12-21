@@ -401,7 +401,7 @@ final class IslandModel: ObservableObject {
         let children: [ObservableObjectPublisher] = [
             media.objectWillChange, timer.objectWillChange, battery.objectWillChange,
             calendar.objectWillChange, shelf.objectWillChange, prefs.objectWillChange,
-            dictation.objectWillChange, power.objectWillChange, stopwatch.objectWillChange,
+            power.objectWillChange, stopwatch.objectWillChange,
             teleprompter.objectWillChange, camera.objectWillChange, weather.objectWillChange,
             notes.objectWillChange, focus.objectWillChange, mic.objectWillChange, screenCapture.objectWillChange,
             downloads.objectWillChange, live.objectWillChange, focusStats.objectWillChange,
@@ -411,6 +411,11 @@ final class IslandModel: ObservableObject {
         for publisher in children {
             publisher.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
         }
+        // Dictation publishes its mic level many times a second; only starting/stopping matters to the
+        // island as a whole (the level dots and the Actions tab observe the service directly).
+        dictation.$isRecording.removeDuplicates().dropFirst()
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
     }
 
     /// Starts and stops services so that only what's on screen (or switched on) uses power.

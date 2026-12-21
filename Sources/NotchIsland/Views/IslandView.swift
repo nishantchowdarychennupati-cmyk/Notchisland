@@ -23,9 +23,10 @@ struct IslandView: View {
                 ambient: prefs.ambientLight && !model.reduceEffects ? model.accent : nil,
                 ambientStrength: model.media.isPlaying ? 1 : 0.55
             )
-            // Two shadows — a tight contact shadow and a wide soft one — read as real depth.
-            .shadow(color: .black.opacity(model.isOpen && prefs.showShadow ? 0.45 : 0), radius: 6, y: 3)
-            .shadow(color: .black.opacity(model.isOpen && prefs.showShadow ? 0.4 : 0), radius: 28, y: 14)
+            // One soft shadow for depth. (Two large shadows were re-blurred on every frame of the
+            // open/close animation; the radius drops to zero when closed so nothing is computed then.)
+            .shadow(color: .black.opacity(model.isOpen && prefs.showShadow ? 0.5 : 0),
+                    radius: model.isOpen && prefs.showShadow ? 16 : 0, y: model.isOpen ? 8 : 0)
 
             if model.isOpen || model.compactSide > 0 {
                 GlowBorder(shape: shape, style: prefs.glowStyle, accent: model.accent,
@@ -395,7 +396,7 @@ struct CompactView: View {
                     .monospacedDigit()
             }
         case .recording:
-            AudioLevelDots(level: model.dictation.level)
+            DictationLevelDots(dictation: model.dictation)
         case .micLive:
             Text(model.mic.isMuted ? "Muted" : "Live")
                 .foregroundStyle(model.mic.isMuted ? Color.red : Color.orange)
@@ -615,4 +616,10 @@ struct ModuleWindowView: View {
             .environment(\.colorScheme, .dark)
             .environment(\.inModuleWindow, true)
     }
+}
+
+/// Observes only the dictation service, so the mic level animates without redrawing the whole island.
+private struct DictationLevelDots: View {
+    @ObservedObject var dictation: DictationService
+    var body: some View { AudioLevelDots(level: dictation.level) }
 }

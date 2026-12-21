@@ -251,6 +251,10 @@ final class Preferences: ObservableObject {
     @Published var systemMedia: Bool = true { didSet { save(systemMedia, "systemMedia") } }
     /// Show a media card on the lock screen while something is playing.
     @Published var lockScreenMedia: Bool = true { didSet { save(lockScreenMedia, "lockScreenMedia") } }
+    /// Timer and charging status on the lock screen.
+    @Published var lockScreenStatus: Bool = true { didSet { save(lockScreenStatus, "lockScreenStatus") } }
+    /// A short padlock animation in the notch when you unlock the Mac.
+    @Published var unlockAnimation: Bool = true { didSet { save(unlockAnimation, "unlockAnimation") } }
     /// Shake the pointer while dragging files to summon a floating basket.
     @Published var basketEnabled: Bool = true { didSet { save(basketEnabled, "basketEnabled") } }
     /// 0 firm, 1 normal, 2 light shake.
@@ -627,6 +631,8 @@ final class Preferences: ObservableObject {
         systemMedia = v("systemMedia", true)
         lockScreenMedia = v("lockScreenMedia", true)
         basketEnabled = v("basketEnabled", true)
+        lockScreenStatus = v("lockScreenStatus", true)
+        unlockAnimation = v("unlockAnimation", true)
         basketSensitivity = v("basketSensitivity", 1)
         musicLoveButton = v("musicLoveButton", true)
         terminalFavorites = v("terminalFavorites", QuickTerminal.defaultFavorites)

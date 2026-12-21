@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import CoreImage
+import Speech
 import UniformTypeIdentifiers
 import Vision
 
@@ -11,6 +12,7 @@ enum FileTools {
     static func isImage(_ url: URL) -> Bool { contentType(of: url)?.conforms(to: .image) ?? false }
     static func isVideo(_ url: URL) -> Bool { contentType(of: url)?.conforms(to: .movie) ?? false }
     static func isArchive(_ url: URL) -> Bool { url.pathExtension.lowercased() == "zip" }
+    static func isAudio(_ url: URL) -> Bool { contentType(of: url)?.conforms(to: .audio) ?? false }
 
     private static func contentType(of url: URL) -> UTType? {
         (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? UTType(filenameExtension: url.pathExtension)
@@ -196,6 +198,43 @@ enum FileTools {
             DispatchQueue.main.async {
                 if ok { DropAction.finish([destination], shelf: shelf) }
                 done(ok ? destination : nil)
+            }
+        }
+    }
+
+    // MARK: Transcribe
+
+    /// Turns speech in an audio or video file into text (on-device when the Mac supports it). The text
+    /// is copied and saved as a .txt next to the file, which is added to the shelf.
+    static func transcribe(_ url: URL, shelf: ShelfStore, done: @escaping (Int?) -> Void) {
+        SFSpeechRecognizer.requestAuthorization { status in
+            DispatchQueue.main.async {
+                guard status == .authorized, let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else { return done(nil) }
+                let request = SFSpeechURLRecognitionRequest(url: url)
+                request.shouldReportPartialResults = false
+                if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
+                request.addsPunctuation = true
+                var finished = false
+                recognizer.recognitionTask(with: request) { result, error in
+                    guard !finished else { return }
+                    if let result, result.isFinal {
+                        finished = true
+                        let text = result.bestTranscription.formattedString
+                        let destination = DropAction.unique(DropAction.outputFolder(for: url)
+                            .appendingPathComponent(url.deletingPathExtension().lastPathComponent + " (transcript)")
+                            .appendingPathExtension("txt"))
+                        try? text.write(to: destination, atomically: true, encoding: .utf8)
+                        DispatchQueue.main.async {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(text, forType: .string)
+                            shelf.add([destination])
+                            done(text.count)
+                        }
+                    } else if error != nil {
+                        finished = true
+                        DispatchQueue.main.async { done(nil) }
+                    }
+                }
             }
         }
     }

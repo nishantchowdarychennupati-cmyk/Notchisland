@@ -78,7 +78,9 @@ final class SystemNowPlaying {
     }
 
     func stop() {
+        let wasRunning = process != nil || wanted
         wanted = false
+        guard wasRunning else { return }
         process?.terminate()
         process = nil
         isAvailable = false

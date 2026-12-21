@@ -112,20 +112,30 @@ struct GlowBorder: View {
                 .stroke(accent.opacity(min(1, 0.8 * intensity)), lineWidth: 1.5 * intensity)
                 .shadow(color: accent.opacity(min(1, 0.7 * intensity)), radius: 8 * intensity)
         case .rainbow:
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !animate)) { context in
-                let angle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6) / 6 * 360
-                shape
-                    .stroke(
-                        AngularGradient(
-                            colors: [.pink, .orange, .yellow, .green, .cyan, .blue, .purple, .pink],
-                            center: .center,
-                            angle: .degrees(angle)
-                        ),
-                        lineWidth: 1.8 * intensity
-                    )
-                    .shadow(color: .purple.opacity(min(1, 0.6 * intensity)), radius: 10 * intensity)
-            }
+            RainbowGlow(shape: shape, animate: animate, intensity: intensity)
         }
+    }
+}
+
+/// The rainbow rim. The colours cycle with a hue rotation that the render server animates on its own,
+/// so SwiftUI doesn't rebuild the stroke and its shadow on every frame (that was ~30 redraws a second).
+private struct RainbowGlow: View {
+    let shape: NotchShape
+    let animate: Bool
+    let intensity: Double
+    @State private var spin = false
+
+    var body: some View {
+        shape
+            .stroke(
+                AngularGradient(colors: [.pink, .orange, .yellow, .green, .cyan, .blue, .purple, .pink], center: .center),
+                lineWidth: 1.8 * intensity
+            )
+            .shadow(color: .purple.opacity(min(1, 0.5 * intensity)), radius: 8 * intensity)
+            .hueRotation(.degrees(spin ? 360 : 0))
+            .animation(animate ? .linear(duration: 6).repeatForever(autoreverses: false) : .default, value: spin)
+            .onAppear { spin = animate }
+            .onChange(of: animate) { _, on in spin = on }
     }
 }
 
@@ -135,13 +145,17 @@ struct BreathingGlow: View {
     let color: Color
     var intensity: Double = 1
 
+    @State private var bright = false
+
+    /// A fixed glow whose opacity breathes. Animating only opacity is nearly free for the GPU, whereas
+    /// the old version re-blurred a changing shadow radius 15 times a second for as long as music played.
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15.0)) { context in
-            let phase = 0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 1.6)
-            shape
-                .stroke(color.opacity(0.25 + 0.45 * phase), lineWidth: 1.2 * intensity)
-                .shadow(color: color.opacity(0.6 * phase * min(intensity, 1.5)), radius: (4 + 8 * phase) * intensity)
-        }
+        shape
+            .stroke(color.opacity(0.7), lineWidth: 1.2 * intensity)
+            .shadow(color: color.opacity(0.6 * min(intensity, 1.5)), radius: 9 * intensity)
+            .opacity(bright ? 1 : 0.35)
+            .animation(.easeInOut(duration: 2).repeatForever(autoreverses: true), value: bright)
+            .onAppear { bright = true }
     }
 }
 
@@ -183,10 +197,7 @@ struct SpinModifier: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if active {
-            TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
-                let angle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 12) / 12 * 360
-                content.rotationEffect(.degrees(angle))
-            }
+            SpinningContent(content: content)
         } else {
             content
         }
@@ -566,5 +577,18 @@ extension EnvironmentValues {
     var inModuleWindow: Bool {
         get { self[InModuleWindowKey.self] }
         set { self[InModuleWindowKey.self] = newValue }
+    }
+}
+
+/// Turns once every 12 s, driven by a repeating animation instead of a per-frame body rebuild.
+private struct SpinningContent<C: View>: View {
+    let content: C
+    @State private var turned = false
+
+    var body: some View {
+        content
+            .rotationEffect(.degrees(turned ? 360 : 0))
+            .animation(.linear(duration: 12).repeatForever(autoreverses: false), value: turned)
+            .onAppear { turned = true }
     }
 }

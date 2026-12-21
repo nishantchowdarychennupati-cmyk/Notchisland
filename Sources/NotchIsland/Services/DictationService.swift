@@ -121,6 +121,9 @@ final class DictationService: ObservableObject {
         for i in 0..<count { sum += data[i] * data[i] }
         let rms = sqrt(sum / Float(count))
         let value = min(1, rms * 12)
-        DispatchQueue.main.async { [weak self] in self?.level = value }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, abs(self.level - value) > 0.03 else { return }
+            self.level = value
+        }
     }
 }

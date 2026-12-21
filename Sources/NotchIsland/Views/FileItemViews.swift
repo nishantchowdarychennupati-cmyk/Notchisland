@@ -98,6 +98,15 @@ struct FileActionsMenu: View {
                 }
             }
         }
+        if FileTools.isAudio(url) || FileTools.isVideo(url) {
+            Button("Transcribe Speech") {
+                model?.showPeek(.info(symbol: "waveform", text: "Transcribing…"), for: 3)
+                FileTools.transcribe(url, shelf: shelf) { count in
+                    model?.showPeek(.info(symbol: count == nil ? "xmark.circle.fill" : "text.quote",
+                                          text: count == nil ? "Couldn't transcribe" : "Transcript copied & saved"), for: 2.5)
+                }
+            }
+        }
         Divider()
         if FileTools.isArchive(url) {
             Button("Unzip") { FileTools.unzip(url, shelf: shelf) }

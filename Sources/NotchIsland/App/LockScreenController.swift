@@ -37,7 +37,12 @@ final class LockScreenController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.update() }
             .store(in: &cancellables)
-        model.prefs.$lockScreenMedia
+        model.timer.$remaining.map { $0 > 0 }.removeDuplicates()
+            .merge(with: model.battery.$isPluggedIn.removeDuplicates())
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.update() }
+            .store(in: &cancellables)
+        model.prefs.$lockScreenMedia.merge(with: model.prefs.$lockScreenStatus)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in DispatchQueue.main.async { self?.update() } }
             .store(in: &cancellables)
@@ -47,10 +52,23 @@ final class LockScreenController {
         guard locked != isLocked else { return }
         isLocked = locked
         update()
+        // Welcome back: a little unlock activity in the notch (like iPhone's Face ID padlock).
+        if !locked && model.prefs.unlockAnimation {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                self?.model.showPeek(.info(symbol: "lock.open.fill", text: "Unlocked"), for: 1.4)
+            }
+        }
+    }
+
+    /// Something worth showing on the lock screen: music, a running timer, or charging.
+    private var hasContent: Bool {
+        let prefs = model.prefs
+        return (prefs.lockScreenMedia && model.media.current != nil)
+            || (prefs.lockScreenStatus && (model.timer.isRunning || (model.battery.hasBattery && model.battery.isPluggedIn)))
     }
 
     private func update() {
-        let show = isLocked && model.prefs.lockScreenMedia && model.media.current != nil
+        let show = isLocked && hasContent
         if show {
             let panel = window ?? makeWindow()
             position(panel)
@@ -71,7 +89,7 @@ final class LockScreenController {
     }
 
     private func makeWindow() -> NSPanel {
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 112),
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 156),
                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -82,7 +100,8 @@ final class LockScreenController {
         panel.hidesOnDeactivate = false
         panel.isMovable = false
         panel.sharingType = .none
-        let host = NSHostingView(rootView: LockScreenMediaCard(media: model.media, prefs: model.prefs))
+        let host = NSHostingView(rootView: LockScreenContent(media: model.media, timer: model.timer,
+                                                             battery: model.battery, prefs: model.prefs))
         host.frame = panel.contentView?.bounds ?? .zero
         host.autoresizingMask = [.width, .height]
         panel.contentView = host
@@ -98,6 +117,48 @@ final class LockScreenController {
         let size = panel.frame.size
         let origin = NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height - 40)
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
+    }
+}
+
+/// Status pill (timer, charging) above the media card.
+private struct LockScreenContent: View {
+    @ObservedObject var media: MediaController
+    @ObservedObject var timer: QuickTimer
+    @ObservedObject var battery: BatteryMonitor
+    @ObservedObject var prefs: Preferences
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if prefs.lockScreenStatus && (timer.isRunning || (battery.hasBattery && battery.isPluggedIn)) {
+                HStack(spacing: 14) {
+                    if timer.isRunning {
+                        Label(format(timer.remaining), systemImage: "timer")
+                            .foregroundStyle(.orange)
+                            .monospacedDigit()
+                    }
+                    if battery.hasBattery && battery.isPluggedIn {
+                        Label("\(battery.level)%", systemImage: battery.isCharging ? "battery.100percent.bolt" : "powerplug.fill")
+                            .foregroundStyle(.green)
+                    }
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .background(Capsule().fill(.ultraThinMaterial).environment(\.colorScheme, .dark))
+                .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 0.7))
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
+            if prefs.lockScreenMedia && media.current != nil {
+                LockScreenMediaCard(media: media, prefs: prefs)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(width: 400, height: 156, alignment: .top)
+        .animation(.easeInOut(duration: 0.25), value: timer.isRunning)
+    }
+
+    private func format(_ t: TimeInterval) -> String {
+        let s = Int(t.rounded(.up))
+        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
     }
 }
 

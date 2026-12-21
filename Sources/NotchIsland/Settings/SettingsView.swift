@@ -959,6 +959,8 @@ struct MediaPane: View {
                 }
                 Toggle("Any app (Safari, Chrome, Podcasts, TV, VLC…)", isOn: $prefs.systemMedia)
                 Toggle("Media controls on the lock screen", isOn: $prefs.lockScreenMedia)
+                Toggle("Timer and charging on the lock screen", isOn: $prefs.lockScreenStatus)
+                Toggle("Unlock animation in the notch", isOn: $prefs.unlockAnimation)
             } footer: {
                 Text(SystemNowPlaying.isBundled
                      ? "Automatic shows whatever is playing. “Any app” reads the system’s Now Playing through MediaRemote, so websites and other players show up with artwork and controls. The lock-screen card appears below the clock while something plays."

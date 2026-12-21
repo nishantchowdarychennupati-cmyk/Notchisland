@@ -367,7 +367,8 @@ struct MaterializeModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .blur(radius: 9 * amount)
+            // A light blur: heavy blur over the whole open island made opening stutter.
+            .blur(radius: 4 * amount)
             .scaleEffect(1 - 0.07 * amount, anchor: .top)
             .offset(y: -10 * amount)
             .opacity(1 - Double(amount))
