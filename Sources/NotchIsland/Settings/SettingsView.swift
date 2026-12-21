@@ -1248,6 +1248,7 @@ struct AboutPane: View {
     @ObservedObject var updater: Updater
     @ObservedObject var prefs: Preferences
     @State private var token = ""
+    @State private var updateSource = Updater.repository
     @State private var hasToken = Keychain.token != nil
 
     var body: some View {
@@ -1287,7 +1288,18 @@ struct AboutPane: View {
             } header: {
                 Text("Updates")
             } footer: {
-                Text("Updates come from the GitHub releases of \(Updater.repository). Installing replaces the app and relaunches it; your settings stay.")
+                Text("Installing replaces the app and relaunches it; your settings stay.")
+            }
+
+            Section {
+                TextField("owner/repository", text: $updateSource)
+                    .onSubmit { Updater.repository = updateSource }
+                Button("Save Source") { Updater.repository = updateSource }
+                    .disabled(updateSource == Updater.repository)
+            } header: {
+                Text("Update source")
+            } footer: {
+                Text("The GitHub repository whose releases this copy updates from. Leave it empty to turn update checks off.")
             }
 
             Section {

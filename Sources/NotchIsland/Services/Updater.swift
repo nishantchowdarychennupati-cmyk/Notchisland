@@ -6,7 +6,12 @@ import Security
 /// While the repository is private, GitHub only answers with a token: paste a read-only
 /// fine-grained token in Settings → About (it's stored in your Keychain).
 final class Updater: ObservableObject {
-    static let repository = "nishantchowdarychennupati-cmyk/Notchisland"
+    /// The GitHub "owner/repo" to update from. Nothing is built into the app, so downloaded
+    /// copies don't carry it; the owner enters it once in Settings → About.
+    static var repository: String {
+        get { UserDefaults.standard.string(forKey: "updateRepository")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
+        set { UserDefaults.standard.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "updateRepository") }
+    }
 
     enum Status: Equatable {
         case idle, checking, upToDate, available(String), downloading, installing, failed(String)
@@ -35,8 +40,12 @@ final class Updater: ObservableObject {
 
     func check(userInitiated: Bool) {
         if status == .checking || status == .downloading || status == .installing { return }
+        guard Self.repository.contains("/") else {
+            if userInitiated { status = .failed("Enter an update source below first.") }
+            return
+        }
         status = .checking
-        guard let url = URL(string: "https://api.github.com/repos/\(Self.repository)/releases/latest") else { return }
+        guard let url = URL(string: "https://api.github.com/repos/\(Self.repository)/releases/latest") else { status = .idle; return }
         var request = URLRequest(url: url)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         if let token = Keychain.token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }

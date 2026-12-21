@@ -67,7 +67,7 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 - **Focus statistics** (today and streak), **themes** (built-in and your own, exportable), **rubber-band** hover and **wobble** alerts
 - **StandBy:** a full-screen clock, weather and music after you've been away
 - **Settings search** and **automatic updates** from GitHub Releases (Settings → About)
-- Download: https://github.com/nishantchowdarychennupati-cmyk/Notchisland/releases/latest
+- Download: see the Releases page of this repository
 
 ## Customisation
 - **Appearance:** Notch Black or Liquid Glass, accent colour (album art, system, preset swatches or any colour), width, corner radius, shadow, rounded font, visualizer style
