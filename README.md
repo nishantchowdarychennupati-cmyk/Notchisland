@@ -1,4 +1,4 @@
-# NotchIsland 6.0
+# NotchIsland 7.0
 
 A refined Dynamic Island–style app for notched MacBooks, built for the **MacBook Air M4 15"**. It sits over the notch and blends into it. It expands with spring animations, shows live activities, and uses **Liquid Glass** on macOS 26 and later.
 
@@ -43,6 +43,15 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 | 📝 Teleprompter | Write and paste speeches in the app's **Teleprompter editor window** (Paste, Paste & Play, Play in Notch); the notch shows the script scrolling just under the camera: play/pause with countdown, speed, text size, two-finger scrolling, mirrored text, reading line, multiple scripts; stays open while playing |
 | 📷 Camera | Live preview in 6 shapes and 4 sizes (up to 340 pt) or a **floating camera window**; **photos** (self-timer, screen flash, saved with filter/zoom/brightness) and **video recording** with sound (keeps recording when the island closes, timer in the notch); choose built-in, iPhone (Continuity Camera) or USB cameras; grid, brightness, filters, ring light, macOS Video Effects; recent captures strip |
 | ✨ Shortcuts & Dictation | Run pinned Siri Shortcuts; on-device voice-to-text that copies the result for you |
+
+## New in 7.0 (MacNotch-style)
+- **Modules:** turn each module on or off, reorder them, choose which opens first, and open any module in its own floating window (right-click its icon or the notch)
+- **Dashboard:** four widget slots (clock, weather, next event, to-dos, Day Progress, focus, battery, CPU, memory, Screen Time, app shortcuts, music, quick timer, world clock) with profiles that can switch by time of day
+- **New modules:** Screen Time (counted on your Mac), Bluetooth (connect/disconnect, battery levels), Translate (on-device, macOS 15+), Code & AI (Claude Code sessions via hooks, GitHub pull requests and checks)
+- **Live strip:** Claude Code working, next event countdown, review-request and "Claude needs you" alerts
+- **Drop Actions:** choose and order the drop zones — Shelf, AirDrop, Compress, Convert to JPEG/PNG, Move to Folder, Open
+- **Window Snap:** drag a window to the top and drop it on a layout under the notch (halves, thirds, fill)
+- **Privacy:** hide the island from screenshots, recordings and screen sharing; right-click the notch for quick options
 
 ## New in 6.0
 - **Several live activities at once:** the next one shows as a bubble beside the island (like iPhone); swipe sideways on the notch or click the bubble to choose which one is in front
