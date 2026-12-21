@@ -529,3 +529,29 @@ struct LiveLevels<Fallback: View>: View {
         }
     }
 }
+
+// MARK: - Staggered entrance
+
+/// Cards cascade in one after another (a few hundredths of a second apart) when a module appears.
+struct StaggerIn: ViewModifier {
+    let index: Int
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 8)
+            .scaleEffect(shown ? 1 : 0.97, anchor: .top)
+            .onAppear {
+                if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                    shown = true
+                } else {
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.8).delay(0.03 + Double(index) * 0.045)) { shown = true }
+                }
+            }
+    }
+}
+
+extension View {
+    func staggerIn(_ index: Int) -> some View { modifier(StaggerIn(index: index)) }
+}

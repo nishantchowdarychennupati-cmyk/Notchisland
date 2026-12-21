@@ -40,11 +40,12 @@ struct DashboardView: View {
                 }
                 .frame(height: 14)
                 HStack(spacing: 8) {
-                    ForEach(Array(profile.slots.prefix(4).enumerated()), id: \.offset) { _, widget in
+                    ForEach(Array(profile.slots.prefix(4).enumerated()), id: \.offset) { index, widget in
                         DashboardWidgetView(model: model, prefs: prefs, widget: widget, now: context.date)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                             .padding(9)
                             .islandCard(cornerRadius: 14)
+                            .staggerIn(index)
                     }
                 }
             }

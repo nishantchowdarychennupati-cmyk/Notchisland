@@ -12,11 +12,13 @@ struct AgendaView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(10)
                 .islandCard()
+                .staggerIn(0)
             if prefs.showReminders {
                 reminders
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(10)
                     .islandCard()
+                    .staggerIn(1)
             }
         }
     }

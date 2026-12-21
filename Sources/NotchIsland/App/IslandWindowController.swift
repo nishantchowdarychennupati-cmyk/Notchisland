@@ -101,6 +101,12 @@ final class IslandWindowController {
             .debounce(for: .milliseconds(450), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.evaluate() }
             .store(in: &cancellables)
+        // Switching to a narrower/wider tab changes the island's size too.
+        model.$tab
+            .dropFirst()
+            .debounce(for: .milliseconds(500), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in self?.evaluate() }
+            .store(in: &cancellables)
     }
 
     private func setIslandVisible(_ visible: Bool) {

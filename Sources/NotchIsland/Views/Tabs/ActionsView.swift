@@ -35,16 +35,19 @@ struct ActionsView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(10)
                 .islandCard()
+                .staggerIn(0)
             dictationPanel
                 .frame(width: 200)
                 .frame(maxHeight: .infinity)
                 .padding(10)
                 .islandCard()
+                .staggerIn(1)
             quickPanel
                 .frame(width: 150)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .padding(8)
                 .islandCard()
+                .staggerIn(2)
         }
     }
 

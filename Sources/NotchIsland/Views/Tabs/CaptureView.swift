@@ -22,15 +22,18 @@ struct CaptureView: View {
                 .frame(maxHeight: .infinity, alignment: .top)
                 .padding(9)
                 .islandCard()
+                .staggerIn(0)
             recordCard
                 .frame(width: 214)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .padding(9)
                 .islandCard()
+                .staggerIn(1)
             recentCard
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(9)
                 .islandCard()
+                .staggerIn(2)
         }
     }
 
