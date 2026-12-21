@@ -71,6 +71,21 @@ struct IslandView: View {
         .onDrop(of: ShelfStore.acceptedTypes, isTargeted: $model.isDropTargeted) { providers in
             model.handleDrop(providers)
         }
+        // Right-click the notch for quick options.
+        .contextMenu {
+            Button("Settings…") { model.openSettings() }
+            Menu("Open in Window") {
+                ForEach(prefs.enabledTabs) { tab in
+                    Button(tab.title) { model.openModuleWindow(tab) }
+                }
+            }
+            Divider()
+            Toggle("Show in Screenshots & Recordings", isOn: Binding(
+                get: { !prefs.hideFromCapture }, set: { prefs.hideFromCapture = !$0 }))
+            Toggle("Keep Menu Bar Items Usable", isOn: $prefs.menuBarFriendly)
+            Divider()
+            Button("Hide the Island") { prefs.islandEnabled = false }
+        }
         // (Added after the island's hit area so the bubble is clickable.)
         // A second live activity sits in its own little bubble beside the island (click it to swap).
         .overlay(alignment: .topTrailing) {
@@ -174,6 +189,12 @@ struct CompactView: View {
         case .micLive:
             Image(systemName: model.mic.isMuted ? "mic.slash.fill" : "mic.fill")
                 .foregroundStyle(model.mic.isMuted ? Color.red : Color.orange)
+        case .agent:
+            Image(systemName: "sparkles")
+                .foregroundStyle(Color(red: 0.85, green: 0.47, blue: 0.34))
+                .symbolEffect(.pulse, isActive: !model.reduceEffects)
+        case .eventSoon:
+            Image(systemName: "calendar.badge.clock").foregroundStyle(.red)
         case .download:
             ZStack {
                 Circle().stroke(.white.opacity(0.2), lineWidth: 2.5)
@@ -259,6 +280,12 @@ struct CompactView: View {
                 .symbolEffect(.bounce, value: bounce ? model.peek : nil)
         case .score:
             Image(systemName: "sportscourt.fill").foregroundStyle(.green)
+        case .agent(_, let needsInput):
+            Image(systemName: needsInput ? "exclamationmark.bubble.fill" : "checkmark.circle.fill")
+                .foregroundStyle(needsInput ? Color.orange : Color.green)
+                .symbolEffect(.bounce, value: bounce ? model.peek : nil)
+        case .review:
+            Image(systemName: "arrow.triangle.pull").foregroundStyle(.purple)
         }
     }
 
@@ -285,6 +312,20 @@ struct CompactView: View {
         case .micLive:
             Text(model.mic.isMuted ? "Muted" : "Live")
                 .foregroundStyle(model.mic.isMuted ? Color.red : Color.orange)
+        case .agent:
+            Text(model.agents.working.first?.project ?? "Claude")
+                .lineLimit(1)
+                .font(.system(size: 11, weight: .semibold))
+                .padding(.horizontal, 6)
+        case .eventSoon:
+            if let next = model.calendar.upcoming.first {
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    Text("in \(max(1, Int(next.startDate.timeIntervalSince(context.date) / 60) + 1))m")
+                        .foregroundStyle(.red)
+                        .monospacedDigit()
+                }
+                .help(next.title ?? "Event")
+            }
         case .download:
             Text("\(Int(((model.downloads.overallFraction ?? 0) * 100).rounded()))%")
                 .monospacedDigit()
@@ -360,6 +401,21 @@ struct CompactView: View {
             Text("Done").foregroundStyle(.green)
         case .score(let text):
             Text(text).lineLimit(1).font(.system(size: 10, weight: .bold)).monospacedDigit().padding(.horizontal, 6)
+        case .agent(let project, let needsInput):
+            VStack(alignment: .leading, spacing: 0) {
+                Text(needsInput ? "Needs you" : "Done").font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(needsInput ? Color.orange : Color.green)
+                Text(project).font(.system(size: 9)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 6)
+        case .review(let title):
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Review requested").font(.system(size: 10, weight: .bold)).foregroundStyle(.purple)
+                Text(title).font(.system(size: 9)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 6)
         }
     }
 
@@ -412,5 +468,23 @@ struct ActivityBubble: View {
         .onTapGesture { model.chooseActivity(activity) }
         .help("Show this activity in the island")
         .animation(.spring(response: 0.25, dampingFraction: 0.6), value: hovering)
+    }
+}
+
+/// A module shown in its own resizable, floating window.
+struct ModuleWindowView: View {
+    @ObservedObject var model: IslandModel
+    @ObservedObject var prefs: Preferences
+    let tab: IslandTab
+
+    var body: some View {
+        ModuleContent(model: model, prefs: prefs, tab: tab)
+            .padding(14)
+            .padding(.top, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .foregroundStyle(.white)
+            .fontDesign(prefs.roundedFont ? .rounded : .default)
+            .background(Color.black)
+            .environment(\.colorScheme, .dark)
     }
 }

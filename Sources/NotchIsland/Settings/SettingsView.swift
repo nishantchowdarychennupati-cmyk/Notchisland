@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, appearance, animation, gestures, tabs, activities, world, widgets, media, teleprompter, mirror, clipboard, actions, integrations, performance, about
+    case general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, clipboard, actions, dropSnap, code, integrations, performance, about
     var id: Self { self }
 
     var title: String {
@@ -11,8 +11,11 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .appearance: return "Appearance"
         case .animation: return "Animation"
         case .gestures: return "Keyboard & Trackpad"
-        case .tabs: return "Tabs"
+        case .tabs: return "Modules"
         case .activities: return "Live Activities & HUDs"
+        case .dashboard: return "Dashboard"
+        case .dropSnap: return "Drop Actions & Snap"
+        case .code: return "Code & AI"
         case .world: return "Weather, Clocks & Live"
         case .widgets: return "Timer & Calendar"
         case .media: return "Media"
@@ -34,6 +37,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .gestures: return "hand.draw.fill"
         case .tabs: return "square.grid.3x1.below.line.grid.1x2.fill"
         case .activities: return "slider.horizontal.below.rectangle"
+        case .dashboard: return "square.grid.2x2.fill"
+        case .dropSnap: return "rectangle.split.3x1.fill"
+        case .code: return "chevron.left.forwardslash.chevron.right"
         case .world: return "globe"
         case .widgets: return "timer"
         case .media: return "music.note"
@@ -54,7 +60,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .appearance: return "theme style glass black color accent width corner shadow font visualizer preset export import"
         case .animation: return "spring bouncy glow rainbow wobble stretch rubber band transition indicator breathing"
         case .gestures: return "keyboard shortcut hotkey swipe trackpad scroll mute"
-        case .tabs: return "tabs default remember shelf"
+        case .tabs: return "modules tabs order reorder default remember shelf windows screen time bluetooth translate"
+        case .dashboard: return "widgets slots profiles day progress time schedule work"
+        case .dropSnap: return "drop actions compress zip convert jpeg png move airdrop window snap zones layout"
+        case .code: return "github pull requests reviews claude code ai coding agent terminal"
         case .activities: return "hud volume brightness airpods battery charging alert calendar"
         case .world: return "weather temperature location city clocks time zones sports scores football soccer basketball flight"
         case .widgets: return "timer pomodoro focus reminders presets sound"
@@ -82,6 +91,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .gestures: return .cyan
         case .tabs: return .purple
         case .activities: return .orange
+        case .dashboard: return .blue
+        case .dropSnap: return .orange
+        case .code: return .brown
         case .world: return .cyan
         case .widgets: return .red
         case .media: return .pink
@@ -134,7 +146,7 @@ struct SettingsView: View {
         case .gestures: GesturesPane(prefs: prefs)
         case .mirror: MirrorPane(model: model, prefs: prefs)
         case .teleprompter: TeleprompterPane(model: model, prefs: prefs)
-        case .tabs: TabsPane(prefs: prefs, shelf: model.shelf)
+        case .tabs: TabsPane(model: model, prefs: prefs, shelf: model.shelf)
         case .activities: ActivitiesPane(prefs: prefs)
         case .widgets: WidgetsPane(prefs: prefs, calendar: model.calendar)
         case .media: MediaPane(prefs: prefs)
@@ -143,6 +155,9 @@ struct SettingsView: View {
         case .performance: PerformancePane(prefs: prefs, power: model.power)
         case .world: WorldPane(model: model, prefs: prefs)
         case .integrations: IntegrationsPane(model: model, prefs: prefs)
+        case .dashboard: DashboardPane(model: model, prefs: prefs)
+        case .dropSnap: DropSnapPane(prefs: prefs)
+        case .code: CodePane(model: model, prefs: prefs)
         case .about: AboutPane(updater: model.updater, prefs: prefs)
         }
     }
@@ -246,6 +261,8 @@ struct GeneralPane: View {
                     ForEach(DisplayChoice.allCases) { Text($0.title).tag($0) }
                 }
                 Toggle("Show over full-screen apps", isOn: $prefs.showInFullScreen)
+                Toggle("Show the island in screenshots, recordings & screen sharing", isOn: Binding(
+                    get: { !prefs.hideFromCapture }, set: { prefs.hideFromCapture = !$0 }))
                 Toggle("On screens without a notch, always show a small pill", isOn: $prefs.noNotchPill)
                     .help("Otherwise the island stays invisible there until something is happening or you hover the top centre of the screen")
             }
@@ -684,22 +701,39 @@ struct MirrorPane: View {
 // MARK: - Tabs
 
 struct TabsPane: View {
+    @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
     @ObservedObject var shelf: ShelfStore
 
     var body: some View {
         Form {
             Section {
-                ForEach(IslandTab.allCases) { tab in
-                    Toggle(isOn: prefs.binding(for: tab)) {
-                        Label(tab.title, systemImage: tab.symbol)
+                let order = prefs.orderedTabs
+                ForEach(Array(order.enumerated()), id: \.element) { index, tab in
+                    HStack {
+                        Toggle(isOn: prefs.binding(for: tab)) {
+                            Label(tab.title, systemImage: tab.symbol)
+                        }
+                        .disabled(tab == .home)
+                        Spacer()
+                        Button { prefs.moveTabs(from: IndexSet(integer: index), to: index - 1) } label: {
+                            Image(systemName: "chevron.up")
+                        }
+                        .disabled(index == 0)
+                        Button { prefs.moveTabs(from: IndexSet(integer: index), to: index + 2) } label: {
+                            Image(systemName: "chevron.down")
+                        }
+                        .disabled(index == order.count - 1)
+                        Button { model.openModuleWindow(tab) } label: { Image(systemName: "macwindow") }
+                            .help("Open \(tab.title) in its own window")
                     }
-                    .disabled(tab == .home)
+                    .buttonStyle(.borderless)
                 }
+                .onMove { prefs.moveTabs(from: $0, to: $1) }
             } header: {
-                Text("Tabs in the expanded island")
+                Text("Modules")
             } footer: {
-                Text("Turning a tab off also switches off what it does in the background (for example, Clipboard stops recording).")
+                Text("Turn modules on or off and use the arrows (or drag) to reorder them; the top bar follows this order. Turning a module off also stops what it does in the background. Right-click a module's icon in the island to open it in its own window.")
             }
 
             Section {

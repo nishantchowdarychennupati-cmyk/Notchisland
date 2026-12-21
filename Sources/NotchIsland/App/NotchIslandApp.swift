@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var editorWindow: NSWindow?
     private var cameraWindow: NSWindow?
     private var notesWindow: NSWindow?
+    private var moduleWindows: [IslandTab: NSWindow] = [:]
     private var standbyWindow: NSWindow?
     private var standbyMonitors: [Any] = []
     private let hotKeys = HotKeyManager()
@@ -37,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.openTeleprompterEditorHandler = { [weak self] in self?.openTeleprompterEditor() }
         model.openCameraWindowHandler = { [weak self] in self?.openCameraWindow() }
         model.openNotesHandler = { [weak self] in self?.openNotesWindow() }
+        model.openModuleWindowHandler = { [weak self] tab in self?.openModuleWindow(tab) }
         let controller = IslandWindowController(model: model)
         controller.show()
         self.controller = controller
@@ -263,6 +265,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         })
     }
 
+    // MARK: - Module windows
+
+    /// Any module in its own floating window (MacNotch-style "module windows").
+    func openModuleWindow(_ tab: IslandTab) {
+        if let existing = moduleWindows[tab] {
+            existing.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let root = ModuleWindowView(model: model, prefs: Preferences.shared, tab: tab)
+        let hosting = NSHostingController(rootView: root)
+        hosting.sizingOptions = []
+        let window = NSWindow(contentViewController: hosting)
+        window.title = tab.title
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = .black
+        window.level = .floating
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        window.setContentSize(NSSize(width: 680, height: 220))
+        window.contentMinSize = NSSize(width: 460, height: 170)
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.setFrameAutosaveName("Module-\(tab.rawValue)")
+        if !window.setFrameUsingName("Module-\(tab.rawValue)") { window.center() }
+        moduleWindows[tab] = window
+        model.moduleWindows.insert(tab)
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
     // MARK: - Notes window
 
     @objc func openNotesWindow() {
@@ -317,6 +350,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let closing = notification.object as? NSWindow
         if closing === cameraWindow {
             model.camera.setDemand("window", false)
+            return
+        }
+        if let tab = moduleWindows.first(where: { $0.value === closing })?.key {
+            moduleWindows[tab] = nil
+            model.moduleWindows.remove(tab)
             return
         }
         guard closing === settingsWindow || closing === editorWindow || closing === notesWindow else { return }

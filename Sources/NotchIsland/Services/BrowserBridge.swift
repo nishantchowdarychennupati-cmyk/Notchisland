@@ -20,6 +20,8 @@ final class BrowserBridge {
 
     /// Latest state from the browser (nil when nothing is playing there).
     var onState: ((State?) -> Void)?
+    /// A Claude Code hook event (its JSON payload), for the AI Coding module.
+    var onAgentEvent: (([String: Any]) -> Void)?
 
     private var listener: NWListener?
     private var states: [Int: State] = [:]
@@ -146,6 +148,8 @@ final class BrowserBridge {
             if state.title.isEmpty { states[tabID] = nil } else { states[tabID] = state }
             let current = self.current
             DispatchQueue.main.async { self.onState?(current) }
+        case ("POST", "/agent"):
+            DispatchQueue.main.async { self.onAgentEvent?(json) }
         case ("POST", "/stopped"):
             states[tabID] = nil
             let current = self.current

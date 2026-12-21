@@ -23,20 +23,7 @@ struct ExpandedView: View {
     }
 
     @ViewBuilder private func content(for tab: IslandTab) -> some View {
-        switch tab {
-        case .home: NowPlayingView(model: model, prefs: prefs)
-        case .timer: TimerTabView(model: model)
-        case .world: WorldView(model: model, prefs: prefs)
-        case .notes: NotesView(model: model, accent: model.accent)
-        case .agenda: AgendaView(calendar: model.calendar, prefs: prefs)
-        case .shelf: ShelfView(shelf: model.shelf, accent: model.accent, isTargeted: model.isDropTargeted,
-                                fileDragActive: model.isFileDragActive)
-        case .clipboard: ClipboardView(store: model.clipboard, prefs: prefs, accent: model.accent)
-        case .system: SystemView(model: model)
-        case .teleprompter: TeleprompterView(model: model, prefs: prefs, accent: model.accent)
-        case .mirror: MirrorView(model: model, prefs: prefs, height: model.contentHeight, accent: model.accent)
-        case .actions: ActionsView(model: model, prefs: prefs, accent: model.accent)
-        }
+        ModuleContent(model: model, prefs: prefs, tab: tab)
     }
 
     /// Header row sits beside the physical notch.
@@ -109,14 +96,33 @@ struct TabSwitcher: View {
     @State private var dragSpeed: CGFloat = 0
     @State private var pressed = false
 
+    /// With many modules the bar scrolls instead of shrinking icons too small to hit.
+    private var needsScroll: Bool { CGFloat(tabs.count) * 17 + 4 > maxWidth }
+
     private var segment: CGFloat {
+        if needsScroll { return 20 }
         let fit = (maxWidth - 4) / CGFloat(max(tabs.count, 1))
-        return floor(min(26, max(15, fit)))
+        return floor(min(26, max(17, fit)))
     }
     private var iconSize: CGFloat { min(11, segment * 0.46) }
     private let height: CGFloat = 22
 
     var body: some View {
+        if needsScroll {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) { bar }
+                    .frame(width: maxWidth)
+                    .onChange(of: model.tab) { _, tab in
+                        withAnimation(islandSpring) { proxy.scrollTo(tab, anchor: .center) }
+                    }
+                    .onAppear { proxy.scrollTo(model.tab, anchor: .center) }
+            }
+        } else {
+            bar
+        }
+    }
+
+    @ViewBuilder private var bar: some View {
         let index = CGFloat(tabs.firstIndex(of: model.tab) ?? 0)
         let width = segment * CGFloat(tabs.count)
         let swipeShift = CGFloat(model.swipeProgress) * segment
@@ -150,6 +156,10 @@ struct TabSwitcher: View {
                             }
                         }
                         .help(tab.title)
+                        .id(tab)
+                        .contextMenu {
+                            Button("Open \(tab.title) in Window") { model.openModuleWindow(tab) }
+                        }
                 }
             }
         }
@@ -240,6 +250,35 @@ struct BatteryBadge: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// One module's content — used both inside the island and in a module's own window.
+struct ModuleContent: View {
+    @ObservedObject var model: IslandModel
+    @ObservedObject var prefs: Preferences
+    let tab: IslandTab
+
+    var body: some View {
+        switch tab {
+        case .home: NowPlayingView(model: model, prefs: prefs)
+        case .dashboard: DashboardView(model: model, prefs: prefs)
+        case .timer: TimerTabView(model: model)
+        case .world: WorldView(model: model, prefs: prefs)
+        case .notes: NotesView(model: model, accent: model.accent)
+        case .agenda: AgendaView(calendar: model.calendar, prefs: prefs)
+        case .shelf: ShelfView(shelf: model.shelf, accent: model.accent, isTargeted: model.isDropTargeted,
+                               fileDragActive: model.isFileDragActive, model: model)
+        case .clipboard: ClipboardView(store: model.clipboard, prefs: prefs, accent: model.accent)
+        case .system: SystemView(model: model)
+        case .teleprompter: TeleprompterView(model: model, prefs: prefs, accent: model.accent)
+        case .mirror: MirrorView(model: model, prefs: prefs, height: model.contentHeight, accent: model.accent)
+        case .actions: ActionsView(model: model, prefs: prefs, accent: model.accent)
+        case .screenTime: ScreenTimeView(model: model, tracker: model.screenTime)
+        case .bluetooth: BluetoothView(bluetooth: model.bluetooth, accent: model.accent)
+        case .translate: TranslateView(model: model, prefs: prefs)
+        case .code: CodeView(model: model, prefs: prefs)
         }
     }
 }

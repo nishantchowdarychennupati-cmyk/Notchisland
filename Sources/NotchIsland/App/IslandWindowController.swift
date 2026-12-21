@@ -38,6 +38,7 @@ final class IslandWindowController {
     /// Settles the slider if a swipe ends without a momentum glide following it.
     private var pendingSettle: DispatchWorkItem?
     private var cancellables = Set<AnyCancellable>()
+    private lazy var snapOverlay = SnapOverlay(snapper: model.snapper)
 
     /// Fixed canvas; the island grows inside it. Transparent areas pass clicks through.
     private static let panelSize = NSSize(width: 1800, height: 600)
@@ -77,6 +78,12 @@ final class IslandWindowController {
             .dropFirst()
             .removeDuplicates()
             .sink { [weak self] enabled in DispatchQueue.main.async { self?.setIslandVisible(enabled) } }
+            .store(in: &cancellables)
+        prefs.$hideFromCapture
+            .sink { [weak self] hide in
+                // .none keeps the island out of screenshots, recordings and screen sharing.
+                DispatchQueue.main.async { self?.panel.sharingType = hide ? .none : .readOnly }
+            }
             .store(in: &cancellables)
         prefs.$showInFullScreen
             .dropFirst()
@@ -184,6 +191,9 @@ final class IslandWindowController {
 
     private func handle(_ event: NSEvent) {
         switch event.type {
+        case .leftMouseDown where prefs.snapEnabled:
+            model.snapper.mouseDown(at: NSEvent.mouseLocation)
+            fallthrough
         case .leftMouseDown:
             // Opened with the keyboard: a click anywhere else dismisses it.
             if model.keyboardHold && !islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) {
@@ -193,8 +203,12 @@ final class IslandWindowController {
             dragCountAtMouseDown = NSPasteboard(name: .drag).changeCount
         case .leftMouseUp:
             isDragging = false
+            if model.snapper.isShowing { model.snapper.mouseUp() }
         case .leftMouseDragged:
             if NSPasteboard(name: .drag).changeCount != dragCountAtMouseDown { isDragging = true }
+            if prefs.snapEnabled && !isDragging, let screen = Self.screenWithPointer {
+                model.snapper.mouseDragged(to: NSEvent.mouseLocation, screen: screen)
+            }
         default:
             break
         }
@@ -411,6 +425,11 @@ final class IslandWindowController {
         if isDragging && !isButtonDown {
             isDragging = false
             FileDrag.outgoing = false
+        }
+        // Window snap: keep the layout strip in step with the pointer (and finish if the mouse-up was missed).
+        if model.snapper.isShowing && !isButtonDown { model.snapper.mouseUp() }
+        if let screen = Self.screenWithPointer {
+            snapOverlay.update(mouse: mouse, screen: screen, notchHeight: model.notchSize.height)
         }
         // "Display with the pointer": follow the pointer to another screen (only while closed).
         if prefs.displayChoice == .active, !model.isOpen, let screen = Self.screenWithPointer,

@@ -21,6 +21,8 @@ enum Peek: Equatable {
     case focus(on: Bool, name: String?)
     case downloaded(name: String)
     case score(String)
+    case agent(project: String, needsInput: Bool)
+    case review(String)
 
     /// Identity used for transitions: values of the same kind update in place (e.g. a volume bar).
     var key: String {
@@ -42,6 +44,8 @@ enum Peek: Equatable {
         case .focus: return "focus"
         case .downloaded: return "downloaded"
         case .score: return "score"
+        case .agent: return "agent"
+        case .review: return "review"
         }
     }
 
@@ -51,6 +55,7 @@ enum Peek: Equatable {
         case .volume, .brightness: return 104
         case .device, .track: return 116
         case .notification: return 150
+        case .agent, .review: return 120
         case .score: return 110
         case .shortcut, .pomodoro, .downloaded: return 100
         case .focus: return 92
@@ -67,6 +72,8 @@ enum CompactContent: Equatable {
     case screenRecording
     case recording
     case micLive
+    case agent
+    case eventSoon
     case timer
     case stopwatch
     case download
@@ -83,6 +90,8 @@ enum CompactContent: Equatable {
         case .screenRecording: return "screenrec"
         case .recording: return "recording"
         case .micLive: return "mic"
+        case .agent: return "agent"
+        case .eventSoon: return "eventsoon"
         case .timer: return "timer"
         case .stopwatch: return "stopwatch"
         case .download: return "download"
@@ -153,12 +162,20 @@ final class IslandModel: ObservableObject {
     let live: LiveActivitiesService
     let notifications = NotificationMirror()
     let updater = Updater()
+    let screenTime = ScreenTimeTracker()
+    let bluetooth = BluetoothService()
+    let codeHosting = CodeHostingService()
+    let agents = AgentMonitor()
+    let snapper = WindowSnapper()
+    /// Modules open in their own windows (they count as visible for services that only run on screen).
+    @Published var moduleWindows: Set<IslandTab> = []
 
     /// Set by the app delegate so views can open the settings and teleprompter editor windows.
     var openSettingsHandler: (() -> Void)?
     var openTeleprompterEditorHandler: (() -> Void)?
     var openCameraWindowHandler: (() -> Void)?
     var openNotesHandler: (() -> Void)?
+    var openModuleWindowHandler: ((IslandTab) -> Void)?
 
     private var peekWork: DispatchWorkItem?
     private var lowBatteryShown = false
@@ -270,9 +287,22 @@ final class IslandModel: ObservableObject {
         notifications.onNotification = { [weak self] title, body in
             self?.showPeek(.notification(title: title, body: body), for: 5)
         }
+        browser.onAgentEvent = { [weak self] json in
+            guard let self, self.prefs.aiCodingEnabled else { return }
+            self.agents.handle(json)
+        }
+        agents.onEvent = { [weak self] project, state, _ in
+            guard let self, self.prefs.aiCodingAlerts, state != .working else { return }
+            self.showPeek(.agent(project: project, needsInput: state == .needsInput), for: state == .needsInput ? 8 : 4)
+            if state == .needsInput { NSSound(named: "Tink")?.play() }
+        }
+        codeHosting.onNewReview = { [weak self] title in
+            self?.showPeek(.review(title), for: 5)
+        }
         media.browser = browser
         browser.onState = { [weak self] state in
-            self?.media.updateBrowser(state)
+            guard let self else { return }
+            self.media.updateBrowser(self.prefs.browserMedia ? state : nil)
         }
         dictation.onFinished = { [weak self] text in
             guard let self, self.prefs.dictationAutoCopy else { return }
@@ -293,7 +323,8 @@ final class IslandModel: ObservableObject {
             dictation.objectWillChange, power.objectWillChange, stopwatch.objectWillChange,
             teleprompter.objectWillChange, camera.objectWillChange, weather.objectWillChange,
             notes.objectWillChange, focus.objectWillChange, mic.objectWillChange, screenCapture.objectWillChange,
-            downloads.objectWillChange, live.objectWillChange, focusStats.objectWillChange
+            downloads.objectWillChange, live.objectWillChange, focusStats.objectWillChange,
+            agents.objectWillChange, snapper.objectWillChange, screenTime.objectWillChange
         ]
         for publisher in children {
             publisher.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
@@ -302,9 +333,9 @@ final class IslandModel: ObservableObject {
 
     /// Starts and stops services so that only what's on screen (or switched on) uses power.
     private func wireServices() {
-        Publishers.CombineLatest($isOpen, $tab)
+        Publishers.CombineLatest3($isOpen, $tab, $moduleWindows)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] open, tab in self?.updateVisibleServices(open: open, tab: tab) }
+            .sink { [weak self] open, tab, _ in self?.updateVisibleServices(open: open, tab: tab) }
             .store(in: &cancellables)
 
         prefs.objectWillChange.merge(with: power.objectWillChange)
@@ -316,9 +347,14 @@ final class IslandModel: ObservableObject {
     }
 
     private func updateVisibleServices(open: Bool, tab: IslandTab) {
+        var shown = moduleWindows
+        if open { shown.insert(tab) }
         let visible: IslandTab? = open ? tab : nil
-        media.setVisible(visible == .home)
-        if visible == .system {
+        media.setVisible(shown.contains(.home) || shown.contains(.dashboard))
+        bluetooth.setVisible(shown.contains(.bluetooth))
+        codeHosting.setActive(prefs.codeHostingEnabled && (prefs.isEnabled(.code) || shown.contains(.code)),
+                              visible: shown.contains(.code))
+        if shown.contains(.system) || shown.contains(.dashboard) {
             stats.start(interval: prefs.statsInterval)
             brightness.check(announce: false)
         } else {
@@ -338,7 +374,8 @@ final class IslandModel: ObservableObject {
         if prefs.isEnabled(.clipboard) && awake { clipboard.start() } else { clipboard.stop() }
         if prefs.hudBrightness && awake { brightness.startMonitoring() } else { brightness.stopMonitoring() }
         if prefs.downloadActivity && awake { downloads.start() } else { downloads.stop() }
-        if prefs.browserMedia { browser.start() } else { browser.stop() }
+        if prefs.browserMedia || prefs.aiCodingEnabled { browser.start() } else { browser.stop() }
+        if prefs.screenTimeEnabled { screenTime.start() } else { screenTime.stop() }
         if prefs.notificationMirror && awake { notifications.start() } else { notifications.stop() }
         if prefs.focusAlerts && awake { focus.start() } else { focus.stop() }
 
@@ -397,6 +434,12 @@ final class IslandModel: ObservableObject {
     func activateNotification() {
         notifications.activateLast()
         peek = nil
+    }
+
+    /// Opens a module in its own window (right-click a tab, or the notch).
+    func openModuleWindow(_ tab: IslandTab) {
+        close()
+        if tab == .mirror { openCameraWindowHandler?() } else { openModuleWindowHandler?(tab) }
     }
 
     func openNotes() {
@@ -497,6 +540,9 @@ final class IslandModel: ObservableObject {
         if screenCapture.isRecording { list.append(.screenRecording) }
         if dictation.isRecording { list.append(.recording) }
         if prefs.micIndicator && mic.isInUse { list.append(.micLive) }
+        if prefs.aiCodingEnabled && !agents.working.isEmpty { list.append(.agent) }
+        if prefs.eventCountdown, let next = calendar.upcoming.first,
+           next.startDate > Date(), next.startDate.timeIntervalSinceNow < 15 * 60 { list.append(.eventSoon) }
         if timer.isRunning && prefs.timerActivity { list.append(.timer) }
         if stopwatch.isRunning && prefs.timerActivity { list.append(.stopwatch) }
         if prefs.downloadActivity && !downloads.items.isEmpty { list.append(.download) }
@@ -560,6 +606,8 @@ final class IslandModel: ObservableObject {
         case .cameraRecording, .screenRecording: return 70
         case .recording: return 60
         case .micLive: return 58
+        case .agent: return 96
+        case .eventSoon: return 80
         case .timer: return 70
         case .stopwatch: return 70
         case .download: return 62

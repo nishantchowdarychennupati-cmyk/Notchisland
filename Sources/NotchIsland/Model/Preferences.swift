@@ -112,12 +112,18 @@ enum GlowStyle: String, CaseIterable, Identifiable {
 
 enum IslandTab: String, CaseIterable, Identifiable {
     // `home` keeps its stored name so existing settings carry over; it's shown as "Now Playing".
-    case home, timer, world, agenda, notes, shelf, clipboard, system, teleprompter, mirror, actions
+    case home, dashboard, timer, world, agenda, notes, shelf, clipboard, system, teleprompter, mirror, actions,
+         screenTime, bluetooth, translate, code
     var id: Self { self }
 
     var title: String {
         switch self {
         case .home: return "Now Playing"
+        case .dashboard: return "Dashboard"
+        case .screenTime: return "Screen Time"
+        case .bluetooth: return "Bluetooth"
+        case .translate: return "Translate"
+        case .code: return "Code & AI"
         case .timer: return "Timer"
         case .world: return "World"
         case .notes: return "Notes"
@@ -134,6 +140,11 @@ enum IslandTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .home: return "music.note"
+        case .dashboard: return "square.grid.2x2.fill"
+        case .screenTime: return "hourglass"
+        case .bluetooth: return "dot.radiowaves.left.and.right"
+        case .translate: return "character.bubble.fill"
+        case .code: return "chevron.left.forwardslash.chevron.right"
         case .timer: return "timer"
         case .world: return "globe"
         case .notes: return "note.text"
@@ -146,6 +157,9 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .actions: return "wand.and.stars"
         }
     }
+
+    /// Modules switched on for a fresh install (the rest need setup or a permission, so you opt in).
+    static let defaultOn: [IslandTab] = allCases.filter { ![.bluetooth, .translate, .code].contains($0) }
 }
 
 // MARK: - Preferences store
@@ -202,7 +216,7 @@ final class Preferences: ObservableObject {
     @Published var artworkSpin: Bool = false { didSet { save(artworkSpin, "artworkSpin") } }
 
     // Tabs
-    @Published var enabledTabsRaw: [String] = IslandTab.allCases.map(\.rawValue) { didSet { save(enabledTabsRaw, "enabledTabs") } }
+    @Published var enabledTabsRaw: [String] = IslandTab.defaultOn.map(\.rawValue) { didSet { save(enabledTabsRaw, "enabledTabs") } }
     @Published var defaultTab: IslandTab = .home { didSet { save(defaultTab.rawValue, "defaultTab") } }
     @Published var shelfOpenOnDrag: Bool = true { didSet { save(shelfOpenOnDrag, "shelfOpenOnDrag") } }
 
@@ -295,6 +309,26 @@ final class Preferences: ObservableObject {
     @Published var standbyMinutes: Int = 5 { didSet { save(standbyMinutes, "standbyMinutes") } }
     @Published var standbyOnlyCharging: Bool = true { didSet { save(standbyOnlyCharging, "standbyOnlyCharging") } }
     @Published var autoCheckUpdates: Bool = true { didSet { save(autoCheckUpdates, "autoCheckUpdates") } }
+
+    // MacNotch-style modules
+    @Published var tabOrder: [String] = [] { didSet { save(tabOrder, "tabOrder") } }
+    @Published var hideFromCapture: Bool = false { didSet { save(hideFromCapture, "hideFromCapture") } }
+    @Published var dashboardProfilesData: Data = Data() { didSet { save(dashboardProfilesData, "dashboardProfiles") } }
+    @Published var dashboardAutoSwitch: Bool = true { didSet { save(dashboardAutoSwitch, "dashboardAutoSwitch") } }
+    @Published var dashboardProfile: String = "Work" { didSet { save(dashboardProfile, "dashboardProfile") } }
+    @Published var workStartHour: Int = 9 { didSet { save(workStartHour, "workStartHour") } }
+    @Published var workEndHour: Int = 18 { didSet { save(workEndHour, "workEndHour") } }
+    @Published var screenTimeEnabled: Bool = true { didSet { save(screenTimeEnabled, "screenTimeEnabled") } }
+    @Published var translateTarget: String = Locale.current.language.languageCode?.identifier == "en" ? "es" : "en" { didSet { save(translateTarget, "translateTarget") } }
+    @Published var aiCodingEnabled: Bool = true { didSet { save(aiCodingEnabled, "aiCodingEnabled") } }
+    @Published var aiCodingAlerts: Bool = true { didSet { save(aiCodingAlerts, "aiCodingAlerts") } }
+    @Published var codeHostingEnabled: Bool = false { didSet { save(codeHostingEnabled, "codeHostingEnabled") } }
+    @Published var dropActions: [String] = ["shelf", "airdrop", "zip", "jpeg"] { didSet { save(dropActions, "dropActions") } }
+    @Published var moveFolder: String = "" { didSet { save(moveFolder, "moveFolder") } }
+    @Published var snapEnabled: Bool = false { didSet { save(snapEnabled, "snapEnabled") } }
+    @Published var eventCountdown: Bool = true { didSet { save(eventCountdown, "eventCountdown") } }
+    @Published var pinnedApps: [String] = ["/Applications/Safari.app", "/System/Applications/Mail.app",
+                                           "/System/Applications/Messages.app", "/System/Applications/Notes.app"] { didSet { save(pinnedApps, "pinnedApps") } }
 
     // Battery & performance
     @Published var visualizerAnimation: VisualizerAnimation = .always { didSet { save(visualizerAnimation.rawValue, "visualizerAnimation") } }
@@ -403,8 +437,20 @@ final class Preferences: ObservableObject {
         return first.count > 40 ? String(first.prefix(40)) + "…" : first
     }
 
+    /// Every module in your chosen order (new modules go at the end).
+    var orderedTabs: [IslandTab] {
+        let ordered = tabOrder.compactMap(IslandTab.init(rawValue:))
+        return ordered + IslandTab.allCases.filter { !ordered.contains($0) }
+    }
+
     var enabledTabs: [IslandTab] {
-        IslandTab.allCases.filter { $0 == .home || enabledTabsRaw.contains($0.rawValue) }
+        orderedTabs.filter { $0 == .home || enabledTabsRaw.contains($0.rawValue) }
+    }
+
+    func moveTabs(from source: IndexSet, to destination: Int) {
+        var order = orderedTabs
+        order.move(fromOffsets: source, toOffset: destination)
+        tabOrder = order.map(\.rawValue)
     }
 
     func isEnabled(_ tab: IslandTab) -> Bool { tab == .home || enabledTabsRaw.contains(tab.rawValue) }
@@ -474,7 +520,7 @@ final class Preferences: ObservableObject {
         alertBounce = v("alertBounce", true)
         artworkSpin = v("artworkSpin", false)
 
-        enabledTabsRaw = v("enabledTabs", IslandTab.allCases.map(\.rawValue))
+        enabledTabsRaw = v("enabledTabs", IslandTab.defaultOn.map(\.rawValue))
         // One-time migration: the Timer tab is new in 3.1, so switch it on for existing setups.
         if !d.bool(forKey: "migratedTimerTab") {
             if !enabledTabsRaw.contains(IslandTab.timer.rawValue) {
@@ -490,7 +536,7 @@ final class Preferences: ObservableObject {
             known = Set(IslandTab.allCases.map(\.rawValue)).subtracting([IslandTab.world.rawValue, IslandTab.notes.rawValue])
         }
         if !known.isEmpty {
-            let fresh = IslandTab.allCases.map(\.rawValue).filter { !known.contains($0) && !enabledTabsRaw.contains($0) }
+            let fresh = IslandTab.defaultOn.map(\.rawValue).filter { !known.contains($0) && !enabledTabsRaw.contains($0) }
             if !fresh.isEmpty {
                 enabledTabsRaw.append(contentsOf: fresh)
                 d.set(enabledTabsRaw, forKey: "enabledTabs")
@@ -552,6 +598,25 @@ final class Preferences: ObservableObject {
         visualizerAnimation = e("visualizerAnimation", VisualizerAnimation.always)
         lowPowerReduce = v("lowPowerReduce", true)
         statsInterval = v("statsInterval", 2.0)
+
+        tabOrder = v("tabOrder", [String]())
+        hideFromCapture = v("hideFromCapture", false)
+        dashboardProfilesData = v("dashboardProfiles", Data())
+        dashboardAutoSwitch = v("dashboardAutoSwitch", true)
+        dashboardProfile = v("dashboardProfile", "Work")
+        workStartHour = v("workStartHour", 9)
+        workEndHour = v("workEndHour", 18)
+        screenTimeEnabled = v("screenTimeEnabled", true)
+        translateTarget = v("translateTarget", Locale.current.language.languageCode?.identifier == "en" ? "es" : "en")
+        aiCodingEnabled = v("aiCodingEnabled", true)
+        aiCodingAlerts = v("aiCodingAlerts", true)
+        codeHostingEnabled = v("codeHostingEnabled", false)
+        dropActions = v("dropActions", ["shelf", "airdrop", "zip", "jpeg"])
+        moveFolder = v("moveFolder", "")
+        snapEnabled = v("snapEnabled", false)
+        eventCountdown = v("eventCountdown", true)
+        pinnedApps = v("pinnedApps", ["/Applications/Safari.app", "/System/Applications/Mail.app",
+                                      "/System/Applications/Messages.app", "/System/Applications/Notes.app"])
 
         weatherEnabled = v("weatherEnabled", false)
         weatherUseLocation = v("weatherUseLocation", true)

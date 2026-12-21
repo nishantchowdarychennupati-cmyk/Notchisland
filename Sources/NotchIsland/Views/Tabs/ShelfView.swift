@@ -7,11 +7,12 @@ struct ShelfView: View {
     let isTargeted: Bool
     /// Files are being dragged in from another app: show the drop zones.
     var fileDragActive = false
+    var model: IslandModel? = nil
 
     var body: some View {
         HStack(spacing: 12) {
             if fileDragActive {
-                DropZones(shelf: shelf, accent: accent)
+                DropZones(shelf: shelf, accent: accent, prefs: model?.prefs ?? Preferences.shared)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             } else if shelf.items.isEmpty {
                 dropZone
@@ -140,25 +141,49 @@ struct ShelfItemView: View {
     }
 }
 
-/// Shown while you drag something onto the island: keep it on the shelf, or AirDrop it straight away.
+/// Shown while you drag something onto the island: one target per Drop Action (Shelf, AirDrop,
+/// Compress, Convert, Move…). Choose and order them in Settings → Drop Actions.
 struct DropZones: View {
     @ObservedObject var shelf: ShelfStore
     let accent: Color
-    @State private var overShelf = false
-    @State private var overAirDrop = false
+    @ObservedObject var prefs: Preferences
+    @State private var hovered: DropAction?
+
+    private var actions: [DropAction] {
+        let list = prefs.dropActions.compactMap(DropAction.init(rawValue:))
+        return list.isEmpty ? [.shelf] : list
+    }
 
     var body: some View {
-        HStack(spacing: 10) {
-            zone(title: "Keep on Shelf", symbol: "tray.and.arrow.down.fill", tint: accent, active: overShelf)
-                .onDrop(of: ShelfStore.acceptedTypes, isTargeted: $overShelf) { providers in
-                    shelf.handleDrop(providers) { _ in }
-                }
-            zone(title: "AirDrop", symbol: "dot.radiowaves.left.and.right", tint: .cyan, active: overAirDrop)
-                .onDrop(of: ShelfStore.acceptedTypes, isTargeted: $overAirDrop) { providers in
-                    guard ShelfStore.canLoad(providers) else { return false }
-                    ShelfStore.loadFiles(from: providers) { urls in shelf.airDrop(urls) }
-                    return true
-                }
+        HStack(spacing: 8) {
+            ForEach(actions) { action in
+                zone(title: action.title, symbol: action.symbol, tint: tint(action), active: hovered == action)
+                    .onDrop(of: ShelfStore.acceptedTypes, isTargeted: Binding(
+                        get: { hovered == action },
+                        set: { inside in
+                            if inside { hovered = action } else if hovered == action { hovered = nil }
+                        }
+                    )) { providers in
+                        guard ShelfStore.canLoad(providers) else { return false }
+                        let prefs = self.prefs
+                        let shelf = self.shelf
+                        ShelfStore.loadFiles(from: providers) { urls in
+                            DropAction.perform(action, urls: urls, prefs: prefs, shelf: shelf)
+                        }
+                        return true
+                    }
+            }
+        }
+    }
+
+    private func tint(_ action: DropAction) -> Color {
+        switch action {
+        case .shelf: return accent
+        case .airdrop: return .cyan
+        case .zip: return .orange
+        case .jpeg, .png: return .pink
+        case .move: return .blue
+        case .open: return .green
         }
     }
 

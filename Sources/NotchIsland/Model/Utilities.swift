@@ -48,6 +48,11 @@ extension NSImage {
 }
 
 enum SystemSettingsLink {
+    /// Opens a System Settings pane by its identifier (e.g. "com.apple.BluetoothSettings").
+    static func openPane(_ identifier: String) {
+        if let url = URL(string: "x-apple.systempreferences:\(identifier)") { NSWorkspace.shared.open(url) }
+    }
+
     static func open(_ anchor: String) {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") {
             NSWorkspace.shared.open(url)
