@@ -54,14 +54,14 @@ enum DropAction: String, CaseIterable, Identifiable {
         }
     }
 
-    private static func run<T>(_ work: @escaping () -> T, then done: @escaping (T) -> Void) {
+    static func run<T>(_ work: @escaping () -> T, then done: @escaping (T) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             let result = work()
             DispatchQueue.main.async { done(result) }
         }
     }
 
-    private static func finish(_ results: [URL?], shelf: ShelfStore) {
+    static func finish(_ results: [URL?], shelf: ShelfStore) {
         let made = results.compactMap { $0 }
         guard !made.isEmpty else { return }
         shelf.add(made)
@@ -69,12 +69,12 @@ enum DropAction: String, CaseIterable, Identifiable {
     }
 
     /// Where results go: next to the originals, or the shelf's folder for dropped photos/links.
-    private static func outputFolder(for url: URL) -> URL {
+    static func outputFolder(for url: URL) -> URL {
         let parent = url.deletingLastPathComponent()
         return FileManager.default.isWritableFile(atPath: parent.path) ? parent : ShelfStore.inbox
     }
 
-    private static func unique(_ url: URL) -> URL {
+    static func unique(_ url: URL) -> URL {
         var candidate = url
         var n = 2
         while FileManager.default.fileExists(atPath: candidate.path) {
@@ -85,7 +85,7 @@ enum DropAction: String, CaseIterable, Identifiable {
         return candidate
     }
 
-    private static func tool(_ path: String, _ args: [String], in directory: URL? = nil) -> Bool {
+    static func tool(_ path: String, _ args: [String], in directory: URL? = nil) -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = args

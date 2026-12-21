@@ -117,7 +117,7 @@ enum GlowStyle: String, CaseIterable, Identifiable {
 enum IslandTab: String, CaseIterable, Identifiable {
     // `home` keeps its stored name so existing settings carry over; it's shown as "Now Playing".
     case home, dashboard, timer, world, agenda, notes, shelf, clipboard, system, teleprompter, mirror, actions,
-         screenTime, bluetooth, translate, code, capture
+         screenTime, bluetooth, translate, code, capture, terminal
     var id: Self { self }
 
     var title: String {
@@ -129,6 +129,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .translate: return "Translate"
         case .code: return "Code & AI"
         case .capture: return "Capture"
+        case .terminal: return "Terminal"
         case .timer: return "Timer"
         case .world: return "World"
         case .notes: return "Notes"
@@ -151,6 +152,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .translate: return "character.bubble.fill"
         case .code: return "chevron.left.forwardslash.chevron.right"
         case .capture: return "camera.viewfinder"
+        case .terminal: return "apple.terminal.fill"
         case .timer: return "timer"
         case .world: return "globe"
         case .notes: return "note.text"
@@ -165,7 +167,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
     }
 
     /// Modules switched on for a fresh install (the rest need setup or a permission, so you opt in).
-    static let defaultOn: [IslandTab] = allCases.filter { ![.bluetooth, .translate, .code].contains($0) }
+    static let defaultOn: [IslandTab] = allCases.filter { ![.bluetooth, .translate, .code, .terminal].contains($0) }
 }
 
 // MARK: - Preferences store
@@ -249,6 +251,16 @@ final class Preferences: ObservableObject {
     @Published var systemMedia: Bool = true { didSet { save(systemMedia, "systemMedia") } }
     /// Show a media card on the lock screen while something is playing.
     @Published var lockScreenMedia: Bool = true { didSet { save(lockScreenMedia, "lockScreenMedia") } }
+    /// Shake the pointer while dragging files to summon a floating basket.
+    @Published var basketEnabled: Bool = true { didSet { save(basketEnabled, "basketEnabled") } }
+    /// 0 firm, 1 normal, 2 light shake.
+    @Published var basketSensitivity: Int = 1 { didSet { save(basketSensitivity, "basketSensitivity") } }
+    /// Show a heart to love/favourite the current Apple Music track.
+    @Published var musicLoveButton: Bool = true { didSet { save(musicLoveButton, "musicLoveButton") } }
+    /// New files in this folder go straight onto the shelf (empty = off).
+    @Published var shelfWatchFolder: String = "" { didSet { save(shelfWatchFolder, "shelfWatchFolder") } }
+    /// One-click commands in the Terminal module.
+    @Published var terminalFavorites: [String] = QuickTerminal.defaultFavorites { didSet { save(terminalFavorites, "terminalFavorites") } }
 
     // Widgets
     @Published var batteryInHeader: Bool = true { didSet { save(batteryInHeader, "batteryInHeader") } }
@@ -614,6 +626,11 @@ final class Preferences: ObservableObject {
         replaceSystemHUD = v("replaceSystemHUD", false)
         systemMedia = v("systemMedia", true)
         lockScreenMedia = v("lockScreenMedia", true)
+        basketEnabled = v("basketEnabled", true)
+        basketSensitivity = v("basketSensitivity", 1)
+        musicLoveButton = v("musicLoveButton", true)
+        terminalFavorites = v("terminalFavorites", QuickTerminal.defaultFavorites)
+        shelfWatchFolder = v("shelfWatchFolder", "")
 
         batteryInHeader = v("batteryInHeader", true)
         batteryPercent = v("batteryPercent", true)

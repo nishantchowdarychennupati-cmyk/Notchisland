@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private lazy var model = IslandModel()
     private var controller: IslandWindowController?
     private var lockScreen: LockScreenController?
+    private var finderServices: FinderServices?
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var editorWindow: NSWindow?
@@ -44,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         controller.show()
         self.controller = controller
         lockScreen = LockScreenController(model: model)
+        finderServices = FinderServices(model: model)
 
         Preferences.shared.$showMenuBarIcon
             .sink { [weak self] show in DispatchQueue.main.async { self?.setStatusItemVisible(show) } }

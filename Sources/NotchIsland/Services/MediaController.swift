@@ -42,6 +42,8 @@ struct NowPlaying: Equatable {
     var artworkURL: String
     var shuffle = false
     var repeatMode: RepeatMode = .off
+    /// Apple Music: the track is favourited (loved).
+    var loved = false
     /// For browser playback: the site, e.g. "YouTube". For system playback: the app's name.
     var site = ""
     /// For system playback: the app that is playing.
@@ -205,6 +207,10 @@ final class MediaController: ObservableObject {
         let modeExpr = source == .spotify
             ? "set sh to shuffling as string\n        set rp to repeating as string"
             : "set sh to shuffle enabled as string\n        set rp to song repeat as string"
+        // "favorited" since macOS 14, "loved" before.
+        let loveExpr = source == .music
+            ? "try\n        set lv to (favorited of current track) as string\n    on error\n        try\n            set lv to (loved of current track) as string\n        end try\n    end try"
+            : ""
         let script = """
         tell application "\(source.appName)"
             if player state is stopped then return "stopped"
@@ -215,10 +221,12 @@ final class MediaController: ObservableObject {
             set p to player position as string
             set sh to "false"
             set rp to "off"
+            set lv to "false"
             try
                 \(modeExpr)
             end try
-            return (player state as string) & "||" & t & "||" & a & "||" & \(artExpr) & "||" & d & "||" & p & "||" & al & "||" & sh & "||" & rp
+            \(loveExpr)
+            return (player state as string) & "||" & t & "||" & a & "||" & \(artExpr) & "||" & d & "||" & p & "||" & al & "||" & sh & "||" & rp & "||" & lv
         end tell
         """
         var error: NSDictionary?
@@ -239,11 +247,13 @@ final class MediaController: ObservableObject {
             default: repeatMode = .off
             }
         }
-        return NowPlaying(
+        var track = NowPlaying(
             source: source, title: parts[1], artist: parts[2], album: parts[6],
             isPlaying: parts[0] == "playing", duration: number(parts[4]), position: number(parts[5]),
             artworkURL: parts[3], shuffle: shuffle, repeatMode: repeatMode
         )
+        track.loved = parts.count > 9 && parts[9] == "true"
+        return track
     }
 
     // MARK: - Publishing
@@ -359,6 +369,30 @@ final class MediaController: ObservableObject {
             send("set repeating to \(track.repeatMode == .off ? "false" : "true")")
         } else {
             send("set song repeat to \(track.repeatMode.rawValue)")
+        }
+    }
+
+    /// Favourites (loves) the current Apple Music track, or removes it.
+    func toggleLove() {
+        guard var track = current, track.source == .music else { return }
+        track.loved.toggle()
+        current = track
+        states[.music] = track
+        let value = track.loved ? "true" : "false"
+        holdUntil = Date().addingTimeInterval(0.8)
+        queue.async { [weak self] in
+            var error: NSDictionary?
+            let script = """
+            tell application "Music"
+                try
+                    set favorited of current track to \(value)
+                on error
+                    set loved of current track to \(value)
+                end try
+            end tell
+            """
+            NSAppleScript(source: script)?.executeAndReturnError(&error)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { self?.refresh(.music) }
         }
     }
 

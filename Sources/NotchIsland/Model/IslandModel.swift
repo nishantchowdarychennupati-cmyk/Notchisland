@@ -219,6 +219,10 @@ final class IslandModel: ObservableObject {
     let audioTap = AudioTap()
     let notifier = Notifier()
     let mediaKeys = MediaKeyInterceptor()
+    let terminal = QuickTerminal()
+    let watchedFolder = FolderWatcher()
+    /// Shake-to-summon file basket (created on first use).
+    private(set) lazy var basket = FloatingBasket(model: self)
     /// Modules open in their own windows (they count as visible for services that only run on screen).
     @Published var moduleWindows: Set<IslandTab> = []
 
@@ -302,6 +306,14 @@ final class IslandModel: ObservableObject {
                     guard let self, let text, self.peek?.key == "device" else { return }
                     self.showPeek(.device(name: text, symbol: symbol), for: 4)
                 }
+            }
+        }
+        watchedFolder.onNewFiles = { [weak self] urls in
+            guard let self else { return }
+            self.shelf.add(urls)
+            if !self.isOpen {
+                self.showPeek(.info(symbol: "tray.and.arrow.down.fill",
+                                    text: urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) new files on the shelf"), for: 2.5)
             }
         }
         mediaKeys.handler = { [weak self] key, fine in
@@ -476,6 +488,7 @@ final class IslandModel: ObservableObject {
         if prefs.hudBrightness && awake { brightness.startMonitoring() } else { brightness.stopMonitoring() }
         if prefs.downloadActivity && awake { downloads.start() } else { downloads.stop() }
         media.setSystemWide(prefs.systemMedia)
+        watchedFolder.watch(prefs.isEnabled(.shelf) ? prefs.shelfWatchFolder : "")
         mediaKeys.wantsVolume = prefs.hudVolume
         mediaKeys.wantsBrightness = prefs.hudBrightness && brightness.isAvailable
         if prefs.replaceSystemHUD && (prefs.hudVolume || prefs.hudBrightness) { mediaKeys.start() } else { mediaKeys.stop() }

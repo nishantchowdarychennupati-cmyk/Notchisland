@@ -214,10 +214,14 @@ final class IslandWindowController {
             isDragging = false
             dragCountAtMouseDown = NSPasteboard(name: .drag).changeCount
         case .leftMouseUp:
+            if isDragging { model.basket.dragEnded() }
             isDragging = false
             if model.snapper.isShowing { model.snapper.mouseUp() }
         case .leftMouseDragged:
             if NSPasteboard(name: .drag).changeCount != dragCountAtMouseDown { isDragging = true }
+            if isDragging && !FileDrag.outgoing && prefs.basketEnabled {
+                model.basket.dragMoved(to: NSEvent.mouseLocation)
+            }
             if prefs.snapEnabled && !isDragging, let screen = Self.screenWithPointer {
                 model.snapper.mouseDragged(to: NSEvent.mouseLocation, screen: screen)
             }
@@ -465,6 +469,7 @@ final class IslandWindowController {
         guard prefs.islandEnabled else { return }
         let mouse = NSEvent.mouseLocation
         if isDragging && !isButtonDown {
+            model.basket.dragEnded()
             isDragging = false
             FileDrag.outgoing = false
         }

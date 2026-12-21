@@ -20,7 +20,7 @@ struct ShelfView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(shelf.items, id: \.self) { url in
-                            ShelfItemView(url: url) { shelf.remove(url) }
+                            ShelfItemView(url: url, shelf: shelf, model: model) { shelf.remove(url) }
                                 .transition(.scale.combined(with: .opacity))
                         }
                     }
@@ -91,14 +91,14 @@ struct ShelfView: View {
 
 struct ShelfItemView: View {
     let url: URL
+    let shelf: ShelfStore
+    var model: IslandModel? = nil
     let onRemove: () -> Void
     @State private var hovering = false
 
     var body: some View {
         VStack(spacing: 4) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                .resizable()
-                .frame(width: 46, height: 46)
+            FileThumbnail(url: url, size: 46)
             Text(url.lastPathComponent)
                 .font(.system(size: 10, weight: .medium))
                 .lineLimit(2)
@@ -127,15 +127,7 @@ struct ShelfItemView: View {
         .onTapGesture(count: 2) { NSWorkspace.shared.open(url) }
         .onDrag { FileDrag.provider(for: url) }
         .contextMenu {
-            Button("Open") { NSWorkspace.shared.open(url) }
-            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-            Button("Copy") { FileDrag.copy([url]) }
-            Button("Copy Path") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(url.path, forType: .string)
-            }
-            Divider()
-            Button("Remove from Shelf", action: onRemove)
+            FileActionsMenu(url: url, shelf: shelf, model: model, onRemove: onRemove)
         }
         .help(url.path)
     }

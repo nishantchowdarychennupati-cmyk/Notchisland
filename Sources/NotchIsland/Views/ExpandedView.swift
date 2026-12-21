@@ -300,6 +300,7 @@ struct ModuleContent: View {
         case .translate: TranslateView(model: model, prefs: prefs)
         case .code: CodeView(model: model, prefs: prefs)
         case .capture: CaptureView(model: model, prefs: prefs)
+        case .terminal: TerminalView(terminal: model.terminal, prefs: prefs, model: model)
         }
     }
 }

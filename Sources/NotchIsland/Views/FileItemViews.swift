@@ -1,0 +1,113 @@
+import AppKit
+import QuickLookThumbnailing
+import SwiftUI
+
+/// A real preview of the file (photo, PDF page, video frame…) instead of a generic icon.
+struct FileThumbnail: View {
+    let url: URL
+    var size: CGFloat = 46
+    @State private var image: NSImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: size * 0.14, style: .continuous))
+                    .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+            } else {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
+            }
+        }
+        .frame(width: size, height: size)
+        .task(id: url) { await load() }
+    }
+
+    private func load() async {
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: size, height: size),
+                                                   scale: scale, representationTypes: .thumbnail)
+        if let rep = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) {
+            image = rep.nsImage
+        }
+    }
+}
+
+/// Right-click actions for a file on the shelf or in the basket.
+struct FileActionsMenu: View {
+    let url: URL
+    let shelf: ShelfStore
+    var model: IslandModel?
+    var onRemove: (() -> Void)?
+    var removeTitle = "Remove from Shelf"
+
+    var body: some View {
+        Button("Open") { NSWorkspace.shared.open(url) }
+        Button("Quick Look") { FileTools.quickLook([url]) }
+        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+        Divider()
+        Button("Copy") { FileDrag.copy([url]) }
+        Button("Copy Path") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(url.path, forType: .string)
+        }
+        Menu("Share") {
+            ForEach(FileTools.shareServices(for: [url]), id: \.title) { service in
+                Button(service.title) { service.perform(withItems: [url]) }
+            }
+        }
+        Button("Rename…") {
+            if let renamed = FileTools.rename(url) { shelf.replace(url, with: renamed) }
+        }
+        if FileTools.isImage(url) {
+            Divider()
+            Button("Copy Text in Image") {
+                FileTools.copyText(from: url) { count in
+                    model?.showPeek(.info(symbol: count > 0 ? "text.viewfinder" : "exclamationmark.magnifyingglass",
+                                          text: count > 0 ? "Copied \(count) characters" : "No text found"), for: 2)
+                }
+            }
+            Button("Remove Background") {
+                model?.showPeek(.info(symbol: "wand.and.stars", text: "Lifting the subject…"), for: 2)
+                FileTools.removeBackground(url, shelf: shelf) { ok in
+                    model?.showPeek(.info(symbol: ok ? "checkmark.circle.fill" : "person.crop.square.badge.xmark",
+                                          text: ok ? "Cutout added to the shelf" : "No subject found"), for: 2.5)
+                }
+            }
+            Menu("Convert To") {
+                ForEach(FileTools.ImageFormat.allCases) { format in
+                    Button(format.title) { FileTools.convert([url], to: format, shelf: shelf) }
+                }
+            }
+            Menu("Resize") {
+                ForEach([2048, 1280, 800, 512], id: \.self) { px in
+                    Button("\(px) px") { FileTools.resize([url], maxPixels: px, shelf: shelf) }
+                }
+            }
+        }
+        if FileTools.isVideo(url) {
+            Divider()
+            Menu("Compress Video") {
+                ForEach(FileTools.VideoQuality.allCases) { quality in
+                    Button(quality.title) {
+                        model?.showPeek(.info(symbol: "film", text: "Compressing video…"), for: 2)
+                        FileTools.compressVideo(url, quality: quality, shelf: shelf) { result in
+                            model?.showPeek(.info(symbol: result == nil ? "xmark.circle.fill" : "checkmark.circle.fill",
+                                                  text: result == nil ? "Couldn't compress" : "Smaller copy added"), for: 2.5)
+                        }
+                    }
+                }
+            }
+        }
+        Divider()
+        if FileTools.isArchive(url) {
+            Button("Unzip") { FileTools.unzip(url, shelf: shelf) }
+        } else {
+            Button("Compress (Zip)") { DropAction.perform(.zip, urls: [url], prefs: Preferences.shared, shelf: shelf) }
+        }
+        Button("AirDrop") { shelf.airDrop([url]) }
+        if let onRemove {
+            Divider()
+            Button(removeTitle, action: onRemove)
+        }
+    }
+}

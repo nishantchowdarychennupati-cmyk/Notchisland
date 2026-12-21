@@ -764,6 +764,31 @@ struct TabsPane: View {
             if prefs.isEnabled(.shelf) {
                 Section("File Shelf") {
                     Toggle("Open the shelf when dragging files to the notch", isOn: $prefs.shelfOpenOnDrag)
+                    Toggle("Shake while dragging files to summon a floating basket", isOn: $prefs.basketEnabled)
+                    if prefs.basketEnabled {
+                        Picker("Shake needed", selection: $prefs.basketSensitivity) {
+                            Text("Firm").tag(0)
+                            Text("Normal").tag(1)
+                            Text("Light").tag(2)
+                        }
+                    }
+                    LabeledContent("Watch a folder") {
+                        HStack {
+                            Text(prefs.shelfWatchFolder.isEmpty ? "Off" : (prefs.shelfWatchFolder as NSString).abbreviatingWithTildeInPath)
+                                .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            Button("Choose…") {
+                                let panel = NSOpenPanel()
+                                panel.canChooseDirectories = true
+                                panel.canChooseFiles = false
+                                panel.prompt = "Watch"
+                                if panel.runModal() == .OK, let url = panel.url { prefs.shelfWatchFolder = url.path }
+                            }
+                            if !prefs.shelfWatchFolder.isEmpty {
+                                Button("Stop") { prefs.shelfWatchFolder = "" }
+                            }
+                        }
+                    }
+                    .help("New files that appear there (screenshots, downloads…) land on the shelf automatically.")
                     LabeledContent("Items on shelf", value: "\(shelf.items.count)")
                     Button("Clear Shelf", role: .destructive) { shelf.clear() }
                         .disabled(shelf.items.isEmpty)

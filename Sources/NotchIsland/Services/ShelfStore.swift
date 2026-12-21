@@ -20,6 +20,13 @@ final class ShelfStore: ObservableObject {
         save()
     }
 
+    /// Keeps the item's place when a file is renamed.
+    func replace(_ old: URL, with new: URL) {
+        guard let index = items.firstIndex(of: old) else { return add([new]) }
+        items[index] = new
+        save()
+    }
+
     func remove(_ url: URL) {
         items.removeAll { $0 == url }
         deleteIfOurs(url)

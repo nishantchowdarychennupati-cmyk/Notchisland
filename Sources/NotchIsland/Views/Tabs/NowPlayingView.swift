@@ -147,6 +147,10 @@ struct NowPlayingView: View {
                         ModeButton(symbol: track.repeatMode.symbol, isOn: track.repeatMode != .off, accent: accent,
                                    help: repeatHelp(track), action: media.cycleRepeat)
                     }
+                    if track.source == .music && prefs.musicLoveButton {
+                        ModeButton(symbol: track.loved ? "heart.fill" : "heart", isOn: track.loved, accent: .pink,
+                                   help: track.loved ? "Unfavourite" : "Favourite this song", action: media.toggleLove)
+                    }
                 }
                 Spacer(minLength: 12)
                 IslandSlider(
