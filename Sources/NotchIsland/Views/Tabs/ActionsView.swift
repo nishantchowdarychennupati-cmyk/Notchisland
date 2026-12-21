@@ -41,7 +41,7 @@ struct ActionsView: View {
                 .padding(10)
                 .islandCard()
             quickPanel
-                .frame(width: 118)
+                .frame(width: 150)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .padding(8)
                 .islandCard()
@@ -51,25 +51,42 @@ struct ActionsView: View {
     // MARK: Quick actions
 
     private var quickPanel: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             Label("Quick", systemImage: "bolt.fill")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.yellow)
-            HStack(spacing: 2) {
+            HStack(spacing: 1) {
                 quickButton("rectangle.dashed", help: "Screenshot of a selection") { shoot(.selection) }
                 quickButton("macwindow", help: "Screenshot of a window") { shoot(.window) }
                 quickButton("display", help: "Screenshot of the whole screen") { shoot(.screen) }
-            }
-            HStack(spacing: 2) {
                 quickButton(capture.isRecording ? "stop.circle.fill" : "record.circle",
                             tint: capture.isRecording ? .red : .white,
                             help: capture.isRecording ? "Stop screen recording" : "Record the screen") {
+                    if capture.isRecording {
+                        capture.stopRecording()
+                    } else {
+                        model.close()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { capture.toggleRecording() }
+                    }
+                }
+                quickButton("text.viewfinder", help: "Copy text from the screen") {
                     model.close()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { capture.toggleRecording() }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { capture.copyTextFromScreen() }
+                }
+            }
+            HStack(spacing: 1) {
+                quickButton("eyedropper", help: "Pick a colour") {
+                    model.close()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { capture.pickColor() }
                 }
                 quickButton(focus.isOn == true ? "moon.fill" : "moon",
                             tint: focus.isOn == true ? .indigo : .white,
                             help: focusHelp) { toggleFocus() }
+                quickButton(model.keepAwake.isOn ? "cup.and.saucer.fill" : "cup.and.saucer",
+                            tint: model.keepAwake.isOn ? .orange : .white,
+                            help: model.keepAwake.isOn ? "Keep Awake is on — click to let the Mac sleep" : "Keep the Mac awake") {
+                    model.keepAwake.toggle()
+                }
                 quickButton(mic.isMuted ? "mic.slash.fill" : "mic.fill",
                             tint: mic.isMuted ? .red : .white,
                             help: mic.isMuted ? "Unmute the microphone (⌃⌥M)" : "Mute the microphone for every app (⌃⌥M)") {
@@ -87,7 +104,7 @@ struct ActionsView: View {
                 .foregroundStyle(tint)
                 .contentTransition(.symbolEffect(.replace))
         }
-        .buttonStyle(IconButtonStyle(size: 32))
+        .buttonStyle(IconButtonStyle(size: 29))
         .help(help)
     }
 

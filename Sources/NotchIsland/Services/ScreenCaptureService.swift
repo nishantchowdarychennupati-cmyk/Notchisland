@@ -1,82 +1,489 @@
 import AppKit
+import AVFoundation
+import ScreenCaptureKit
+import Vision
 
-/// Screenshots and screen recordings using macOS's built-in `screencapture` tool.
-/// (The first capture asks for Screen Recording permission.)
-final class ScreenCaptureService: ObservableObject {
-    enum Shot { case selection, window, screen }
+/// Screenshots, screen recordings, text grabbing (OCR) and the colour picker.
+///
+/// • Screenshots use macOS's own `screencapture` tool (selection, window or the screen under the pointer).
+/// • Recordings use ScreenCaptureKit on macOS 15+ (whole screen, a dragged area, or one window/app,
+///   with system audio, microphone, cursor and click highlights). On macOS 14 the built-in recorder is used.
+/// The first capture asks for Screen Recording permission.
+final class ScreenCaptureService: NSObject, ObservableObject {
+    enum Shot: String { case selection, window, screen }
+
+    enum Source: String, CaseIterable, Identifiable {
+        case display, area, window
+        var id: Self { self }
+        var title: String {
+            switch self {
+            case .display: return "Screen"
+            case .area: return "Area"
+            case .window: return "Window"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .display: return "display"
+            case .area: return "rectangle.dashed"
+            case .window: return "macwindow"
+            }
+        }
+    }
+
+    static let formats = ["png", "jpg", "heic", "pdf", "tiff"]
 
     @Published private(set) var isRecording = false
     @Published private(set) var recordingStartedAt: Date?
+    /// Choosing an area/window or counting down before a recording.
+    @Published private(set) var isPreparing = false
 
     /// (file, isVideo)
     var onCaptured: ((URL, Bool) -> Void)?
+    /// (SF Symbol, short text) shown briefly in the island.
+    var onMessage: ((String, String) -> Void)?
 
     private let prefs: Preferences
-    private var recorder: Process?
+    private var legacyRecorder: Process?
+    private var modernRecorder: AnyObject?
     private var recordingURL: URL?
+    private var pickerHandler: ((SCContentFilter?) -> Void)?
+    private var countdownWork: [DispatchWorkItem] = []
+    private let areaSelector = AreaSelector()
+    private var frameWindow: NSWindow?
+    private var sampler: NSColorSampler?
 
     init(prefs: Preferences) {
         self.prefs = prefs
+        super.init()
     }
+
+    // MARK: - Screenshots
 
     func screenshot(_ shot: Shot) {
-        let folder = prefs.photoFolderURL
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = Self.uniqueURL(in: folder, prefix: "Screenshot", ext: "png")
-        var args: [String] = []
-        switch shot {
-        case .selection: args = ["-i", "-s"]
-        case .window: args = ["-i", "-w", "-o"]
-        case .screen: args = []
+        let clipboardOnly = prefs.shotDestination == "clipboard"
+        let ext = Self.formats.contains(prefs.shotFormat) ? prefs.shotFormat : "png"
+        let url: URL
+        if clipboardOnly {
+            url = FileManager.default.temporaryDirectory.appendingPathComponent("NotchIsland-\(UUID().uuidString).\(ext)")
+        } else {
+            let folder = prefs.photoFolderURL
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            url = Self.uniqueURL(in: folder, prefix: "Screenshot", ext: ext)
         }
+        var args = ["-t", ext]
+        if !prefs.shotSound { args.append("-x") }
+        if prefs.shotDelay > 0 { args += ["-T", "\(prefs.shotDelay)"] }
+        switch shot {
+        case .selection:
+            args += ["-i", "-s"]
+        case .window:
+            args += ["-i", "-w"]
+            if !prefs.shotShadow { args.append("-o") }
+        case .screen:
+            if prefs.shotCursor { args.append("-C") }
+            args += ["-D", "\(Self.pointerDisplayNumber)"]
+        }
+        if prefs.shotDelay > 0 { onMessage?("timer", "Screenshot in \(prefs.shotDelay)s") }
         run(args + [url.path]) { [weak self] in
-            if FileManager.default.fileExists(atPath: url.path) { self?.onCaptured?(url, false) }
+            guard let self, FileManager.default.fileExists(atPath: url.path) else { return }
+            self.finishScreenshot(url, clipboardOnly: clipboardOnly)
         }
     }
+
+    private func finishScreenshot(_ url: URL, clipboardOnly: Bool) {
+        let destination = prefs.shotDestination
+        if destination == "clipboard" || destination == "both" {
+            Self.copyImage(at: url, includeFile: !clipboardOnly)
+        }
+        if clipboardOnly {
+            try? FileManager.default.removeItem(at: url)
+            onMessage?("doc.on.clipboard.fill", "Screenshot copied")
+            return
+        }
+        onCaptured?(url, false)
+        if prefs.captureOpenAfter { NSWorkspace.shared.open(url) }
+    }
+
+    /// Puts the image on the clipboard (and the file too, so Finder and chat apps can paste it as a file).
+    private static func copyImage(at url: URL, includeFile: Bool) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        let item = NSPasteboardItem()
+        if let image = NSImage(contentsOf: url), let tiff = image.tiffRepresentation {
+            item.setData(tiff, forType: .tiff)
+            if let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
+                item.setData(png, forType: .png)
+            }
+        }
+        if includeFile { item.setString(url.absoluteString, forType: .fileURL) }
+        pasteboard.writeObjects([item])
+    }
+
+    /// Opens macOS's own screenshot toolbar (the one from ⇧⌘5).
+    func openScreenshotToolbar() {
+        let app = URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app")
+        NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    // MARK: - Text from the screen (Live Text)
+
+    /// Drag over anything on screen (an image, a video, a PDF…) and its text is copied.
+    func copyTextFromScreen() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("NotchIsland-OCR-\(UUID().uuidString).png")
+        run(["-i", "-s", "-x", url.path]) { [weak self] in
+            guard let self, FileManager.default.fileExists(atPath: url.path) else { return }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let text = Self.recognizeText(at: url)
+                try? FileManager.default.removeItem(at: url)
+                DispatchQueue.main.async {
+                    if text.isEmpty {
+                        self.onMessage?("text.viewfinder", "No text found")
+                    } else {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(text, forType: .string)
+                        let words = text.split(whereSeparator: { $0.isWhitespace }).count
+                        self.onMessage?("text.viewfinder", "Copied \(words) word\(words == 1 ? "" : "s")")
+                    }
+                }
+            }
+        }
+    }
+
+    private static func recognizeText(at url: URL) -> String {
+        guard let image = NSImage(contentsOf: url),
+              let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return "" }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        request.automaticallyDetectsLanguage = true
+        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+        do { try handler.perform([request]) } catch { return "" }
+        let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+        return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    // MARK: - Colour picker
+
+    /// Magnifier over the screen; the picked colour's hex code is copied.
+    func pickColor() {
+        let sampler = NSColorSampler()
+        self.sampler = sampler
+        sampler.show { [weak self] color in
+            guard let self else { return }
+            self.sampler = nil
+            guard let color = color?.usingColorSpace(.sRGB) else { return }
+            let hex = String(format: "#%02X%02X%02X",
+                             Int((color.redComponent * 255).rounded()),
+                             Int((color.greenComponent * 255).rounded()),
+                             Int((color.blueComponent * 255).rounded()))
+            self.copyColor(hex)
+        }
+    }
+
+    func copyColor(_ hex: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(hex, forType: .string)
+        prefs.recentColors = Array(([hex] + prefs.recentColors.filter { $0 != hex }).prefix(8))
+        onMessage?("eyedropper", "\(hex) copied")
+    }
+
+    // MARK: - Screen recording
+
+    var source: Source { Source(rawValue: prefs.recSource) ?? .display }
 
     func toggleRecording() {
-        isRecording ? stopRecording() : startRecording()
+        if isRecording {
+            stopRecording()
+        } else if isPreparing {
+            cancelPreparing()
+        } else {
+            startRecording(source: source)
+        }
     }
 
-    func startRecording() {
-        guard recorder == nil else { return }
+    func startRecording(source: Source) {
+        guard !isRecording, !isPreparing else { return }
+        isPreparing = true
+        if #available(macOS 15.0, *) {
+            chooseTarget(source) { [weak self] filter, rect in
+                guard let self else { return }
+                guard let filter else {
+                    self.isPreparing = false
+                    return
+                }
+                self.countdown { self.beginModern(filter: filter, sourceRect: rect) }
+            }
+        } else {
+            // macOS 14: the built-in recorder handles the whole screen or a dragged area.
+            if source == .area {
+                areaSelector.begin { [weak self] rect, screen in
+                    guard let self else { return }
+                    guard let rect, let screen else {
+                        self.isPreparing = false
+                        return
+                    }
+                    self.countdown { self.beginLegacy(rect: rect, screen: screen) }
+                }
+            } else {
+                countdown { self.beginLegacy(rect: nil, screen: nil) }
+            }
+        }
+    }
+
+    func stopRecording() {
+        if let process = legacyRecorder {
+            process.interrupt()
+            return
+        }
+        if #available(macOS 15.0, *), let recorder = modernRecorder as? StreamRecorder {
+            recorder.stop()
+        }
+    }
+
+    private func cancelPreparing() {
+        countdownWork.forEach { $0.cancel() }
+        countdownWork = []
+        isPreparing = false
+        onMessage?("xmark.circle", "Recording cancelled")
+    }
+
+    /// 3-2-1 in the island, then go.
+    private func countdown(then start: @escaping () -> Void) {
+        countdownWork.forEach { $0.cancel() }
+        countdownWork = []
+        guard prefs.recCountdown else {
+            start()
+            return
+        }
+        for n in 0...3 {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.isPreparing else { return }
+                if n < 3 {
+                    self.onMessage?("record.circle", "Recording in \(3 - n)")
+                } else {
+                    self.countdownWork = []
+                    start()
+                }
+            }
+            countdownWork.append(work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(n), execute: work)
+        }
+    }
+
+    private func newRecordingURL() -> URL {
         let folder = prefs.videoFolderURL
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = Self.uniqueURL(in: folder, prefix: "Screen Recording", ext: "mov")
+        return Self.uniqueURL(in: folder, prefix: "Screen Recording", ext: "mov")
+    }
+
+    private func didStartRecording(_ url: URL) {
+        isPreparing = false
+        isRecording = true
+        recordingStartedAt = Date()
+        recordingURL = url
+    }
+
+    private func didFinishRecording(_ url: URL, error: Error?) {
+        isRecording = false
+        isPreparing = false
+        recordingStartedAt = nil
+        recordingURL = nil
+        modernRecorder = nil
+        legacyRecorder = nil
+        hideAreaFrame()
+        // The file is finalised just after the recorder stops.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self else { return }
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            if FileManager.default.fileExists(atPath: url.path) && size > 0 {
+                self.onCaptured?(url, true)
+                if self.prefs.captureOpenAfter { NSWorkspace.shared.open(url) }
+            } else if error != nil {
+                self.onMessage?("exclamationmark.triangle.fill", "Recording failed")
+            }
+        }
+    }
+
+    // MARK: Choosing what to record (ScreenCaptureKit)
+
+    private func chooseTarget(_ source: Source, completion: @escaping (SCContentFilter?, CGRect?) -> Void) {
+        switch source {
+        case .window:
+            presentPicker { filter in completion(filter, nil) }
+        case .display:
+            displayFilter(for: Self.screenWithPointer) { filter in completion(filter, nil) }
+        case .area:
+            areaSelector.begin { [weak self] rect, screen in
+                guard let self, let rect, let screen else {
+                    completion(nil, nil)
+                    return
+                }
+                // ScreenCaptureKit wants the area in the display's points, measured from its top-left.
+                let local = CGRect(x: rect.minX - screen.frame.minX, y: screen.frame.maxY - rect.maxY,
+                                   width: rect.width, height: rect.height)
+                self.displayFilter(for: screen) { filter in
+                    if filter != nil { self.showAreaFrame(rect) }
+                    completion(filter, local)
+                }
+            }
+        }
+    }
+
+    /// A filter for a whole display, leaving out NotchIsland's own windows if you like.
+    private func displayFilter(for screen: NSScreen?, completion: @escaping (SCContentFilter?) -> Void) {
+        let displayID = screen.flatMap { $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID }
+        let excludeSelf = prefs.recExcludeIsland
+        SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { [weak self] content, error in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                guard let content else {
+                    self.permissionProblem(error)
+                    completion(nil)
+                    return
+                }
+                guard let display = content.displays.first(where: { $0.displayID == displayID }) ?? content.displays.first else {
+                    completion(nil)
+                    return
+                }
+                let mine = excludeSelf ? content.applications.filter { $0.processID == getpid() } : []
+                completion(SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: []))
+            }
+        }
+    }
+
+    /// The system window/app picker.
+    private func presentPicker(_ completion: @escaping (SCContentFilter?) -> Void) {
+        pickerHandler = completion
+        let picker = SCContentSharingPicker.shared
+        var configuration = SCContentSharingPickerConfiguration()
+        configuration.allowedPickerModes = [.singleWindow, .singleApplication, .singleDisplay]
+        picker.defaultConfiguration = configuration
+        picker.add(self)
+        picker.isActive = true
+        picker.present()
+    }
+
+    private func finishPicker(_ filter: SCContentFilter?) {
+        let picker = SCContentSharingPicker.shared
+        picker.remove(self)
+        picker.isActive = false
+        let handler = pickerHandler
+        pickerHandler = nil
+        handler?(filter)
+    }
+
+    private func permissionProblem(_ error: Error?) {
+        onMessage?("lock.fill", "Allow Screen Recording")
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @available(macOS 15.0, *)
+    private func beginModern(filter: SCContentFilter, sourceRect: CGRect?) {
+        let url = newRecordingURL()
+        let options = StreamRecorder.Options(
+            fps: max(prefs.recFPS, 15),
+            cursor: prefs.recCursor,
+            clicks: prefs.screenRecordClicks,
+            systemAudio: prefs.recSystemAudio,
+            microphone: prefs.screenRecordAudio,
+            hevc: prefs.recHEVC
+        )
+        let recorder = StreamRecorder(url: url)
+        recorder.onFinish = { [weak self] error in
+            DispatchQueue.main.async { self?.didFinishRecording(url, error: error) }
+        }
+        modernRecorder = recorder
+        recorder.start(filter: filter, sourceRect: sourceRect, options: options) { [weak self] error in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if let error {
+                    self.modernRecorder = nil
+                    self.isPreparing = false
+                    self.hideAreaFrame()
+                    self.permissionProblem(error)
+                } else {
+                    self.didStartRecording(url)
+                }
+            }
+        }
+    }
+
+    // MARK: Built-in recorder (macOS 14)
+
+    private func beginLegacy(rect: NSRect?, screen: NSScreen?) {
+        let url = newRecordingURL()
         var args = ["-v"]
         if prefs.screenRecordClicks { args.append("-k") }
         if prefs.screenRecordAudio { args.append("-g") }
+        if let rect, let screen {
+            let x = Int(rect.minX - screen.frame.minX), y = Int(screen.frame.maxY - rect.maxY)
+            args.append("-R\(x),\(y),\(Int(rect.width)),\(Int(rect.height))")
+            if let index = NSScreen.screens.firstIndex(of: screen) { args += ["-D", "\(index + 1)"] }
+            showAreaFrame(rect)
+        } else {
+            args += ["-D", "\(Self.pointerDisplayNumber)"]
+        }
         args.append(url.path)
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         process.arguments = args
         process.terminationHandler = { [weak self] _ in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.recorder = nil
-                self.isRecording = false
-                self.recordingStartedAt = nil
-                // The file is finalised just after the tool exits.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                    if FileManager.default.fileExists(atPath: url.path) { self.onCaptured?(url, true) }
-                }
-            }
+            DispatchQueue.main.async { self?.didFinishRecording(url, error: nil) }
         }
         do {
             try process.run()
-            recorder = process
-            recordingURL = url
-            isRecording = true
-            recordingStartedAt = Date()
+            legacyRecorder = process
+            didStartRecording(url)
         } catch {
-            recorder = nil
+            isPreparing = false
+            hideAreaFrame()
         }
     }
 
-    /// `screencapture -v` finishes and saves when interrupted (like pressing Control-C).
-    func stopRecording() {
-        recorder?.interrupt()
+    // MARK: Area outline
+
+    /// A thin red outline around the area being recorded (left out of the recording itself).
+    private func showAreaFrame(_ rect: NSRect) {
+        hideAreaFrame()
+        let window = NSWindow(contentRect: rect.insetBy(dx: -3, dy: -3), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.ignoresMouseEvents = true
+        window.level = .statusBar
+        window.sharingType = .none
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        window.isReleasedWhenClosed = false
+        let border = NSView(frame: NSRect(origin: .zero, size: window.frame.size))
+        border.wantsLayer = true
+        border.layer?.borderColor = NSColor.systemRed.cgColor
+        border.layer?.borderWidth = 2
+        border.layer?.cornerRadius = 3
+        border.autoresizingMask = [.width, .height]
+        window.contentView = border
+        window.orderFrontRegardless()
+        frameWindow = window
+    }
+
+    private func hideAreaFrame() {
+        frameWindow?.orderOut(nil)
+        frameWindow = nil
+    }
+
+    // MARK: - Helpers
+
+    private static var screenWithPointer: NSScreen? {
+        let mouse = NSEvent.mouseLocation
+        return NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+    }
+
+    /// `screencapture -D` numbering: 1 is the main display, then the others in order.
+    private static var pointerDisplayNumber: Int {
+        guard let screen = screenWithPointer, let index = NSScreen.screens.firstIndex(of: screen) else { return 1 }
+        return index + 1
     }
 
     private func run(_ args: [String], completion: @escaping () -> Void) {
@@ -84,7 +491,7 @@ final class ScreenCaptureService: ObservableObject {
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         process.arguments = args
         process.terminationHandler = { _ in DispatchQueue.main.async(execute: completion) }
-        try? process.run()
+        do { try process.run() } catch { completion() }
     }
 
     private static func uniqueURL(in folder: URL, prefix: String, ext: String) -> URL {
@@ -98,5 +505,235 @@ final class ScreenCaptureService: ObservableObject {
             n += 1
         }
         return url
+    }
+}
+
+extension ScreenCaptureService: SCContentSharingPickerObserver {
+    func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
+        DispatchQueue.main.async { self.finishPicker(nil) }
+    }
+
+    func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
+        DispatchQueue.main.async { self.finishPicker(filter) }
+    }
+
+    func contentSharingPickerStartDidFailWithError(_ error: Error) {
+        DispatchQueue.main.async { self.finishPicker(nil) }
+    }
+}
+
+// MARK: - ScreenCaptureKit recorder (macOS 15+)
+
+@available(macOS 15.0, *)
+private final class StreamRecorder: NSObject, SCStreamOutput, SCStreamDelegate, SCRecordingOutputDelegate {
+    struct Options {
+        var fps: Int
+        var cursor: Bool
+        var clicks: Bool
+        var systemAudio: Bool
+        var microphone: Bool
+        var hevc: Bool
+    }
+
+    let url: URL
+    var onFinish: ((Error?) -> Void)?
+    private var stream: SCStream?
+    private var finished = false
+    private let queue = DispatchQueue(label: "notchisland.screenrecorder", qos: .userInitiated)
+
+    init(url: URL) {
+        self.url = url
+    }
+
+    func start(filter: SCContentFilter, sourceRect: CGRect?, options: Options, completion: @escaping (Error?) -> Void) {
+        let config = SCStreamConfiguration()
+        let scale = CGFloat(filter.pointPixelScale)
+        let area = sourceRect ?? filter.contentRect
+        // Even pixel sizes keep the video encoder happy.
+        config.width = max(2, Int(area.width * scale) / 2 * 2)
+        config.height = max(2, Int(area.height * scale) / 2 * 2)
+        if let sourceRect { config.sourceRect = sourceRect }
+        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(options.fps))
+        config.queueDepth = 6
+        config.showsCursor = options.cursor
+        config.showMouseClicks = options.clicks
+        config.capturesAudio = options.systemAudio
+        config.excludesCurrentProcessAudio = true
+        config.captureMicrophone = options.microphone
+
+        let stream = SCStream(filter: filter, configuration: config, delegate: self)
+        do {
+            try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+            if options.systemAudio { try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue) }
+            if options.microphone { try stream.addStreamOutput(self, type: .microphone, sampleHandlerQueue: queue) }
+
+            let recording = SCRecordingOutputConfiguration()
+            recording.outputURL = url
+            recording.outputFileType = .mov
+            recording.videoCodecType = options.hevc ? .hevc : .h264
+            let output = SCRecordingOutput(configuration: recording, delegate: self)
+            try stream.addRecordingOutput(output)
+        } catch {
+            completion(error)
+            return
+        }
+        self.stream = stream
+        stream.startCapture { error in completion(error) }
+    }
+
+    func stop() {
+        guard let stream else {
+            finish(nil)
+            return
+        }
+        stream.stopCapture { [weak self] error in
+            // Give the file writer a moment, in case the "finished" callback doesn't arrive.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { self?.finish(error) }
+        }
+    }
+
+    private func finish(_ error: Error?) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.finished else { return }
+            self.finished = true
+            self.stream = nil
+            self.onFinish?(error)
+        }
+    }
+
+    // Frames go straight to the file through the recording output; nothing to do with them here.
+    func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {}
+
+    /// Stopped from outside (e.g. "Stop Sharing" in the menu bar, or the window closed).
+    func stream(_ stream: SCStream, didStopWithError error: Error) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.finish(error) }
+    }
+
+    func recordingOutputDidFinishRecording(_ recordingOutput: SCRecordingOutput) {
+        finish(nil)
+    }
+
+    func recordingOutput(_ recordingOutput: SCRecordingOutput, didFailWithError error: Error) {
+        finish(error)
+    }
+}
+
+// MARK: - Drag to choose an area
+
+/// Dims every screen; drag a rectangle to choose an area. Esc or a plain click cancels.
+final class AreaSelector {
+    private var windows: [NSWindow] = []
+    private var completion: ((NSRect?, NSScreen?) -> Void)?
+
+    func begin(completion: @escaping (NSRect?, NSScreen?) -> Void) {
+        finish(nil, nil)
+        self.completion = completion
+        for screen in NSScreen.screens {
+            let window = SelectionWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isOpaque = false
+            window.backgroundColor = .clear
+            window.level = .screenSaver
+            window.sharingType = .none
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+            window.isReleasedWhenClosed = false
+            window.setFrame(screen.frame, display: false)
+            let view = SelectionView(frame: NSRect(origin: .zero, size: screen.frame.size))
+            view.onDone = { [weak self] rect in
+                guard let self else { return }
+                if let rect {
+                    self.finish(rect.offsetBy(dx: screen.frame.minX, dy: screen.frame.minY), screen)
+                } else {
+                    self.finish(nil, nil)
+                }
+            }
+            window.contentView = view
+            window.orderFrontRegardless()
+            windows.append(window)
+        }
+        NSApp.activate()
+        let mouse = NSEvent.mouseLocation
+        let target = windows.first { NSMouseInRect(mouse, $0.frame, false) } ?? windows.first
+        target?.makeKeyAndOrderFront(nil)
+        target?.makeFirstResponder(target?.contentView)
+    }
+
+    private func finish(_ rect: NSRect?, _ screen: NSScreen?) {
+        windows.forEach { $0.orderOut(nil) }
+        windows = []
+        let done = completion
+        completion = nil
+        done?(rect, screen)
+    }
+
+    private final class SelectionWindow: NSWindow {
+        override var canBecomeKey: Bool { true }
+    }
+
+    private final class SelectionView: NSView {
+        var onDone: ((NSRect?) -> Void)?
+        private var start: NSPoint?
+        private var current: NSPoint?
+
+        override var acceptsFirstResponder: Bool { true }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
+
+        private var selection: NSRect? {
+            guard let start, let current else { return nil }
+            return NSRect(x: min(start.x, current.x), y: min(start.y, current.y),
+                          width: abs(start.x - current.x), height: abs(start.y - current.y))
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            start = convert(event.locationInWindow, from: nil)
+            current = start
+            needsDisplay = true
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            current = convert(event.locationInWindow, from: nil)
+            needsDisplay = true
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            current = convert(event.locationInWindow, from: nil)
+            if let rect = selection, rect.width > 8, rect.height > 8 {
+                onDone?(rect.integral)
+            } else {
+                onDone?(nil)
+            }
+        }
+
+        override func keyDown(with event: NSEvent) {
+            if event.keyCode == 53 { onDone?(nil) } else { super.keyDown(with: event) }
+        }
+
+        override func draw(_ dirtyRect: NSRect) {
+            NSColor.black.withAlphaComponent(0.35).setFill()
+            bounds.fill()
+            guard let rect = selection else {
+                let hint = "Drag to choose the area to record · Esc to cancel" as NSString
+                let attributes: [NSAttributedString.Key: Any] = [
+                    .font: NSFont.systemFont(ofSize: 15, weight: .semibold),
+                    .foregroundColor: NSColor.white
+                ]
+                let size = hint.size(withAttributes: attributes)
+                hint.draw(at: NSPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2), withAttributes: attributes)
+                return
+            }
+            NSColor.clear.setFill()
+            rect.fill(using: .copy)
+            NSColor.white.setStroke()
+            let path = NSBezierPath(rect: rect.insetBy(dx: -0.5, dy: -0.5))
+            path.lineWidth = 1.5
+            path.setLineDash([6, 4], count: 2, phase: 0)
+            path.stroke()
+            let label = "\(Int(rect.width)) × \(Int(rect.height))" as NSString
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold),
+                .foregroundColor: NSColor.white
+            ]
+            label.draw(at: NSPoint(x: rect.minX + 4, y: max(rect.minY - 18, 4)), withAttributes: attributes)
+        }
     }
 }

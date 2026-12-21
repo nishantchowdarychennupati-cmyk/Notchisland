@@ -16,6 +16,10 @@ final class AudioTap: ObservableObject {
     @Published private(set) var isActive = false
     /// True when the tap couldn't start (older macOS, or permission declined): the visualizer animates on its own.
     @Published private(set) var unavailable = false
+    /// True while sound is actually coming through. (Without permission macOS hands the tap silence,
+    /// so the visualizer falls back to its own animation instead of sitting flat.)
+    @Published private(set) var hasSignal = false
+    private var lastSignal = Date.distantPast
 
     private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
@@ -34,6 +38,18 @@ final class AudioTap: ObservableObject {
     init() {
         window = vDSP.window(ofType: Float.self, usingSequence: .hanningDenormalized, count: fftSize, isHalfWindow: false)
         setup = vDSP_DFT_zrop_CreateSetup(nil, vDSP_Length(fftSize), .FORWARD)
+        watchOutputDevice()
+    }
+
+    /// Switching output (AirPods connecting, plugging in headphones) needs a fresh tap on the new device.
+    private func watchOutputDevice() {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                                                 mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, DispatchQueue.main) { [weak self] _, _ in
+            guard let self, self.isActive else { return }
+            self.stop()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.start() }
+        }
     }
 
     deinit {
@@ -68,6 +84,7 @@ final class AudioTap: ObservableObject {
         if tapID != kAudioObjectUnknown, #available(macOS 14.2, *) { AudioHardwareDestroyProcessTap(tapID) }
         tapID = AudioObjectID(kAudioObjectUnknown)
         if isActive { isActive = false }
+        if hasSignal { hasSignal = false }
         if levels.contains(where: { $0 > 0 }) { levels = Array(repeating: 0, count: Self.bandCount) }
     }
 
@@ -205,7 +222,14 @@ final class AudioTap: ObservableObject {
             smoothed[b] = target > smoothed[b] ? smoothed[b] + (target - smoothed[b]) * 0.75
                                                : smoothed[b] + (target - smoothed[b]) * 0.25
         }
+        let now = Date()
+        if bands.reduce(0, +) > 0.0004 { lastSignal = now }
+        let signal = now.timeIntervalSince(lastSignal) < 1.5
         let values = smoothed
-        DispatchQueue.main.async { [weak self] in self?.levels = values }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isActive else { return }
+            self.levels = values
+            if self.hasSignal != signal { self.hasSignal = signal }
+        }
     }
 }

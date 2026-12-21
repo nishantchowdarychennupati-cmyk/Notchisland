@@ -179,12 +179,15 @@ final class IslandWindowController {
         model.maxOpenWidth = min(screen.frame.width - 60, Self.panelSize.width - 60)
 
         let size = Self.panelSize
-        panel.setFrame(NSRect(
+        let frame = NSRect(
             x: screen.frame.midX - size.width / 2,
             y: screen.frame.maxY - size.height,
             width: size.width,
             height: size.height
-        ), display: true)
+        )
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
+        // macOS sometimes drops floating panels after sleep or a display change; bring it back.
+        if prefs.islandEnabled && !panel.isVisible { panel.orderFrontRegardless() }
     }
 
     // MARK: - Mouse handling

@@ -475,7 +475,7 @@ struct LiveLevels<Fallback: View>: View {
     @ViewBuilder let fallback: () -> Fallback
 
     var body: some View {
-        if tap.isActive {
+        if tap.isActive && tap.hasSignal {
             let levels = tap.levels
             switch style {
             case .pulse:

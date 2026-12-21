@@ -13,7 +13,7 @@ final class CaptureStore: ObservableObject {
     @Published private(set) var items: [CaptureItem] = []
     @Published private(set) var thumbnails: [URL: NSImage] = [:]
 
-    private static let photoTypes: Set<String> = ["jpg", "jpeg", "heic", "png"]
+    private static let photoTypes: Set<String> = ["jpg", "jpeg", "heic", "png", "tiff", "pdf"]
     private static let videoTypes: Set<String> = ["mov", "mp4", "m4v"]
 
     func reload(photoFolder: URL, videoFolder: URL) {

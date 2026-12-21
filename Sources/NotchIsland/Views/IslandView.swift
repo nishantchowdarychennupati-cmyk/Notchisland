@@ -55,6 +55,9 @@ struct IslandView: View {
         .onTapGesture {
             if case .peek(.notification) = model.compact {
                 model.activateNotification()
+            } else if !model.isOpen && model.compact == .screenRecording {
+                // Like the iPhone's recording pill: click to stop.
+                model.screenCapture.stopRecording()
             } else if !model.isOpen {
                 model.open()
             }
@@ -99,6 +102,25 @@ struct IslandView: View {
             Toggle("Show in Screenshots & Recordings", isOn: Binding(
                 get: { !prefs.hideFromCapture }, set: { prefs.hideFromCapture = !$0 }))
             Toggle("Keep Menu Bar Items Usable", isOn: $prefs.menuBarFriendly)
+            Menu(model.keepAwake.isOn ? "Keep Awake: On" : "Keep Mac Awake") {
+                if model.keepAwake.isOn {
+                    Button("Turn Off") { model.keepAwake.stop() }
+                    Divider()
+                }
+                Button("Until I Turn It Off") { model.keepAwake.start() }
+                Button("For 30 Minutes") { model.keepAwake.start(minutes: 30) }
+                Button("For 1 Hour") { model.keepAwake.start(minutes: 60) }
+                Button("For 2 Hours") { model.keepAwake.start(minutes: 120) }
+            }
+            Menu("Capture") {
+                Button("Screenshot of an Area") { model.screenCapture.screenshot(.selection) }
+                Button("Screenshot of a Window") { model.screenCapture.screenshot(.window) }
+                Button(model.screenCapture.isRecording ? "Stop Recording" : "Record the Screen") {
+                    model.screenCapture.toggleRecording()
+                }
+                Button("Copy Text from the Screen") { model.screenCapture.copyTextFromScreen() }
+                Button("Pick a Colour") { model.screenCapture.pickColor() }
+            }
             Divider()
             Button("Hide the Island") { prefs.islandEnabled = false }
         }
@@ -302,6 +324,9 @@ struct CompactView: View {
                 .symbolEffect(.bounce, value: bounce ? model.peek : nil)
         case .review:
             Image(systemName: "arrow.triangle.pull").foregroundStyle(.purple)
+        case .info(let symbol, _):
+            Image(systemName: symbol).foregroundStyle(model.accent)
+                .contentTransition(.symbolEffect(.replace))
         }
     }
 
@@ -425,6 +450,9 @@ struct CompactView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 6)
+        case .info(_, let text):
+            Text(text).lineLimit(1).font(.system(size: 11, weight: .semibold)).padding(.horizontal, 8)
+                .contentTransition(.numericText())
         case .review(let title):
             VStack(alignment: .leading, spacing: 0) {
                 Text("Review requested").font(.system(size: 10, weight: .bold)).foregroundStyle(.purple)

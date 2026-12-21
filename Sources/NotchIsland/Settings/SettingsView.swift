@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, clipboard, actions, dropSnap, code, integrations, performance, about
+    case general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, dropSnap, code, integrations, performance, about
     var id: Self { self }
 
     var title: String {
@@ -21,6 +21,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .media: return "Media"
         case .teleprompter: return "Teleprompter"
         case .mirror: return "Camera"
+        case .capture: return "Screenshots & Recording"
         case .clipboard: return "Clipboard"
         case .actions: return "Shortcuts & Dictation"
         case .integrations: return "Integrations"
@@ -45,6 +46,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .media: return "music.note"
         case .teleprompter: return "text.alignleft"
         case .mirror: return "camera.fill"
+        case .capture: return "camera.viewfinder"
         case .clipboard: return "doc.on.clipboard.fill"
         case .actions: return "wand.and.stars"
         case .integrations: return "puzzlepiece.extension.fill"
@@ -70,6 +72,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .media: return "music spotify lyrics browser youtube player"
         case .teleprompter: return "script speech speed"
         case .mirror: return "camera photo video record filter shape"
+        case .capture: return "screenshot screen recording record capture ocr text colour color picker"
         case .clipboard: return "history snippets paste"
         case .actions: return "shortcuts dictation voice focus"
         case .integrations: return "notifications focus do not disturb browser extension microphone mute downloads screenshot screen recording"
@@ -99,6 +102,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .media: return .pink
         case .teleprompter: return .yellow
         case .mirror: return .brown
+        case .capture: return .red
         case .clipboard: return .teal
         case .actions: return .mint
         case .integrations: return .indigo
@@ -145,6 +149,7 @@ struct SettingsView: View {
         case .animation: AnimationPane(model: model, prefs: prefs)
         case .gestures: GesturesPane(prefs: prefs)
         case .mirror: MirrorPane(model: model, prefs: prefs)
+        case .capture: CapturePane(model: model, prefs: prefs)
         case .teleprompter: TeleprompterPane(model: model, prefs: prefs)
         case .tabs: TabsPane(model: model, prefs: prefs, shelf: model.shelf)
         case .activities: ActivitiesPane(model: model, prefs: prefs)

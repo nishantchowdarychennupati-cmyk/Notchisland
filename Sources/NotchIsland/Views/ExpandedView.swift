@@ -279,6 +279,7 @@ struct ModuleContent: View {
         case .bluetooth: BluetoothView(bluetooth: model.bluetooth, accent: model.accent)
         case .translate: TranslateView(model: model, prefs: prefs)
         case .code: CodeView(model: model, prefs: prefs)
+        case .capture: CaptureView(model: model, prefs: prefs)
         }
     }
 }

@@ -251,3 +251,100 @@ struct CodePane: View {
         .onAppear { installed = AgentMonitor.isInstalled }
     }
 }
+
+// MARK: - Screenshots & Recording
+
+struct CapturePane: View {
+    @ObservedObject var model: IslandModel
+    @ObservedObject var prefs: Preferences
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("After taking a screenshot", selection: $prefs.shotDestination) {
+                    Text("Save to folder").tag("file")
+                    Text("Copy to clipboard").tag("clipboard")
+                    Text("Save and copy").tag("both")
+                }
+                Picker("Format", selection: $prefs.shotFormat) {
+                    ForEach(ScreenCaptureService.formats, id: \.self) { Text($0.uppercased()).tag($0) }
+                }
+                Picker("Delay", selection: $prefs.shotDelay) {
+                    Text("None").tag(0)
+                    Text("3 seconds").tag(3)
+                    Text("5 seconds").tag(5)
+                    Text("10 seconds").tag(10)
+                }
+                Toggle("Include the pointer (whole-screen shots)", isOn: $prefs.shotCursor)
+                Toggle("Keep the window shadow (window shots)", isOn: $prefs.shotShadow)
+                Toggle("Shutter sound", isOn: $prefs.shotSound)
+            } header: {
+                Text("Screenshots")
+            } footer: {
+                Text("The Capture module also copies text from anything on screen (drag over it) and picks colours as hex codes.")
+            }
+
+            Section {
+                Picker("Record", selection: $prefs.recSource) {
+                    ForEach(ScreenCaptureService.Source.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
+                }
+                Toggle("Record the Mac's sound", isOn: $prefs.recSystemAudio)
+                Toggle("Record the microphone", isOn: $prefs.screenRecordAudio)
+                Toggle("Highlight clicks", isOn: $prefs.screenRecordClicks)
+                Toggle("Show the pointer", isOn: $prefs.recCursor)
+                Picker("Frame rate", selection: $prefs.recFPS) {
+                    Text("30 fps").tag(30)
+                    Text("60 fps").tag(60)
+                }
+                Picker("Video format", selection: $prefs.recHEVC) {
+                    Text("HEVC (smaller files)").tag(true)
+                    Text("H.264 (plays everywhere)").tag(false)
+                }
+                Toggle("3-second countdown in the island", isOn: $prefs.recCountdown)
+                Toggle("Leave NotchIsland out of the video", isOn: $prefs.recExcludeIsland)
+            } header: {
+                Text("Screen recording")
+            } footer: {
+                Text("Click the red dot in the island to stop. Recording a single window, the Mac's sound and click highlights need macOS 15 or later; on macOS 14 the built-in recorder records the screen or an area.")
+            }
+
+            Section("After capturing") {
+                Toggle("Add to the File Shelf", isOn: $prefs.captureToShelf)
+                Toggle("Open it (e.g. in Preview to mark it up)", isOn: $prefs.captureOpenAfter)
+                LabeledContent("Screenshots") {
+                    Button("Show in Finder") { reveal(prefs.photoFolderURL) }
+                }
+                LabeledContent("Recordings") {
+                    Button("Show in Finder") { reveal(prefs.videoFolderURL) }
+                }
+            }
+
+            Section {
+                Toggle("Capture shortcuts", isOn: $prefs.captureHotKeys)
+                if prefs.captureHotKeys {
+                    LabeledContent("Screenshot of an area", value: "⌃⌥S")
+                    LabeledContent("Start / stop recording", value: "⌃⌥R")
+                    LabeledContent("Copy text from the screen", value: "⌃⌥T")
+                    LabeledContent("Pick a colour", value: "⌃⌥C")
+                }
+            } header: {
+                Text("Keyboard")
+            }
+
+            Section {
+                Button("Open Screen Recording Settings") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            } footer: {
+                Text("macOS asks once for Screen Recording permission. If captures come out blank, switch NotchIsland on there and reopen it.")
+            }
+        }
+    }
+
+    private func reveal(_ folder: URL) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(folder)
+    }
+}

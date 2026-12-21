@@ -60,6 +60,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self, selector: #selector(screensChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil
         )
+        // After sleep, or switching Spaces/full-screen apps, make sure the island is back in place and on top.
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification,
+                     NSWorkspace.activeSpaceDidChangeNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(screensChanged), name: name, object: nil)
+        }
 
         if !UserDefaults.standard.bool(forKey: "hasLaunchedBefore") {
             UserDefaults.standard.set(true, forKey: "hasLaunchedBefore")
@@ -78,8 +83,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return true
     }
 
+    /// Displays changed (plugged in, resolution, lid, waking up): the notch's size can settle a moment
+    /// later, so measure again shortly after.
     @objc private func screensChanged() {
         controller?.reposition()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in self?.controller?.reposition() }
     }
 
     // MARK: - Menu bar item
@@ -174,7 +182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func applySystemSettings() {
         let prefs = Preferences.shared
         islandMenuItem?.state = prefs.islandEnabled ? .on : .off
-        let hotKeyConfig = "\(prefs.hotKey.rawValue)|\(prefs.tabHotKeys)|\(prefs.muteHotKey)|\(prefs.enabledTabsRaw)"
+        let hotKeyConfig = "\(prefs.hotKey.rawValue)|\(prefs.tabHotKeys)|\(prefs.muteHotKey)|\(prefs.enabledTabsRaw)|\(prefs.captureHotKeys)"
         if hotKeyConfig != lastHotKeyConfig {
             lastHotKeyConfig = hotKeyConfig
             registerHotKeys()
@@ -200,6 +208,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             for (index, tab) in prefs.enabledTabs.prefix(9).enumerated() {
                 hotKeys.register(keyCode: HotKeyManager.numberKeys[index], modifiers: controlOption) { [weak self] in
                     self?.model.toggleFromKeyboard(tab: tab)
+                }
+            }
+        }
+        if prefs.captureHotKeys {
+            // ⌃⌥S screenshot of an area, ⌃⌥R start/stop recording, ⌃⌥T copy text, ⌃⌥C colour picker.
+            let actions: [(UInt32, (ScreenCaptureService) -> Void)] = [
+                (HotKeyManager.sKey, { $0.screenshot(.selection) }),
+                (HotKeyManager.rKey, { $0.toggleRecording() }),
+                (HotKeyManager.tKey, { $0.copyTextFromScreen() }),
+                (HotKeyManager.cKey, { $0.pickColor() })
+            ]
+            for (key, action) in actions {
+                hotKeys.register(keyCode: key, modifiers: controlOption) { [weak self] in
+                    guard let self else { return }
+                    let wasOpen = self.model.isOpen
+                    self.model.close()
+                    let capture = self.model.screenCapture
+                    DispatchQueue.main.asyncAfter(deadline: .now() + (wasOpen ? 0.35 : 0)) { action(capture) }
                 }
             }
         }

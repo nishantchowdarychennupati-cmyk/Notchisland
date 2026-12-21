@@ -113,7 +113,7 @@ enum GlowStyle: String, CaseIterable, Identifiable {
 enum IslandTab: String, CaseIterable, Identifiable {
     // `home` keeps its stored name so existing settings carry over; it's shown as "Now Playing".
     case home, dashboard, timer, world, agenda, notes, shelf, clipboard, system, teleprompter, mirror, actions,
-         screenTime, bluetooth, translate, code
+         screenTime, bluetooth, translate, code, capture
     var id: Self { self }
 
     var title: String {
@@ -124,6 +124,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .bluetooth: return "Bluetooth"
         case .translate: return "Translate"
         case .code: return "Code & AI"
+        case .capture: return "Capture"
         case .timer: return "Timer"
         case .world: return "World"
         case .notes: return "Notes"
@@ -145,6 +146,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .bluetooth: return "dot.radiowaves.left.and.right"
         case .translate: return "character.bubble.fill"
         case .code: return "chevron.left.forwardslash.chevron.right"
+        case .capture: return "camera.viewfinder"
         case .timer: return "timer"
         case .world: return "globe"
         case .notes: return "note.text"
@@ -301,6 +303,27 @@ final class Preferences: ObservableObject {
     @Published var downloadsToShelf: Bool = false { didSet { save(downloadsToShelf, "downloadsToShelf") } }
     @Published var screenRecordClicks: Bool = true { didSet { save(screenRecordClicks, "screenRecordClicks") } }
     @Published var screenRecordAudio: Bool = false { didSet { save(screenRecordAudio, "screenRecordAudio") } }
+
+    // Capture (screenshots & screen recording)
+    @Published var shotFormat: String = "png" { didSet { save(shotFormat, "shotFormat") } }
+    @Published var shotDelay: Int = 0 { didSet { save(shotDelay, "shotDelay") } }
+    /// "file", "clipboard" or "both".
+    @Published var shotDestination: String = "file" { didSet { save(shotDestination, "shotDestination") } }
+    @Published var shotCursor: Bool = false { didSet { save(shotCursor, "shotCursor") } }
+    @Published var shotSound: Bool = true { didSet { save(shotSound, "shotSound") } }
+    @Published var shotShadow: Bool = true { didSet { save(shotShadow, "shotShadow") } }
+    @Published var captureToShelf: Bool = false { didSet { save(captureToShelf, "captureToShelf") } }
+    @Published var captureOpenAfter: Bool = false { didSet { save(captureOpenAfter, "captureOpenAfter") } }
+    /// "display", "area" or "window".
+    @Published var recSource: String = "display" { didSet { save(recSource, "recSource") } }
+    @Published var recSystemAudio: Bool = true { didSet { save(recSystemAudio, "recSystemAudio") } }
+    @Published var recCursor: Bool = true { didSet { save(recCursor, "recCursor") } }
+    @Published var recFPS: Int = 60 { didSet { save(recFPS, "recFPS") } }
+    @Published var recHEVC: Bool = true { didSet { save(recHEVC, "recHEVC") } }
+    @Published var recCountdown: Bool = true { didSet { save(recCountdown, "recCountdown") } }
+    @Published var recExcludeIsland: Bool = true { didSet { save(recExcludeIsland, "recExcludeIsland") } }
+    @Published var captureHotKeys: Bool = true { didSet { save(captureHotKeys, "captureHotKeys") } }
+    @Published var recentColors: [String] = [] { didSet { save(recentColors, "recentColors") } }
 
     // Polish
     @Published var hoverStretch: Bool = true { didSet { save(hoverStretch, "hoverStretch") } }
@@ -657,6 +680,23 @@ final class Preferences: ObservableObject {
         downloadsToShelf = v("downloadsToShelf", false)
         screenRecordClicks = v("screenRecordClicks", true)
         screenRecordAudio = v("screenRecordAudio", false)
+        shotFormat = v("shotFormat", "png")
+        shotDelay = v("shotDelay", 0)
+        shotDestination = v("shotDestination", "file")
+        shotCursor = v("shotCursor", false)
+        shotSound = v("shotSound", true)
+        shotShadow = v("shotShadow", true)
+        captureToShelf = v("captureToShelf", false)
+        captureOpenAfter = v("captureOpenAfter", false)
+        recSource = v("recSource", "display")
+        recSystemAudio = v("recSystemAudio", true)
+        recCursor = v("recCursor", true)
+        recFPS = v("recFPS", 60)
+        recHEVC = v("recHEVC", true)
+        recCountdown = v("recCountdown", true)
+        recExcludeIsland = v("recExcludeIsland", true)
+        captureHotKeys = v("captureHotKeys", true)
+        recentColors = v("recentColors", [String]())
 
         hoverStretch = v("hoverStretch", true)
         alertWobble = v("alertWobble", true)

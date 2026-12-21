@@ -23,6 +23,8 @@ enum Peek: Equatable {
     case score(String)
     case agent(project: String, needsInput: Bool)
     case review(String)
+    /// A short message with an icon (capture countdown, "Text copied", colour codes…).
+    case info(symbol: String, text: String)
 
     /// Identity used for transitions: values of the same kind update in place (e.g. a volume bar).
     var key: String {
@@ -46,6 +48,7 @@ enum Peek: Equatable {
         case .score: return "score"
         case .agent: return "agent"
         case .review: return "review"
+        case .info: return "info"
         }
     }
 
@@ -56,6 +59,7 @@ enum Peek: Equatable {
         case .device, .track: return 116
         case .notification: return 150
         case .agent, .review: return 120
+        case .info: return 108
         case .score: return 110
         case .shortcut, .pomodoro, .downloaded: return 100
         case .focus: return 92
@@ -190,6 +194,7 @@ final class IslandModel: ObservableObject {
     let stats = SystemStats()
     let camera: CameraController
     let captures = CaptureStore()
+    let keepAwake = KeepAwake()
     let shortcuts = ShortcutsService()
     let lyrics = LyricsService()
     let teleprompter = Teleprompter()
@@ -321,7 +326,11 @@ final class IslandModel: ObservableObject {
         screenCapture.onCaptured = { [weak self] url, isVideo in
             guard let self else { return }
             self.captures.add(url, isVideo: isVideo)
+            if self.prefs.captureToShelf && self.prefs.isEnabled(.shelf) { self.shelf.add([url]) }
             self.showPeek(.captured(video: isVideo), for: 2.5)
+        }
+        screenCapture.onMessage = { [weak self] symbol, text in
+            self?.showPeek(.info(symbol: symbol, text: text), for: text.hasPrefix("Recording in") ? 1.1 : 2.2)
         }
         downloads.onFinished = { [weak self] url in
             guard let self else { return }
@@ -380,7 +389,8 @@ final class IslandModel: ObservableObject {
             teleprompter.objectWillChange, camera.objectWillChange, weather.objectWillChange,
             notes.objectWillChange, focus.objectWillChange, mic.objectWillChange, screenCapture.objectWillChange,
             downloads.objectWillChange, live.objectWillChange, focusStats.objectWillChange,
-            agents.objectWillChange, snapper.objectWillChange, screenTime.objectWillChange
+            agents.objectWillChange, snapper.objectWillChange, screenTime.objectWillChange,
+            keepAwake.objectWillChange
         ]
         for publisher in children {
             publisher.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
@@ -402,10 +412,28 @@ final class IslandModel: ObservableObject {
         updateBackgroundServices()
 
         // The music visualizer listens to the real sound only while it's on screen and music plays.
+        // (Throttled rather than debounced, so a steady stream of updates can't starve it.)
         objectWillChange
-            .debounce(for: .milliseconds(250), scheduler: DispatchQueue.main)
-            .sink { [weak self] _ in self?.updateAudioTap() }
+            .throttle(for: .milliseconds(300), scheduler: DispatchQueue.main, latest: true)
+            .sink { [weak self] _ in
+                self?.updateAudioTap()
+                self?.noticeNewActivities()
+            }
             .store(in: &cancellables)
+    }
+
+    private var lastActivityKeys: Set<String> = []
+
+    /// When something new starts (a recording, a timer, an agent…), your earlier pick steps aside so the
+    /// new activity can take the front according to your priority order — like on iPhone.
+    private func noticeNewActivities() {
+        let keys = Set(activities.map(\.key))
+        let started = keys.subtracting(lastActivityKeys).subtracting([CompactContent.media.key])
+        if chosenActivity != nil, !started.isEmpty, !lastActivityKeys.isEmpty {
+            withAnimation(islandSpring) { chosenActivity = nil }
+        }
+        if let chosen = chosenActivity, !keys.contains(chosen) { chosenActivity = nil }
+        lastActivityKeys = keys
     }
 
     private func updateAudioTap() {
@@ -430,7 +458,7 @@ final class IslandModel: ObservableObject {
             stats.stop()
         }
         camera.setDemand("island", visible == .mirror)
-        if visible == .mirror { captures.reload(photoFolder: prefs.photoFolderURL, videoFolder: prefs.videoFolderURL) }
+        if visible == .mirror || visible == .capture { captures.reload(photoFolder: prefs.photoFolderURL, videoFolder: prefs.videoFolderURL) }
         if visible == .actions { shortcuts.loadIfNeeded() }
         // Keep your place: pause the teleprompter when it goes out of view.
         if visible != .teleprompter && teleprompter.isActive { teleprompter.pause() }
