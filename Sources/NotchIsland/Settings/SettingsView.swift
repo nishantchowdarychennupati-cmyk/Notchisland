@@ -147,7 +147,7 @@ struct SettingsView: View {
         case .mirror: MirrorPane(model: model, prefs: prefs)
         case .teleprompter: TeleprompterPane(model: model, prefs: prefs)
         case .tabs: TabsPane(model: model, prefs: prefs, shelf: model.shelf)
-        case .activities: ActivitiesPane(prefs: prefs)
+        case .activities: ActivitiesPane(model: model, prefs: prefs)
         case .widgets: WidgetsPane(prefs: prefs, calendar: model.calendar)
         case .media: MediaPane(prefs: prefs)
         case .clipboard: ClipboardPane(prefs: prefs, store: model.clipboard)
@@ -350,6 +350,9 @@ struct AppearancePane: View {
                     ForEach(VisualizerStyle.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                Toggle("Bars follow the actual music", isOn: $prefs.visualizerReactive)
+                    .onChange(of: prefs.visualizerReactive) { _, on in if on { model.audioTap.resetAvailability() } }
+                    .help("Listens to what your Mac is playing (macOS 14.2 or later asks once for System Audio Recording permission). Nothing is recorded — the sound is only turned into bar heights while music plays and the bars are visible.")
                 Toggle("Show album art", isOn: $prefs.compactArtwork)
             }
         }
@@ -765,10 +768,32 @@ struct TabsPane: View {
 // MARK: - Live Activities & HUDs
 
 struct ActivitiesPane: View {
+    @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
 
     var body: some View {
         Form {
+            Section {
+                let list = model.activityPriorityList
+                ForEach(Array(list.enumerated()), id: \.element.key) { index, activity in
+                    HStack {
+                        Text("\(index + 1)").monospacedDigit().foregroundStyle(.secondary).frame(width: 18)
+                        Label(activity.title, systemImage: activity.symbol)
+                        Spacer()
+                        Button { model.moveActivity(index, by: -1) } label: { Image(systemName: "chevron.up") }
+                            .disabled(index == 0)
+                        Button { model.moveActivity(index, by: 1) } label: { Image(systemName: "chevron.down") }
+                            .disabled(index == list.count - 1)
+                    }
+                    .buttonStyle(.borderless)
+                }
+                Button("Reset Order") { prefs.activityPriority = [] }
+            } header: {
+                Text("Priority when several are running")
+            } footer: {
+                Text("The highest one running leads beside the notch and the next sits in the bubble. Click the bubble to step through them all, swipe sideways on the notch, or right-click the notch → Show Activity to pick one.")
+            }
+
             Section {
                 Toggle("Volume", isOn: $prefs.hudVolume)
                 Toggle("Brightness", isOn: $prefs.hudBrightness)
@@ -780,7 +805,7 @@ struct ActivitiesPane: View {
             }
 
             Section {
-                Toggle("Show a second activity as a bubble beside the island", isOn: $prefs.activityBubble)
+                Toggle("Show the next activity as a bubble beside the island", isOn: $prefs.activityBubble)
                     .help("When several things are happening (music, a timer, a download…), the next one sits in a small bubble. Click it, or swipe sideways on the notch, to switch.")
                 Toggle("Now playing", isOn: $prefs.mediaActivity)
                 if prefs.mediaActivity {

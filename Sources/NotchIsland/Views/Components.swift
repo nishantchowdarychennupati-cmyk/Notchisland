@@ -185,8 +185,18 @@ struct AudioVisualizer: View {
     var animate: Bool
     var color: Color
     var height: CGFloat = 14
+    /// When given (and running), the bars follow the real sound instead of a made-up rhythm.
+    var tap: AudioTap? = nil
 
     var body: some View {
+        if let tap, style != .off, animate {
+            LiveLevels(tap: tap, style: style, color: color, height: height) { simulated }
+        } else {
+            simulated
+        }
+    }
+
+    @ViewBuilder private var simulated: some View {
         switch style {
         case .off:
             Image(systemName: playing ? "waveform" : "pause.fill")
@@ -453,5 +463,44 @@ struct PermissionPrompt: View {
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .islandCard()
+    }
+}
+
+/// Bars driven by the live audio levels (falls back to the simulated animation while the tap is off).
+struct LiveLevels<Fallback: View>: View {
+    @ObservedObject var tap: AudioTap
+    let style: VisualizerStyle
+    let color: Color
+    let height: CGFloat
+    @ViewBuilder let fallback: () -> Fallback
+
+    var body: some View {
+        if tap.isActive {
+            let levels = tap.levels
+            switch style {
+            case .pulse:
+                let bass = CGFloat(max(levels[0], levels[1]))
+                ZStack {
+                    Circle().fill(color.opacity(0.25)).frame(width: height * (0.6 + 0.7 * bass), height: height * (0.6 + 0.7 * bass))
+                    Circle().fill(color).frame(width: height * 0.55, height: height * 0.55)
+                }
+                .frame(width: height * 1.3, height: height)
+                .animation(.easeOut(duration: 0.08), value: bass)
+            default:
+                // Bars: 4 bars (bass, low-mid, upper-mid, treble); wave: all 6 bands.
+                let picked: [Float] = style == .bars ? [levels[0], levels[1], levels[3], levels[5]] : levels
+                HStack(spacing: style == .bars ? 2 : 1.5) {
+                    ForEach(0..<picked.count, id: \.self) { i in
+                        Capsule()
+                            .fill(color)
+                            .frame(width: style == .bars ? 2.5 : 2, height: height * CGFloat(0.18 + 0.82 * picked[i]))
+                    }
+                }
+                .frame(height: height)
+                .animation(.easeOut(duration: 0.08), value: picked)
+            }
+        } else {
+            fallback()
+        }
     }
 }

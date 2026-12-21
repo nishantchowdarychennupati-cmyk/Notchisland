@@ -8,8 +8,8 @@
     <key>CFBundleExecutable</key><string>NotchIsland</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>7.0</string>
-    <key>CFBundleVersion</key><string>24</string>
+    <key>CFBundleShortVersionString</key><string>7.1</string>
+    <key>CFBundleVersion</key><string>25</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
@@ -32,6 +32,8 @@
     <string>NotchIsland shows download progress for files arriving in Downloads.</string>
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>The Bluetooth module lists your paired devices so you can connect and disconnect them from the notch.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>NotchIsland listens to what your Mac is playing so the music visualizer moves with the song. Nothing is recorded or saved.</string>
     <key>NSCameraUsageDescription</key>
     <string>The Camera tab and camera window show your camera and take photos and videos. The camera only runs while they're open or while recording.</string>
     <key>NSMicrophoneUsageDescription</key>

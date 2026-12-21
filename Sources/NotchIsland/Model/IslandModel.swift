@@ -101,6 +101,50 @@ enum CompactContent: Equatable {
         case .weather: return "weather"
         }
     }
+
+    /// The live activities you can rank, in the default order.
+    static let rankable: [CompactContent] = [.cameraRecording, .screenRecording, .recording, .micLive, .agent,
+                                             .eventSoon, .timer, .stopwatch, .download, .media, .sports]
+
+    var title: String {
+        switch self {
+        case .cameraRecording: return "Camera Recording"
+        case .screenRecording: return "Screen Recording"
+        case .recording: return "Dictation"
+        case .micLive: return "Microphone in Use"
+        case .agent: return "Claude Code"
+        case .eventSoon: return "Event Starting Soon"
+        case .timer: return "Timer & Focus"
+        case .stopwatch: return "Stopwatch"
+        case .download: return "Downloads"
+        case .media: return "Music"
+        case .sports: return "Live Score"
+        case .shelf: return "File Shelf"
+        case .weather: return "Weather"
+        case .peek: return "Alert"
+        case .none: return "Nothing"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .cameraRecording: return "video.fill"
+        case .screenRecording: return "record.circle"
+        case .recording: return "mic.fill"
+        case .micLive: return "mic.circle.fill"
+        case .agent: return "sparkles"
+        case .eventSoon: return "calendar.badge.clock"
+        case .timer: return "timer"
+        case .stopwatch: return "stopwatch"
+        case .download: return "arrow.down.circle"
+        case .media: return "music.note"
+        case .sports: return "sportscourt"
+        case .shelf: return "tray.full"
+        case .weather: return "cloud.sun"
+        case .peek: return "bell"
+        case .none: return "circle"
+        }
+    }
 }
 
 final class IslandModel: ObservableObject {
@@ -167,6 +211,8 @@ final class IslandModel: ObservableObject {
     let codeHosting = CodeHostingService()
     let agents = AgentMonitor()
     let snapper = WindowSnapper()
+    let audioTap = AudioTap()
+    let notifier = Notifier()
     /// Modules open in their own windows (they count as visible for services that only run on screen).
     @Published var moduleWindows: Set<IslandTab> = []
 
@@ -222,15 +268,20 @@ final class IslandModel: ObservableObject {
             guard let self else { return }
             NSSound(named: self.prefs.timerSound)?.play()
             self.showPeek(.timerDone, for: 6)
+            self.notifier.post(.timers, title: "Timer done", body: "Your timer has finished.", prefs: self.prefs)
         }
         timer.onPhaseChange = { [weak self] kind in
             guard let self else { return }
             NSSound(named: self.prefs.timerSound)?.play()
             self.showPeek(.pomodoro(kind.isBreak ? "Break time" : "Focus"), for: 5)
+            self.notifier.post(.timers, title: kind.isBreak ? "Break time" : "Back to focus",
+                               body: kind.isBreak ? "Nice work — take a short break." : "Your next focus session has started.",
+                               prefs: self.prefs)
         }
         calendar.onEventSoon = { [weak self] title, minutes in
             guard let self, self.prefs.calendarAlerts else { return }
             self.showPeek(.event(title: title, minutes: minutes), for: 6)
+            self.notifier.post(.calendar, title: title, body: "Starts in \(minutes) min", prefs: self.prefs)
         }
         audio.onVolumeChange = { [weak self] volume, muted in
             guard let self, self.prefs.hudVolume else { return }
@@ -276,6 +327,7 @@ final class IslandModel: ObservableObject {
             guard let self else { return }
             if self.prefs.downloadsToShelf { self.shelf.add([url]) }
             if !self.isOpen { self.showPeek(.downloaded(name: url.lastPathComponent), for: 3) }
+            self.notifier.post(.downloads, title: "Download finished", body: url.lastPathComponent, prefs: self.prefs)
         }
         live.onScoreChange = { [weak self] text in
             self?.showPeek(.score(text), for: 6)
@@ -295,9 +347,13 @@ final class IslandModel: ObservableObject {
             guard let self, self.prefs.aiCodingAlerts, state != .working else { return }
             self.showPeek(.agent(project: project, needsInput: state == .needsInput), for: state == .needsInput ? 8 : 4)
             if state == .needsInput { NSSound(named: "Tink")?.play() }
+            self.notifier.post(.agent, title: state == .needsInput ? "Claude needs you" : "Claude finished",
+                               body: project, prefs: self.prefs)
         }
         codeHosting.onNewReview = { [weak self] title in
-            self?.showPeek(.review(title), for: 5)
+            guard let self else { return }
+            self.showPeek(.review(title), for: 5)
+            self.notifier.post(.reviews, title: "Review requested", body: title, prefs: self.prefs)
         }
         media.browser = browser
         browser.onState = { [weak self] state in
@@ -344,6 +400,19 @@ final class IslandModel: ObservableObject {
             .store(in: &cancellables)
 
         updateBackgroundServices()
+
+        // The music visualizer listens to the real sound only while it's on screen and music plays.
+        objectWillChange
+            .debounce(for: .milliseconds(250), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateAudioTap() }
+            .store(in: &cancellables)
+    }
+
+    private func updateAudioTap() {
+        let visualizerShowing = (!isOpen && compact == .media) || (isOpen && tab == .home)
+        let wanted = prefs.visualizerReactive && prefs.visualizer != .off && animateVisualizer
+            && visualizerShowing && !power.isScreenAsleep
+        if wanted != audioTap.isActive { audioTap.setRunning(wanted) }
     }
 
     private func updateVisibleServices(open: Bool, tab: IslandTab) {
@@ -519,6 +588,7 @@ final class IslandModel: ObservableObject {
         if prefs.lowBatteryAlert && !lowBatteryShown {
             lowBatteryShown = true
             showPeek(.lowBattery(level), for: 5)
+            notifier.post(.battery, title: "Low battery", body: "\(level)% left — plug in soon.", prefs: prefs)
         }
     }
 
@@ -548,7 +618,29 @@ final class IslandModel: ObservableObject {
         if prefs.downloadActivity && !downloads.items.isEmpty { list.append(.download) }
         if prefs.mediaActivity, let track = media.current, track.isPlaying || prefs.showPausedMedia { list.append(.media) }
         if prefs.sportsEnabled && prefs.sportsInNotch, let game = live.game, game.isLive { list.append(.sports) }
-        return list
+        // Your priority order (Settings → Live Activities) decides which one leads.
+        let order = prefs.activityPriority
+        func rank(_ a: CompactContent) -> Int {
+            order.firstIndex(of: a.key) ?? (100 + (CompactContent.rankable.firstIndex(of: a) ?? 50))
+        }
+        return list.sorted { rank($0) < rank($1) }
+    }
+
+    /// Ordered list of every rankable activity for the priority editor.
+    var activityPriorityList: [CompactContent] {
+        let order = prefs.activityPriority
+        return CompactContent.rankable.sorted {
+            (order.firstIndex(of: $0.key) ?? 100 + (CompactContent.rankable.firstIndex(of: $0) ?? 0))
+                < (order.firstIndex(of: $1.key) ?? 100 + (CompactContent.rankable.firstIndex(of: $1) ?? 0))
+        }
+    }
+
+    func moveActivity(_ index: Int, by offset: Int) {
+        var list = activityPriorityList.map(\.key)
+        let target = index + offset
+        guard list.indices.contains(index), list.indices.contains(target) else { return }
+        list.swapAt(index, target)
+        prefs.activityPriority = list
     }
 
     /// Shown only when no live activity is running.
@@ -568,8 +660,11 @@ final class IslandModel: ObservableObject {
     /// The next activity, shown as a small bubble beside the island (like iPhone's split Dynamic Island).
     var secondaryActivity: CompactContent? {
         guard prefs.activityBubble, !isOpen, peek == nil, !yieldsToMenuBar else { return nil }
-        let primary = primaryActivity
-        return activities.first { $0 != primary }
+        let list = activities
+        guard list.count > 1 else { return nil }
+        // The next one after the activity in front, in your priority order.
+        let index = list.firstIndex(of: primaryActivity) ?? 0
+        return list[(index + 1) % list.count]
     }
 
     var compact: CompactContent {

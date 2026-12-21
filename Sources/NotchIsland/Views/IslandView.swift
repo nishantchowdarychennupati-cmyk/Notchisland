@@ -73,6 +73,22 @@ struct IslandView: View {
         }
         // Right-click the notch for quick options.
         .contextMenu {
+            if model.activities.count > 1 {
+                Menu("Show Activity") {
+                    ForEach(model.activities, id: \.key) { activity in
+                        Button {
+                            model.chooseActivity(activity)
+                        } label: {
+                            if activity == model.primaryActivity {
+                                Label(activity.title, systemImage: "checkmark")
+                            } else {
+                                Label(activity.title, systemImage: activity.symbol)
+                            }
+                        }
+                    }
+                }
+                Divider()
+            }
             Button("Settings…") { model.openSettings() }
             Menu("Open in Window") {
                 ForEach(prefs.enabledTabs) { tab in
@@ -351,7 +367,7 @@ struct CompactView: View {
             }
         case .media:
             AudioVisualizer(style: prefs.visualizer, playing: model.media.isPlaying,
-                            animate: model.animateVisualizer, color: model.accent)
+                            animate: model.animateVisualizer, color: model.accent, tap: model.audioTap)
         case .shelf:
             Text("\(model.shelf.items.count)").foregroundStyle(.white.opacity(0.8)).monospacedDigit()
         }
@@ -462,11 +478,27 @@ struct ActivityBubble: View {
                 .scaleEffect(0.85)
         }
         .frame(width: size, height: size)
+        // With three or more activities, a small count shows how many more are waiting.
+        .overlay(alignment: .topTrailing) {
+            let extra = model.activities.count - 2
+            if extra > 0 {
+                Text("+\(extra)")
+                    .font(.system(size: 8, weight: .heavy))
+                    .padding(.horizontal, 3)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(model.accent))
+                    .foregroundStyle(.black)
+                    .offset(x: 4, y: -2)
+            }
+        }
         .scaleEffect(hovering ? 1.12 : 1)
         .contentShape(Circle())
         .onHover { hovering = $0 }
-        .onTapGesture { model.chooseActivity(activity) }
-        .help("Show this activity in the island")
+        .onTapGesture {
+            // Two activities: swap them. Three or more: step through them all in priority order.
+            if model.activities.count > 2 { model.cycleActivity(by: 1) } else { model.chooseActivity(activity) }
+        }
+        .help("Show this activity in the island (right-click the notch to pick from all \(model.activities.count))")
         .animation(.spring(response: 0.25, dampingFraction: 0.6), value: hovering)
     }
 }

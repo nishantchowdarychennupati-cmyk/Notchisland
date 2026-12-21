@@ -330,6 +330,12 @@ final class Preferences: ObservableObject {
     @Published var pinnedApps: [String] = ["/Applications/Safari.app", "/System/Applications/Mail.app",
                                            "/System/Applications/Messages.app", "/System/Applications/Notes.app"] { didSet { save(pinnedApps, "pinnedApps") } }
 
+    // Visualizer, activity priority, system notifications
+    @Published var visualizerReactive: Bool = true { didSet { save(visualizerReactive, "visualizerReactive") } }
+    @Published var activityPriority: [String] = [] { didSet { save(activityPriority, "activityPriority") } }
+    @Published var systemNotifications: Bool = false { didSet { save(systemNotifications, "systemNotifications") } }
+    @Published var notifyKinds: [String] = ["timers", "agent", "calendar", "reviews", "battery"] { didSet { save(notifyKinds, "notifyKinds") } }
+
     // Battery & performance
     @Published var visualizerAnimation: VisualizerAnimation = .always { didSet { save(visualizerAnimation.rawValue, "visualizerAnimation") } }
     @Published var lowPowerReduce: Bool = true { didSet { save(lowPowerReduce, "lowPowerReduce") } }
@@ -599,6 +605,10 @@ final class Preferences: ObservableObject {
         lowPowerReduce = v("lowPowerReduce", true)
         statsInterval = v("statsInterval", 2.0)
 
+        visualizerReactive = v("visualizerReactive", true)
+        activityPriority = v("activityPriority", [String]())
+        systemNotifications = v("systemNotifications", false)
+        notifyKinds = v("notifyKinds", ["timers", "agent", "calendar", "reviews", "battery"])
         tabOrder = v("tabOrder", [String]())
         hideFromCapture = v("hideFromCapture", false)
         dashboardProfilesData = v("dashboardProfiles", Data())

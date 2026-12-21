@@ -82,7 +82,7 @@ struct NowPlayingView: View {
                 }
                 VStack(alignment: .trailing, spacing: 6) {
                     AudioVisualizer(style: prefs.visualizer, playing: track.isPlaying, animate: animate,
-                                    color: accent, height: 16)
+                                    color: accent, height: 16, tap: model.audioTap)
                     Text(track.sourceLabel)
                         .font(.system(size: 9, weight: .bold))
                         .padding(.horizontal, 6)

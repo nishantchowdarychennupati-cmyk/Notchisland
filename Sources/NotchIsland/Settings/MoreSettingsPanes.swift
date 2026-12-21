@@ -214,6 +214,8 @@ struct IntegrationsPane: View {
 
     var body: some View {
         Form {
+            NotificationSettingsSection(notifier: model.notifier, prefs: prefs)
+
             Section {
                 Toggle("Show notifications in the notch", isOn: $prefs.notificationMirror)
                 if prefs.notificationMirror && !axTrusted {
@@ -295,5 +297,59 @@ struct IntegrationsPane: View {
             }
         }
         .onAppear { axTrusted = AXIsProcessTrusted() }
+    }
+}
+
+/// Real macOS notifications (Notification Center and the lock screen) for important moments.
+struct NotificationSettingsSection: View {
+    @ObservedObject var notifier: Notifier
+    @ObservedObject var prefs: Preferences
+
+    var body: some View {
+        Section {
+            Toggle("Also send macOS notifications", isOn: $prefs.systemNotifications)
+                .onChange(of: prefs.systemNotifications) { _, on in
+                    if on && notifier.status == .notDetermined { notifier.requestPermission() }
+                }
+            if prefs.systemNotifications {
+                LabeledContent("Permission") {
+                    HStack {
+                        Text(statusText).foregroundStyle(notifier.status == .authorized ? .green : .secondary)
+                        if notifier.status == .notDetermined {
+                            Button("Allow…") { notifier.requestPermission() }
+                        } else if notifier.status == .denied {
+                            Button("Open Notification Settings") { SystemSettingsLink.openPane("com.apple.Notifications-Settings.extension") }
+                        }
+                    }
+                }
+                ForEach(Notifier.Kind.allCases) { kind in
+                    Toggle(kind.title, isOn: Binding(
+                        get: { prefs.notifyKinds.contains(kind.rawValue) },
+                        set: { on in
+                            prefs.notifyKinds.removeAll { $0 == kind.rawValue }
+                            if on { prefs.notifyKinds.append(kind.rawValue) }
+                        }))
+                }
+                Button("Send a Test Notification") {
+                    let saved = prefs.notifyKinds
+                    if !saved.contains(Notifier.Kind.timers.rawValue) { prefs.notifyKinds.append(Notifier.Kind.timers.rawValue) }
+                    notifier.post(.timers, title: "NotchIsland", body: "Notifications are working.", prefs: prefs)
+                    prefs.notifyKinds = saved
+                }
+            }
+        } header: {
+            Text("Notifications from NotchIsland")
+        } footer: {
+            Text("Important moments also become regular macOS notifications, so they show in Notification Center and on the lock screen (apps can't draw on the lock screen itself). Music on the lock screen is handled by macOS: Music and Spotify already show their controls there.")
+        }
+        .onAppear { notifier.refreshStatus() }
+    }
+
+    private var statusText: String {
+        switch notifier.status {
+        case .authorized, .provisional, .ephemeral: return "Allowed"
+        case .denied: return "Turned off in System Settings"
+        default: return "Not asked yet"
+        }
     }
 }
