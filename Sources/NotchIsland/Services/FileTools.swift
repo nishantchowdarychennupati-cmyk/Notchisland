@@ -238,4 +238,188 @@ enum FileTools {
             }
         }
     }
+
+    // MARK: Target size
+
+    /// Re-encodes a video so the result lands just under `megabytes` (for Discord, email, WhatsApp…).
+    /// Picks the bitrate from the length, and a smaller frame size when the bitrate gets low.
+    static func compressVideo(_ url: URL, toMegabytes megabytes: Double, shelf: ShelfStore, done: @escaping (URL?) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = TargetSizeEncoder(source: url, megabytes: megabytes).run()
+            DispatchQueue.main.async {
+                if let result { DropAction.finish([result], shelf: shelf) }
+                done(result)
+            }
+        }
+    }
+
+    // MARK: Quickshare
+
+    /// Uploads a file (folders are zipped first) to 0x0.st and copies the link. The link is public:
+    /// anyone who has it can download the file, so the menu asks first.
+    static func quickshare(_ url: URL, done: @escaping (URL?) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            var upload = url
+            var temp: URL?
+            if ShelfStore.isFolder(url) {
+                let zip = FileManager.default.temporaryDirectory.appendingPathComponent(url.lastPathComponent + ".zip")
+                try? FileManager.default.removeItem(at: zip)
+                guard DropAction.tool("/usr/bin/ditto", ["-c", "-k", "--keepParent", url.path, zip.path]) else {
+                    return DispatchQueue.main.async { done(nil) }
+                }
+                upload = zip
+                temp = zip
+            }
+            guard let data = try? Data(contentsOf: upload) else { return DispatchQueue.main.async { done(nil) } }
+            let boundary = "NotchIsland-\(UUID().uuidString)"
+            var body = Data()
+            body.append("--\(boundary)\r\n".data(using: .utf8)!)
+            body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(upload.lastPathComponent)\"\r\n".data(using: .utf8)!)
+            body.append("Content-Type: application/octet-stream\r\n\r\n".data(using: .utf8)!)
+            body.append(data)
+            body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+            var request = URLRequest(url: URL(string: "https://0x0.st")!)
+            request.httpMethod = "POST"
+            request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            request.setValue("NotchIsland", forHTTPHeaderField: "User-Agent")
+            request.timeoutInterval = 300
+            URLSession.shared.uploadTask(with: request, from: body) { data, response, _ in
+                if let temp { try? FileManager.default.removeItem(at: temp) }
+                let text = data.flatMap { String(data: $0, encoding: .utf8) }?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let ok = (response as? HTTPURLResponse)?.statusCode == 200
+                let link = ok ? text.flatMap(URL.init(string:)) : nil
+                DispatchQueue.main.async {
+                    if let link {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(link.absoluteString, forType: .string)
+                    }
+                    done(link)
+                }
+            }.resume()
+        }
+    }
+
+    static func confirmQuickshare(_ url: URL) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Upload “\(url.lastPathComponent)”?"
+        alert.informativeText = "The file is uploaded to 0x0.st and a link is copied. Anyone with the link can download it. Files expire after 30 days to a year, depending on size."
+        alert.addButton(withTitle: "Upload")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+}
+
+/// Reads a video and writes an H.264/AAC MP4 at a computed average bitrate.
+private final class TargetSizeEncoder {
+    let source: URL
+    let megabytes: Double
+
+    init(source: URL, megabytes: Double) {
+        self.source = source
+        self.megabytes = megabytes
+    }
+
+    func run() -> URL? {
+        let asset = AVURLAsset(url: source)
+        let duration = CMTimeGetSeconds(asset.duration)
+        guard duration > 0, let videoTrack = asset.tracks(withMediaType: .video).first else { return nil }
+        let audioTrack = asset.tracks(withMediaType: .audio).first
+
+        let audioBitrate: Double = audioTrack == nil ? 0 : 96_000
+        let totalBits = megabytes * 8 * 1_000_000 * 0.94   // leave room for the container
+        let videoBitrate = max(120_000, totalBits / duration - audioBitrate)
+
+        // Smaller frames keep low bitrates looking clean.
+        let natural = videoTrack.naturalSize
+        let longSide = max(natural.width, natural.height)
+        let cap: CGFloat = videoBitrate < 500_000 ? 640 : videoBitrate < 1_200_000 ? 960 : videoBitrate < 3_000_000 ? 1280 : 1920
+        let scale = min(1, cap / max(longSide, 1))
+        let width = Int((natural.width * scale / 2).rounded()) * 2
+        let height = Int((natural.height * scale / 2).rounded()) * 2
+
+        let destination = DropAction.unique(DropAction.outputFolder(for: source)
+            .appendingPathComponent(source.deletingPathExtension().lastPathComponent + " (\(Int(megabytes)) MB)")
+            .appendingPathExtension("mp4"))
+
+        guard let reader = try? AVAssetReader(asset: asset),
+              let writer = try? AVAssetWriter(outputURL: destination, fileType: .mp4) else { return nil }
+        writer.shouldOptimizeForNetworkUse = true
+
+        let videoOut = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        ])
+        videoOut.alwaysCopiesSampleData = false
+        let videoIn = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: width,
+            AVVideoHeightKey: height,
+            AVVideoScalingModeKey: AVVideoScalingModeResizeAspect,
+            AVVideoCompressionPropertiesKey: [
+                AVVideoAverageBitRateKey: Int(videoBitrate),
+                AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+                AVVideoMaxKeyFrameIntervalKey: 90
+            ]
+        ])
+        videoIn.transform = videoTrack.preferredTransform
+        videoIn.expectsMediaDataInRealTime = false
+        guard reader.canAdd(videoOut), writer.canAdd(videoIn) else { return nil }
+        reader.add(videoOut)
+        writer.add(videoIn)
+
+        var audioOut: AVAssetReaderTrackOutput?
+        var audioIn: AVAssetWriterInput?
+        if let audioTrack {
+            let out = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM])
+            let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+                AVFormatIDKey: kAudioFormatMPEG4AAC,
+                AVNumberOfChannelsKey: 2,
+                AVSampleRateKey: 44_100,
+                AVEncoderBitRateKey: Int(audioBitrate)
+            ])
+            input.expectsMediaDataInRealTime = false
+            if reader.canAdd(out), writer.canAdd(input) {
+                reader.add(out)
+                writer.add(input)
+                audioOut = out
+                audioIn = input
+            }
+        }
+
+        guard reader.startReading(), writer.startWriting() else { return nil }
+        writer.startSession(atSourceTime: .zero)
+
+        let group = DispatchGroup()
+        func pump(_ output: AVAssetReaderTrackOutput, into input: AVAssetWriterInput, label: String) {
+            group.enter()
+            let queue = DispatchQueue(label: "notchisland.encode.\(label)")
+            input.requestMediaDataWhenReady(on: queue) {
+                while input.isReadyForMoreMediaData {
+                    if let buffer = output.copyNextSampleBuffer() {
+                        if !input.append(buffer) {
+                            input.markAsFinished()
+                            group.leave()
+                            return
+                        }
+                    } else {
+                        input.markAsFinished()
+                        group.leave()
+                        return
+                    }
+                }
+            }
+        }
+        pump(videoOut, into: videoIn, label: "video")
+        if let audioOut, let audioIn { pump(audioOut, into: audioIn, label: "audio") }
+        group.wait()
+
+        if reader.status == .failed {
+            writer.cancelWriting()
+            return nil
+        }
+        let finished = DispatchSemaphore(value: 0)
+        writer.finishWriting { finished.signal() }
+        finished.wait()
+        return writer.status == .completed ? destination : nil
+    }
 }

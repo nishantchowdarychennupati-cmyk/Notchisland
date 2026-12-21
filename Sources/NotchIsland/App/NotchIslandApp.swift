@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var controller: IslandWindowController?
     private var lockScreen: LockScreenController?
     private var finderServices: FinderServices?
+    private var notchMask: NotchMask?
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var editorWindow: NSWindow?
@@ -46,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         self.controller = controller
         lockScreen = LockScreenController(model: model)
         finderServices = FinderServices(model: model)
+        notchMask = NotchMask()
 
         Preferences.shared.$showMenuBarIcon
             .sink { [weak self] show in DispatchQueue.main.async { self?.setStatusItemVisible(show) } }
@@ -186,7 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func applySystemSettings() {
         let prefs = Preferences.shared
         islandMenuItem?.state = prefs.islandEnabled ? .on : .off
-        let hotKeyConfig = "\(prefs.hotKey.rawValue)|\(prefs.tabHotKeys)|\(prefs.muteHotKey)|\(prefs.enabledTabsRaw)|\(prefs.captureHotKeys)"
+        let hotKeyConfig = "\(prefs.hotKey.rawValue)|\(prefs.tabHotKeys)|\(prefs.muteHotKey)|\(prefs.enabledTabsRaw)|\(prefs.captureHotKeys)|\(prefs.droppyHotKeys)"
         if hotKeyConfig != lastHotKeyConfig {
             lastHotKeyConfig = hotKeyConfig
             registerHotKeys()
@@ -231,6 +233,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     let capture = self.model.screenCapture
                     DispatchQueue.main.asyncAfter(deadline: .now() + (wasOpen ? 0.35 : 0)) { action(capture) }
                 }
+            }
+        }
+        if prefs.droppyHotKeys {
+            // ⌃⌥V clipboard history (window, so you can search), ⌃⌥B baskets, ⌃⌥F file shelf.
+            hotKeys.register(keyCode: HotKeyManager.vKey, modifiers: controlOption) { [weak self] in
+                self?.model.openModuleWindow(.clipboard)
+            }
+            hotKeys.register(keyCode: HotKeyManager.bKey, modifiers: controlOption) { [weak self] in
+                self?.model.basket.toggleAll()
+            }
+            hotKeys.register(keyCode: HotKeyManager.fKey, modifiers: controlOption) { [weak self] in
+                self?.model.toggleFromKeyboard(tab: .shelf)
             }
         }
         if prefs.muteHotKey {

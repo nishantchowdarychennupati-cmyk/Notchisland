@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 
 struct ClipItem: Identifiable, Codable, Equatable {
-    enum Kind: String, Codable { case text, link, color, file }
+    enum Kind: String, Codable, CaseIterable { case text, link, color, file, image }
 
     var id = UUID()
     var text: String
@@ -10,6 +10,15 @@ struct ClipItem: Identifiable, Codable, Equatable {
     var date = Date()
     var pinned = false
     var sourceApp: String?
+    /// Optional so history saved by older versions still loads.
+    var tagList: [String]?
+    var flag: Bool?
+    /// For images: the PNG kept in Application Support.
+    var imagePath: String?
+
+    var tags: [String] { tagList ?? [] }
+    var isFlagged: Bool { flag ?? false }
+    var imageURL: URL? { imagePath.map { URL(fileURLWithPath: $0) } }
 
     var symbol: String {
         switch kind {
@@ -17,7 +26,27 @@ struct ClipItem: Identifiable, Codable, Equatable {
         case .link: return "link"
         case .color: return "paintpalette.fill"
         case .file: return "doc.fill"
+        case .image: return "photo"
         }
+    }
+
+    var kindTitle: String {
+        switch kind {
+        case .text: return "Text"
+        case .link: return "Links"
+        case .color: return "Colours"
+        case .file: return "Files"
+        case .image: return "Images"
+        }
+    }
+
+    /// Case-insensitive match against the text, file name, source app and tags.
+    func matches(_ query: String) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return true }
+        return text.localizedCaseInsensitiveContains(q)
+            || (sourceApp ?? "").localizedCaseInsensitiveContains(q)
+            || tags.contains { $0.localizedCaseInsensitiveContains(q) }
     }
 }
 
@@ -69,12 +98,17 @@ final class ClipboardStore: ObservableObject {
 
         let types = pasteboard.types?.map(\.rawValue) ?? []
         if prefs.clipboardIgnoreConcealed && types.contains(where: { Self.concealedTypes.contains($0) }) { return }
+        // Incognito: nothing you copy is remembered.
+        if prefs.incognito { return }
 
         var item: ClipItem?
         if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], let url = urls.first {
             item = ClipItem(text: url.path, kind: .file)
         } else if let string = pasteboard.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !string.isEmpty {
             item = ClipItem(text: string, kind: Self.kind(of: string))
+        } else if prefs.clipboardImages, let image = NSImage(pasteboard: pasteboard), let saved = Self.storeImage(image) {
+            let size = image.size
+            item = ClipItem(text: "Image \(Int(size.width))×\(Int(size.height))", kind: .image, imagePath: saved.path)
         }
         guard var newItem = item else { return }
         newItem.sourceApp = NSWorkspace.shared.frontmostApplication?.localizedName
@@ -88,7 +122,7 @@ final class ClipboardStore: ObservableObject {
     }
 
     private func add(_ item: ClipItem) {
-        if let index = items.firstIndex(where: { $0.text == item.text }) {
+        if item.kind != .image, let index = items.firstIndex(where: { $0.text == item.text && $0.kind != .image }) {
             var existing = items.remove(at: index)
             existing.date = Date()
             items.insert(existing, at: 0)
@@ -100,14 +134,66 @@ final class ClipboardStore: ObservableObject {
     }
 
     private func trim() {
-        let pinned = items.filter(\.pinned)
-        let unpinned = items.filter { !$0.pinned }.prefix(max(prefs.clipboardLimit - pinned.count, 0))
-        items = pinned + unpinned
+        let keep = items.filter { $0.pinned || $0.isFlagged }
+        let rest = items.filter { !$0.pinned && !$0.isFlagged }
+        let kept = Array(rest.prefix(max(prefs.clipboardLimit - keep.count, 0)))
+        for dropped in rest.dropFirst(kept.count) { Self.deleteImage(of: dropped) }
+        items = keep + kept
+    }
+
+    // MARK: Images
+
+    private static var imageFolder: URL {
+        let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("NotchIsland/ClipImages", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private static func storeImage(_ image: NSImage) -> URL? {
+        guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+              let png = rep.representation(using: .png, properties: [:]) else { return nil }
+        let url = imageFolder.appendingPathComponent(UUID().uuidString + ".png")
+        return (try? png.write(to: url)) != nil ? url : nil
+    }
+
+    private static func deleteImage(of item: ClipItem) {
+        if let url = item.imageURL { try? FileManager.default.removeItem(at: url) }
+    }
+
+    // MARK: Favourites & tags
+
+    func toggleFlag(_ item: ClipItem) {
+        guard let i = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[i].flag = !items[i].isFlagged
+        save()
+    }
+
+    func setTag(_ tag: String, on item: ClipItem, enabled: Bool) {
+        guard let i = items.firstIndex(where: { $0.id == item.id }) else { return }
+        var list = items[i].tags.filter { $0 != tag }
+        if enabled { list.append(tag) }
+        items[i].tagList = list
+        save()
+    }
+
+    /// Apps you've copied from, most recent first (for the source filter).
+    var sourceApps: [String] {
+        var seen = Set<String>()
+        return items.compactMap(\.sourceApp).filter { seen.insert($0).inserted }
     }
 
     /// Puts the item back on the clipboard and, if enabled and allowed, pastes it into the front app.
     func copy(_ item: ClipItem) {
-        copyText(item.text, isFile: item.kind == .file)
+        if item.kind == .image, let url = item.imageURL, let image = NSImage(contentsOf: url) {
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            pasteboard.writeObjects([image])
+            lastChangeCount = pasteboard.changeCount
+            if prefs.clipboardPasteDirectly { pasteIntoFrontApp() }
+        } else {
+            copyText(item.text, isFile: item.kind == .file)
+        }
         justCopied = item.id
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
             if self?.justCopied == item.id { self?.justCopied = nil }
@@ -127,19 +213,21 @@ final class ClipboardStore: ObservableObject {
     }
 
     func togglePin(_ item: ClipItem) {
-        guard let index = items.firstIndex(of: item) else { return }
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         items[index].pinned.toggle()
         trim()
         save()
     }
 
     func remove(_ item: ClipItem) {
+        Self.deleteImage(of: item)
         items.removeAll { $0.id == item.id }
         save()
     }
 
     func clear() {
-        items.removeAll { !$0.pinned }
+        for item in items where !item.pinned && !item.isFlagged { Self.deleteImage(of: item) }
+        items.removeAll { !$0.pinned && !$0.isFlagged }
         save()
     }
 

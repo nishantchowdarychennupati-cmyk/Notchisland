@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum SettingsPane: String, CaseIterable, Identifiable {
     case general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, dropSnap, code, integrations, performance, about
@@ -214,10 +215,42 @@ struct GeneralPane: View {
                 Toggle("Show the island", isOn: $prefs.islandEnabled)
                 Toggle("Launch at login", isOn: $login.isEnabled)
                 Toggle("Show icon in menu bar", isOn: $prefs.showMenuBarIcon)
+                Toggle("Hide the notch (black menu bar strip)", isOn: $prefs.hideNotch)
+                Toggle("Shortcuts: ⌃⌥V clipboard · ⌃⌥B baskets · ⌃⌥F shelf", isOn: $prefs.droppyHotKeys)
+                Toggle("Cards tilt in 3D under the pointer", isOn: $prefs.parallax)
             } footer: {
                 if !prefs.showMenuBarIcon {
                     Text("Open NotchIsland again from Applications, or click the gear in the island, to get back here.")
                 }
+            }
+
+            Section {
+                ForEach(prefs.autoHideApps, id: \.self) { id in
+                    HStack {
+                        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 18, height: 18)
+                        }
+                        Text(SystemNowPlaying.appName(for: id))
+                        Spacer()
+                        Button(role: .destructive) { prefs.autoHideApps.removeAll { $0 == id } } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.borderless)
+                    }
+                }
+                Button("Add App…") {
+                    let panel = NSOpenPanel()
+                    panel.directoryURL = URL(fileURLWithPath: "/Applications")
+                    panel.allowedContentTypes = [.application]
+                    panel.allowsMultipleSelection = true
+                    if panel.runModal() == .OK {
+                        for url in panel.urls {
+                            if let id = Bundle(url: url)?.bundleIdentifier, !prefs.autoHideApps.contains(id) { prefs.autoHideApps.append(id) }
+                        }
+                    }
+                }
+            } header: {
+                Text("Autofade")
+            } footer: {
+                Text("The island fades away while one of these apps is in front (Keynote, games, video editors…) and comes back when you switch away.")
             }
 
             Section("Interaction") {
@@ -765,6 +798,8 @@ struct TabsPane: View {
                 Section("File Shelf") {
                     Toggle("Open the shelf when dragging files to the notch", isOn: $prefs.shelfOpenOnDrag)
                     Toggle("Shake while dragging files to summon a floating basket", isOn: $prefs.basketEnabled)
+                    Toggle("Big preview when you rest the pointer on a file", isOn: $prefs.hoverPeek)
+                    Toggle("Shrink idle baskets to a small bubble", isOn: $prefs.basketAutoCollapse)
                     if prefs.basketEnabled {
                         Picker("Shake needed", selection: $prefs.basketSensitivity) {
                             Text("Firm").tag(0)
@@ -1004,7 +1039,15 @@ struct ClipboardPane: View {
     @ObservedObject var prefs: Preferences
     @ObservedObject var store: ClipboardStore
     @State private var newSnippet = ""
+    @State private var newTag = ""
     @State private var canPaste = ClipboardStore.canPaste
+
+    private func addTag() {
+        let tag = newTag.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "#", with: "")
+        guard !tag.isEmpty, !prefs.clipboardTags.contains(tag) else { return }
+        prefs.clipboardTags.append(tag)
+        newTag = ""
+    }
 
     var body: some View {
         Form {
@@ -1012,6 +1055,8 @@ struct ClipboardPane: View {
                 Toggle("Clipboard tab", isOn: prefs.binding(for: .clipboard))
                 Stepper("Keep \(prefs.clipboardLimit) items", value: $prefs.clipboardLimit, in: 10...200, step: 10)
                 Toggle("Ignore passwords and secrets", isOn: $prefs.clipboardIgnoreConcealed)
+                Toggle("Keep copied images too", isOn: $prefs.clipboardImages)
+                Toggle("Incognito (pause history)", isOn: $prefs.incognito)
                 Toggle("Remember history after quitting", isOn: $prefs.clipboardPersist)
                     .onChange(of: prefs.clipboardPersist) { _, on in
                         if on { store.save() } else { store.deleteSavedHistory() }
@@ -1020,6 +1065,26 @@ struct ClipboardPane: View {
                 Text("History")
             } footer: {
                 Text("History stays on this Mac. Items copied from password managers are skipped.")
+            }
+
+            Section {
+                ForEach(prefs.clipboardTags, id: \.self) { tag in
+                    HStack {
+                        Text("#" + tag)
+                        Spacer()
+                        Button(role: .destructive) { prefs.clipboardTags.removeAll { $0 == tag } } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.borderless)
+                    }
+                }
+                HStack {
+                    TextField("New tag", text: $newTag)
+                        .onSubmit(addTag)
+                    Button("Add", action: addTag).disabled(newTag.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            } header: {
+                Text("Tags")
+            } footer: {
+                Text("Right-click any clipboard item to tag it, star it as a favourite or pin it. Filter by tag, type or app above the list; ⌃⌥V opens a searchable clipboard window.")
             }
 
             Section {

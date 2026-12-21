@@ -289,6 +289,26 @@ final class Preferences: ObservableObject {
     @Published var clipboardPersist: Bool = false { didSet { save(clipboardPersist, "clipboardPersist") } }
     @Published var clipboardIgnoreConcealed: Bool = true { didSet { save(clipboardIgnoreConcealed, "clipboardIgnoreConcealed") } }
     @Published var clipboardPasteDirectly: Bool = false { didSet { save(clipboardPasteDirectly, "clipboardPasteDirectly") } }
+    /// Keep copied images (screenshots, pictures) in the history too.
+    @Published var clipboardImages: Bool = true { didSet { save(clipboardImages, "clipboardImages") } }
+    /// Your clipboard tags.
+    @Published var clipboardTags: [String] = ["Work", "Personal", "Code"] { didSet { save(clipboardTags, "clipboardTags") } }
+    /// Cards tilt in 3D under the pointer.
+    @Published var parallax: Bool = true { didSet { save(parallax, "parallax") } }
+    /// Pinned shelf files (kept when the shelf is cleared).
+    @Published var shelfPinned: [String] = [] { didSet { save(shelfPinned, "shelfPinned") } }
+    /// Hover a shelf or basket file for a moment to see a big preview.
+    @Published var hoverPeek: Bool = true { didSet { save(hoverPeek, "hoverPeek") } }
+    /// Apps that make the island fade away while they're in front.
+    @Published var autoHideApps: [String] = [] { didSet { save(autoHideApps, "autoHideApps") } }
+    /// Mask the physical notch with a black bar across the menu bar.
+    @Published var hideNotch: Bool = false { didSet { save(hideNotch, "hideNotch") } }
+    /// Global shortcuts: ⌃⌥V clipboard, ⌃⌥B baskets, ⌃⌥F shelf.
+    @Published var droppyHotKeys: Bool = true { didSet { save(droppyHotKeys, "droppyHotKeys") } }
+    /// Collapse baskets to a small pill when you're not using them.
+    @Published var basketAutoCollapse: Bool = true { didSet { save(basketAutoCollapse, "basketAutoCollapse") } }
+    /// Incognito: pause clipboard history, Screen Time and track pop-ups.
+    @Published var incognito: Bool = false { didSet { save(incognito, "incognito") } }
     @Published var snippets: [String] = ["Thanks so much!", "Let me get back to you on this."] { didSet { save(snippets, "snippets") } }
 
     // Mirror, shortcuts, dictation
@@ -658,6 +678,16 @@ final class Preferences: ObservableObject {
         clipboardPersist = v("clipboardPersist", false)
         clipboardIgnoreConcealed = v("clipboardIgnoreConcealed", true)
         clipboardPasteDirectly = v("clipboardPasteDirectly", false)
+        clipboardImages = v("clipboardImages", true)
+        clipboardTags = v("clipboardTags", ["Work", "Personal", "Code"])
+        incognito = v("incognito", false)
+        parallax = v("parallax", true)
+        shelfPinned = v("shelfPinned", [String]())
+        hoverPeek = v("hoverPeek", true)
+        autoHideApps = v("autoHideApps", [String]())
+        hideNotch = v("hideNotch", false)
+        droppyHotKeys = v("droppyHotKeys", true)
+        basketAutoCollapse = v("basketAutoCollapse", true)
         snippets = v("snippets", ["Thanks so much!", "Let me get back to you on this."])
 
         mirrorFlip = v("mirrorFlip", true)

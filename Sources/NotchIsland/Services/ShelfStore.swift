@@ -33,10 +33,58 @@ final class ShelfStore: ObservableObject {
         save()
     }
 
+    /// Clears everything except pinned files.
     func clear() {
-        items.forEach(deleteIfOurs)
-        items.removeAll()
+        let keep = items.filter(isPinned)
+        items.filter { !isPinned($0) }.forEach(deleteIfOurs)
+        items = keep
         save()
+    }
+
+    // MARK: Pins
+
+    func isPinned(_ url: URL) -> Bool { Preferences.shared.shelfPinned.contains(url.path) }
+
+    func togglePin(_ url: URL) {
+        objectWillChange.send()
+        var pins = Preferences.shared.shelfPinned
+        if let i = pins.firstIndex(of: url.path) { pins.remove(at: i) } else { pins.append(url.path) }
+        Preferences.shared.shelfPinned = pins
+        // Pinned files lead the shelf.
+        items.sort { isPinned($0) && !isPinned($1) }
+        save()
+    }
+
+    // MARK: Folders
+
+    static func isFolder(_ url: URL) -> Bool {
+        var dir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &dir) && dir.boolValue
+            && url.pathExtension.isEmpty
+    }
+
+    /// A new, empty folder on the shelf. Drop files onto it to collect them.
+    @discardableResult
+    func newFolder(named name: String = "Folder") -> URL? {
+        let url = Self.uniqueURL(named: name)
+        guard (try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)) != nil else { return nil }
+        add([url])
+        return url
+    }
+
+    /// Copies files into a shelf folder (originals stay where they are).
+    func collect(_ urls: [URL], into folder: URL) {
+        for url in urls where url != folder {
+            let destination = DropAction.unique(folder.appendingPathComponent(url.lastPathComponent))
+            try? FileManager.default.copyItem(at: url, to: destination)
+        }
+        objectWillChange.send()
+    }
+
+    /// Files inside a folder, for the preview.
+    static func contents(of folder: URL, limit: Int = 12) -> [URL] {
+        let list = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+        return Array(list.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }.prefix(limit))
     }
 
     /// AirDrops files straight away without keeping them on the shelf (the AirDrop drop zone).

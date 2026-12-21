@@ -290,7 +290,7 @@ struct ModuleContent: View {
         case .agenda: AgendaView(calendar: model.calendar, prefs: prefs)
         case .shelf: ShelfView(shelf: model.shelf, accent: model.accent, isTargeted: model.isDropTargeted,
                                fileDragActive: model.isFileDragActive, model: model)
-        case .clipboard: ClipboardView(store: model.clipboard, prefs: prefs, accent: model.accent)
+        case .clipboard: ClipboardView(store: model.clipboard, prefs: prefs, accent: model.accent, model: model)
         case .system: SystemView(model: model)
         case .teleprompter: TeleprompterView(model: model, prefs: prefs, accent: model.accent)
         case .mirror: MirrorView(model: model, prefs: prefs, height: model.contentHeight, accent: model.accent)

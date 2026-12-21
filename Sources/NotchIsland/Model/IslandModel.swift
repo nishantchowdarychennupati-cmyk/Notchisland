@@ -222,7 +222,7 @@ final class IslandModel: ObservableObject {
     let terminal = QuickTerminal()
     let watchedFolder = FolderWatcher()
     /// Shake-to-summon file basket (created on first use).
-    private(set) lazy var basket = FloatingBasket(model: self)
+    private(set) lazy var basket = BasketManager(model: self)
     /// Modules open in their own windows (they count as visible for services that only run on screen).
     @Published var moduleWindows: Set<IslandTab> = []
 
@@ -324,7 +324,7 @@ final class IslandModel: ObservableObject {
             self.showPeek(.brightness(value), for: 1.6)
         }
         media.onTrackChange = { [weak self] title, artist in
-            guard let self, self.prefs.trackChangeAlert, self.prefs.mediaActivity, !self.isOpen else { return }
+            guard let self, self.prefs.trackChangeAlert, self.prefs.mediaActivity, !self.isOpen, !self.prefs.incognito else { return }
             if let peek = self.peek, peek.key != "track" { return }
             self.showPeek(.track(title: title, artist: artist), for: 3)
         }
@@ -498,7 +498,8 @@ final class IslandModel: ObservableObject {
         mediaKeys.wantsBrightness = prefs.hudBrightness && brightness.isAvailable
         if prefs.replaceSystemHUD && (prefs.hudVolume || prefs.hudBrightness) { mediaKeys.start() } else { mediaKeys.stop() }
         if prefs.browserMedia || prefs.aiCodingEnabled { browser.start() } else { browser.stop() }
-        if prefs.screenTimeEnabled { screenTime.start() } else { screenTime.stop() }
+        // Incognito pauses anything that records what you do.
+        if prefs.screenTimeEnabled && !prefs.incognito { screenTime.start() } else { screenTime.stop() }
         if prefs.notificationMirror && awake { notifications.start() } else { notifications.stop() }
         if prefs.focusAlerts && awake { focus.start() } else { focus.stop() }
 
@@ -850,6 +851,8 @@ final class IslandModel: ObservableObject {
         switch tab {
         case .mirror: return max(cameraHeight, CGFloat(prefs.contentHeight))
         case .teleprompter: return CGFloat(max(prefs.tpHeight, prefs.contentHeight))
+        // Room for the filter strip above the cards.
+        case .clipboard: return CGFloat(prefs.contentHeight) + 30
         default: return CGFloat(prefs.contentHeight)
         }
     }

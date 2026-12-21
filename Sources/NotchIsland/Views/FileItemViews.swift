@@ -86,6 +86,17 @@ struct FileActionsMenu: View {
         }
         if FileTools.isVideo(url) {
             Divider()
+            Menu("Compress to Size") {
+                ForEach([(8.0, "8 MB · Discord"), (10, "10 MB"), (16, "16 MB · WhatsApp"), (25, "25 MB · Email"), (50, "50 MB"), (100, "100 MB")], id: \.0) { mb, title in
+                    Button(title) {
+                        model?.showPeek(.info(symbol: "film.stack", text: "Fitting to \(Int(mb)) MB…"), for: 3)
+                        FileTools.compressVideo(url, toMegabytes: mb, shelf: shelf) { result in
+                            model?.showPeek(.info(symbol: result == nil ? "xmark.circle.fill" : "checkmark.circle.fill",
+                                                  text: result == nil ? "Couldn't compress" : "\(Int(mb)) MB copy added"), for: 2.5)
+                        }
+                    }
+                }
+            }
             Menu("Compress Video") {
                 ForEach(FileTools.VideoQuality.allCases) { quality in
                     Button(quality.title) {
@@ -114,6 +125,14 @@ struct FileActionsMenu: View {
             Button("Compress (Zip)") { DropAction.perform(.zip, urls: [url], prefs: Preferences.shared, shelf: shelf) }
         }
         Button("AirDrop") { shelf.airDrop([url]) }
+        Button("Upload & Copy Link (Quickshare)…") {
+            guard FileTools.confirmQuickshare(url) else { return }
+            model?.showPeek(.info(symbol: "icloud.and.arrow.up", text: "Uploading…"), for: 30)
+            FileTools.quickshare(url) { link in
+                model?.showPeek(.info(symbol: link == nil ? "xmark.icloud.fill" : "link",
+                                      text: link == nil ? "Upload failed" : "Link copied"), for: 2.5)
+            }
+        }
         if let onRemove {
             Divider()
             Button(removeTitle, action: onRemove)

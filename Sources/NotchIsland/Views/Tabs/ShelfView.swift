@@ -20,15 +20,21 @@ struct ShelfView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(shelf.items, id: \.self) { url in
-                            ShelfItemView(url: url, shelf: shelf, model: model) { shelf.remove(url) }
-                                .transition(.scale.combined(with: .opacity))
+                            ShelfItemView(url: url, shelf: shelf, model: model) {
+                                withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { shelf.remove(url) }
+                            }
+                            .transition(.asymmetric(insertion: .dropIn, removal: .poof))
                         }
                     }
                     .padding(.horizontal, 4)
-                    .animation(islandSpring, value: shelf.items)
+                    .animation(.spring(response: 0.42, dampingFraction: 0.72), value: shelf.items)
                 }
                 .frame(maxWidth: .infinity)
                 .islandCard()
+                .contextMenu {
+                    Button("New Folder") { withAnimation(islandSpring) { _ = shelf.newFolder() } }
+                    Button("Clear Unpinned") { withAnimation(islandSpring) { shelf.clear() } }
+                }
                 .overlay {
                     if isTargeted {
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -54,9 +60,15 @@ struct ShelfView: View {
                         .background(Capsule().strokeBorder(.white.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
                         .overlay(DragAllHandle(urls: shelf.items))
                         .help("Drag from here to drop all \(shelf.items.count) files into another app at once")
-                    Button { shelf.clear() } label: {
-                        Label("Clear", systemImage: "trash")
-                            .frame(maxWidth: .infinity)
+                    HStack(spacing: 4) {
+                        Button { withAnimation(islandSpring) { _ = shelf.newFolder() } } label: {
+                            Image(systemName: "folder.badge.plus").frame(maxWidth: .infinity)
+                        }
+                        .help("New folder on the shelf — drop files onto it to collect them")
+                        Button { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { shelf.clear() } } label: {
+                            Image(systemName: "trash").frame(maxWidth: .infinity)
+                        }
+                        .help("Clear the shelf (pinned files stay)")
                     }
                 }
                 .buttonStyle(PillButtonStyle())
@@ -95,10 +107,25 @@ struct ShelfItemView: View {
     var model: IslandModel? = nil
     let onRemove: () -> Void
     @State private var hovering = false
+    @State private var folderTargeted = false
+
+    private var isFolder: Bool { ShelfStore.isFolder(url) }
 
     var body: some View {
         VStack(spacing: 4) {
             FileThumbnail(url: url, size: 46)
+                .overlay(alignment: .bottomLeading) {
+                    if shelf.isPinned(url) {
+                        Image(systemName: "pin.circle.fill")
+                            .font(.system(size: 13))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, Color.accentColor)
+                            .offset(x: -3, y: 3)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
+                .scaleEffect(folderTargeted ? 1.15 : 1)
+                .animation(.spring(response: 0.3, dampingFraction: 0.6), value: folderTargeted)
             Text(url.lastPathComponent)
                 .font(.system(size: 10, weight: .medium))
                 .lineLimit(2)
@@ -108,10 +135,10 @@ struct ShelfItemView: View {
         .padding(6)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(.white.opacity(hovering ? 0.1 : 0))
+                .fill(folderTargeted ? Color.accentColor.opacity(0.3) : .white.opacity(hovering ? 0.1 : 0))
         )
         .overlay(alignment: .topTrailing) {
-            if hovering {
+            if hovering && !shelf.isPinned(url) {
                 Button(action: onRemove) {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 14))
@@ -123,12 +150,26 @@ struct ShelfItemView: View {
             }
         }
         .contentShape(Rectangle())
-        .onHover { hovering = $0 }
+        .onHover { h in
+            withAnimation(.easeOut(duration: 0.15)) { hovering = h }
+            HoverPeek.shared.hovering(h ? url : nil)
+        }
+        .parallaxTilt(9)
         .onTapGesture(count: 2) { NSWorkspace.shared.open(url) }
-        .onDrag { FileDrag.provider(for: url) }
+        .onDrag {
+            HoverPeek.shared.hide()
+            return FileDrag.provider(for: url)
+        }
+        // Folders on the shelf collect whatever you drop onto them (other files leave drops to the shelf).
+        .modifier(FolderDrop(enabled: isFolder, targeted: $folderTargeted, folder: url, shelf: shelf))
         .contextMenu {
+            Button(shelf.isPinned(url) ? "Unpin" : "Pin to Shelf") {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { shelf.togglePin(url) }
+            }
+            Divider()
             FileActionsMenu(url: url, shelf: shelf, model: model, onRemove: onRemove)
         }
+        .onDisappear { HoverPeek.shared.hovering(nil) }
         .help(url.path)
     }
 }
@@ -195,5 +236,24 @@ struct DropZones: View {
             }
             .scaleEffect(active ? 1.03 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: active)
+    }
+}
+
+private struct FolderDrop: ViewModifier {
+    let enabled: Bool
+    @Binding var targeted: Bool
+    let folder: URL
+    let shelf: ShelfStore
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.onDrop(of: ShelfStore.acceptedTypes, isTargeted: $targeted) { providers in
+                guard ShelfStore.canLoad(providers) else { return false }
+                ShelfStore.loadFiles(from: providers) { urls in shelf.collect(urls, into: folder) }
+                return true
+            }
+        } else {
+            content
+        }
     }
 }

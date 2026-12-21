@@ -1,0 +1,139 @@
+import AppKit
+import SwiftUI
+
+/// A large floating preview that appears when you rest the pointer on a file in the shelf or a basket:
+/// a big thumbnail with the name and size, or the first items inside a folder.
+final class HoverPeek {
+    static let shared = HoverPeek()
+
+    private var panel: NSPanel?
+    private var pending: DispatchWorkItem?
+    private var currentURL: URL?
+
+    /// Shows the preview for `url` after a short rest (so moving across items doesn't flash previews).
+    func hovering(_ url: URL?) {
+        pending?.cancel()
+        guard let url, Preferences.shared.hoverPeek else { return hide() }
+        guard url != currentURL || !(panel?.isVisible ?? false) else { return }
+        let work = DispatchWorkItem { [weak self] in self?.show(url) }
+        pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.65, execute: work)
+    }
+
+    func hide() {
+        pending?.cancel()
+        currentURL = nil
+        guard let panel, panel.isVisible else { return }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.12
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak panel] in panel?.orderOut(nil) })
+    }
+
+    private func show(_ url: URL) {
+        currentURL = url
+        let panel = self.panel ?? makePanel()
+        let host = NSHostingView(rootView: HoverPeekView(url: url))
+        let size = host.fittingSize
+        host.frame = NSRect(origin: .zero, size: size)
+        panel.contentView = host
+
+        // Below and right of the pointer, kept on screen.
+        let mouse = NSEvent.mouseLocation
+        var origin = NSPoint(x: mouse.x + 14, y: mouse.y - size.height - 14)
+        if let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) {
+            let f = screen.visibleFrame
+            origin.x = min(max(origin.x, f.minX + 6), f.maxX - size.width - 6)
+            origin.y = min(max(origin.y, f.minY + 6), f.maxY - size.height - 6)
+        }
+        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        panel.alphaValue = 0
+        panel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.16
+            panel.animator().alphaValue = 1
+        }
+    }
+
+    private func makePanel() -> NSPanel {
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = false
+        self.panel = panel
+        return panel
+    }
+}
+
+private struct HoverPeekView: View {
+    let url: URL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if ShelfStore.isFolder(url) {
+                folder
+            } else {
+                FileThumbnail(url: url, size: 220)
+                    .frame(width: 220, height: 220)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(url.lastPathComponent)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(2)
+                Text(details)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            .frame(width: 220, alignment: .leading)
+        }
+        .padding(12)
+        .foregroundStyle(.white)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .environment(\.colorScheme, .dark)
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black.opacity(0.35)))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.7))
+        )
+        .fixedSize()
+    }
+
+    private var folder: some View {
+        let items = ShelfStore.contents(of: url)
+        return VStack(alignment: .leading, spacing: 4) {
+            if items.isEmpty {
+                Text("Empty folder — drop files onto it")
+                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
+                    .frame(width: 220, height: 60)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(50), spacing: 6), count: 4), spacing: 6) {
+                ForEach(items, id: \.self) { item in
+                    VStack(spacing: 2) {
+                        FileThumbnail(url: item, size: 36)
+                        Text(item.lastPathComponent).font(.system(size: 8)).lineLimit(1).frame(width: 50)
+                    }
+                }
+            }
+            .frame(width: 220, alignment: .leading)
+        }
+    }
+
+    private var details: String {
+        let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .localizedTypeDescriptionKey])
+        var parts: [String] = []
+        if let type = values?.localizedTypeDescription { parts.append(type) }
+        if ShelfStore.isFolder(url) {
+            parts.append("\(ShelfStore.contents(of: url, limit: 999).count) items")
+        } else if let size = values?.fileSize {
+            parts.append(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
+        }
+        if let date = values?.contentModificationDate {
+            parts.append(date.formatted(date: .abbreviated, time: .shortened))
+        }
+        return parts.joined(separator: " · ")
+    }
+}

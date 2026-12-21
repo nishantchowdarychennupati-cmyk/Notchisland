@@ -85,6 +85,14 @@ final class IslandWindowController {
                 DispatchQueue.main.async { self?.panel.sharingType = hide ? .none : .readOnly }
             }
             .store(in: &cancellables)
+        // Autofade: step out of the way while chosen apps are in front (presentations, games…).
+        NSWorkspace.shared.notificationCenter
+            .publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .map { _ in () }
+            .merge(with: prefs.$autoHideApps.map { _ in () })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.updateAppHidden() }
+            .store(in: &cancellables)
         prefs.$showInFullScreen
             .dropFirst()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.applyCollectionBehavior() } }
@@ -107,6 +115,24 @@ final class IslandWindowController {
             .debounce(for: .milliseconds(500), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.evaluate() }
             .store(in: &cancellables)
+    }
+
+    private var appHidden = false
+
+    private func updateAppHidden() {
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
+        let hide = !front.isEmpty && prefs.autoHideApps.contains(front)
+        guard hide != appHidden else { return }
+        appHidden = hide
+        if hide {
+            model.close()
+            panel.ignoresMouseEvents = true
+        }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.3
+            panel.animator().alphaValue = hide ? 0 : 1
+        }
+        if !hide { evaluate() }
     }
 
     private func setIslandVisible(_ visible: Bool) {
@@ -466,7 +492,7 @@ final class IslandWindowController {
     }
 
     private func evaluate() {
-        guard prefs.islandEnabled else { return }
+        guard prefs.islandEnabled, !appHidden else { return }
         let mouse = NSEvent.mouseLocation
         if isDragging && !isButtonDown {
             model.basket.dragEnded()

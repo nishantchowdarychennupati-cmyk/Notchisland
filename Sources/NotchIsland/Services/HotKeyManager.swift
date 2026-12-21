@@ -48,4 +48,7 @@ final class HotKeyManager {
     static let rKey: UInt32 = 15
     static let tKey: UInt32 = 17
     static let cKey: UInt32 = 8
+    static let vKey: UInt32 = 9
+    static let bKey: UInt32 = 11
+    static let fKey: UInt32 = 3
 }

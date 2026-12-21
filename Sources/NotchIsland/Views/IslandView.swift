@@ -125,6 +125,7 @@ struct IslandView: View {
             Toggle("Show in Screenshots & Recordings", isOn: Binding(
                 get: { !prefs.hideFromCapture }, set: { prefs.hideFromCapture = !$0 }))
             Toggle("Keep Menu Bar Items Usable", isOn: $prefs.menuBarFriendly)
+            Toggle("Incognito (pause clipboard & tracking)", isOn: $prefs.incognito)
             Menu(model.keepAwake.isOn ? "Keep Awake: On" : "Keep Mac Awake") {
                 if model.keepAwake.isOn {
                     Button("Turn Off") { model.keepAwake.stop() }
