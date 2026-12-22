@@ -65,11 +65,7 @@ struct FileActionsMenu: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(url.path, forType: .string)
         }
-        Menu("Share") {
-            ForEach(FileTools.shareServices(for: [url]), id: \.title) { service in
-                Button(service.title) { service.perform(withItems: [url]) }
-            }
-        }
+        Button("Share…") { FileTools.share([url]) }
         Button("Rename…") {
             if let renamed = FileTools.rename(url) { shelf.replace(url, with: renamed) }
         }

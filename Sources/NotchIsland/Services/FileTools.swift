@@ -35,8 +35,20 @@ enum FileTools {
     }
 
     /// Share services (AirDrop, Messages, Mail, Notes…) that accept these files.
-    static func shareServices(for urls: [URL]) -> [NSSharingService] {
-        NSSharingService.sharingServices(forItems: urls)
+    /// The system share menu, opened at the pointer. The list of services is only looked up here, on
+    /// click: asking for it while drawing a file's right-click menu held up the whole shelf.
+    static func share(_ urls: [URL]) {
+        let mouse = NSEvent.mouseLocation
+        guard !urls.isEmpty,
+              let window = NSApp.windows.first(where: { $0.isVisible && $0.alphaValue > 0 && !$0.ignoresMouseEvents && $0.frame.contains(mouse) })
+                ?? NSApp.windows.first(where: \.isVisible),
+              let view = window.contentView else { return }
+        let local = view.convert(window.convertPoint(fromScreen: mouse), from: nil)
+        let picker = NSSharingServicePicker(items: urls)
+        // Let the right-click menu finish closing first.
+        DispatchQueue.main.async {
+            picker.show(relativeTo: NSRect(x: local.x, y: local.y, width: 1, height: 1), of: view, preferredEdge: .minY)
+        }
     }
 
     // MARK: Rename
