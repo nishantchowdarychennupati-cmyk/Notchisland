@@ -53,7 +53,7 @@ final class AudioTap: ObservableObject {
     }
 
     deinit {
-        stop()
+        teardown()
         if let setup { vDSP_DFT_DestroySetup(setup) }
     }
 
@@ -61,19 +61,41 @@ final class AudioTap: ObservableObject {
         if run { start() } else { stop() }
     }
 
+    /// Creating the tap can block for as long as the permission prompt is on screen (and stopping can take
+    /// a moment too), so both happen here. On the main thread they froze the whole island.
+    private let setupQueue = DispatchQueue(label: "notchisland.audiotap.setup", qos: .userInitiated)
+    private var wantsRunning = false
+    private var isStarting = false
+
     func start() {
-        guard !isActive, !unavailable else { return }
-        if #available(macOS 14.2, *) {
-            if startTap() {
-                isActive = true
-                return
+        wantsRunning = true
+        guard !isActive, !isStarting, !unavailable else { return }
+        guard #available(macOS 14.2, *) else { unavailable = true; return }
+        isStarting = true
+        setupQueue.async { [weak self] in
+            guard let self else { return }
+            let ok = self.startTap()
+            if !ok { self.teardown() }
+            DispatchQueue.main.async {
+                self.isStarting = false
+                guard ok else { self.unavailable = true; return }
+                self.isActive = true
+                // The music stopped while the tap was starting.
+                if !self.wantsRunning { self.stop() }
             }
         }
-        unavailable = true
-        stop()
     }
 
     func stop() {
+        wantsRunning = false
+        guard isActive else { return }
+        isActive = false
+        if hasSignal { hasSignal = false }
+        if levels.contains(where: { $0 > 0 }) { levels = Array(repeating: 0, count: Self.bandCount) }
+        setupQueue.async { [weak self] in self?.teardown() }
+    }
+
+    private func teardown() {
         if let procID {
             AudioDeviceStop(aggregateID, procID)
             AudioDeviceDestroyIOProcID(aggregateID, procID)
@@ -83,9 +105,6 @@ final class AudioTap: ObservableObject {
         aggregateID = AudioObjectID(kAudioObjectUnknown)
         if tapID != kAudioObjectUnknown, #available(macOS 14.2, *) { AudioHardwareDestroyProcessTap(tapID) }
         tapID = AudioObjectID(kAudioObjectUnknown)
-        if isActive { isActive = false }
-        if hasSignal { hasSignal = false }
-        if levels.contains(where: { $0 > 0 }) { levels = Array(repeating: 0, count: Self.bandCount) }
     }
 
     /// Lets the user retry after granting permission.
