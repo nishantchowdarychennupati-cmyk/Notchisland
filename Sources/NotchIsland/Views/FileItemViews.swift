@@ -7,6 +7,11 @@ struct FileThumbnail: View {
     let url: URL
     var size: CGFloat = 46
     @State private var image: NSImage?
+    @State private var icon: NSImage?
+
+    /// Finder icons already looked up. Asking macOS for one can take a moment, so it happens once per
+    /// file and off the main thread instead of on every redraw.
+    private static let icons = NSCache<NSString, NSImage>()
 
     var body: some View {
         Group {
@@ -14,8 +19,10 @@ struct FileThumbnail: View {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: size * 0.14, style: .continuous))
                     .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+            } else if let icon = icon ?? Self.icons.object(forKey: url.path as NSString) {
+                Image(nsImage: icon).resizable()
             } else {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
+                Color.clear
             }
         }
         .frame(width: size, height: size)
@@ -23,6 +30,14 @@ struct FileThumbnail: View {
     }
 
     private func load() async {
+        if let known = Self.icons.object(forKey: url.path as NSString) {
+            icon = known
+        } else {
+            let path = url.path
+            let found = await Task.detached(priority: .userInitiated) { NSWorkspace.shared.icon(forFile: path) }.value
+            Self.icons.setObject(found, forKey: path as NSString)
+            icon = found
+        }
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: size, height: size),
                                                    scale: scale, representationTypes: .thumbnail)
