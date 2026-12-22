@@ -99,7 +99,7 @@ struct DashboardPane: View {
                 Toggle("Count Screen Time", isOn: $prefs.screenTimeEnabled)
                 ForEach(Array(prefs.pinnedApps.enumerated()), id: \.offset) { index, path in
                     HStack {
-                        Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().frame(width: 18, height: 18)
+                        AppIcon(path: path).frame(width: 18, height: 18)
                         Text(FileManager.default.displayName(atPath: path))
                         Spacer()
                         Button { prefs.pinnedApps.remove(at: index) } label: {

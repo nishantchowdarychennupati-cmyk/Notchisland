@@ -174,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.isMovableByWindowBackground = true
             window.isReleasedWhenClosed = false
             window.delegate = self
+            window.setContentSize(NSSize(width: 600, height: 460))
             window.center()
             welcomeWindow = window
         }

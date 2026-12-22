@@ -137,18 +137,23 @@ final class ScreenTimeTracker: ObservableObject {
         }
     }
 
+    private var lookingUp: Set<String> = []
+
+    /// The app's name. If it isn't known yet it's looked up in the background and the list updates.
     func name(for bundleID: String) -> String {
         if let known = names[bundleID] { return known }
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-            let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
-            names[bundleID] = name
-            return name
+        if lookingUp.insert(bundleID).inserted {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
+                let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+                DispatchQueue.main.async {
+                    self?.names[bundleID] = name
+                    self?.revision += 1
+                }
+            }
         }
-        return bundleID
-    }
-
-    func icon(for bundleID: String) -> NSImage? {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID).map { NSWorkspace.shared.icon(forFile: $0.path) }
+        // Something readable meanwhile: "com.apple.Safari" → "Safari".
+        return bundleID.components(separatedBy: ".").last ?? bundleID
     }
 }
 

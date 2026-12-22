@@ -1,5 +1,6 @@
 import Accelerate
 import AudioToolbox
+import Combine
 import CoreAudio
 import Foundation
 
@@ -11,8 +12,9 @@ import Foundation
 final class AudioTap: ObservableObject {
     static let bandCount = 6
 
-    /// 0…1 per band, bass first.
-    @Published private(set) var levels: [Float] = Array(repeating: 0, count: AudioTap.bandCount)
+    /// 0…1 per band, bass first, about 30 times a second. A plain stream rather than a published value,
+    /// so the bars can follow it without SwiftUI re-evaluating any views.
+    let levels = PassthroughSubject<[Float], Never>()
     @Published private(set) var isActive = false
     /// True when the tap couldn't start (older macOS, or permission declined): the visualizer animates on its own.
     @Published private(set) var unavailable = false
@@ -91,7 +93,7 @@ final class AudioTap: ObservableObject {
         guard isActive else { return }
         isActive = false
         if hasSignal { hasSignal = false }
-        if levels.contains(where: { $0 > 0 }) { levels = Array(repeating: 0, count: Self.bandCount) }
+        levels.send(Array(repeating: 0, count: Self.bandCount))
         setupQueue.async { [weak self] in self?.teardown() }
     }
 
@@ -247,7 +249,7 @@ final class AudioTap: ObservableObject {
         let values = smoothed
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isActive else { return }
-            self.levels = values
+            self.levels.send(values)
             if self.hasSignal != signal { self.hasSignal = signal }
         }
     }

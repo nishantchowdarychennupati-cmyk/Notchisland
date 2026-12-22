@@ -137,10 +137,10 @@ struct DashboardWidgetView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 2), spacing: 4) {
                 ForEach(prefs.pinnedApps.prefix(4), id: \.self) { path in
                     Button { NSWorkspace.shared.open(URL(fileURLWithPath: path)) } label: {
-                        Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().frame(width: 28, height: 28)
+                        AppIcon(path: path).frame(width: 28, height: 28)
                     }
                     .buttonStyle(PressableStyle())
-                    .help(FileManager.default.displayName(atPath: path))
+                    .help(((path as NSString).lastPathComponent as NSString).deletingPathExtension)
                 }
             }
         case .media:

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The island outline: flat top that flares into the menu bar, rounded bottom corners.
@@ -281,54 +282,159 @@ struct AudioVisualizer: View {
                 .frame(width: height * 1.3, height: height)
             }
         case .bars, .wave:
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !animate)) { context in
-                BarsCanvas(energy: animate ? 1 : 0, time: context.date.timeIntervalSinceReferenceDate,
-                           style: style, playing: playing, color: color, height: height)
-                    .animation(.easeInOut(duration: 0.35), value: animate)
-            }
+            LayerBars(style: style, mode: animate ? .rhythm : .rest(playing: playing), color: color, height: height)
         }
     }
 }
 
-/// The simulated bars, drawn in one pass. A Canvas has no per-bar layout, so this runs at a higher frame
-/// rate than the old stack of capsules, and `energy` lets the bars settle when the music pauses.
-private struct BarsCanvas: View, Animatable {
-    var energy: Double
-    let time: TimeInterval
-    let style: VisualizerStyle
-    let playing: Bool
-    let color: Color
-    let height: CGFloat
-
-    var animatableData: Double {
-        get { energy }
-        set { energy = newValue }
+/// The visualizer's bars as Core Animation layers. The repeating rhythm runs in the system's render
+/// server, so while music plays the app itself has nothing to do; live sound levels only nudge a few layers.
+struct LayerBars: View {
+    enum Mode: Equatable {
+        case rhythm
+        case rest(playing: Bool)
+        case live
     }
 
+    let style: VisualizerStyle
+    let mode: Mode
+    let color: Color
+    let height: CGFloat
+    var tap: AudioTap? = nil
+
+    static func width(_ style: VisualizerStyle) -> CGFloat { style == .bars ? 4 * 2.5 + 3 * 2 : 6 * 2 + 5 * 1.5 }
+
     var body: some View {
+        Host(style: style, mode: mode, color: color, height: height, tap: tap)
+            .frame(width: Self.width(style), height: height)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+    }
+
+    private struct Host: NSViewRepresentable {
+        let style: VisualizerStyle
+        let mode: Mode
+        let color: Color
+        let height: CGFloat
+        let tap: AudioTap?
+
+        func makeNSView(context: Context) -> BarsView { BarsView() }
+
+        func updateNSView(_ view: BarsView, context: Context) {
+            view.configure(style: style, mode: mode, color: NSColor(color).cgColor, height: height, tap: tap)
+        }
+    }
+}
+
+final class BarsView: NSView {
+    private var bars: [CALayer] = []
+    private var style: VisualizerStyle?
+    private var mode: LayerBars.Mode?
+    private var barHeight: CGFloat = 0
+    private var stream: AnyCancellable?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        // Layer animations are dropped while a view is out of its window; start them again.
+        if window != nil, mode == .rhythm { startRhythm() }
+    }
+
+    func configure(style: VisualizerStyle, mode: LayerBars.Mode, color: CGColor, height: CGFloat, tap: AudioTap?) {
+        if style != self.style || height != barHeight { build(style: style, height: height); self.mode = nil }
+        for bar in bars where bar.backgroundColor != color { bar.backgroundColor = color }
+        guard mode != self.mode else { return }
+        self.mode = mode
+        stream = nil
+        switch mode {
+        case .rhythm:
+            startRhythm()
+        case .rest(let playing):
+            settle(playing: playing)
+        case .live:
+            bars.forEach { $0.removeAnimation(forKey: "rhythm") }
+            stream = tap?.levels.sink { [weak self] levels in self?.follow(levels) }
+        }
+    }
+
+    private func build(style: VisualizerStyle, height: CGFloat) {
+        self.style = style
+        barHeight = height
+        bars.forEach { $0.removeFromSuperlayer() }
         let count = style == .bars ? 4 : 6
         let width: CGFloat = style == .bars ? 2.5 : 2
         let gap: CGFloat = style == .bars ? 2 : 1.5
-        Canvas { context, size in
-            for i in 0..<count {
-                let h = max(width, size.height * level(i))
-                let rect = CGRect(x: CGFloat(i) * (width + gap), y: (size.height - h) / 2, width: width, height: h)
-                context.fill(Path(roundedRect: rect, cornerRadius: width / 2), with: .color(color))
-            }
+        bars = (0..<count).map { i in
+            let bar = CALayer()
+            bar.cornerRadius = width / 2
+            bar.bounds = CGRect(x: 0, y: 0, width: width, height: width)
+            bar.position = CGPoint(x: CGFloat(i) * (width + gap) + width / 2, y: height / 2)
+            bar.actions = ["bounds": NSNull(), "position": NSNull(), "backgroundColor": NSNull()]
+            layer?.addSublayer(bar)
+            return bar
         }
-        .frame(width: CGFloat(count) * width + CGFloat(count - 1) * gap, height: height)
     }
 
-    private func level(_ i: Int) -> CGFloat {
-        let d = Double(i)
-        let rest = playing ? 0.35 + 0.25 * sin(d * 1.7) : 0.22
-        let live: Double
-        if style == .bars {
-            live = 0.28 + 0.72 * abs(sin(time * (3.1 + d * 1.7) + d * 1.3)) * (0.75 + 0.25 * sin(time * 1.3 + d))
-        } else {
-            live = 0.3 + 0.7 * (0.5 + 0.5 * sin(time * 6 - d * 0.9))
+    /// Each bar loops over its own length, so together they don't visibly repeat.
+    private func startRhythm() {
+        for (i, bar) in bars.enumerated() {
+            guard bar.animation(forKey: "rhythm") == nil else { continue }
+            let d = Double(i)
+            let duration = style == .bars ? 2.3 + d * 0.61 : 1.05
+            let steps = 24
+            let animation = CAKeyframeAnimation(keyPath: "bounds.size.height")
+            animation.values = (0...steps).map { step -> CGFloat in
+                // Whole numbers of cycles, so the end of the loop meets its start.
+                let t = Double(step) / Double(steps) * 2 * .pi
+                let level = style == .bars
+                    ? 0.28 + 0.72 * abs(sin(t * (i.isMultiple(of: 2) ? 1.5 : 2) + d * 1.3)) * (0.75 + 0.25 * sin(t + d))
+                    : 0.3 + 0.7 * (0.5 + 0.5 * sin(t - d * 0.9))
+                return max(bar.bounds.width, barHeight * CGFloat(level))
+            }
+            animation.duration = duration
+            animation.repeatCount = .infinity
+            animation.calculationMode = .cubic
+            // The bars don't need the full 60–120 frames a second.
+            animation.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+            bar.add(animation, forKey: "rhythm")
         }
-        return CGFloat(rest + (live - rest) * energy)
+    }
+
+    private func settle(playing: Bool) {
+        for (i, bar) in bars.enumerated() {
+            let from = bar.presentation()?.bounds.height ?? bar.bounds.height
+            bar.removeAnimation(forKey: "rhythm")
+            let to = max(bar.bounds.width, barHeight * CGFloat(playing ? 0.35 + 0.25 * sin(Double(i) * 1.7) : 0.22))
+            set(bar, from: from, to: to, duration: 0.35)
+        }
+    }
+
+    private func follow(_ levels: [Float]) {
+        guard levels.count >= 6 else { return }
+        let picked = style == .bars ? [levels[0], levels[1], levels[3], levels[5]] : levels
+        for (bar, level) in zip(bars, picked) {
+            let from = bar.presentation()?.bounds.height ?? bar.bounds.height
+            set(bar, from: from, to: max(bar.bounds.width, barHeight * CGFloat(0.18 + 0.82 * level)), duration: 0.09)
+        }
+    }
+
+    private func set(_ bar: CALayer, from: CGFloat, to: CGFloat, duration: Double) {
+        guard abs(from - to) > 0.2 || abs(bar.bounds.height - to) > 0.2 else { return }
+        bar.bounds.size.height = to
+        let animation = CABasicAnimation(keyPath: "bounds.size.height")
+        animation.fromValue = from
+        animation.toValue = to
+        animation.duration = duration
+        animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        bar.add(animation, forKey: "level")
     }
 }
 
@@ -576,32 +682,32 @@ struct LiveLevels<Fallback: View>: View {
 
     var body: some View {
         if tap.isActive && tap.hasSignal {
-            let levels = tap.levels
-            switch style {
-            case .pulse:
-                let bass = CGFloat(max(levels[0], levels[1]))
-                ZStack {
-                    Circle().fill(color.opacity(0.25)).frame(width: height * (0.6 + 0.7 * bass), height: height * (0.6 + 0.7 * bass))
-                    Circle().fill(color).frame(width: height * 0.55, height: height * 0.55)
-                }
-                .frame(width: height * 1.3, height: height)
-                .animation(.easeOut(duration: 0.08), value: bass)
-            default:
+            if style == .pulse {
+                LivePulse(tap: tap, color: color, height: height)
+            } else {
                 // Bars: 4 bars (bass, low-mid, upper-mid, treble); wave: all 6 bands.
-                let picked: [Float] = style == .bars ? [levels[0], levels[1], levels[3], levels[5]] : levels
-                HStack(spacing: style == .bars ? 2 : 1.5) {
-                    ForEach(0..<picked.count, id: \.self) { i in
-                        Capsule()
-                            .fill(color)
-                            .frame(width: style == .bars ? 2.5 : 2, height: height * CGFloat(0.18 + 0.82 * picked[i]))
-                    }
-                }
-                .frame(height: height)
-                .animation(.easeOut(duration: 0.08), value: picked)
+                LayerBars(style: style, mode: .live, color: color, height: height, tap: tap)
             }
         } else {
             fallback()
         }
+    }
+}
+
+private struct LivePulse: View {
+    let tap: AudioTap
+    let color: Color
+    let height: CGFloat
+    @State private var bass: CGFloat = 0
+
+    var body: some View {
+        ZStack {
+            Circle().fill(color.opacity(0.25)).frame(width: height * (0.6 + 0.7 * bass), height: height * (0.6 + 0.7 * bass))
+            Circle().fill(color).frame(width: height * 0.55, height: height * 0.55)
+        }
+        .frame(width: height * 1.3, height: height)
+        .animation(.easeOut(duration: 0.08), value: bass)
+        .onReceive(tap.levels) { bass = CGFloat(max($0[0], $0[1])) }
     }
 }
 

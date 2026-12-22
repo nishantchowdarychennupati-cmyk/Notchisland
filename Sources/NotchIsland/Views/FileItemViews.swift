@@ -47,6 +47,37 @@ struct FileThumbnail: View {
     }
 }
 
+/// An app's icon, by bundle identifier or path. Finding an app and drawing its icon can take macOS a
+/// while, so it's done once, in the background, and remembered.
+struct AppIcon: View {
+    var bundleID: String?
+    var path: String?
+    @State private var image: NSImage?
+    private static let cache = NSCache<NSString, NSImage>()
+
+    private var key: String { path ?? bundleID ?? "" }
+
+    var body: some View {
+        Group {
+            if let image = image ?? Self.cache.object(forKey: key as NSString) {
+                Image(nsImage: image).resizable()
+            } else {
+                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.white.opacity(0.08))
+            }
+        }
+        .task(id: key) {
+            if let known = Self.cache.object(forKey: key as NSString) { image = known; return }
+            let (path, bundleID) = (path, bundleID)
+            let found = await Task.detached(priority: .userInitiated) { () -> NSImage? in
+                let file = path ?? bundleID.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)?.path }
+                return file.map { NSWorkspace.shared.icon(forFile: $0) }
+            }.value
+            if let found { Self.cache.setObject(found, forKey: key as NSString) }
+            image = found
+        }
+    }
+}
+
 /// Right-click actions for a file on the shelf or in the basket.
 struct FileActionsMenu: View {
     let url: URL

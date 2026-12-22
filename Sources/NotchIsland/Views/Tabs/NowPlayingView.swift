@@ -93,7 +93,7 @@ struct NowPlayingView: View {
             }
 
             if prefs.showProgress && track.duration > 0 {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
+                TimelineView(.periodic(from: .now, by: 0.5)) { context in
                     ScrubBar(
                         position: media.position(at: context.date),
                         duration: track.duration,
@@ -243,8 +243,8 @@ struct ScrubBar: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.18))
                     Capsule().fill(accent).frame(width: max(0, geo.size.width * clamped))
-                        // Glide between the once-a-second updates; follow the pointer exactly while dragging.
-                        .animation(dragFraction == nil ? .linear(duration: 1) : nil, value: clamped)
+                        // Two small steps a second already look continuous (the bar moves about a point at a
+                        // time); animating between them kept the whole island redrawing at full speed.
                 }
                 .frame(height: active ? 7 : 4)
                 .frame(maxHeight: .infinity)

@@ -49,14 +49,7 @@ struct ScreenTimeView: View {
                     VStack(spacing: 4) {
                         ForEach(today.prefix(8)) { usage in
                             HStack(spacing: 6) {
-                                Group {
-                                    if let icon = tracker.icon(for: usage.bundleID) {
-                                        Image(nsImage: icon).resizable()
-                                    } else {
-                                        Image(systemName: "app.fill")
-                                    }
-                                }
-                                .frame(width: 16, height: 16)
+                                AppIcon(bundleID: usage.bundleID).frame(width: 16, height: 16)
                                 Text(usage.name).font(.system(size: 11, weight: .medium)).lineLimit(1)
                                     .frame(width: 110, alignment: .leading)
                                 LevelBar(value: total > 0 ? usage.seconds / (today.first?.seconds ?? 1) : 0, color: .cyan)
