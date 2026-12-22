@@ -189,6 +189,17 @@ struct TabSwitcher: View {
                         .id(tab)
                         .contextMenu {
                             Button("Open \(tab.title) in Window") { model.openModuleWindow(tab) }
+                            Divider()
+                            if tab != .home {
+                                Button("Hide \(tab.title)") { setShown(tab, false) }
+                            }
+                            // Tick the tabs you want in the island (also in Settings → Modules).
+                            Menu("Choose Tabs") {
+                                ForEach(model.prefs.orderedTabs.filter { $0 != .home }) { item in
+                                    Toggle(item.title, isOn: Binding(get: { model.prefs.isEnabled(item) },
+                                                                     set: { setShown(item, $0) }))
+                                }
+                            }
                         }
                 }
             }
@@ -217,6 +228,12 @@ struct TabSwitcher: View {
         )
         .animation(moving ? .interactiveSpring(response: 0.16, dampingFraction: 0.86) : islandSpring, value: center)
         .animation(.spring(response: 0.3, dampingFraction: 0.6), value: moving)
+    }
+
+    /// Shows or hides a tab, resizing the island smoothly to fit the ones that are left.
+    private func setShown(_ tab: IslandTab, _ shown: Bool) {
+        if !shown && model.tab == tab { model.select(.home) }
+        withAnimation(islandSpring) { model.prefs.setEnabled(tab, shown) }
     }
 
     private func selectTab(at x: CGFloat) {

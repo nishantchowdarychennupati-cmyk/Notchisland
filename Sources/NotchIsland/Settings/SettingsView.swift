@@ -782,7 +782,7 @@ struct TabsPane: View {
             } header: {
                 Text("Modules")
             } footer: {
-                Text("Turn modules on or off and use the arrows (or drag) to reorder them; the top bar follows this order. Turning a module off also stops what it does in the background. Right-click a module's icon in the island to open it in its own window.")
+                Text("Turn modules on or off and use the arrows (or drag) to reorder them; the top bar follows this order. Turning a module off also stops what it does in the background. Right-click a module's icon in the island to hide it, choose which ones show, or open it in its own window.")
             }
 
             Section {
