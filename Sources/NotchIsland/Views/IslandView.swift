@@ -222,7 +222,7 @@ struct IslandBackground: View {
     let shape: NotchShape
     let style: IslandStyle
     /// Darkening behind the content on glass (0 = perfectly clear).
-    var dim: Double = 0.16
+    var dim: Double = 0.32
     let isOpen: Bool
     let notchHeight: CGFloat
     let accent: Color
@@ -239,7 +239,8 @@ struct IslandBackground: View {
                     Color.clear.liquidGlass(in: shape, clear: style == .clear)
                     shape.fill(.black.opacity(dim))
                     // The camera housing melts into the glass, and menu bar items behind the header fade out.
-                    VStack(spacing: 0) {
+                    // An overlay, so it can never make the closed island taller than the notch.
+                    Color.clear.overlay(alignment: .top) {
                         LinearGradient(stops: [
                             .init(color: .black.opacity(0.78), location: 0),
                             .init(color: .black.opacity(0.5), location: 0.5),
@@ -247,7 +248,6 @@ struct IslandBackground: View {
                             .init(color: .clear, location: 1)
                         ], startPoint: .top, endPoint: .bottom)
                         .frame(height: notchHeight * 1.7)
-                        Spacer(minLength: 0)
                     }
                     .clipShape(shape)
                 }

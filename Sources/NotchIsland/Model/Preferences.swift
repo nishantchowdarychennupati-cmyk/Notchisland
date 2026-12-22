@@ -239,7 +239,7 @@ final class Preferences: ObservableObject {
     // Appearance
     @Published var islandStyle: IslandStyle = .clear { didSet { save(islandStyle.rawValue, "islandStyle") } }
     /// How much the glass is darkened behind the content (0 = perfectly clear).
-    @Published var glassDim: Double = 0.2 { didSet { save(glassDim, "glassDim") } }
+    @Published var glassDim: Double = 0.32 { didSet { save(glassDim, "glassDim") } }
     @Published var accentMode: AccentMode = .artwork { didSet { save(accentMode.rawValue, "accentMode") } }
     @Published var customAccentHex: String = "#FF9F0A" { didSet { save(customAccentHex, "customAccentHex") } }
     @Published var expandedWidth: Double = 680 { didSet { save(expandedWidth, "expandedWidth") } }
@@ -625,7 +625,7 @@ final class Preferences: ObservableObject {
         passThroughKey = e("passThroughKey", PassThroughKey.command)
 
         islandStyle = e("islandStyle", IslandStyle.clear)
-        glassDim = v("glassDim", 0.2)
+        glassDim = v("glassDim", 0.32)
         // 7.13: the old "Liquid Glass" was meant to be see-through; move it to the clear glass (once).
         if !d.bool(forKey: "clearGlass713") {
             d.set(true, forKey: "clearGlass713")
