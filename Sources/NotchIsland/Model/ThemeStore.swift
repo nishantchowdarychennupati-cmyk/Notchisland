@@ -40,7 +40,7 @@ final class ThemeStore: ObservableObject {
     static let builtIns: [Theme] = [
         Theme(name: "Classic", islandStyle: "black", accentMode: "artwork", customAccentHex: "#FF9F0A", glowStyle: "off",
               glowIntensity: 1, animationStyle: "dynamic", visualizer: "bars", cornerRadius: 32, expandedWidth: 680,
-              tabIndicator: "glass", tabTransition: "depth", contentEntrance: "materialize", roundedFont: true, showShadow: true,
+              tabIndicator: "glass", tabTransition: "depth", contentEntrance: "materialize", roundedFont: false, showShadow: true,
               idleBreathing: false, builtIn: true),
         Theme(name: "Liquid", islandStyle: "clear", accentMode: "artwork", customAccentHex: "#64D2FF", glowStyle: "off",
               glowIntensity: 0.8, animationStyle: "smooth", visualizer: "wave", cornerRadius: 38, expandedWidth: 700,

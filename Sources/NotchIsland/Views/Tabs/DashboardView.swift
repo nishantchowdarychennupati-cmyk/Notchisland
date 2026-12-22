@@ -9,45 +9,27 @@ struct DashboardView: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let profile = prefs.activeDashboardProfile(at: context.date)
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    Menu {
-                        ForEach(prefs.dashboardProfiles) { item in
-                            Button(item.name) {
-                                prefs.dashboardProfile = item.name
-                                prefs.dashboardAutoSwitch = false
-                            }
-                        }
-                        Divider()
-                        Toggle("Switch by Time of Day", isOn: $prefs.dashboardAutoSwitch)
+            HStack(spacing: 8) {
+                ForEach(Array(profile.slots.prefix(4).enumerated()), id: \.offset) { index, widget in
+                    DashboardWidgetView(model: model, prefs: prefs, widget: widget, now: context.date)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(9)
+                        .islandCard(cornerRadius: 14)
+                        .staggerIn(index)
+                }
+            }
+            // Profiles moved here from a header row, which leaves the widgets the full height.
+            .contextMenu {
+                ForEach(prefs.dashboardProfiles) { item in
+                    Button {
+                        prefs.dashboardProfile = item.name
+                        prefs.dashboardAutoSwitch = false
                     } label: {
-                        HStack(spacing: 3) {
-                            Text(profile.name).font(.system(size: 10, weight: .bold))
-                            Image(systemName: "chevron.down").font(.system(size: 7, weight: .bold))
-                        }
-                        .foregroundStyle(.white.opacity(0.7))
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    if prefs.dashboardAutoSwitch && profile.isScheduled {
-                        Image(systemName: "clock.arrow.2.circlepath")
-                            .font(.system(size: 8))
-                            .foregroundStyle(.white.opacity(0.4))
-                            .help("Switched automatically by time of day")
-                    }
-                    Spacer()
-                }
-                .frame(height: 14)
-                HStack(spacing: 8) {
-                    ForEach(Array(profile.slots.prefix(4).enumerated()), id: \.offset) { index, widget in
-                        DashboardWidgetView(model: model, prefs: prefs, widget: widget, now: context.date)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            .padding(9)
-                            .islandCard(cornerRadius: 14)
-                            .staggerIn(index)
+                        if item.name == profile.name { Label(item.name, systemImage: "checkmark") } else { Text(item.name) }
                     }
                 }
+                Divider()
+                Toggle("Switch by Time of Day", isOn: $prefs.dashboardAutoSwitch)
             }
         }
     }

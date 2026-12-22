@@ -31,7 +31,7 @@ struct AgendaView: View {
             if !calendar.hasAccess {
                 accessButton(denied: calendar.isDenied, anchor: "Privacy_Calendars") { calendar.requestAccess() }
             } else if calendar.upcoming.isEmpty {
-                Text("Nothing else today 🎉")
+                Text("Nothing else today")
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.6))
             } else {

@@ -261,9 +261,7 @@ final class IslandModel: ObservableObject {
         wireEvents()
         wireServices()
 
-        if (prefs.calendarAlerts || prefs.isEnabled(.agenda)) && calendar.needsPermission {
-            calendar.requestAccess()
-        }
+        // Calendar access is asked for from the Agenda module's own button, not with a prompt at launch.
     }
 
     // MARK: - Event wiring
@@ -646,7 +644,7 @@ final class IslandModel: ObservableObject {
     /// Moves to the next/previous enabled tab (used by trackpad swipes). Returns false at the ends.
     @discardableResult
     func switchTab(by offset: Int) -> Bool {
-        let tabs = prefs.enabledTabs
+        let tabs = prefs.barTabs(current: tab)
         guard tabs.count > 1, let index = tabs.firstIndex(of: tab) else { return false }
         var next = index + offset
         if prefs.wrapTabs {

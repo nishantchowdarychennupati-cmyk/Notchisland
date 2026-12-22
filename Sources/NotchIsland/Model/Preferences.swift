@@ -185,6 +185,12 @@ enum IslandTab: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Order until you arrange them yourself: the everyday modules first, because only the first few
+    /// get a place in the bar and the rest wait in the ••• menu.
+    static let standardOrder: [IslandTab] = [.home, .shelf, .clipboard, .agenda, .timer, .system, .dashboard, .notes, .world,
+                                             .mirror, .teleprompter, .capture, .actions, .screenTime, .bluetooth, .translate,
+                                             .code, .terminal]
+
     /// Modules switched on for a fresh install (the rest need setup or a permission, so you opt in).
     static let defaultOn: [IslandTab] = allCases.filter { ![.bluetooth, .translate, .code, .terminal].contains($0) }
 }
@@ -239,7 +245,7 @@ final class Preferences: ObservableObject {
     @Published var expandedWidth: Double = 680 { didSet { save(expandedWidth, "expandedWidth") } }
     @Published var cornerRadius: Double = 32 { didSet { save(cornerRadius, "cornerRadius") } }
     @Published var showShadow: Bool = true { didSet { save(showShadow, "showShadow") } }
-    @Published var roundedFont: Bool = true { didSet { save(roundedFont, "roundedFont") } }
+    @Published var roundedFont: Bool = false { didSet { save(roundedFont, "roundedFont") } }
     @Published var visualizer: VisualizerStyle = .bars { didSet { save(visualizer.rawValue, "visualizer") } }
     @Published var compactArtwork: Bool = true { didSet { save(compactArtwork, "compactArtwork") } }
 
@@ -408,6 +414,8 @@ final class Preferences: ObservableObject {
     @Published var autoCheckUpdates: Bool = true { didSet { save(autoCheckUpdates, "autoCheckUpdates") } }
 
     // MacNotch-style modules
+    /// How many modules get an icon in the bar; the others are in the ••• menu.
+    @Published var barTabCount: Double = 6 { didSet { save(barTabCount, "barTabCount") } }
     @Published var tabOrder: [String] = [] { didSet { save(tabOrder, "tabOrder") } }
     @Published var hideFromCapture: Bool = false { didSet { save(hideFromCapture, "hideFromCapture") } }
     @Published var dashboardProfilesData: Data = Data() { didSet { save(dashboardProfilesData, "dashboardProfiles") } }
@@ -546,11 +554,17 @@ final class Preferences: ObservableObject {
     /// Every module in your chosen order (new modules go at the end).
     var orderedTabs: [IslandTab] {
         let ordered = tabOrder.compactMap(IslandTab.init(rawValue:))
-        return ordered + IslandTab.allCases.filter { !ordered.contains($0) }
+        return ordered + IslandTab.standardOrder.filter { !ordered.contains($0) }
     }
 
     var enabledTabs: [IslandTab] {
         orderedTabs.filter { $0 == .home || enabledTabsRaw.contains($0.rawValue) }
+    }
+
+    /// The modules shown in the bar. One opened from the ••• menu joins at the end while it's showing.
+    func barTabs(current: IslandTab) -> [IslandTab] {
+        let bar = Array(enabledTabs.prefix(Int(barTabCount)))
+        return bar.contains(current) || !enabledTabs.contains(current) ? bar : bar + [current]
     }
 
     func moveTabs(from source: IndexSet, to destination: Int) {
@@ -625,7 +639,7 @@ final class Preferences: ObservableObject {
         expandedWidth = v("expandedWidth", 680.0)
         cornerRadius = v("cornerRadius", 32.0)
         showShadow = v("showShadow", true)
-        roundedFont = v("roundedFont", true)
+        roundedFont = v("roundedFont", false)
         visualizer = e("visualizer", VisualizerStyle.bars)
         compactArtwork = v("compactArtwork", true)
 
@@ -740,6 +754,7 @@ final class Preferences: ObservableObject {
         systemNotifications = v("systemNotifications", false)
         notifyKinds = v("notifyKinds", ["timers", "agent", "calendar", "reviews", "battery"])
         tabOrder = v("tabOrder", [String]())
+        barTabCount = v("barTabCount", 6.0)
         hideFromCapture = v("hideFromCapture", false)
         dashboardProfilesData = v("dashboardProfiles", Data())
         dashboardAutoSwitch = v("dashboardAutoSwitch", true)

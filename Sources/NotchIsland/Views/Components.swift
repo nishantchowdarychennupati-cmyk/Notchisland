@@ -216,13 +216,13 @@ struct ArtworkView: View {
                     .id(ObjectIdentifier(image))
                     .transition(.opacity)
             } else {
-                LinearGradient(
-                    colors: [accent.opacity(0.45), Color(white: 0.12)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing
-                )
-                Image(systemName: "music.note")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.75))
+                Color.white.opacity(0.09)
+                GeometryReader { geo in
+                    Image(systemName: "music.note")
+                        .font(.system(size: max(10, geo.size.width * 0.32), weight: .medium))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .frame(width: geo.size.width, height: geo.size.height)
+                }
             }
         }
         .clipShape(spinning ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)))
@@ -602,6 +602,24 @@ struct LiveLevels<Fallback: View>: View {
         } else {
             fallback()
         }
+    }
+}
+
+/// What a module shows when there's nothing in it yet: one icon, one line, centred.
+struct EmptyHint: View {
+    let symbol: String
+    let text: String
+
+    var body: some View {
+        VStack(spacing: 7) {
+            Image(systemName: symbol)
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(.white.opacity(0.4))
+            Text(text)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.6))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

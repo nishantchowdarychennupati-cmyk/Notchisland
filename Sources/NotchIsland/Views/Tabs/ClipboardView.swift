@@ -41,37 +41,28 @@ struct ClipboardView: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            VStack(spacing: 6) {
-                modeButton("History", symbol: "clock.arrow.circlepath", selected: !showSnippets) { showSnippets = false }
-                modeButton("Snippets", symbol: "text.quote", selected: showSnippets) { showSnippets = true }
-                if !inWindow, let model {
-                    modeButton("Search", symbol: "magnifyingglass", selected: false) { model.openModuleWindow(.clipboard) }
-                }
-                Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 8) {
+            if inWindow && !showSnippets { searchField }
+            HStack(spacing: 6) {
+                filterBar
                 if prefs.incognito {
-                    Label("Incognito", systemImage: "eye.slash.fill")
-                        .font(.system(size: 10, weight: .semibold))
+                    Image(systemName: "eye.slash.fill")
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.purple)
                         .help("Incognito is on: nothing you copy is saved")
                 }
+                if !inWindow, let model {
+                    Button { model.openModuleWindow(.clipboard) } label: { Image(systemName: "magnifyingglass") }
+                        .help("Search everything you've copied")
+                }
                 if !showSnippets && !store.items.isEmpty {
-                    Button { withAnimation(islandSpring) { store.clear() } } label: {
-                        Label("Clear", systemImage: "trash")
-                    }
-                    .buttonStyle(PillButtonStyle())
-                    .help("Clears everything except favourites and pins")
+                    Button { withAnimation(islandSpring) { store.clear() } } label: { Image(systemName: "trash") }
+                        .help("Clear history (favourites and pins stay)")
                 }
             }
-            .frame(width: 88)
-
-            VStack(alignment: .leading, spacing: 6) {
-                if !showSnippets {
-                    if inWindow { searchField }
-                    filterBar
-                }
-                if inWindow && !showSnippets { grid } else { strip }
-            }
+            .buttonStyle(IconButtonStyle(size: 22))
+            .frame(height: 24)
+            if inWindow && !showSnippets { grid } else { strip }
         }
     }
 
@@ -96,14 +87,14 @@ struct ClipboardView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 5) {
                 chip(.all)
-                chip(.favourites, symbol: "star.fill")
+                if store.items.contains(where: { $0.isFlagged || $0.pinned }) { chip(.favourites, symbol: "star.fill") }
                 ForEach(ClipItem.Kind.allCases, id: \.self) { kind in
                     if store.items.contains(where: { $0.kind == kind }) { chip(.kind(kind)) }
                 }
                 let apps = store.sourceApps
                 if !apps.isEmpty {
                     Menu {
-                        ForEach(apps, id: \.self) { app in Button(app) { withAnimation(islandSpring) { filter = .app(app) } } }
+                        ForEach(apps, id: \.self) { app in Button(app) { withAnimation(islandSpring) { showSnippets = false; filter = .app(app) } } }
                     } label: {
                         chipLabel(isAppFilter ? filter.title : "App", symbol: "app.dashed", selected: isAppFilter)
                     }
@@ -112,16 +103,20 @@ struct ClipboardView: View {
                 ForEach(prefs.clipboardTags, id: \.self) { tag in
                     if store.items.contains(where: { $0.tags.contains(tag) }) { chip(.tag(tag)) }
                 }
+                Button { withAnimation(islandSpring) { showSnippets.toggle() } } label: {
+                    chipLabel("Snippets", symbol: "text.quote", selected: showSnippets)
+                }
+                .buttonStyle(.plain)
             }
         }
-        .frame(height: 22)
+        .frame(height: 24)
     }
 
     private var isAppFilter: Bool { if case .app = filter { return true } else { return false } }
 
     private func chip(_ f: Filter, symbol: String? = nil) -> some View {
-        Button { withAnimation(islandSpring) { filter = (filter == f && f != .all) ? .all : f } } label: {
-            chipLabel(f.title, symbol: symbol, selected: filter == f)
+        Button { withAnimation(islandSpring) { showSnippets = false; filter = (filter == f && f != .all) ? .all : f } } label: {
+            chipLabel(f.title, symbol: symbol, selected: !showSnippets && filter == f)
         }
         .buttonStyle(.plain)
     }
@@ -131,31 +126,34 @@ struct ClipboardView: View {
             if let symbol { Image(systemName: symbol).font(.system(size: 8, weight: .bold)) }
             Text(title).lineLimit(1)
         }
-        .font(.system(size: 10, weight: .semibold))
-        .padding(.horizontal, 8).padding(.vertical, 4)
-        .background(Capsule().fill(selected ? accent.opacity(0.85) : .white.opacity(0.09)))
+        .font(.system(size: 11, weight: .semibold))
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .background(Capsule().fill(.white.opacity(selected ? 0.92 : 0.1)))
         .foregroundStyle(selected ? Color.black : Color.white.opacity(0.75))
     }
 
     // MARK: Lists
 
     private var strip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let nothing = showSnippets ? prefs.snippets.isEmpty : visible.isEmpty
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 if showSnippets {
-                    if prefs.snippets.isEmpty { emptyState("Add snippets in Settings → Clipboard.") }
                     ForEach(Array(prefs.snippets.enumerated()), id: \.offset) { _, snippet in
                         ClipCard(item: ClipItem(text: snippet, kind: .text), accent: accent, copied: false,
                                  tags: [], onCopy: { store.copyText(snippet) })
                     }
                 } else {
-                    if visible.isEmpty {
-                        emptyState(store.items.isEmpty ? "Copy something and it will show up here." : "Nothing matches.")
-                    }
                     ForEach(visible) { item in card(item) }
                 }
             }
             .padding(.vertical, 2)
+        }
+        .overlay {
+            if nothing {
+                emptyState(showSnippets ? "Add snippets in Settings → Clipboard"
+                           : (store.items.isEmpty ? "Copy something and it shows up here" : "Nothing matches"))
+            }
         }
     }
 
@@ -166,7 +164,7 @@ struct ClipboardView: View {
             }
             .padding(.vertical, 2)
             if visible.isEmpty {
-                emptyState(store.items.isEmpty ? "Copy something and it will show up here." : "Nothing matches.")
+                emptyState(store.items.isEmpty ? "Copy something and it shows up here" : "Nothing matches")
             }
         }
     }
@@ -181,26 +179,9 @@ struct ClipboardView: View {
             .transition(.asymmetric(insertion: .dropIn, removal: .poof))
     }
 
-    private func modeButton(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: { withAnimation(islandSpring, action) }) {
-            Label(title, systemImage: symbol)
-                .font(.system(size: 11, weight: .semibold))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(selected ? 0.15 : 0)))
-                .foregroundStyle(selected ? Color.white : Color.white.opacity(0.6))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
     private func emptyState(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 12))
-            .foregroundStyle(.white.opacity(0.55))
-            .frame(width: 260, height: 84)
-            .islandCard()
+        EmptyHint(symbol: showSnippets ? "text.quote" : "doc.on.clipboard", text: text)
+            .frame(height: 112)
     }
 }
 
@@ -249,11 +230,8 @@ struct ClipCard: View {
                 }
             }
             .padding(9)
-            .frame(width: 148, height: 108)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(.white.opacity(hovering ? 0.12 : 0.07))
-            )
+            .frame(width: 148, height: 112)
+            .islandCard(cornerRadius: 14)
             .overlay {
                 if copied {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)

@@ -79,7 +79,7 @@ struct SystemView: View {
     // MARK: Gauges
 
     private var overview: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .top, spacing: 10) {
             StatTile(title: "CPU", value: stats.cpu, color: .cyan) {
                 VStack(spacing: 2) {
                     Sparkline(values: stats.cpuHistory, color: .cyan).frame(height: 12)
@@ -108,7 +108,8 @@ struct SystemView: View {
             .monospacedDigit()
             .foregroundStyle(.white.opacity(0.75))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 22)
+            .padding(.top, 4)
+            .padding(.trailing, 22)
         }
     }
 

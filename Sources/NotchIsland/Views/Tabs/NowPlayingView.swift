@@ -19,7 +19,17 @@ struct NowPlayingView: View {
 
     var body: some View {
         HStack(spacing: 18) {
-            artwork
+            // Click the cover to bring its player to the front.
+            Button {
+                if let id = media.current?.appID,
+                   let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
+                    model.close()
+                    app.activate()
+                }
+            } label: { artwork }
+                .buttonStyle(CoverStyle())
+                .disabled(media.current?.appID == nil)
+                .help(media.current.map { "Open \($0.sourceLabel)" } ?? "")
             if let track = media.current {
                 details(track)
             } else {
@@ -65,15 +75,9 @@ struct NowPlayingView: View {
                         .font(.system(size: 17, weight: .bold))
                         .lineLimit(1)
                     Text(track.artist)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(accent)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.6))
                         .lineLimit(1)
-                    if !track.album.isEmpty {
-                        Text(track.album)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.5))
-                            .lineLimit(1)
-                    }
                 }
                 .frame(width: prefs.showLyrics ? 160 : nil, alignment: .leading)
                 .id(track.title + track.artist)
@@ -85,33 +89,9 @@ struct NowPlayingView: View {
                 } else {
                     Spacer(minLength: 0)
                 }
-                VStack(alignment: .trailing, spacing: 6) {
-                    AudioVisualizer(style: prefs.visualizer, playing: track.isPlaying, animate: animate,
-                                    color: accent, height: 16, tap: model.audioTap)
-                    Button {
-                        // Bring the player to the front.
-                        if let id = track.appID,
-                           let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
-                            model.close()
-                            app.activate()
-                        }
-                    } label: {
-                        HStack(spacing: 3) {
-                            Text(track.sourceLabel)
-                            if track.appID != nil {
-                                Image(systemName: "arrow.up.forward").font(.system(size: 7, weight: .heavy))
-                            }
-                        }
-                        .font(.system(size: 9, weight: .bold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(.white.opacity(0.12)))
-                        .foregroundStyle(.white.opacity(0.7))
-                    }
-                    .buttonStyle(PressableStyle())
-                    .disabled(track.appID == nil)
-                    .help(track.appID == nil ? track.sourceLabel : "Open \(track.sourceLabel)")
-                }
+                AudioVisualizer(style: prefs.visualizer, playing: track.isPlaying, animate: animate,
+                                color: accent, height: 20, tap: model.audioTap)
+                    .padding(.top, 4)
             }
 
             if prefs.showProgress && track.duration > 0 {
@@ -132,22 +112,15 @@ struct NowPlayingView: View {
                         ModeButton(symbol: "shuffle", isOn: track.shuffle, accent: accent, help: "Shuffle",
                                    action: media.toggleShuffle)
                     }
-                    controlButton("backward.fill", size: 18, action: media.previousTrack)
+                    controlButton("backward.fill", size: 20, action: media.previousTrack)
                     Button(action: media.playPause) {
                         Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(.black)
+                            .font(.system(size: 28, weight: .semibold))
                             .frame(width: 40, height: 40)
-                            .background(
-                                Circle()
-                                    .fill(LinearGradient(colors: [.white, Color(white: 0.86)], startPoint: .top, endPoint: .bottom))
-                                    .shadow(color: accent.opacity(track.isPlaying ? 0.55 : 0.2), radius: track.isPlaying ? 12 : 5)
-                            )
                             .contentTransition(.symbolEffect(.replace))
-                            .animation(.easeInOut(duration: 0.5), value: track.isPlaying)
                     }
                     .buttonStyle(PressableStyle())
-                    controlButton("forward.fill", size: 18, action: media.nextTrack)
+                    controlButton("forward.fill", size: 20, action: media.nextTrack)
                     if track.supportsModes {
                         ModeButton(symbol: track.repeatMode.symbol, isOn: track.repeatMode != .off, accent: accent,
                                    help: repeatHelp(track), action: media.cycleRepeat)
@@ -179,7 +152,7 @@ struct NowPlayingView: View {
         VStack(alignment: .leading, spacing: 7) {
             Text("Nothing Playing")
                 .font(.system(size: 17, weight: .bold))
-            Text("Play something in Apple Music, Spotify, or your browser (with the NotchIsland extension).")
+            Text("Play something in any app and it appears here.")
                 .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.55))
             HStack(spacing: 6) {
@@ -210,6 +183,15 @@ struct NowPlayingView: View {
                 .frame(width: 32, height: 32)
         }
         .buttonStyle(PressableStyle())
+    }
+}
+
+/// A cover that dips slightly when pressed and never greys out.
+private struct CoverStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.28, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
 

@@ -786,6 +786,12 @@ struct TabsPane: View {
             }
 
             Section {
+                Stepper("Icons in the bar: \(Int(prefs.barTabCount))", value: $prefs.barTabCount, in: 3...12, step: 1)
+            } footer: {
+                Text("The first modules in the list get an icon beside the notch. The others are one click away in the ••• menu.")
+            }
+
+            Section {
                 Picker("When the island opens", selection: $prefs.rememberTab) {
                     Text("Return to the last tab").tag(true)
                     Text("Always show one tab").tag(false)

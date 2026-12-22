@@ -41,10 +41,27 @@ struct ExpandedView: View {
     private var header: some View {
         let side = max((model.openSize.width - model.notchSize.width) / 2, 60)
         return HStack(spacing: 0) {
-            HStack(spacing: 0) {
-                TabSwitcher(model: model, tabs: prefs.enabledTabs, style: prefs.tabIndicator,
+            HStack(spacing: 6) {
+                let bar = prefs.barTabs(current: model.tab)
+                let more = prefs.enabledTabs.filter { !bar.contains($0) }
+                TabSwitcher(model: model, tabs: bar, style: prefs.tabIndicator,
                             shelfCount: model.shelf.items.count, accent: model.accent,
-                            maxWidth: side - 26)
+                            maxWidth: side - (more.isEmpty ? 26 : 54))
+                if !more.isEmpty {
+                    Menu {
+                        ForEach(more) { tab in
+                            Button { model.select(tab) } label: { Label(tab.title, systemImage: tab.symbol) }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis").font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .frame(width: 22, height: 22)
+                    .help("More modules")
+                }
                 Spacer(minLength: 0)
             }
             .padding(.leading, 16)
@@ -123,9 +140,9 @@ struct TabSwitcher: View {
     private var segment: CGFloat {
         if needsScroll { return 20 }
         let fit = (maxWidth - 4) / CGFloat(max(tabs.count, 1))
-        return floor(min(26, max(17, fit)))
+        return floor(min(28, max(17, fit)))
     }
-    private var iconSize: CGFloat { min(11, segment * 0.46) }
+    private var iconSize: CGFloat { min(12, segment * 0.46) }
     private let height: CGFloat = 22
 
     var body: some View {
@@ -133,6 +150,7 @@ struct TabSwitcher: View {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) { bar }
                     .frame(width: maxWidth)
+                    .clipShape(Capsule())
                     .onChange(of: model.tab) { _, tab in
                         withAnimation(islandSpring) { proxy.scrollTo(tab, anchor: .center) }
                     }

@@ -42,48 +42,38 @@ struct ShelfView: View {
                     }
                 }
 
-                VStack(spacing: 5) {
-                    Button { shelf.airDropAll() } label: {
-                        Label("AirDrop", systemImage: "dot.radiowaves.left.and.right")
-                            .frame(maxWidth: .infinity)
-                    }
-                    Button { FileDrag.copy(shelf.items) } label: {
-                        Label("Copy All", systemImage: "doc.on.doc")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .help("Copies the files so you can paste them with ⌘V (WhatsApp, Mail, Finder…)")
+                VStack(spacing: 6) {
                     // Not a button: press and drag from here to drop every file into another app at once.
                     Label("Drag All", systemImage: "hand.draw.fill")
                         .font(.system(size: 11, weight: .semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 5)
-                        .background(Capsule().strokeBorder(.white.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .islandCard(cornerRadius: 12)
                         .overlay(DragAllHandle(urls: shelf.items))
                         .help("Drag from here to drop all \(shelf.items.count) files into another app at once")
                     HStack(spacing: 4) {
-                        Button { withAnimation(islandSpring) { _ = shelf.newFolder() } } label: {
-                            Image(systemName: "folder.badge.plus").frame(maxWidth: .infinity)
-                        }
-                        .help("New folder on the shelf — drop files onto it to collect them")
+                        Button { shelf.airDropAll() } label: { Image(systemName: "dot.radiowaves.left.and.right") }
+                            .help("AirDrop everything")
+                        Button { FileDrag.copy(shelf.items) } label: { Image(systemName: "doc.on.doc") }
+                            .help("Copy the files, then paste them with ⌘V (WhatsApp, Mail, Finder…)")
                         Button { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { shelf.clear() } } label: {
-                            Image(systemName: "trash").frame(maxWidth: .infinity)
+                            Image(systemName: "trash")
                         }
-                        .help("Clear the shelf (pinned files stay)")
+                        .help("Clear the shelf (pinned files stay). Right-click the shelf to add a folder.")
                     }
+                    .buttonStyle(IconButtonStyle(size: 28))
                 }
-                .buttonStyle(PillButtonStyle())
-                .frame(width: 92)
+                .frame(width: 96)
             }
         }
         .animation(islandSpring, value: fileDragActive)
     }
 
     private var dropZone: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
-            .foregroundStyle(isTargeted ? accent : .white.opacity(0.25))
+        RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 6]))
+            .foregroundStyle(isTargeted ? accent : .white.opacity(0.22))
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(isTargeted ? accent.opacity(0.12) : .white.opacity(0.03))
             )
             .overlay {
@@ -92,7 +82,7 @@ struct ShelfView: View {
                         .font(.system(size: 22, weight: .medium))
                         .foregroundStyle(isTargeted ? accent : .white.opacity(0.6))
                         .symbolEffect(.bounce, value: isTargeted)
-                    Text("Drop files here to keep them handy")
+                    Text(isTargeted ? "Release to keep it here" : "Drop files here")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.6))
                 }

@@ -140,11 +140,11 @@ enum TabTransition: String, CaseIterable, Identifiable {
             return .asymmetric(
                 insertion: .modifier(active: DepthModifier(amount: 1, dx: forward ? 26 : -26),
                                      identity: DepthModifier(amount: 0, dx: 0))
-                    .animation(.spring(response: 0.36, dampingFraction: 0.9)),
+                    .animation(.spring(response: 0.36, dampingFraction: 0.9).delay(0.07)),
                 // The old page clears out first, so two pages are never readable on top of each other.
                 removal: .modifier(active: DepthModifier(amount: 1, dx: forward ? -14 : 14),
                                    identity: DepthModifier(amount: 0, dx: 0))
-                    .animation(.easeOut(duration: 0.13))
+                    .animation(.easeOut(duration: 0.1))
             )
         case .slide:
             return .asymmetric(
