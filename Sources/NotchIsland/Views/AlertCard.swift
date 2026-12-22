@@ -254,9 +254,9 @@ struct ClosedLyricsView: View {
     let lines: [LyricLine]
 
     var body: some View {
-        // A few checks a second while music plays; the text itself only redraws when the line changes.
-        TimelineView(.periodic(from: .now, by: 0.3)) { context in
-            let index = LyricsPanel.index(in: lines, at: media.position(at: context.date) + 0.25)
+        // Wakes only when the next line is due.
+        TimelineView(.explicit(LyricsPanel.lineChanges(lines, media: media))) { context in
+            let index = LyricsPanel.index(in: lines, at: media.position(at: context.date) + LyricsPanel.lead)
             let text = index >= 0 && index < lines.count ? lines[index].text : ""
             ZStack {
                 Text(text.isEmpty ? "♪" : text)

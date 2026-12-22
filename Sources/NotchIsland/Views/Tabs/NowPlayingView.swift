@@ -317,13 +317,25 @@ struct LyricsPanel: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .synced(let lines):
-            // Redraws only a few times a second, and only while this tab is on screen.
-            TimelineView(.periodic(from: .now, by: 0.25)) { context in
-                let position = media.position(at: context.date) + 0.25
+            // Wakes only when the next line is due, instead of checking several times a second.
+            TimelineView(.explicit(Self.lineChanges(lines, media: media))) { context in
+                let position = media.position(at: context.date) + Self.lead
                 SyncedLyricsLines(lines: lines, index: Self.index(in: lines, at: position),
                                   accent: accent, style: style, glow: glow)
             }
         }
+    }
+
+    /// Lines appear slightly early, so they're readable as they're sung.
+    static let lead = 0.25
+
+    /// When each of the coming lines starts. Worked out again whenever the player reports something new
+    /// (a seek, a pause, another song), because that redraws the view.
+    static func lineChanges(_ lines: [LyricLine], media: MediaController) -> [Date] {
+        let now = Date()
+        guard media.isPlaying else { return [now] }
+        let position = media.position(at: now) + lead
+        return [now] + lines.filter { $0.time > position }.map { now.addingTimeInterval($0.time - position + 0.02) }
     }
 
     /// Index of the line being sung at `position`, or -1 before the first line.
