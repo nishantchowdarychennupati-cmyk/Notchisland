@@ -302,7 +302,7 @@ struct LayerBars: View {
     let height: CGFloat
     var tap: AudioTap? = nil
 
-    static func width(_ style: VisualizerStyle) -> CGFloat { style == .bars ? 4 * 2.5 + 3 * 2 : 6 * 2 + 5 * 1.5 }
+    static func width(_ style: VisualizerStyle) -> CGFloat { style == .bars ? 16 : 19.5 }
 
     var body: some View {
         Host(style: style, mode: mode, color: color, height: height, tap: tap)
@@ -388,17 +388,29 @@ final class BarsView: NSView {
         for (i, bar) in bars.enumerated() {
             guard bar.animation(forKey: "rhythm") == nil else { continue }
             let d = Double(i)
-            let duration = style == .bars ? 2.3 + d * 0.61 : 1.05
+            let duration: Double = style == .bars ? 2.3 + d * 0.61 : 1.05
             let steps = 24
             let animation = CAKeyframeAnimation(keyPath: "bounds.size.height")
-            animation.values = (0...steps).map { step -> CGFloat in
+            let isBars = style == .bars
+            let speed: Double = i.isMultiple(of: 2) ? 1.5 : 2
+            let least = bar.bounds.width
+            let full = barHeight
+            var heights: [CGFloat] = []
+            for step in 0...steps {
                 // Whole numbers of cycles, so the end of the loop meets its start.
-                let t = Double(step) / Double(steps) * 2 * .pi
-                let level = style == .bars
-                    ? 0.28 + 0.72 * abs(sin(t * (i.isMultiple(of: 2) ? 1.5 : 2) + d * 1.3)) * (0.75 + 0.25 * sin(t + d))
-                    : 0.3 + 0.7 * (0.5 + 0.5 * sin(t - d * 0.9))
-                return max(bar.bounds.width, barHeight * CGFloat(level))
+                let t: Double = Double(step) / Double(steps) * 2 * Double.pi
+                let level: Double
+                if isBars {
+                    let beat: Double = abs(sin(t * speed + d * 1.3))
+                    let swell: Double = 0.75 + 0.25 * sin(t + d)
+                    level = 0.28 + 0.72 * beat * swell
+                } else {
+                    let wave: Double = 0.5 + 0.5 * sin(t - d * 0.9)
+                    level = 0.3 + 0.7 * wave
+                }
+                heights.append(max(least, full * CGFloat(level)))
             }
+            animation.values = heights
             animation.duration = duration
             animation.repeatCount = .infinity
             animation.calculationMode = .cubic
@@ -412,7 +424,8 @@ final class BarsView: NSView {
         for (i, bar) in bars.enumerated() {
             let from = bar.presentation()?.bounds.height ?? bar.bounds.height
             bar.removeAnimation(forKey: "rhythm")
-            let to = max(bar.bounds.width, barHeight * CGFloat(playing ? 0.35 + 0.25 * sin(Double(i) * 1.7) : 0.22))
+            let level: Double = playing ? 0.35 + 0.25 * sin(Double(i) * 1.7) : 0.22
+            let to = max(bar.bounds.width, barHeight * CGFloat(level))
             set(bar, from: from, to: to, duration: 0.35)
         }
     }
@@ -422,7 +435,8 @@ final class BarsView: NSView {
         let picked = style == .bars ? [levels[0], levels[1], levels[3], levels[5]] : levels
         for (bar, level) in zip(bars, picked) {
             let from = bar.presentation()?.bounds.height ?? bar.bounds.height
-            set(bar, from: from, to: max(bar.bounds.width, barHeight * CGFloat(0.18 + 0.82 * level)), duration: 0.09)
+            let share = CGFloat(0.18 + 0.82 * level)
+            set(bar, from: from, to: max(bar.bounds.width, barHeight * share), duration: 0.09)
         }
     }
 
