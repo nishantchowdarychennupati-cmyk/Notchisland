@@ -34,7 +34,6 @@ enum FileTools {
         }
     }
 
-    /// Share services (AirDrop, Messages, Mail, Notes…) that accept these files.
     /// The system share menu, opened at the pointer. The list of services is only looked up here, on
     /// click: asking for it while drawing a file's right-click menu held up the whole shelf.
     static func share(_ urls: [URL]) {
