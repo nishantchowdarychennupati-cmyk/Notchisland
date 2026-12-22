@@ -644,7 +644,7 @@ final class IslandModel: ObservableObject {
     /// Moves to the next/previous enabled tab (used by trackpad swipes). Returns false at the ends.
     @discardableResult
     func switchTab(by offset: Int) -> Bool {
-        let tabs = prefs.barTabs(current: tab)
+        let tabs = prefs.enabledTabs
         guard tabs.count > 1, let index = tabs.firstIndex(of: tab) else { return false }
         var next = index + offset
         if prefs.wrapTabs {
@@ -831,6 +831,9 @@ final class IslandModel: ObservableObject {
     /// this size, so it keeps still while the island grows or shrinks around it.
     var openSize: CGSize {
         var width = max(CGFloat(prefs.expandedWidth), notchSize.width + 300)
+        // Widen just enough for every tab to fit beside the notch.
+        let tabBar = TabSwitcher.idealWidth(tabs: prefs.enabledTabs.count) + TabSwitcher.sidePadding
+        width = max(width, min(notchSize.width + 2 * tabBar, maxOpenWidth))
         // The Camera tab widens to fit the preview plus its controls (up to the screen's width).
         if tab == .mirror { width = min(max(width, cameraContentWidth), maxOpenWidth) }
         return CGSize(width: width, height: notchSize.height + 25 + contentHeight)

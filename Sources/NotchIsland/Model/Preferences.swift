@@ -185,8 +185,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Order until you arrange them yourself: the everyday modules first, because only the first few
-    /// get a place in the bar and the rest wait in the ••• menu.
+    /// Order until you arrange them yourself: the everyday modules first.
     static let standardOrder: [IslandTab] = [.home, .shelf, .clipboard, .agenda, .timer, .system, .dashboard, .notes, .world,
                                              .mirror, .teleprompter, .capture, .actions, .screenTime, .bluetooth, .translate,
                                              .code, .terminal]
@@ -414,8 +413,6 @@ final class Preferences: ObservableObject {
     @Published var autoCheckUpdates: Bool = true { didSet { save(autoCheckUpdates, "autoCheckUpdates") } }
 
     // MacNotch-style modules
-    /// How many modules get an icon in the bar; the others are in the ••• menu.
-    @Published var barTabCount: Double = 6 { didSet { save(barTabCount, "barTabCount") } }
     @Published var tabOrder: [String] = [] { didSet { save(tabOrder, "tabOrder") } }
     @Published var hideFromCapture: Bool = false { didSet { save(hideFromCapture, "hideFromCapture") } }
     @Published var dashboardProfilesData: Data = Data() { didSet { save(dashboardProfilesData, "dashboardProfiles") } }
@@ -559,12 +556,6 @@ final class Preferences: ObservableObject {
 
     var enabledTabs: [IslandTab] {
         orderedTabs.filter { $0 == .home || enabledTabsRaw.contains($0.rawValue) }
-    }
-
-    /// The modules shown in the bar. One opened from the ••• menu joins at the end while it's showing.
-    func barTabs(current: IslandTab) -> [IslandTab] {
-        let bar = Array(enabledTabs.prefix(Int(barTabCount)))
-        return bar.contains(current) || !enabledTabs.contains(current) ? bar : bar + [current]
     }
 
     func moveTabs(from source: IndexSet, to destination: Int) {
@@ -754,7 +745,6 @@ final class Preferences: ObservableObject {
         systemNotifications = v("systemNotifications", false)
         notifyKinds = v("notifyKinds", ["timers", "agent", "calendar", "reviews", "battery"])
         tabOrder = v("tabOrder", [String]())
-        barTabCount = v("barTabCount", 6.0)
         hideFromCapture = v("hideFromCapture", false)
         dashboardProfilesData = v("dashboardProfiles", Data())
         dashboardAutoSwitch = v("dashboardAutoSwitch", true)

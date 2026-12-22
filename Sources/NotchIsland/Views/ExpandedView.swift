@@ -42,26 +42,9 @@ struct ExpandedView: View {
         let side = max((model.openSize.width - model.notchSize.width) / 2, 60)
         return HStack(spacing: 0) {
             HStack(spacing: 6) {
-                let bar = prefs.barTabs(current: model.tab)
-                let more = prefs.enabledTabs.filter { !bar.contains($0) }
-                TabSwitcher(model: model, tabs: bar, style: prefs.tabIndicator,
+                TabSwitcher(model: model, tabs: prefs.enabledTabs, style: prefs.tabIndicator,
                             shelfCount: model.shelf.items.count, accent: model.accent,
-                            maxWidth: side - (more.isEmpty ? 26 : 54))
-                if !more.isEmpty {
-                    Menu {
-                        ForEach(more) { tab in
-                            Button { model.select(tab) } label: { Label(tab.title, systemImage: tab.symbol) }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis").font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.6))
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .frame(width: 22, height: 22)
-                    .help("More modules")
-                }
+                            maxWidth: side - TabSwitcher.sidePadding)
                 Spacer(minLength: 0)
             }
             .padding(.leading, 16)
@@ -134,7 +117,12 @@ struct TabSwitcher: View {
     @State private var dragSpeed: CGFloat = 0
     @State private var pressed = false
 
-    /// With many modules the bar scrolls instead of shrinking icons too small to hit.
+    /// Space the header keeps free around the bar on its side of the notch.
+    static let sidePadding: CGFloat = 26
+    /// Room the bar needs to show this many tabs at a comfortable size.
+    static func idealWidth(tabs: Int) -> CGFloat { CGFloat(tabs) * 20 + 4 }
+
+    /// On a screen too narrow for them all, the bar scrolls instead of shrinking icons too small to hit.
     private var needsScroll: Bool { CGFloat(tabs.count) * 17 + 4 > maxWidth }
 
     private var segment: CGFloat {
@@ -150,7 +138,10 @@ struct TabSwitcher: View {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) { bar }
                     .frame(width: maxWidth)
-                    .clipShape(Capsule())
+                    // Soft ends, so icons slide out of view instead of being cut off.
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06),
+                                                 .init(color: .black, location: 0.94), .init(color: .clear, location: 1)],
+                                         startPoint: .leading, endPoint: .trailing))
                     .onChange(of: model.tab) { _, tab in
                         withAnimation(islandSpring) { proxy.scrollTo(tab, anchor: .center) }
                     }
