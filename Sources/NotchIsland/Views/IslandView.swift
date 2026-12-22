@@ -13,7 +13,10 @@ struct IslandView: View {
         let shape = NotchShape(topRadius: flare, bottomRadius: model.bottomRadius)
         let glass = prefs.islandStyle.isGlass && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         // Opening has a soft overshoot; closing is quicker and lands without one.
-        let motion = model.isOpen ? islandSpring : islandCloseSpring
+        let card = model.card
+        let lyricLines = model.closedLyricLines
+        let expanded = model.isOpen || card != nil
+        let motion = expanded ? islandSpring : islandCloseSpring
         let open = model.openSize
 
         ZStack(alignment: .top) {
@@ -21,7 +24,7 @@ struct IslandView: View {
                 shape: shape,
                 style: glass ? prefs.islandStyle : .black,
                 dim: prefs.glassDim,
-                isOpen: model.isOpen,
+                isOpen: expanded,
                 notchHeight: model.notchSize.height,
                 accent: model.accent,
                 dropTargeted: model.isDropTargeted,
@@ -38,7 +41,7 @@ struct IslandView: View {
                         .shadow(color: .black.opacity(glass ? 0.34 : 0.5), radius: 16, y: 8)
                         .mask(OutsideShape(base: shape).fill(style: FillStyle(eoFill: true)))
                         .allowsHitTesting(false)
-                        .opacity(model.isOpen ? 1 : 0)
+                        .opacity(expanded ? 1 : 0)
                 }
             }
 
@@ -74,8 +77,27 @@ struct IslandView: View {
                             removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
                                 .animation(.easeOut(duration: 0.14))
                         ))
+                } else if let card {
+                    AlertCardView(model: model, prefs: prefs, peek: card)
+                        .frame(width: model.cardSize.width, height: model.cardSize.height - model.notchSize.height - 6)
+                        .padding(.top, model.notchSize.height)
+                        .modifier(GlassLegibility(active: glass))
+                        .id(card.key)
+                        // Unfolds out of the notch, and clears before the island shrinks back.
+                        .transition(.asymmetric(
+                            insertion: .modifier(active: CardReveal(progress: 1), identity: CardReveal(progress: 0))
+                                .animation(islandSpring.delay(0.05)),
+                            removal: .opacity.combined(with: .scale(scale: 0.94, anchor: .top)).animation(.easeOut(duration: 0.13))
+                        ))
                 } else {
-                    CompactView(model: model, prefs: prefs)
+                    VStack(spacing: 0) {
+                        CompactView(model: model, prefs: prefs)
+                        if let lyricLines {
+                            ClosedLyricsView(media: model.media, lines: lyricLines)
+                                .frame(width: size.width, height: 22)
+                                .transition(.opacity.animation(.easeOut(duration: 0.2)))
+                        }
+                    }
                         // Waits for the open content to clear, so the two never overlap.
                         .transition(.asymmetric(
                             insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)),
@@ -93,7 +115,9 @@ struct IslandView: View {
         .contentShape(shape)
         .scaleEffect(x: wobble ? 1.06 : 1, y: wobble ? 0.94 : 1, anchor: .top)
         .onTapGesture {
-            if case .peek(.notification) = model.compact {
+            if let card = model.card {
+                model.activateCard(card)
+            } else if case .peek(.notification) = model.compact {
                 model.activateNotification()
             } else if !model.isOpen && model.compact == .screenRecording {
                 // Like the iPhone's recording pill: click to stop.
@@ -103,7 +127,7 @@ struct IslandView: View {
             }
         }
         .onChange(of: model.peek?.key) { _, key in
-            guard key != nil, !model.reduceEffects, !model.isOpen, key != "volume", key != "brightness",
+            guard key != nil, !model.reduceEffects, !model.isOpen, model.card == nil, key != "volume", key != "brightness",
                   prefs.glowStyle != .off else { return }
             withAnimation(.easeOut(duration: 0.2)) { bloom = 0.9 }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
@@ -112,7 +136,7 @@ struct IslandView: View {
         }
         // A quick liquid wobble when an alert arrives.
         .onChange(of: model.peek?.key) { _, key in
-            guard key != nil, prefs.alertWobble, !model.reduceEffects, !model.isOpen,
+            guard key != nil, prefs.alertWobble, !model.reduceEffects, !model.isOpen, model.card == nil,
                   key != "volume", key != "brightness" else { return }
             withAnimation(.spring(response: 0.16, dampingFraction: 0.5)) { wobble = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
@@ -190,6 +214,25 @@ struct IslandView: View {
         .animation(motion, value: size)
         .animation(motion, value: model.isOpen)
         .animation(motion, value: model.compact.key)
+        .animation(motion, value: card?.key)
+    }
+}
+
+/// Card content sharpens and settles downwards as it comes out of the notch.
+struct CardReveal: ViewModifier, Animatable {
+    var progress: Double
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let p = max(progress, 0)
+        content
+            .blur(radius: 8 * min(p, 1))
+            .opacity(1 - min(p, 1))
+            .scaleEffect(1 - 0.12 * p, anchor: .top)
+            .offset(y: -14 * p)
     }
 }
 

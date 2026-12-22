@@ -887,6 +887,8 @@ struct ActivitiesPane: View {
             }
 
             Section {
+                Toggle("Show alerts as cards that drop down from the notch", isOn: $prefs.alertCards)
+                    .help("New songs, AirPods, charging, notifications, events, timers and downloads get a card with the full text and a button. Hold the pointer on a card to keep it open.")
                 Toggle("Show the next activity as a bubble beside the island", isOn: $prefs.activityBubble)
                     .help("When several things are happening (music, a timer, a download…), the next one sits in a small bubble. Click it, or swipe sideways on the notch, to switch.")
                 Toggle("Now playing", isOn: $prefs.mediaActivity)
@@ -1013,6 +1015,7 @@ struct MediaPane: View {
             }
 
             Section {
+                Toggle("Live lyrics under the notch while music plays", isOn: $prefs.closedLyrics)
                 Toggle("Show lyrics in Now Playing", isOn: $prefs.showLyrics)
                 if prefs.showLyrics {
                     Picker("Layout", selection: $prefs.lyricsStyle) {
@@ -1024,7 +1027,7 @@ struct MediaPane: View {
             } header: {
                 Text("Lyrics")
             } footer: {
-                Text("Synced lyrics come from LRCLIB (lrclib.net), a free community lyrics database. Only the song's title, artist, album and length are sent, once per song, while the Now Playing tab is open.")
+                Text("Synced lyrics come from LRCLIB (lrclib.net), a free community lyrics database. Only the song's title, artist, album and length are sent, once per song, while the Now Playing tab is open or live lyrics are on.")
             }
 
             Section {

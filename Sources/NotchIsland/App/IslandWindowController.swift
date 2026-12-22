@@ -460,6 +460,8 @@ final class IslandWindowController {
     /// Where hovering opens the closed island.
     private func hoverZoneContains(_ point: NSPoint) -> Bool {
         if notchRect().contains(point) { return true }
+        // An alert card is there to be read and pressed, so passing over it doesn't open the island.
+        if model.card != nil { return false }
         return !prefs.effectiveOpenFromNotchOnly && !model.yieldsToMenuBar && islandRect(expandedForDrag: false).contains(point)
     }
 
@@ -532,7 +534,7 @@ final class IslandWindowController {
         } else {
             let onNotch = notchRect().contains(mouse)
             setYield(prefs.effectiveYieldToMenuBar && !onNotch && activityZone().contains(mouse))
-            inside = hoverZoneContains(mouse)
+            inside = hoverZoneContains(mouse) || (model.card != nil && islandRect(expandedForDrag: false).contains(mouse))
             onBubble = model.secondaryActivity != nil && bubbleRect().contains(mouse)
         }
 
@@ -554,7 +556,7 @@ final class IslandWindowController {
                 model.open(tab: .shelf)
                 return
             }
-            guard prefs.openMode == .hover, !isButtonDown, openWork == nil else { return }
+            guard prefs.openMode == .hover, !isButtonDown, openWork == nil, hoverZoneContains(mouse) else { return }
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.openWork = nil

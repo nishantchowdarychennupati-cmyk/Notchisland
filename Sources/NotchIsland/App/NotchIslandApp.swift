@@ -74,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         if !UserDefaults.standard.bool(forKey: "hasLaunchedBefore") {
             UserDefaults.standard.set(true, forKey: "hasLaunchedBefore")
-            openSettings()
+            openWelcome()
         }
     }
 
@@ -122,6 +122,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             notesItem.target = self
             menu.addItem(notesItem)
             menu.addItem(settings)
+            let welcome = NSMenuItem(title: "Welcome Guide…", action: #selector(openWelcome), keyEquivalent: "")
+            welcome.target = self
+            menu.addItem(welcome)
             menu.addItem(.separator())
             let quit = NSMenuItem(title: "Quit NotchIsland", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
             menu.addItem(quit)
@@ -154,6 +157,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: - Welcome guide
+
+    private var welcomeWindow: NSWindow?
+
+    @objc func openWelcome() {
+        if welcomeWindow == nil {
+            let view = WelcomeView(model: model, prefs: Preferences.shared) { [weak self] in self?.welcomeWindow?.close() }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.title = "Welcome"
+            window.styleMask = [.titled, .closable, .fullSizeContentView]
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.isMovableByWindowBackground = true
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            window.center()
+            welcomeWindow = window
+        }
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        welcomeWindow?.makeKeyAndOrderFront(nil)
     }
 
     // MARK: - Teleprompter editor window
@@ -404,9 +430,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.moduleWindows.remove(tab)
             return
         }
-        guard closing === settingsWindow || closing === editorWindow || closing === notesWindow else { return }
+        guard [settingsWindow, editorWindow, notesWindow, welcomeWindow].contains(where: { $0 != nil && $0 === closing }) else { return }
         // Drop the Dock icon once no NotchIsland windows are left open.
-        let othersOpen = [settingsWindow, editorWindow, notesWindow].contains { $0 != nil && $0 !== closing && $0?.isVisible == true }
+        let othersOpen = [settingsWindow, editorWindow, notesWindow, welcomeWindow].contains { $0 != nil && $0 !== closing && $0?.isVisible == true }
         if !othersOpen { NSApp.setActivationPolicy(.accessory) }
     }
 }

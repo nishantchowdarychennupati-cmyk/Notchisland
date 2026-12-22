@@ -297,12 +297,15 @@ final class IslandModel: ObservableObject {
         }
         audio.onOutputChange = { [weak self] name, symbol in
             guard let self, self.prefs.hudDevices else { return }
-            self.showPeek(.device(name: name, symbol: symbol), for: 3)
+            self.deviceBattery = ""
+            self.showPeek(.device(name: name, symbol: symbol), for: 4)
             // AirPods / Beats: follow up with battery levels once System Information reports them.
             if self.prefs.airpodsBattery && (symbol.contains("airpods") || symbol.contains("beats")) {
                 AirPodsBattery.read(deviceName: name) { [weak self] text in
                     guard let self, let text, self.peek?.key == "device" else { return }
-                    self.showPeek(.device(name: text, symbol: symbol), for: 4)
+                    self.deviceBattery = text
+                    // Beside the notch there's only room for one of the two.
+                    self.showPeek(.device(name: self.prefs.alertCards ? name : text, symbol: symbol), for: 4.5)
                 }
             }
         }
@@ -324,7 +327,7 @@ final class IslandModel: ObservableObject {
         media.onTrackChange = { [weak self] title, artist in
             guard let self, self.prefs.trackChangeAlert, self.prefs.mediaActivity, !self.isOpen, !self.prefs.incognito else { return }
             if let peek = self.peek, peek.key != "track" { return }
-            self.showPeek(.track(title: title, artist: artist), for: 3)
+            self.showPeek(.track(title: title, artist: artist), for: 3.5)
         }
         shortcuts.onFinish = { [weak self] name, ok in
             self?.showPeek(.shortcut(name: name, ok: ok), for: 2.5)
@@ -349,7 +352,8 @@ final class IslandModel: ObservableObject {
         downloads.onFinished = { [weak self] url in
             guard let self else { return }
             if self.prefs.downloadsToShelf { self.shelf.add([url]) }
-            if !self.isOpen { self.showPeek(.downloaded(name: url.lastPathComponent), for: 3) }
+            self.lastDownload = url
+            if !self.isOpen { self.showPeek(.downloaded(name: url.lastPathComponent), for: 4.5) }
             self.notifier.post(.downloads, title: "Download finished", body: url.lastPathComponent, prefs: self.prefs)
         }
         live.onScoreChange = { [weak self] text in
@@ -404,7 +408,7 @@ final class IslandModel: ObservableObject {
             notes.objectWillChange, focus.objectWillChange, mic.objectWillChange, screenCapture.objectWillChange,
             downloads.objectWillChange, live.objectWillChange, focusStats.objectWillChange,
             agents.objectWillChange, snapper.objectWillChange, screenTime.objectWillChange,
-            keepAwake.objectWillChange
+            keepAwake.objectWillChange, lyrics.objectWillChange
         ]
         for publisher in children {
             publisher.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
@@ -436,6 +440,7 @@ final class IslandModel: ObservableObject {
             .throttle(for: .milliseconds(300), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] _ in
                 self?.updateAudioTap()
+                self?.loadClosedLyrics()
                 self?.noticeNewActivities()
             }
             .store(in: &cancellables)
@@ -456,7 +461,7 @@ final class IslandModel: ObservableObject {
     }
 
     private func updateAudioTap() {
-        let visualizerShowing = (!isOpen && compact == .media) || (isOpen && tab == .home)
+        let visualizerShowing = (!isOpen && (compact == .media || card?.key == "track")) || (isOpen && tab == .home)
         let wanted = prefs.visualizerReactive && prefs.visualizer != .off && animateVisualizer
             && visualizerShowing && !power.isScreenAsleep
         if wanted != audioTap.isActive { audioTap.setRunning(wanted) }
@@ -686,11 +691,76 @@ final class IslandModel: ObservableObject {
 
     func showPeek(_ peek: Peek, for seconds: TimeInterval) {
         guard !power.isScreenAsleep else { return }
-        peekWork?.cancel()
         self.peek = peek
-        let work = DispatchWorkItem { [weak self] in self?.peek = nil }
+        endPeek(after: seconds, holds: 12)
+    }
+
+    /// A card stays while the pointer is on it, so there's time to read it or press its button
+    /// (but not forever, in case the pointer was simply left there).
+    private func endPeek(after seconds: TimeInterval, holds: Int) {
+        peekWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            if self.card != nil && self.isHovering && holds > 0 {
+                self.endPeek(after: 1, holds: holds - 1)
+            } else {
+                self.peek = nil
+            }
+        }
         peekWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+
+    func dismissPeek() {
+        peekWork?.cancel()
+        peek = nil
+    }
+
+    // MARK: - Alert cards
+
+    /// Battery levels of the device that just connected, e.g. "L 80% · R 75% · Case 60%".
+    @Published private(set) var deviceBattery = ""
+    private(set) var lastDownload: URL?
+
+    /// The alert to show as a card under the notch, if it's that kind of alert.
+    var card: Peek? {
+        guard prefs.alertCards, !isOpen, !yieldsToMenuBar, let peek, peek.isCard else { return nil }
+        return peek
+    }
+
+    var cardSize: CGSize {
+        CGSize(width: min(max(notchSize.width + 170, 370), maxOpenWidth), height: notchSize.height + 72)
+    }
+
+    /// Clicking a card takes you to what it's about.
+    func activateCard(_ card: Peek) {
+        dismissPeek()
+        switch card {
+        case .notification: notifications.activateLast()
+        case .downloaded:
+            if let lastDownload { NSWorkspace.shared.activateFileViewerSelecting([lastDownload]) }
+        case .track: open(tab: .home)
+        case .event: open(tab: .agenda)
+        case .timerDone, .pomodoro: open(tab: .timer)
+        case .charging, .lowBattery, .device: open(tab: .system)
+        case .agent, .review: open(tab: .code)
+        default: open()
+        }
+    }
+
+    // MARK: - Lyrics under the notch
+
+    /// Synced lyrics to show under the closed notch, while music is the activity in front.
+    var closedLyricLines: [LyricLine]? {
+        guard prefs.closedLyrics, !isOpen, peek == nil, !yieldsToMenuBar, primaryActivity == .media, media.isPlaying,
+              case .synced(let lines) = lyrics.state else { return nil }
+        return lines
+    }
+
+    private func loadClosedLyrics() {
+        guard prefs.closedLyrics, prefs.mediaActivity, !prefs.incognito, media.isPlaying, !power.isScreenAsleep,
+              let track = media.current else { return }
+        lyrics.load(title: track.title, artist: track.artist, album: track.album, duration: track.duration)
     }
 
     private func checkLowBattery(level: Int, plugged: Bool) {
@@ -820,7 +890,7 @@ final class IslandModel: ObservableObject {
         case .timer: return 70
         case .stopwatch: return 70
         case .download: return 62
-        case .media: return 44
+        case .media: return closedLyricLines == nil ? 44 : 72
         case .sports: return 86
         case .shelf: return 40
         case .weather: return 48
@@ -842,12 +912,14 @@ final class IslandModel: ObservableObject {
     /// Size of the island body (excluding the small flares at the top corners).
     var currentSize: CGSize {
         if isOpen { return openSize }
+        if card != nil { return cardSize }
+        let lyric: CGFloat = closedLyricLines == nil ? 0 : 26
         let grow = isHovering && prefs.hoverGrow
         // "Rubber band": the island leans out a little as the pointer approaches.
         let stretch = prefs.hoverStretch && !isHovering ? approach : 0
         return CGSize(
             width: notchSize.width + 2 * compactSide + (grow ? 14 : 0) + stretch * 12,
-            height: notchSize.height + (grow ? 3 : 0) + stretch * 4
+            height: notchSize.height + lyric + (grow ? 3 : 0) + stretch * 4
         )
     }
 
@@ -888,8 +960,11 @@ final class IslandModel: ObservableObject {
         return previewWidth + Self.cameraControlsWidth + 8
     }
 
-    var topRadius: CGFloat { isOpen ? 14 : 6 }
-    var bottomRadius: CGFloat { isOpen ? CGFloat(prefs.cornerRadius) : 10 }
+    var topRadius: CGFloat { isOpen ? 14 : (card != nil ? 10 : 6) }
+    var bottomRadius: CGFloat {
+        if isOpen { return CGFloat(prefs.cornerRadius) }
+        return card != nil ? 26 : (closedLyricLines != nil ? 14 : 10)
+    }
 
     /// Hide the closed pill on screens without a notch when there's nothing to show (unless you asked for a pill).
     var isVisible: Bool { hasNotch || isOpen || compactSide > 0 || prefs.noNotchPill }

@@ -488,6 +488,10 @@ final class Preferences: ObservableObject {
     @Published var tpReadingLine: Bool = true { didSet { save(tpReadingLine, "tpReadingLine") } }
 
     // Lyrics
+    /// Alerts drop down from the notch as a card instead of squeezing in beside it.
+    @Published var alertCards: Bool = true { didSet { save(alertCards, "alertCards") } }
+    /// The line being sung, under the closed notch.
+    @Published var closedLyrics: Bool = false { didSet { save(closedLyrics, "closedLyrics") } }
     @Published var showLyrics: Bool = true { didSet { save(showLyrics, "showLyrics") } }
     @Published var lyricsStyle: LyricsStyle = .threeLines { didSet { save(lyricsStyle.rawValue, "lyricsStyle") } }
     @Published var lyricsGlow: Bool = true { didSet { save(lyricsGlow, "lyricsGlow") } }
@@ -865,6 +869,8 @@ final class Preferences: ObservableObject {
         tpHeight = v("tpHeight", 150.0)
         tpReadingLine = v("tpReadingLine", true)
 
+        alertCards = v("alertCards", true)
+        closedLyrics = v("closedLyrics", false)
         showLyrics = v("showLyrics", true)
         lyricsStyle = e("lyricsStyle", LyricsStyle.threeLines)
         lyricsGlow = v("lyricsGlow", true)
