@@ -323,13 +323,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         hosting.sizingOptions = []
         let window = NSWindow(contentViewController: hosting)
         window.title = tab.title
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
-        window.backgroundColor = .black
+        // The view paints its own background (glass or black), including behind the title bar.
+        window.isOpaque = false
+        window.backgroundColor = .clear
         window.level = .floating
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        window.setContentSize(NSSize(width: 680, height: 220))
-        window.contentMinSize = NSSize(width: 460, height: 170)
+        window.setContentSize(NSSize(width: 680, height: 248))
+        window.contentMinSize = NSSize(width: 460, height: 198)
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.setFrameAutosaveName("Module-\(tab.rawValue)")

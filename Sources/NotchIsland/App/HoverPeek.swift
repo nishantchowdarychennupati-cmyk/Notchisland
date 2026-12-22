@@ -92,13 +92,7 @@ private struct HoverPeekView: View {
         }
         .padding(12)
         .foregroundStyle(.white)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .environment(\.colorScheme, .dark)
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black.opacity(0.35)))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.7))
-        )
+        .background(GlassSurface(shape: RoundedRectangle(cornerRadius: 18, style: .continuous)))
         .fixedSize()
     }
 

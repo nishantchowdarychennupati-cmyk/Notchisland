@@ -22,9 +22,16 @@ enum DisplayChoice: String, CaseIterable, Identifiable {
 }
 
 enum IslandStyle: String, CaseIterable, Identifiable {
-    case black, glass
+    case black, clear, glass
     var id: Self { self }
-    var title: String { self == .black ? "Notch Black" : "Liquid Glass" }
+    var title: String {
+        switch self {
+        case .black: return "Notch Black"
+        case .clear: return "Clear Glass"
+        case .glass: return "Tinted Glass"
+        }
+    }
+    var isGlass: Bool { self != .black }
 }
 
 enum AccentMode: String, CaseIterable, Identifiable {
@@ -93,11 +100,23 @@ enum AnimationStyle: String, CaseIterable, Identifiable {
     var animation: Animation {
         switch self {
         // Tuned like the iPhone's Dynamic Island: quick to move, one soft overshoot, settles cleanly.
-        case .dynamic: return .spring(response: 0.42, dampingFraction: 0.76, blendDuration: 0.1)
+        case .dynamic: return .spring(response: 0.44, dampingFraction: 0.79)
         case .snappy: return .spring(response: 0.3, dampingFraction: 0.86)
         case .bouncy: return .spring(response: 0.46, dampingFraction: 0.62)
         case .smooth: return .spring(response: 0.42, dampingFraction: 0.82)
         case .gentle: return .spring(response: 0.6, dampingFraction: 0.95)
+        }
+    }
+
+    /// Closing is quicker than opening and never overshoots, so the island tucks into the notch
+    /// instead of bouncing past it.
+    var closing: Animation {
+        switch self {
+        case .dynamic: return .spring(response: 0.36, dampingFraction: 0.94)
+        case .snappy: return .spring(response: 0.26, dampingFraction: 0.96)
+        case .bouncy: return .spring(response: 0.38, dampingFraction: 0.84)
+        case .smooth: return .spring(response: 0.38, dampingFraction: 0.96)
+        case .gentle: return .spring(response: 0.5, dampingFraction: 1)
         }
     }
 }
@@ -178,6 +197,12 @@ var islandSpring: Animation {
     return Preferences.shared.animationStyle.animation
 }
 
+/// Counterpart of `islandSpring` for closing.
+var islandCloseSpring: Animation {
+    if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .easeInOut(duration: 0.18) }
+    return Preferences.shared.animationStyle.closing
+}
+
 /// All user settings, persisted in UserDefaults.
 final class Preferences: ObservableObject {
     static let shared = Preferences()
@@ -206,7 +231,9 @@ final class Preferences: ObservableObject {
     @Published var passThroughKey: PassThroughKey = .command { didSet { save(passThroughKey.rawValue, "passThroughKey") } }
 
     // Appearance
-    @Published var islandStyle: IslandStyle = .black { didSet { save(islandStyle.rawValue, "islandStyle") } }
+    @Published var islandStyle: IslandStyle = .clear { didSet { save(islandStyle.rawValue, "islandStyle") } }
+    /// How much the glass is darkened behind the content (0 = perfectly clear).
+    @Published var glassDim: Double = 0.16 { didSet { save(glassDim, "glassDim") } }
     @Published var accentMode: AccentMode = .artwork { didSet { save(accentMode.rawValue, "accentMode") } }
     @Published var customAccentHex: String = "#FF9F0A" { didSet { save(customAccentHex, "customAccentHex") } }
     @Published var expandedWidth: Double = 680 { didSet { save(expandedWidth, "expandedWidth") } }
@@ -583,7 +610,16 @@ final class Preferences: ObservableObject {
         yieldToMenuBar = v("yieldToMenuBar", true)
         passThroughKey = e("passThroughKey", PassThroughKey.command)
 
-        islandStyle = e("islandStyle", IslandStyle.black)
+        islandStyle = e("islandStyle", IslandStyle.clear)
+        glassDim = v("glassDim", 0.16)
+        // 7.13: the old "Liquid Glass" was meant to be see-through; move it to the clear glass (once).
+        if !d.bool(forKey: "clearGlass713") {
+            d.set(true, forKey: "clearGlass713")
+            if islandStyle == .glass {
+                islandStyle = .clear
+                d.set(IslandStyle.clear.rawValue, forKey: "islandStyle")
+            }
+        }
         accentMode = e("accentMode", AccentMode.artwork)
         customAccentHex = v("customAccentHex", "#FF9F0A")
         expandedWidth = v("expandedWidth", 680.0)

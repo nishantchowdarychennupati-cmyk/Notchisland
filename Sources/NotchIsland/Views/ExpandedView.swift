@@ -39,7 +39,7 @@ struct ExpandedView: View {
     /// Header row: tabs on the left of the physical notch, battery and settings on the right.
     /// Each side gets exactly the space beside the notch, so nothing is ever pushed out of view.
     private var header: some View {
-        let side = max((model.currentSize.width - model.notchSize.width) / 2, 60)
+        let side = max((model.openSize.width - model.notchSize.width) / 2, 60)
         return HStack(spacing: 0) {
             HStack(spacing: 0) {
                 TabSwitcher(model: model, tabs: prefs.enabledTabs, style: prefs.tabIndicator,
@@ -108,6 +108,7 @@ struct TabSwitcher: View {
     let style: TabIndicator
     let shelfCount: Int
     let accent: Color
+    @Environment(\.onGlass) private var onGlass
     /// Space available beside the notch; segments shrink to fit so every tab stays visible.
     var maxWidth: CGFloat = 240
 
@@ -218,9 +219,16 @@ struct TabSwitcher: View {
     @ViewBuilder private func thumb(moving: Bool) -> some View {
         switch style {
         case .glass:
-            Capsule()
-                .fill(.white.opacity(moving ? 0.22 : 0.16))
-                .liquidGlass(in: Capsule(), interactive: true)
+            // Glass can't refract other glass, so on a glass island the lens is a bright, solid highlight.
+            Group {
+                if onGlass {
+                    Capsule().fill(.white.opacity(moving ? 0.34 : 0.26))
+                } else {
+                    Capsule()
+                        .fill(.white.opacity(moving ? 0.22 : 0.16))
+                        .liquidGlass(in: Capsule(), interactive: true)
+                }
+            }
                 .overlay(
                     Capsule().strokeBorder(
                         LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.05), .white.opacity(0.2)],

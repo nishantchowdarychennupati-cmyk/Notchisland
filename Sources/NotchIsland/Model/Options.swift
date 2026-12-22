@@ -138,10 +138,13 @@ enum TabTransition: String, CaseIterable, Identifiable {
         case .depth:
             // The new page glides in from the side while coming into focus; the old one recedes.
             return .asymmetric(
-                insertion: .modifier(active: DepthModifier(amount: 1, dx: forward ? 28 : -28),
-                                     identity: DepthModifier(amount: 0, dx: 0)),
-                removal: .modifier(active: DepthModifier(amount: 1, dx: forward ? -20 : 20),
+                insertion: .modifier(active: DepthModifier(amount: 1, dx: forward ? 26 : -26),
+                                     identity: DepthModifier(amount: 0, dx: 0))
+                    .animation(.spring(response: 0.36, dampingFraction: 0.9)),
+                // The old page clears out first, so two pages are never readable on top of each other.
+                removal: .modifier(active: DepthModifier(amount: 1, dx: forward ? -14 : 14),
                                    identity: DepthModifier(amount: 0, dx: 0))
+                    .animation(.easeOut(duration: 0.13))
             )
         case .slide:
             return .asymmetric(

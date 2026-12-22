@@ -829,14 +829,18 @@ final class IslandModel: ObservableObject {
         }
     }
 
+    /// Size of the island when open, whatever its current state. The open content is always laid out at
+    /// this size, so it keeps still while the island grows or shrinks around it.
+    var openSize: CGSize {
+        var width = max(CGFloat(prefs.expandedWidth), notchSize.width + 300)
+        // The Camera tab widens to fit the preview plus its controls (up to the screen's width).
+        if tab == .mirror { width = min(max(width, cameraContentWidth), maxOpenWidth) }
+        return CGSize(width: width, height: notchSize.height + 32 + contentHeight)
+    }
+
     /// Size of the island body (excluding the small flares at the top corners).
     var currentSize: CGSize {
-        if isOpen {
-            var width = max(CGFloat(prefs.expandedWidth), notchSize.width + 300)
-            // The Camera tab widens to fit the preview plus its controls (up to the screen's width).
-            if tab == .mirror { width = min(max(width, cameraContentWidth), maxOpenWidth) }
-            return CGSize(width: width, height: notchSize.height + 32 + contentHeight)
-        }
+        if isOpen { return openSize }
         let grow = isHovering && prefs.hoverGrow
         // "Rubber band": the island leans out a little as the pointer approaches.
         let stretch = prefs.hoverStretch && !isHovering ? approach : 0

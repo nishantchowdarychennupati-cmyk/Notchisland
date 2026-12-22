@@ -143,8 +143,7 @@ private struct LockScreenContent: View {
                 }
                 .font(.system(size: 13, weight: .semibold))
                 .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(Capsule().fill(.ultraThinMaterial).environment(\.colorScheme, .dark))
-                .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 0.7))
+                .background(GlassSurface(shape: Capsule()))
                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
             if prefs.lockScreenMedia && media.current != nil {
@@ -201,13 +200,7 @@ private struct LockScreenMediaCard: View {
                 }
                 .padding(14)
                 .foregroundStyle(.white)
-                .background(
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(.ultraThinMaterial)
-                        .environment(\.colorScheme, .dark)
-                        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.black.opacity(0.25)))
-                        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.7))
-                )
+                .background(GlassSurface(shape: RoundedRectangle(cornerRadius: 26, style: .continuous)))
                 .transition(.opacity)
             }
         }

@@ -350,8 +350,8 @@ private struct BasketView: View {
 
     private var pill: some View {
         ZStack {
-            Circle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
-            Circle().fill(basket.color.opacity(0.35))
+            GlassSurface(shape: Circle(), tint: basket.color)
+            Circle().fill(basket.color.opacity(0.22))
             Circle().strokeBorder(basket.color.opacity(0.9), lineWidth: 2)
             VStack(spacing: 0) {
                 Image(systemName: "basket.fill").font(.system(size: 18, weight: .semibold))
@@ -399,20 +399,13 @@ private struct BasketView: View {
         }
         .padding(10)
         .foregroundStyle(.white)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .environment(\.colorScheme, .dark)
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.black.opacity(0.35)))
-                .overlay(
-                    // The basket's colour tints the top edge.
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(LinearGradient(colors: [basket.color.opacity(0.28), .clear], startPoint: .top, endPoint: .center))
-                )
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(basket.isTargeted ? basket.color : .white.opacity(0.14), lineWidth: basket.isTargeted ? 1.5 : 0.7))
-        )
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(GlassSurface(shape: RoundedRectangle(cornerRadius: 22, style: .continuous), tint: basket.color))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(basket.color.opacity(basket.isTargeted ? 1 : 0), lineWidth: 1.5)
+                .allowsHitTesting(false)
+        )
         .scaleEffect(basket.isTargeted ? 1.03 : 1)
         .animation(.spring(response: 0.28, dampingFraction: 0.7), value: basket.isTargeted)
     }

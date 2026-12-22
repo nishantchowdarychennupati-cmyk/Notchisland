@@ -36,11 +36,13 @@ struct NotchShape: Shape {
 
 extension View {
     /// Liquid Glass on macOS 26 and later; a frosted material on older systems.
+    /// `clear` is the see-through variant, which bends what's behind it instead of frosting it.
     @ViewBuilder
-    func liquidGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
+    func liquidGlass<S: Shape>(in shape: S, interactive: Bool = false, clear: Bool = false) -> some View {
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
-            self.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+            let base: Glass = clear ? .clear : .regular
+            self.glassEffect(interactive ? base.interactive() : base, in: shape)
         } else {
             self.background(VisualEffectBackground().clipShape(shape))
         }
@@ -58,23 +60,60 @@ extension View {
 
 struct IslandCardSurface: View {
     let cornerRadius: CGFloat
+    @Environment(\.onGlass) private var onGlass
     @State private var hovering = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         shape
             .fill(
-                LinearGradient(colors: [.white.opacity(hovering ? 0.105 : 0.085), .white.opacity(hovering ? 0.065 : 0.05)],
+                LinearGradient(colors: [.white.opacity(hovering ? 0.115 : 0.085), .white.opacity(hovering ? 0.07 : 0.045)],
                                startPoint: .top, endPoint: .bottom)
             )
+            // On glass, cards are lightly smoked so their text stays readable over a bright window.
+            .background(shape.fill(.black.opacity(onGlass ? 0.2 : 0)))
             .overlay(
                 shape.strokeBorder(
-                    LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0.04), .white.opacity(0.07)],
+                    LinearGradient(colors: [.white.opacity(onGlass ? 0.3 : 0.16), .white.opacity(0.05), .white.opacity(onGlass ? 0.13 : 0.07)],
                                    startPoint: .top, endPoint: .bottom),
                     lineWidth: 0.75
                 )
             )
             .onHover { inside in withAnimation(.easeOut(duration: 0.18)) { hovering = inside } }
+    }
+}
+
+/// The one glass surface shared by every floating panel (baskets, previews, lock screen cards), so they
+/// all match the island: clear or tinted glass, a light dim for legibility and a rim that catches the light.
+struct GlassSurface<S: InsettableShape>: View {
+    let shape: S
+    let tint: Color?
+    @ObservedObject private var prefs: Preferences
+
+    init(shape: S, tint: Color? = nil) {
+        self.shape = shape
+        self.tint = tint
+        prefs = Preferences.shared
+    }
+
+    var body: some View {
+        ZStack {
+            if prefs.islandStyle.isGlass && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
+                Color.clear.liquidGlass(in: shape, clear: prefs.islandStyle == .clear)
+                shape.fill(.black.opacity(prefs.glassDim + 0.06))
+            } else {
+                shape.fill(Color(white: 0.07))
+            }
+            if let tint {
+                shape.fill(LinearGradient(colors: [tint.opacity(0.26), tint.opacity(0.04)], startPoint: .top, endPoint: .bottom))
+            }
+            shape.strokeBorder(
+                LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.07), .white.opacity(0.16)],
+                               startPoint: .top, endPoint: .bottom),
+                lineWidth: 0.75
+            )
+        }
+        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -173,6 +212,8 @@ struct ArtworkView: View {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
+                    // A new cover dissolves over the old one instead of popping in.
+                    .id(ObjectIdentifier(image))
                     .transition(.opacity)
             } else {
                 LinearGradient(
@@ -186,7 +227,7 @@ struct ArtworkView: View {
         }
         .clipShape(spinning ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)))
         .modifier(SpinModifier(active: spinning))
-        .animation(.easeInOut(duration: 0.3), value: image != nil)
+        .animation(.easeInOut(duration: 0.4), value: image.map { ObjectIdentifier($0) })
     }
 }
 
@@ -240,30 +281,54 @@ struct AudioVisualizer: View {
                 .frame(width: height * 1.3, height: height)
             }
         case .bars, .wave:
-            TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !animate)) { context in
-                let t = context.date.timeIntervalSinceReferenceDate
-                let count = style == .bars ? 4 : 6
-                HStack(spacing: style == .bars ? 2 : 1.5) {
-                    ForEach(0..<count, id: \.self) { i in
-                        Capsule()
-                            .fill(color)
-                            .frame(width: style == .bars ? 2.5 : 2, height: height * level(i, t))
-                    }
-                }
-                .frame(height: height)
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !animate)) { context in
+                BarsCanvas(energy: animate ? 1 : 0, time: context.date.timeIntervalSinceReferenceDate,
+                           style: style, playing: playing, color: color, height: height)
+                    .animation(.easeInOut(duration: 0.35), value: animate)
             }
         }
     }
+}
 
-    private func level(_ i: Int, _ t: TimeInterval) -> CGFloat {
-        let d = Double(i)
-        guard animate else { return playing ? CGFloat(0.35 + 0.25 * sin(d * 1.7)) : 0.22 }
-        switch style {
-        case .bars:
-            return CGFloat(0.28 + 0.72 * abs(sin(t * (3.1 + d * 1.7) + d * 1.3)) * (0.75 + 0.25 * sin(t * 1.3 + d)))
-        default:
-            return CGFloat(0.3 + 0.7 * (0.5 + 0.5 * sin(t * 6 - d * 0.9)))
+/// The simulated bars, drawn in one pass. A Canvas has no per-bar layout, so this runs at a higher frame
+/// rate than the old stack of capsules, and `energy` lets the bars settle when the music pauses.
+private struct BarsCanvas: View, Animatable {
+    var energy: Double
+    let time: TimeInterval
+    let style: VisualizerStyle
+    let playing: Bool
+    let color: Color
+    let height: CGFloat
+
+    var animatableData: Double {
+        get { energy }
+        set { energy = newValue }
+    }
+
+    var body: some View {
+        let count = style == .bars ? 4 : 6
+        let width: CGFloat = style == .bars ? 2.5 : 2
+        let gap: CGFloat = style == .bars ? 2 : 1.5
+        Canvas { context, size in
+            for i in 0..<count {
+                let h = max(width, size.height * level(i))
+                let rect = CGRect(x: CGFloat(i) * (width + gap), y: (size.height - h) / 2, width: width, height: h)
+                context.fill(Path(roundedRect: rect, cornerRadius: width / 2), with: .color(color))
+            }
         }
+        .frame(width: CGFloat(count) * width + CGFloat(count - 1) * gap, height: height)
+    }
+
+    private func level(_ i: Int) -> CGFloat {
+        let d = Double(i)
+        let rest = playing ? 0.35 + 0.25 * sin(d * 1.7) : 0.22
+        let live: Double
+        if style == .bars {
+            live = 0.28 + 0.72 * abs(sin(time * (3.1 + d * 1.7) + d * 1.3)) * (0.75 + 0.25 * sin(time * 1.3 + d))
+        } else {
+            live = 0.3 + 0.7 * (0.5 + 0.5 * sin(time * 6 - d * 0.9))
+        }
+        return CGFloat(rest + (live - rest) * energy)
     }
 }
 
@@ -434,9 +499,9 @@ struct PressableStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(.white)
             .contentShape(Rectangle())
-            .scaleEffect(configuration.isPressed ? 0.82 : 1)
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.55), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.88 : 1)
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .animation(.spring(response: 0.26, dampingFraction: 0.68), value: configuration.isPressed)
     }
 }
 
@@ -567,6 +632,18 @@ extension View {
 }
 
 // MARK: - Environment
+
+private struct OnGlassKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True when content sits on see-through glass rather than solid black.
+    var onGlass: Bool {
+        get { self[OnGlassKey.self] }
+        set { self[OnGlassKey.self] = newValue }
+    }
+}
 
 private struct InModuleWindowKey: EnvironmentKey {
     static let defaultValue = false

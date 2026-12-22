@@ -39,21 +39,20 @@ struct NowPlayingView: View {
                 Image(nsImage: art)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .frame(width: 116, height: 116)
-                    .blur(radius: 16)
+                    .frame(width: 102, height: 102)
+                    .blur(radius: 8)
                     .opacity(media.isPlaying ? 0.55 : 0.22)
             }
             ArtworkView(image: media.artwork, cornerRadius: 20, accent: accent,
                         spinning: prefs.artworkSpin && animate)
-                .frame(width: 116, height: 116)
+                .frame(width: 112, height: 112)
         }
-        // Contain the halo to a neat rounded box just larger than the art, then add a real drop
-        // shadow outside the clip so the artwork still lifts off the surface.
-        .frame(width: 132, height: 132)
+        // The halo fades out inside a box that fits the tab's height, so no edge of it is ever cut.
+        .frame(width: 126, height: 126)
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .shadow(color: .black.opacity(0.45), radius: 8, y: 4)
         .scaleEffect(media.isPlaying || media.current == nil ? 1 : 0.9)
-        .animation(.spring(response: 0.38, dampingFraction: 0.62), value: media.isPlaying)
+        .animation(.spring(response: 0.42, dampingFraction: 0.74), value: media.isPlaying)
     }
 
     // MARK: Track details and controls
@@ -264,6 +263,8 @@ struct ScrubBar: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.18))
                     Capsule().fill(accent).frame(width: max(0, geo.size.width * clamped))
+                        // Glide between the once-a-second updates; follow the pointer exactly while dragging.
+                        .animation(dragFraction == nil ? .linear(duration: 1) : nil, value: clamped)
                 }
                 .frame(height: active ? 7 : 4)
                 .frame(maxHeight: .infinity)
@@ -280,7 +281,7 @@ struct ScrubBar: View {
                         }
                 )
                 .onHover { hovering = $0 }
-                .animation(.easeOut(duration: 0.15), value: active)
+                .animation(.spring(response: 0.28, dampingFraction: 0.8), value: active)
             }
             Text("-" + formatTime(duration - clamped * duration))
         }

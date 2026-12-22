@@ -11,11 +11,16 @@ struct IslandView: View {
         let size = model.currentSize
         let flare = model.topRadius
         let shape = NotchShape(topRadius: flare, bottomRadius: model.bottomRadius)
+        let glass = prefs.islandStyle.isGlass && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        // Opening has a soft overshoot; closing is quicker and lands without one.
+        let motion = model.isOpen ? islandSpring : islandCloseSpring
+        let open = model.openSize
 
         ZStack(alignment: .top) {
             IslandBackground(
                 shape: shape,
-                style: prefs.islandStyle,
+                style: glass ? prefs.islandStyle : .black,
+                dim: prefs.glassDim,
                 isOpen: model.isOpen,
                 notchHeight: model.notchSize.height,
                 accent: model.accent,
@@ -23,10 +28,17 @@ struct IslandView: View {
                 ambient: prefs.ambientLight && !model.reduceEffects ? model.accent : nil,
                 ambientStrength: model.media.isPlaying ? 1 : 0.55
             )
-            // One soft shadow for depth. (Two large shadows were re-blurred on every frame of the
-            // open/close animation; the radius drops to zero when closed so nothing is computed then.)
-            .shadow(color: .black.opacity(model.isOpen && prefs.showShadow ? 0.5 : 0),
-                    radius: model.isOpen && prefs.showShadow ? 16 : 0, y: model.isOpen ? 8 : 0)
+            // The shadow sits behind, cut out under the island: a shadow drawn beneath see-through glass
+            // shows through it and turns it muddy.
+            .background {
+                if model.isOpen && prefs.showShadow {
+                    shape.fill(.black)
+                        .shadow(color: .black.opacity(glass ? 0.34 : 0.5), radius: 16, y: 8)
+                        .mask(OutsideShape(base: shape).fill(style: FillStyle(eoFill: true)))
+                        .allowsHitTesting(false)
+                        .transition(.opacity.animation(.easeOut(duration: 0.2)))
+                }
+            }
 
             if model.isOpen || model.compactSide > 0 {
                 GlowBorder(shape: shape, style: prefs.glowStyle, accent: model.accent,
@@ -51,17 +63,28 @@ struct IslandView: View {
             ZStack(alignment: .top) {
                 if model.isOpen {
                     ExpandedView(model: model, prefs: prefs)
+                        // Laid out once at its final size; the growing island only reveals it. (It used to
+                        // be squeezed into the animating width and re-laid out on every frame.)
+                        .frame(width: open.width, height: open.height, alignment: .top)
+                        .modifier(GlassLegibility(active: glass && model.tab != .mirror))
                         .transition(.asymmetric(
-                            insertion: prefs.contentEntrance.transition.animation(islandSpring.delay(0.05)),
-                            removal: .opacity.animation(.easeOut(duration: 0.1))
+                            insertion: prefs.contentEntrance.transition.animation(islandSpring.delay(0.04)),
+                            removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
+                                .animation(.easeOut(duration: 0.14))
                         ))
                 } else {
                     CompactView(model: model, prefs: prefs)
-                        .transition(.opacity.animation(.easeInOut(duration: 0.15)))
+                        // Waits for the open content to clear, so the two never overlap.
+                        .transition(.asymmetric(
+                            insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)),
+                            removal: .opacity.animation(.easeOut(duration: 0.08))
+                        ))
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .top)
-            .clipped()
+            .frame(width: size.width + 2 * flare)
+            // Clip to the real outline, so nothing pokes out of the rounded corners mid-animation.
+            .clipShape(shape)
         }
         .frame(width: size.width + 2 * flare, height: size.height)
         .opacity(model.isVisible ? 1 : 0)
@@ -161,16 +184,43 @@ struct IslandView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .fontDesign(prefs.roundedFont ? .rounded : .default)
         .environment(\.colorScheme, .dark)
-        .animation(islandSpring, value: size)
-        .animation(islandSpring, value: model.isOpen)
-        .animation(islandSpring, value: model.compact.key)
+        .environment(\.onGlass, glass)
+        .animation(motion, value: size)
+        .animation(motion, value: model.isOpen)
+        .animation(motion, value: model.compact.key)
     }
 }
 
-/// Black notch fill, or Liquid Glass that fades to black under the physical notch.
+/// Everything around the island: used to keep its shadow from showing through the glass.
+struct OutsideShape: Shape {
+    var base: NotchShape
+
+    var animatableData: NotchShape.AnimatableData {
+        get { base.animatableData }
+        set { base.animatableData = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path(rect.insetBy(dx: -70, dy: -70))
+        p.addPath(base.path(in: rect))
+        return p
+    }
+}
+
+/// A tight, soft shadow behind text and icons, so white content stays readable on clear glass.
+struct GlassLegibility: ViewModifier {
+    let active: Bool
+    func body(content: Content) -> some View {
+        content.shadow(color: .black.opacity(active ? 0.4 : 0), radius: active ? 2 : 0, y: active ? 0.5 : 0)
+    }
+}
+
+/// Solid notch black, or Liquid Glass that flows out of the notch as the island opens.
 struct IslandBackground: View {
     let shape: NotchShape
     let style: IslandStyle
+    /// Darkening behind the content on glass (0 = perfectly clear).
+    var dim: Double = 0.16
     let isOpen: Bool
     let notchHeight: CGFloat
     let accent: Color
@@ -180,24 +230,39 @@ struct IslandBackground: View {
     var ambientStrength: Double = 1
 
     var body: some View {
+        let glassy = style.isGlass && isOpen
         ZStack {
-            if style == .glass && isOpen {
-                Color.clear.liquidGlass(in: shape)
-                VStack(spacing: 0) {
-                    Color.black.frame(height: notchHeight)
-                    LinearGradient(colors: [.black, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 36)
-                    Color.black.opacity(0.35)
+            if glassy {
+                ZStack {
+                    Color.clear.liquidGlass(in: shape, clear: style == .clear)
+                    shape.fill(.black.opacity(dim))
+                    // The camera housing melts into the glass, and menu bar items behind the header fade out.
+                    VStack(spacing: 0) {
+                        LinearGradient(stops: [
+                            .init(color: .black.opacity(0.78), location: 0),
+                            .init(color: .black.opacity(0.5), location: 0.5),
+                            .init(color: .black.opacity(0.16), location: 0.82),
+                            .init(color: .clear, location: 1)
+                        ], startPoint: .top, endPoint: .bottom)
+                        .frame(height: notchHeight * 1.7)
+                        Spacer(minLength: 0)
+                    }
+                    .clipShape(shape)
                 }
-                .clipShape(shape)
-                .transition(.opacity)
-            } else {
-                shape.fill(Color.black)
-                if isOpen {
-                    // A whisper of lift towards the bottom so the surface doesn't look flat.
-                    shape.fill(LinearGradient(colors: [.clear, .white.opacity(0.03)], startPoint: .top, endPoint: .bottom))
-                        .transition(.opacity)
-                }
+                // Glass is there from the first frame, under the black that fades off it. On closing it
+                // stays until that black has covered it again, so it never pops.
+                .transition(.asymmetric(insertion: .identity,
+                                        removal: .opacity.animation(.linear(duration: 0.05).delay(0.24))))
+            }
+
+            shape.fill(Color.black)
+                // Only the fade uses this timing; the outline keeps following the island's spring.
+                .animation(.easeOut(duration: glassy ? 0.28 : 0.18)) { $0.opacity(glassy ? 0 : 1) }
+
+            if isOpen && !style.isGlass {
+                // A whisper of lift towards the bottom so the surface doesn't look flat.
+                shape.fill(LinearGradient(colors: [.clear, .white.opacity(0.035)], startPoint: .top, endPoint: .bottom))
+                    .transition(.opacity)
             }
 
             if isOpen, let ambient {
@@ -206,12 +271,13 @@ struct IslandBackground: View {
                                              center: .bottom, startRadiusFraction: 0, endRadiusFraction: 0.8))
                     .transition(.opacity)
                     .animation(.easeInOut(duration: 0.8), value: ambientStrength)
+                    .animation(.easeInOut(duration: 0.8), value: ambient)
             }
 
             if isOpen {
                 // Rim light: a hairline that catches the light along the sides and bottom edge.
                 shape
-                    .stroke(LinearGradient(colors: [.clear, .white.opacity(0.05), .white.opacity(0.13)],
+                    .stroke(LinearGradient(colors: [.clear, .white.opacity(style.isGlass ? 0.12 : 0.05), .white.opacity(style.isGlass ? 0.3 : 0.13)],
                                            startPoint: .top, endPoint: .bottom), lineWidth: 1)
                     .transition(.opacity)
             }
@@ -613,8 +679,22 @@ struct ModuleWindowView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .foregroundStyle(.white)
             .fontDesign(prefs.roundedFont ? .rounded : .default)
-            .background(Color.black)
+            .background {
+                // Windows you type in use frosted glass: easier to read than fully clear.
+                Group {
+                    if prefs.islandStyle.isGlass && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
+                        ZStack {
+                            VisualEffectBackground()
+                            Color.black.opacity(0.22)
+                        }
+                    } else {
+                        Color.black
+                    }
+                }
+                .ignoresSafeArea()
+            }
             .environment(\.colorScheme, .dark)
+            .environment(\.onGlass, prefs.islandStyle.isGlass)
             .environment(\.inModuleWindow, true)
     }
 }

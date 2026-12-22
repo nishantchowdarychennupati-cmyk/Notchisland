@@ -345,14 +345,19 @@ struct AppearancePane: View {
                     ForEach(IslandStyle.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                if prefs.islandStyle.isGlass {
+                    SliderRow(title: "Darken the glass", value: $prefs.glassDim, range: 0...0.6) {
+                        $0 < 0.01 ? "Clear" : "\(Int(($0 * 100).rounded()))%"
+                    }
+                }
                 Toggle("Drop shadow", isOn: $prefs.showShadow)
                 Toggle("Ambient light from the album art", isOn: $prefs.ambientLight)
                 Toggle("Rounded font", isOn: $prefs.roundedFont)
             } header: {
                 Text("Style")
             } footer: {
-                if prefs.islandStyle == .glass {
-                    Text("Liquid Glass uses the system glass material on macOS 26 and later, and a frosted blur on older versions.")
+                if prefs.islandStyle.isGlass {
+                    Text("Clear Glass shows what's behind the island; Tinted Glass frosts it for easier reading. Both use Apple's Liquid Glass on macOS 26 and later, and a frosted blur on older versions. If text is hard to read over bright windows, darken the glass a little. The closed island stays black to match the notch.")
                 }
             }
 
@@ -416,7 +421,7 @@ struct IslandPreview: View {
             Rectangle().fill(.black.opacity(0.25)).frame(height: 14)
 
             ZStack(alignment: .top) {
-                IslandBackground(shape: shape, style: prefs.islandStyle, isOpen: true, notchHeight: 16,
+                IslandBackground(shape: shape, style: prefs.islandStyle, dim: prefs.glassDim, isOpen: true, notchHeight: 16,
                                  accent: model.accent, dropTargeted: false)
                 GlowBorder(shape: shape, style: prefs.glowStyle, accent: model.accent, animate: true)
                 HStack(spacing: 10) {
@@ -434,7 +439,7 @@ struct IslandPreview: View {
                 .padding(.top, 24)
             }
             .frame(width: width + 14, height: 80)
-            .shadow(color: .black.opacity(prefs.showShadow ? 0.5 : 0), radius: 10, y: 4)
+            .shadow(color: .black.opacity(prefs.showShadow && !prefs.islandStyle.isGlass ? 0.5 : 0), radius: 10, y: 4)
             .fontDesign(prefs.roundedFont ? .rounded : .default)
         }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))

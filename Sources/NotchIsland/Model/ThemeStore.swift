@@ -39,12 +39,12 @@ final class ThemeStore: ObservableObject {
 
     static let builtIns: [Theme] = [
         Theme(name: "Classic", islandStyle: "black", accentMode: "artwork", customAccentHex: "#FF9F0A", glowStyle: "off",
-              glowIntensity: 1, animationStyle: "bouncy", visualizer: "bars", cornerRadius: 32, expandedWidth: 680,
-              tabIndicator: "glass", tabTransition: "slide", contentEntrance: "rise", roundedFont: true, showShadow: true,
+              glowIntensity: 1, animationStyle: "dynamic", visualizer: "bars", cornerRadius: 32, expandedWidth: 680,
+              tabIndicator: "glass", tabTransition: "depth", contentEntrance: "materialize", roundedFont: true, showShadow: true,
               idleBreathing: false, builtIn: true),
-        Theme(name: "Liquid", islandStyle: "glass", accentMode: "artwork", customAccentHex: "#64D2FF", glowStyle: "accent",
+        Theme(name: "Liquid", islandStyle: "clear", accentMode: "artwork", customAccentHex: "#64D2FF", glowStyle: "off",
               glowIntensity: 0.8, animationStyle: "smooth", visualizer: "wave", cornerRadius: 38, expandedWidth: 700,
-              tabIndicator: "glass", tabTransition: "blur", contentEntrance: "blur", roundedFont: true, showShadow: true,
+              tabIndicator: "glass", tabTransition: "depth", contentEntrance: "materialize", roundedFont: true, showShadow: true,
               idleBreathing: true, builtIn: true),
         Theme(name: "Neon", islandStyle: "black", accentMode: "custom", customAccentHex: "#FF2D95", glowStyle: "rainbow",
               glowIntensity: 1.4, animationStyle: "bouncy", visualizer: "wave", cornerRadius: 28, expandedWidth: 700,
