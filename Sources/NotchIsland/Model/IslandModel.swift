@@ -833,7 +833,7 @@ final class IslandModel: ObservableObject {
         var width = max(CGFloat(prefs.expandedWidth), notchSize.width + 300)
         // The Camera tab widens to fit the preview plus its controls (up to the screen's width).
         if tab == .mirror { width = min(max(width, cameraContentWidth), maxOpenWidth) }
-        return CGSize(width: width, height: notchSize.height + 32 + contentHeight)
+        return CGSize(width: width, height: notchSize.height + 25 + contentHeight)
     }
 
     /// Size of the island body (excluding the small flares at the top corners).

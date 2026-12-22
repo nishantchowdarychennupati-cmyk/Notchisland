@@ -17,7 +17,7 @@ struct TimerTabView: View {
                     Button { withAnimation(islandSpring) { model.timerMode = mode } } label: {
                         HStack(spacing: 6) {
                             Image(systemName: mode.symbol)
-                            Text(mode.title)
+                            Text(mode.title).lineLimit(1).fixedSize()
                             Spacer(minLength: 0)
                             if mode == .stopwatch && stopwatch.isRunning && model.timerMode != .stopwatch {
                                 Circle().fill(Color.orange).frame(width: 5, height: 5)
@@ -38,7 +38,7 @@ struct TimerTabView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .frame(width: 100)
+            .frame(width: 112)
 
             ZStack {
                 switch model.timerMode {
@@ -113,13 +113,13 @@ struct CountdownView: View {
                     .foregroundStyle(.orange)
                 HStack(spacing: 6) {
                     ForEach(Array(prefs.timerPresets.enumerated()), id: \.offset) { _, minutes in
-                        Button("\(minutes) min") { timer.start(minutes: Double(minutes)) }
+                        Button("\(minutes)m") { timer.start(minutes: Double(minutes)) }
                     }
                 }
                 .buttonStyle(PillButtonStyle(tint: .orange))
-                Text("Change presets in Settings → Timer & Calendar.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.4))
+                .lineLimit(1)
+                .fixedSize()
+                .help("Change these in Settings → Timer & Calendar")
             }
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

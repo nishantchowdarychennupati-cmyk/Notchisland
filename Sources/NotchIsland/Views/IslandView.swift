@@ -30,13 +30,15 @@ struct IslandView: View {
             )
             // The shadow sits behind, cut out under the island: a shadow drawn beneath see-through glass
             // shows through it and turns it muddy.
+            // It's always in place and only its strength changes: anything inserted while the island opens
+            // appears at the final size at once instead of growing along.
             .background {
-                if model.isOpen && prefs.showShadow {
+                if prefs.showShadow {
                     shape.fill(.black)
                         .shadow(color: .black.opacity(glass ? 0.34 : 0.5), radius: 16, y: 8)
                         .mask(OutsideShape(base: shape).fill(style: FillStyle(eoFill: true)))
                         .allowsHitTesting(false)
-                        .transition(.opacity.animation(.easeOut(duration: 0.2)))
+                        .opacity(model.isOpen ? 1 : 0)
                 }
             }
 
@@ -232,7 +234,7 @@ struct IslandBackground: View {
     var body: some View {
         let glassy = style.isGlass && isOpen
         ZStack {
-            if glassy {
+            if style.isGlass {
                 ZStack {
                     Color.clear.liquidGlass(in: shape, clear: style == .clear)
                     shape.fill(.black.opacity(dim))
@@ -249,10 +251,8 @@ struct IslandBackground: View {
                     }
                     .clipShape(shape)
                 }
-                // Glass is there from the first frame, under the black that fades off it. On closing it
-                // stays until that black has covered it again, so it never pops.
-                .transition(.asymmetric(insertion: .identity,
-                                        removal: .opacity.animation(.linear(duration: 0.05).delay(0.24))))
+                // The glass is always there under the black, so it grows and shrinks with the outline. If it
+                // were added on opening it would jump straight to the full size ahead of everything else.
             }
 
             shape.fill(Color.black)
@@ -265,22 +265,20 @@ struct IslandBackground: View {
                     .transition(.opacity)
             }
 
-            if isOpen, let ambient {
+            if let ambient {
                 shape
                     .fill(EllipticalGradient(colors: [ambient.opacity(0.2 * ambientStrength), ambient.opacity(0.05 * ambientStrength), .clear],
                                              center: .bottom, startRadiusFraction: 0, endRadiusFraction: 0.8))
-                    .transition(.opacity)
+                    .opacity(isOpen ? 1 : 0)
                     .animation(.easeInOut(duration: 0.8), value: ambientStrength)
                     .animation(.easeInOut(duration: 0.8), value: ambient)
             }
 
-            if isOpen {
-                // Rim light: a hairline that catches the light along the sides and bottom edge.
-                shape
-                    .stroke(LinearGradient(colors: [.clear, .white.opacity(style.isGlass ? 0.12 : 0.05), .white.opacity(style.isGlass ? 0.3 : 0.13)],
-                                           startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                    .transition(.opacity)
-            }
+            // Rim light: a hairline that catches the light along the sides and bottom edge.
+            shape
+                .stroke(LinearGradient(colors: [.clear, .white.opacity(style.isGlass ? 0.12 : 0.05), .white.opacity(style.isGlass ? 0.3 : 0.13)],
+                                       startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                .opacity(isOpen ? 1 : 0)
 
             if dropTargeted {
                 shape

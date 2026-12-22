@@ -98,7 +98,7 @@ struct ClipboardView: View {
                     } label: {
                         chipLabel(isAppFilter ? filter.title : "App", symbol: "app.dashed", selected: isAppFilter)
                     }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                 }
                 ForEach(prefs.clipboardTags, id: \.self) { tag in
                     if store.items.contains(where: { $0.tags.contains(tag) }) { chip(.tag(tag)) }

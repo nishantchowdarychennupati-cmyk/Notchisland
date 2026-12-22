@@ -70,7 +70,8 @@ struct NowPlayingView: View {
     private func details(_ track: NowPlaying) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
+                TrackHeading(lyrics: model.lyrics, showLyrics: prefs.showLyrics) {
+                    VStack(alignment: .leading, spacing: 2) {
                     Text(track.title)
                         .font(.system(size: 17, weight: .bold))
                         .lineLimit(1)
@@ -78,16 +79,13 @@ struct NowPlayingView: View {
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(.white.opacity(0.6))
                         .lineLimit(1)
-                }
-                .frame(width: prefs.showLyrics ? 160 : nil, alignment: .leading)
-                .id(track.title + track.artist)
-                .transition(.blurReplace)
-                if prefs.showLyrics {
+                  }
+                  .id(track.title + track.artist)
+                  .transition(.blurReplace)
+                } panel: {
                     LyricsPanel(lyrics: model.lyrics, media: media, accent: accent,
                                 style: prefs.lyricsStyle, glow: prefs.lyricsGlow)
                         .frame(maxWidth: .infinity, maxHeight: 54, alignment: .leading)
-                } else {
-                    Spacer(minLength: 0)
                 }
                 AudioVisualizer(style: prefs.visualizer, playing: track.isPlaying, animate: animate,
                                 color: accent, height: 20, tap: model.audioTap)
@@ -275,6 +273,24 @@ struct ScrubBar: View {
 
 // MARK: - Lyrics
 
+/// Title and artist, with lyrics beside them when the song has any. Without lyrics the title gets the
+/// whole row instead of sitting next to a "no lyrics" note.
+private struct TrackHeading<Title: View, Panel: View>: View {
+    @ObservedObject var lyrics: LyricsService
+    let showLyrics: Bool
+    @ViewBuilder let title: Title
+    @ViewBuilder let panel: Panel
+
+    var body: some View {
+        let hasLyrics = showLyrics && lyrics.state != .idle && lyrics.state != .notFound && lyrics.state != .loading
+        HStack(alignment: .top, spacing: 10) {
+            title.frame(maxWidth: hasLyrics ? 170 : .infinity, alignment: .leading)
+            if hasLyrics { panel.transition(.opacity) }
+        }
+        .animation(.easeOut(duration: 0.25), value: hasLyrics)
+    }
+}
+
 /// Synced lyrics that follow the song, filling the space beside the track title.
 struct LyricsPanel: View {
     @ObservedObject var lyrics: LyricsService
@@ -286,10 +302,7 @@ struct LyricsPanel: View {
     var body: some View {
         switch lyrics.state {
         case .idle, .notFound:
-            Label("No lyrics for this song", systemImage: "quote.bubble")
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.35))
-                .frame(maxHeight: .infinity)
+            EmptyView()
         case .loading:
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)

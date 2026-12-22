@@ -29,7 +29,7 @@ struct ShelfView: View {
                     .padding(.horizontal, 4)
                     .animation(.spring(response: 0.42, dampingFraction: 0.72), value: shelf.items)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .islandCard()
                 .contextMenu {
                     Button("New Folder") { withAnimation(islandSpring) { _ = shelf.newFolder() } }
