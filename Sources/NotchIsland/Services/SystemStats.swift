@@ -27,6 +27,9 @@ final class SystemStats: ObservableObject {
     @Published private(set) var thermal: ProcessInfo.ThermalState = ProcessInfo.processInfo.thermalState
     @Published private(set) var cpuTemperature: Double?
     @Published private(set) var gpuTemperature: Double?
+    /// Bytes on the startup disk.
+    @Published private(set) var diskFree: Double = 0
+    @Published private(set) var diskTotal: Double = 0
     @Published private(set) var topCPU: [ProcessUsage] = []
     @Published private(set) var topGPU: [ProcessUsage] = []
     @Published private(set) var topMemory: [ProcessUsage] = []
@@ -51,6 +54,7 @@ final class SystemStats: ObservableObject {
     func start(interval: Double) {
         stop()
         sample()
+        readDisk()
         let t = Timer(timeInterval: max(interval, 1), repeats: true) { [weak self] _ in self?.sample() }
         t.tolerance = interval * 0.25
         RunLoop.main.add(t, forMode: .common)
@@ -61,6 +65,19 @@ final class SystemStats: ObservableObject {
         timer?.invalidate()
         timer = nil
         lastNet = nil
+    }
+
+    /// Free space changes slowly, so once each time the tab opens is enough.
+    private func readDisk() {
+        queue.async { [weak self] in
+            let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
+            guard let values = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: keys), let total = values.volumeTotalCapacity else { return }
+            let free = Double(values.volumeAvailableCapacityForImportantUsage ?? 0)
+            DispatchQueue.main.async {
+                self?.diskTotal = Double(total)
+                self?.diskFree = free
+            }
+        }
     }
 
     private func sample() {
@@ -180,7 +197,7 @@ final class SystemStats: ObservableObject {
             return ProcessUsage(id: pid, name: cached.name, value: value, icon: cached.icon)
         }
         let app = NSRunningApplication(processIdentifier: pid)
-        let info = (name: app?.localizedName ?? fallback, icon: app?.icon)
+        let info = (name: app?.localizedName ?? fallback, icon: app?.icon.map { ReadyIcon.ready($0, points: 20) })
         if appInfo.count > 300 { appInfo.removeAll() }
         appInfo[pid] = info
         return ProcessUsage(id: pid, name: info.name, value: value, icon: info.icon)
@@ -259,10 +276,23 @@ final class SystemStats: ObservableObject {
     }
 }
 
+private let memoryFormatter: ByteCountFormatter = {
+    let f = ByteCountFormatter()
+    f.countStyle = .memory
+    f.allowedUnits = [.useKB, .useMB, .useGB]
+    f.allowsNonnumericFormatting = false
+    return f
+}()
+
+private let speedFormatter: ByteCountFormatter = {
+    let f = ByteCountFormatter()
+    f.countStyle = .binary
+    f.allowedUnits = [.useKB, .useMB, .useGB]
+    f.allowsNonnumericFormatting = false
+    return f
+}()
+
 func formatBytes(_ bytes: Double, perSecond: Bool = false) -> String {
-    let formatter = ByteCountFormatter()
-    formatter.countStyle = perSecond ? .binary : .memory
-    formatter.allowedUnits = [.useKB, .useMB, .useGB]
-    let text = formatter.string(fromByteCount: Int64(max(bytes, 0)))
-    return perSecond ? text + "/s" : text
+    let count = Int64(max(bytes, 0))
+    return perSecond ? speedFormatter.string(fromByteCount: count) + "/s" : memoryFormatter.string(fromByteCount: count)
 }

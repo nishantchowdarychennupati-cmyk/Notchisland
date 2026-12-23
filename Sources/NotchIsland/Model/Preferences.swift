@@ -10,13 +10,14 @@ enum OpenMode: String, CaseIterable, Identifiable {
 }
 
 enum DisplayChoice: String, CaseIterable, Identifiable {
-    case builtIn, main, active
+    case builtIn, main, active, all
     var id: Self { self }
     var title: String {
         switch self {
         case .builtIn: return "Built-in Display"
         case .main: return "Main Display"
         case .active: return "Display with the Pointer"
+        case .all: return "Every Display"
         }
     }
 }
@@ -148,13 +149,14 @@ enum GlowStyle: String, CaseIterable, Identifiable {
 enum IslandTab: String, CaseIterable, Identifiable {
     // `home` keeps its stored name so existing settings carry over; it's shown as "Now Playing".
     case home, dashboard, timer, world, agenda, notes, shelf, clipboard, system, teleprompter, mirror, actions,
-         screenTime, bluetooth, translate, code, capture, terminal
+         screenTime, bluetooth, translate, code, capture, terminal, controls
     var id: Self { self }
 
     var title: String {
         switch self {
         case .home: return "Now Playing"
         case .dashboard: return "Dashboard"
+        case .controls: return "Controls"
         case .screenTime: return "Screen Time"
         case .bluetooth: return "Bluetooth"
         case .translate: return "Translate"
@@ -178,6 +180,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "music.note"
         case .dashboard: return "square.grid.2x2.fill"
+        case .controls: return "switch.2"
         case .screenTime: return "hourglass"
         case .bluetooth: return "dot.radiowaves.left.and.right"
         case .translate: return "character.bubble.fill"
@@ -198,7 +201,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
     }
 
     /// Order until you arrange them yourself: the everyday modules first.
-    static let standardOrder: [IslandTab] = [.home, .shelf, .clipboard, .agenda, .timer, .system, .dashboard, .notes, .world,
+    static let standardOrder: [IslandTab] = [.home, .controls, .shelf, .clipboard, .agenda, .timer, .system, .dashboard, .notes, .world,
                                              .mirror, .teleprompter, .capture, .actions, .screenTime, .bluetooth, .translate,
                                              .code, .terminal]
 
@@ -211,19 +214,19 @@ enum IslandTab: String, CaseIterable, Identifiable {
 /// Global animation used by the island, following the user's chosen style and Reduce Motion.
 var islandSpring: Animation {
     if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .easeInOut(duration: 0.18) }
-    return Preferences.shared.animationStyle.animation
+    return Preferences.shared.animationStyle.animation.speed(Preferences.shared.animationSpeed)
 }
 
 /// Sideways growth of the island (see `AnimationStyle.spreading`).
 var islandSpreadSpring: Animation {
     if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .easeInOut(duration: 0.18) }
-    return Preferences.shared.animationStyle.spreading
+    return Preferences.shared.animationStyle.spreading.speed(Preferences.shared.animationSpeed)
 }
 
 /// Counterpart of `islandSpring` for closing.
 var islandCloseSpring: Animation {
     if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .easeInOut(duration: 0.18) }
-    return Preferences.shared.animationStyle.closing
+    return Preferences.shared.animationStyle.closing.speed(Preferences.shared.animationSpeed)
 }
 
 /// All user settings, persisted in UserDefaults.
@@ -249,9 +252,45 @@ final class Preferences: ObservableObject {
     @Published var menuBarFriendly: Bool = true { didSet { save(menuBarFriendly, "menuBarFriendly") } }
     @Published var activityBubble: Bool = true { didSet { save(activityBubble, "activityBubble") } }
     @Published var noNotchPill: Bool = false { didSet { save(noNotchPill, "noNotchPill") } }
+    /// On screens without a camera housing, float as a pill instead of hanging from the top edge.
+    @Published var floatingPill: Bool = true { didSet { save(floatingPill, "floatingPill") } }
+    /// The wheel turns whatever is under the pointer: tabs, volume, the song, the timer…
+    @Published var mouseWheel: Bool = true { didSet { save(mouseWheel, "mouseWheel") } }
+    /// Press and drag the closed island: down to open, sideways to skip.
+    @Published var mouseDrag: Bool = true { didSet { save(mouseDrag, "mouseDrag") } }
+    /// Middle click plays or pauses; the side buttons skip songs or change tabs.
+    @Published var mouseButtons: Bool = true { didSet { save(mouseButtons, "mouseButtons") } }
+    /// Wait until the pointer slows down, so passing by the notch doesn't open it.
+    @Published var hoverIntent: Bool = true { didSet { save(hoverIntent, "hoverIntent") } }
     @Published var openFromNotchOnly: Bool = true { didSet { save(openFromNotchOnly, "openFromNotchOnly") } }
     @Published var yieldToMenuBar: Bool = true { didSet { save(yieldToMenuBar, "yieldToMenuBar") } }
     @Published var passThroughKey: PassThroughKey = .command { didSet { save(passThroughKey.rawValue, "passThroughKey") } }
+
+    // Voice, alerts and helpers (10.0)
+    @Published var assistantEnabled: Bool = true { didSet { save(assistantEnabled, "assistantEnabled") } }
+    /// Press and hold the closed island to talk to it.
+    @Published var holdToSpeak: Bool = true { didSet { save(holdToSpeak, "holdToSpeak") } }
+    @Published var accessoryAlerts: Bool = true { didSet { save(accessoryAlerts, "accessoryAlerts") } }
+    @Published var networkAlerts: Bool = true { didSet { save(networkAlerts, "networkAlerts") } }
+    @Published var driveAlerts: Bool = true { didSet { save(driveAlerts, "driveAlerts") } }
+    @Published var desktopAlerts: Bool = true { didSet { save(desktopAlerts, "desktopAlerts") } }
+    @Published var rainAlerts: Bool = true { didSet { save(rainAlerts, "rainAlerts") } }
+    @Published var morningBrief: Bool = true { didSet { save(morningBrief, "morningBrief") } }
+    @Published var breakReminders: Bool = false { didSet { save(breakReminders, "breakReminders") } }
+    @Published var breakMinutes: Int = 20 { didSet { save(breakMinutes, "breakMinutes") } }
+    /// Hides these apps when you open them during a Focus session.
+    @Published var focusShield: Bool = false { didSet { save(focusShield, "focusShield") } }
+    @Published var focusBlocked: [String] = [] { didSet { save(focusBlocked, "focusBlocked") } }
+    /// 1 = as designed; higher is quicker.
+    @Published var animationSpeed: Double = 1 { didSet { save(animationSpeed, "animationSpeed") } }
+    @Published var tpFollowVoice: Bool = false { didSet { save(tpFollowVoice, "tpFollowVoice") } }
+    @Published var lockScreenLarge: Bool = true { didSet { save(lockScreenLarge, "lockScreenLarge") } }
+    /// Only the time of your next event, never its name.
+    @Published var lockScreenEvent: Bool = true { didSet { save(lockScreenEvent, "lockScreenEvent") } }
+    /// Recent files on the shelf. Off until asked for: macOS may want permission to look in your folders.
+    @Published var shelfRecents: Bool = false { didSet { save(shelfRecents, "shelfRecents") } }
+    /// Lines of lyrics fill as they're sung.
+    @Published var lyricsSweep: Bool = true { didSet { save(lyricsSweep, "lyricsSweep") } }
 
     // Appearance
     @Published var islandStyle: IslandStyle = .clear { didSet { save(islandStyle.rawValue, "islandStyle") } }
@@ -603,6 +642,29 @@ final class Preferences: ObservableObject {
         load()
     }
 
+    // MARK: Backup
+
+    /// Every setting as a file you can keep or take to another Mac. (Tokens live in the Keychain, not here, and
+    /// neither do clipboard history, notes or shelf files.)
+    func export() -> Data? {
+        guard let id = Bundle.main.bundleIdentifier, var all = UserDefaults.standard.persistentDomain(forName: id) else { return nil }
+        for key in all.keys where key.hasPrefix("NS") || key.hasPrefix("Apple") || Self.personalKeys.contains(key) { all[key] = nil }
+        return try? PropertyListSerialization.data(fromPropertyList: all, format: .xml, options: 0)
+    }
+
+    /// Puts a backup's settings in place. False if the file isn't one.
+    func restore(from data: Data) -> Bool {
+        guard let all = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any],
+              all["knownTabs"] != nil || all["enabledTabs"] != nil || all["islandStyle"] != nil else { return false }
+        for (key, value) in all where !Self.personalKeys.contains(key) { UserDefaults.standard.set(value, forKey: key) }
+        load()
+        return true
+    }
+
+    /// Personal data and bookkeeping that doesn't belong in a settings file.
+    private static let personalKeys: Set<String> = ["shelfItems", "shelfPinned", "focusLog", "screenTime", "lastTab", "whatsNewSeen", "hasLaunchedBefore",
+                                                 "teleprompterScripts", "snippets", "recentColors", "morningShown"]
+
     /// Restores every setting to its default value.
     func reset() {
         if let id = Bundle.main.bundleIdentifier {
@@ -633,9 +695,33 @@ final class Preferences: ObservableObject {
         menuBarFriendly = v("menuBarFriendly", true)
         activityBubble = v("activityBubble", true)
         noNotchPill = v("noNotchPill", false)
+        floatingPill = v("floatingPill", true)
+        mouseWheel = v("mouseWheel", true)
+        mouseDrag = v("mouseDrag", true)
+        mouseButtons = v("mouseButtons", true)
+        hoverIntent = v("hoverIntent", true)
         openFromNotchOnly = v("openFromNotchOnly", true)
         yieldToMenuBar = v("yieldToMenuBar", true)
         passThroughKey = e("passThroughKey", PassThroughKey.command)
+
+        assistantEnabled = v("assistantEnabled", true)
+        holdToSpeak = v("holdToSpeak", true)
+        accessoryAlerts = v("accessoryAlerts", true)
+        networkAlerts = v("networkAlerts", true)
+        driveAlerts = v("driveAlerts", true)
+        desktopAlerts = v("desktopAlerts", true)
+        rainAlerts = v("rainAlerts", true)
+        morningBrief = v("morningBrief", true)
+        breakReminders = v("breakReminders", false)
+        breakMinutes = v("breakMinutes", 20)
+        focusShield = v("focusShield", false)
+        focusBlocked = v("focusBlocked", [String]())
+        animationSpeed = v("animationSpeed", 1.0)
+        tpFollowVoice = v("tpFollowVoice", false)
+        lyricsSweep = v("lyricsSweep", true)
+        shelfRecents = v("shelfRecents", false)
+        lockScreenLarge = v("lockScreenLarge", true)
+        lockScreenEvent = v("lockScreenEvent", true)
 
         islandStyle = e("islandStyle", IslandStyle.clear)
         glassDim = v("glassDim", 0.32)

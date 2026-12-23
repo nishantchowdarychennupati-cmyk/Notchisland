@@ -26,6 +26,13 @@ enum Peek: Equatable {
     /// A short message with an icon (capture countdown, "Text copied", colour codes…).
     case info(symbol: String, text: String)
     case unlocked
+    case accessoryLow(name: String, symbol: String, level: Int)
+    case drive(name: String)
+    case network(on: Bool, name: String)
+    case desktop(index: Int, count: Int)
+    case takeBreak
+    case morning
+    case rain(minutes: Int)
 
     /// Identity used for transitions: values of the same kind update in place (e.g. a volume bar).
     var key: String {
@@ -51,6 +58,13 @@ enum Peek: Equatable {
         case .review: return "review"
         case .info: return "info"
         case .unlocked: return "unlocked"
+        case .accessoryLow: return "accessory"
+        case .drive: return "drive"
+        case .network: return "network"
+        case .desktop: return "desktop"
+        case .takeBreak: return "break"
+        case .morning: return "morning"
+        case .rain: return "rain"
         }
     }
 
@@ -66,7 +80,7 @@ enum Peek: Equatable {
     /// Alerts that shouldn't get lost if something else interrupts them.
     var isImportant: Bool {
         switch self {
-        case .lowBattery, .timerDone, .pomodoro, .event, .notification, .agent, .review, .captured: return true
+        case .lowBattery, .timerDone, .pomodoro, .event, .notification, .agent, .review, .captured, .accessoryLow, .drive, .takeBreak: return true
         default: return false
         }
     }
@@ -82,6 +96,8 @@ enum Peek: Equatable {
         case .score: return 110
         case .shortcut, .pomodoro, .downloaded: return 100
         case .focus: return 92
+        case .network: return 104
+        case .desktop: return 88
         default: return 78
         }
     }
@@ -170,16 +186,47 @@ enum CompactContent: Equatable {
     }
 }
 
+/// What changes with every movement of your fingers or the pointer. It's kept apart from the model so that a
+/// gesture redraws only the island's outline, never everything inside it.
+final class IslandMotion: ObservableObject {
+    /// Pull on the island: 0…1 stretches the closed one, 0…-1 squeezes the open one.
+    @Published var pull: CGFloat = 0
+    /// Sideways give while a swipe or a drag is about to skip a song: -1…1.
+    @Published var lean: CGFloat = 0
+    /// 0…1 as the pointer approaches the closed notch, for the "rubber band" stretch.
+    @Published var approach: CGFloat = 0
+    /// The mouse button is down on the closed island or a card.
+    @Published var isPressed = false
+}
+
+/// How far a swipe is between two tabs. Only the tab bar follows it.
+final class TabSwipe: ObservableObject {
+    @Published var progress: Double = 0
+}
+
 final class IslandModel: ObservableObject {
     @Published var isOpen = false
     /// The open island's content exists and is waiting, invisibly, for the opening animation. Building a
     /// whole tab takes longer than one frame, so it's done while the pointer is still arriving and opening
     /// itself only has to animate.
     @Published private(set) var isPrimed = false
-    /// Two-finger pull on the island: 0…1 stretches the closed one, 0…-1 squeezes the open one.
-    @Published var pull: CGFloat = 0
-    /// The mouse button is down on the closed island or a card.
-    @Published var isPressed = false
+    /// Follows your fingers and the pointer, frame by frame.
+    let motion = IslandMotion()
+    var pull: CGFloat { get { motion.pull } set { motion.pull = newValue } }
+    var lean: CGFloat { get { motion.lean } set { motion.lean = newValue } }
+    var approach: CGFloat { get { motion.approach } set { motion.approach = newValue } }
+    var isPressed: Bool { get { motion.isPressed } set { motion.isPressed = newValue } }
+    /// -1...1 while a continuous swipe is between tabs; drives the sliding tab indicator.
+    let tabSwipe = TabSwipe()
+    var swipeProgress: Double { get { tabSwipe.progress } set { tabSwipe.progress = newValue } }
+    /// Kept open until you unpin it.
+    @Published var isPinned = false
+    /// Activities you've put away until they end (right-click → Hide).
+    @Published private(set) var hiddenActivities: Set<String> = []
+    /// What the mouse wheel turns, and where it is.
+    let wheelTargets = WheelTargets()
+    /// The press on the closed island turned into a drag, so letting go isn't a click.
+    var wasDragged = false
     @Published var tab: IslandTab = .home {
         didSet { UserDefaults.standard.set(tab.rawValue, forKey: "lastTab") }
     }
@@ -187,8 +234,6 @@ final class IslandModel: ObservableObject {
     @Published var chosenActivity: String?
     /// True while files are being dragged over the island from another app (shows the drop zones).
     @Published var isFileDragActive = false
-    /// -1...1 while a continuous swipe is between tabs; drives the sliding tab indicator.
-    @Published var swipeProgress: Double = 0
     @Published var timerMode: TimerMode = .timer
     @Published var isDropTargeted = false
     @Published var isHovering = false {
@@ -209,8 +254,6 @@ final class IslandModel: ObservableObject {
     @Published private(set) var peek: Peek?
     /// Opened with the keyboard shortcut: stays open until dismissed (shortcut again or a click elsewhere).
     @Published var keyboardHold = false
-    /// 0…1 as the pointer approaches the closed notch, for the "rubber band" stretch.
-    @Published var approach: CGFloat = 0
 
     let prefs = Preferences.shared
     let power = PowerManager()
@@ -252,6 +295,23 @@ final class IslandModel: ObservableObject {
     let notifier = Notifier()
     let mediaKeys = MediaKeyInterceptor()
     let terminal = QuickTerminal()
+    let switches = SystemSwitches()
+    let watch = SystemWatch()
+    let mixer = AppMixer()
+    let sounds = FocusSounds()
+    let codeUsage = CodeUsageReader()
+    let pacer = VoicePacer()
+    let cameraWatch = CameraWatch()
+    let cleaning = CleaningMode()
+    private(set) lazy var sleepTimer = SleepTimer(audio: audio, media: media)
+    private(set) lazy var assistant = Assistant(model: self)
+    /// The player shows the whole song's words instead of its controls.
+    @Published var showsFullLyrics = false
+    /// (Only for songs that have timed words; others keep the normal player.)
+    var isShowingAllLyrics: Bool {
+        guard showsFullLyrics, media.current != nil, case .synced = lyrics.state else { return false }
+        return true
+    }
     let watchedFolder = FolderWatcher()
     /// Shake-to-summon file basket (created on first use).
     private(set) lazy var basket = BasketManager(model: self)
@@ -270,6 +330,7 @@ final class IslandModel: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     private var lastLiveKey = ""
     private var lastWeatherKey = ""
+    private var lastHelpersKey = ""
 
     init() {
         let prefs = Preferences.shared
@@ -292,6 +353,7 @@ final class IslandModel: ObservableObject {
 
         wireEvents()
         wireServices()
+        wireHelpers()
 
         // Calendar access is asked for from the Agenda module's own button, not with a prompt at launch.
     }
@@ -304,11 +366,12 @@ final class IslandModel: ObservableObject {
             self.lowBatteryShown = false
             self.showPeek(.charging(level), for: 3)
         }
-        timer.onFinish = { [weak self] in
+        timer.onFinish = { [weak self] name in
             guard let self else { return }
             NSSound(named: self.prefs.timerSound)?.play()
-            self.showPeek(.timerDone, for: 6)
-            self.notifier.post(.timers, title: "Timer done", body: "Your timer has finished.", prefs: self.prefs)
+            self.finishedTimer = name
+            self.showPeek(.timerDone, for: 8)
+            self.notifier.post(.timers, title: name.isEmpty ? "Timer done" : name, body: "Your timer has finished.", prefs: self.prefs)
         }
         timer.onPhaseChange = { [weak self] kind in
             guard let self else { return }
@@ -396,8 +459,7 @@ final class IslandModel: ObservableObject {
             self.showPeek(.focus(on: on, name: name), for: 3)
         }
         notifications.onNotification = { [weak self] banner in
-            self?.lastBannerApp = banner.appID
-            self?.showPeek(.notification(title: banner.title, body: banner.body), for: 5)
+            self?.show(banner)
         }
         browser.onAgentEvent = { [weak self] json in
             guard let self, self.prefs.aiCodingEnabled else { return }
@@ -437,7 +499,7 @@ final class IslandModel: ObservableObject {
             media.objectWillChange, timer.objectWillChange, battery.objectWillChange,
             calendar.objectWillChange, shelf.objectWillChange, prefs.objectWillChange,
             power.objectWillChange, stopwatch.objectWillChange,
-            teleprompter.objectWillChange, camera.objectWillChange, weather.objectWillChange,
+            camera.objectWillChange, weather.objectWillChange,
             notes.objectWillChange, focus.objectWillChange, mic.objectWillChange, screenCapture.objectWillChange,
             downloads.objectWillChange, live.objectWillChange, focusStats.objectWillChange,
             agents.objectWillChange, snapper.objectWillChange, screenTime.objectWillChange,
@@ -490,11 +552,114 @@ final class IslandModel: ObservableObject {
             .store(in: &cancellables)
     }
 
+    // MARK: - Helpers (10.0)
+
+    /// What the timer that just ended was for.
+    private(set) var finishedTimer = ""
+    /// Drives connected lately. Each card looks up its own, so Eject never means another one.
+    private(set) var drives: [SystemWatch.Drive] = []
+    func drive(named name: String) -> SystemWatch.Drive? { drives.last { $0.name == name } }
+
+    private func wireHelpers() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { Intelligence.check() }
+        // Accessibility was just allowed (or withdrawn): start what was waiting for it, without a relaunch.
+        DistributedNotificationCenter.default().publisher(for: Notification.Name("com.apple.accessibility.api"))
+            .debounce(for: .milliseconds(700), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateBackgroundServices() }
+            .store(in: &cancellables)
+        watch.onAccessoryLow = { [weak self] item in
+            guard let self, self.prefs.accessoryAlerts else { return }
+            self.showPeek(.accessoryLow(name: item.name, symbol: item.symbol, level: item.level), for: 6)
+        }
+        watch.onNetworkChange = { [weak self] online, name in
+            self?.showPeek(.network(on: online, name: name), for: online ? 2 : 3.5)
+        }
+        watch.onDrive = { [weak self] drive in
+            guard let self, self.prefs.driveAlerts else { return }
+            self.drives = Array((self.drives + [drive]).suffix(6))
+            self.showPeek(.drive(name: drive.name), for: 6)
+        }
+        watch.onBreakDue = { [weak self] in
+            guard let self, !self.mic.isInUse else { return }
+            self.showPeek(.takeBreak, for: 22)
+        }
+        weather.onRainSoon = { [weak self] minutes in
+            guard let self, self.prefs.rainAlerts else { return }
+            self.showPeek(.rain(minutes: minutes), for: 7)
+        }
+        // Focus: an app you've asked to keep away from is put back where it came from.
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .compactMap { $0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication }
+            .sink { [weak self] app in
+                guard let self, self.prefs.focusShield, case .focus = self.timer.kind, self.timer.isRunning, !self.timer.isPaused,
+                      let id = app.bundleIdentifier, self.prefs.focusBlocked.contains(id) else { return }
+                app.hide()
+                self.showPeek(.info(symbol: "brain.head.profile", text: "Stay focused"), for: 2.6)
+            }
+            .store(in: &cancellables)
+        for own in [dictation.$isRecording, assistant.ear.$isRecording, pacer.$isListening] {
+            own.removeDuplicates().dropFirst().filter { !$0 }.sink { [weak self] _ in
+                self?.ownMicEnded = Date()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { self?.objectWillChange.send() }
+            }
+            .store(in: &cancellables)
+        }
+        // Starting and stopping matters to the island as a whole; the details are watched by their own views.
+        let changes: [AnyPublisher<Void, Never>] = [
+            assistant.$phase.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+            sounds.$playing.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+            sleepTimer.$endsAt.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+            cameraWatch.$isInUse.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+            pacer.$isListening.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+            // (The script's position changes with every bit of scrolling; the island only cares whether it's running.)
+            teleprompter.$isPlaying.removeDuplicates().map { _ in () }.eraseToAnyPublisher()
+        ]
+        for change in changes {
+            change.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] in self?.objectWillChange.send() }.store(in: &cancellables)
+        }
+    }
+
+    /// When NotchIsland last stopped listening. The microphone takes a moment to switch off after that, which
+    /// shouldn't look like a call.
+    private var ownMicEnded = Date.distantPast
+
+    /// Another app is using the camera, so this is a video call.
+    var isOnCamera: Bool { cameraWatch.isInUse && !camera.isRunning }
+
+    func startFocus() {
+        timer.startPomodoro(.init(focus: Double(prefs.pomodoroFocus), shortBreak: Double(prefs.pomodoroShortBreak),
+                                  longBreak: Double(prefs.pomodoroLongBreak), rounds: prefs.pomodoroRounds))
+    }
+
+    func startCleaning() {
+        close()
+        // Locking the keyboard needs Accessibility. Ask first: the question would be hidden behind the black screen.
+        guard WindowSnapper.hasPermission else {
+            WindowSnapper.requestPermission()
+            return showPeek(.info(symbol: "hand.raised.fill", text: "Allow Accessibility"), for: 4)
+        }
+        cleaning.start()
+    }
+
+    /// Once each morning, when you first unlock the Mac: the weather and what's ahead.
+    func greet() {
+        let hour = Calendar.current.component(.hour, from: Date())
+        let today = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
+        guard prefs.morningBrief, (5..<12).contains(hour), UserDefaults.standard.double(forKey: "morningShown") != today,
+              weather.current != nil || !calendar.upcoming.isEmpty else { return }
+        UserDefaults.standard.set(today, forKey: "morningShown")
+        showPeek(.morning, for: 8)
+    }
+
     private var lastActivityKeys: Set<String> = []
 
     /// When something new starts (a recording, a timer, an agent…), your earlier pick steps aside so the
     /// new activity can take the front according to your priority order — like on iPhone.
     private func noticeNewActivities() {
+        // A hidden activity that has ended may show again next time.
+        let running = Set(runningActivities.map(\.key))
+        let stillHidden = hiddenActivities.intersection(running)
+        if stillHidden != hiddenActivities { hiddenActivities = stillHidden }
         let keys = Set(activities.map(\.key))
         let started = keys.subtracting(lastActivityKeys).subtracting([CompactContent.media.key])
         if chosenActivity != nil, !started.isEmpty, !lastActivityKeys.isEmpty {
@@ -528,6 +693,20 @@ final class IslandModel: ObservableObject {
         camera.setDemand("island", visible == .mirror)
         if visible == .mirror || visible == .capture { captures.reload(photoFolder: prefs.photoFolderURL, videoFolder: prefs.videoFolderURL) }
         if visible == .actions { shortcuts.loadIfNeeded() }
+        if shown.contains(.controls) {
+            switches.refresh()
+            brightness.check(announce: false)
+        }
+        if shown.contains(.code) { codeUsage.refresh() }
+        if shown.contains(.clipboard) { Intelligence.check() }
+        if shown.contains(.system) || shown.contains(.controls) { watch.readAccessories() }
+        mixer.setVisible(shown.contains(.system))
+        if visible != .teleprompter && pacer.isListening { pacer.stop() }
+        if !open {
+            // Next time it opens on the player again, not in the middle of the words.
+            if showsFullLyrics { showsFullLyrics = false }
+            if assistant.phase == .answered { assistant.dismiss() }
+        }
         // Keep your place: pause the teleprompter when it goes out of view.
         if visible != .teleprompter && teleprompter.isActive { teleprompter.pause() }
         if visible == .agenda { calendar.reload() }
@@ -549,8 +728,19 @@ final class IslandModel: ObservableObject {
         if prefs.screenTimeEnabled && !prefs.incognito { screenTime.start() } else { screenTime.stop() }
         if prefs.notificationMirror && awake { notifications.start() } else { notifications.stop() }
         if prefs.focusAlerts && awake { focus.start() } else { focus.stop() }
+        watch.watchNetwork(prefs.networkAlerts && awake)
+        watch.onDesktop = prefs.desktopAlerts ? { [weak self] index, count in
+            guard let self, count > 1, !self.isOpen else { return }
+            self.showPeek(.desktop(index: index, count: count), for: 1.1)
+        } : nil
+        let helpers = "\(prefs.accessoryAlerts && awake)|\(prefs.breakReminders && awake ? prefs.breakMinutes : 0)"
+        if helpers != lastHelpersKey {
+            lastHelpersKey = helpers
+            watch.watchAccessories(prefs.accessoryAlerts && awake)
+            watch.remindOfBreaks(every: prefs.breakReminders && awake ? prefs.breakMinutes : nil)
+        }
 
-        let wantsWeather = prefs.weatherEnabled && (prefs.isEnabled(.world) || prefs.weatherInNotch || prefs.weatherInHeader)
+        let wantsWeather = prefs.weatherEnabled && (prefs.isEnabled(.world) || prefs.weatherInNotch || prefs.weatherInHeader || prefs.rainAlerts)
         weather.setActive(wantsWeather && awake)
         let weatherKey = "\(prefs.weatherEnabled)|\(prefs.weatherUseLocation)|\(prefs.weatherCity)|\(prefs.weatherUnit.rawValue)"
         if weatherKey != lastWeatherKey {
@@ -681,6 +871,7 @@ final class IslandModel: ObservableObject {
         unprimeWork?.cancel()
         isPressed = false
         pull = 0
+        if lean != 0 { lean = 0 }
         flyArtwork(for: 0.75)
         isOpen = true
         if prefs.haptics {
@@ -690,10 +881,13 @@ final class IslandModel: ObservableObject {
 
     func close() {
         keyboardHold = false
+        if isPinned { isPinned = false }
         if isOpening {
             isOpening = false
             scheduleUnprime()
         }
+        // Closing it is also how you say "never mind".
+        if assistant.isBusy { assistant.dismiss() }
         guard isOpen else { return }
         isOpen = false
         pull = 0
@@ -740,7 +934,7 @@ final class IslandModel: ObservableObject {
 
     /// Clicking a mirrored notification opens it in its app.
     func activateNotification() {
-        notifications.activateLast()
+        if case .notification(let title, let body) = peek, let banner = banner(title: title, body: body) { notifications.activate(banner) }
         dismissPeek()
     }
 
@@ -758,6 +952,7 @@ final class IslandModel: ObservableObject {
     /// Selects a tab, remembering the direction for the transition.
     func select(_ newTab: IslandTab) {
         guard newTab != tab else { return }
+        if assistant.isBusy { assistant.dismiss() }
         // Direction follows the order you see in the tab bar (which you can rearrange).
         let all = prefs.enabledTabs.contains(tab) ? prefs.enabledTabs : IslandTab.allCases
         tabForward = (all.firstIndex(of: newTab) ?? 0) > (all.firstIndex(of: tab) ?? 0)
@@ -895,8 +1090,49 @@ final class IslandModel: ObservableObject {
     /// Battery levels of the device that just connected, e.g. "L 80% · R 75% · Case 60%".
     @Published private(set) var deviceBattery = ""
     private(set) var lastDownload: URL?
-    /// The app behind the last mirrored notification, for its icon.
-    private(set) var lastBannerApp: String?
+    /// The last few banners. Each card finds its own here, so its buttons always act on the message it shows.
+    private var banners: [NotificationMirror.Banner] = []
+
+    func banner(title: String, body: String) -> NotificationMirror.Banner? { banners.last { $0.title == title && $0.body == body } }
+
+    private func show(_ banner: NotificationMirror.Banner) {
+        banners.append(banner)
+        if banners.count > 8 { banners.removeFirst() }
+        let new = Peek.notification(title: banner.title, body: banner.body)
+        guard banner.isCall else { return showPeek(new, for: 5) }
+        // Someone's ringing: that can't wait its turn, and it stays until it's answered or stops.
+        if let current = peek, current.isImportant, current.key != new.key { waiting.insert(Alert(peek: current, seconds: 4), at: 0) }
+        present(new, for: 30)
+        followCall(banner, card: new)
+    }
+
+    private func followCall(_ banner: NotificationMirror.Banner, card: Peek) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, self.peek == card else { return }
+            self.notifications.isShowing(banner) ? self.followCall(banner, card: card) : self.dismissPeek()
+        }
+    }
+
+    func perform(_ action: NotificationMirror.Action, on banner: NotificationMirror.Banner) {
+        // Reply opens the banner's reply box, which keeps it on screen; then you say what to answer.
+        notifications.perform(action)
+        dismissPeek()
+        guard action.isReply else { return }
+        assistant.listen(prompt: "Say your reply to \(banner.title)") { [weak self] text in
+            guard let self else { return }
+            self.assistant.offer(.init(symbol: "arrowshape.turn.up.left.fill", color: .green, title: text, text: "To \(banner.title)", action: "Send"), for: 20) {
+                self.notifications.sendReply(text, to: banner) { sent in
+                    if sent { return self.showPeek(.info(symbol: "paperplane.fill", text: "Sent"), for: 1.8) }
+                    // The banner has gone, or its app doesn't take replies this way.
+                    self.clipboard.copyText(text)
+                    if let id = banner.appID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                        NSWorkspace.shared.openApplication(at: url, configuration: .init())
+                    }
+                    self.showPeek(.info(symbol: "doc.on.clipboard.fill", text: "Copied: press ⌘V"), for: 3.5)
+                }
+            }
+        }
+    }
 
     struct Capture: Equatable {
         let url: URL
@@ -920,7 +1156,7 @@ final class IslandModel: ObservableObject {
     func activateCard(_ card: Peek) {
         dismissPeek()
         switch card {
-        case .notification: notifications.activateLast()
+        case .notification(let title, let body): if let banner = banner(title: title, body: body) { notifications.activate(banner) }
         case .downloaded:
             if let lastDownload { NSWorkspace.shared.activateFileViewerSelecting([lastDownload]) }
         case .captured:
@@ -928,7 +1164,11 @@ final class IslandModel: ObservableObject {
         case .track: open(tab: .home)
         case .event: open(tab: .agenda)
         case .timerDone, .pomodoro: open(tab: .timer)
-        case .charging, .lowBattery, .device: open(tab: .system)
+        case .charging, .lowBattery, .device, .accessoryLow: open(tab: .system)
+        case .drive(let name): if let drive = drive(named: name) { NSWorkspace.shared.open(drive.url) }
+        case .rain: open(tab: .world)
+        case .morning: open(tab: .agenda)
+        case .takeBreak: break
         case .agent, .review: open(tab: .code)
         default: open()
         }
@@ -973,13 +1213,35 @@ final class IslandModel: ObservableObject {
 
     // MARK: - Geometry
 
-    /// Every live activity happening right now, most important first.
+    /// The live activities to show, most important first.
     var activities: [CompactContent] {
+        let list = runningActivities.filter { !hiddenActivities.contains($0.key) }
+        guard list.count > 1 else { return list }
+        // Your priority order (Settings → Live Activities) decides which one leads.
+        let order = prefs.activityPriority
+        func rank(_ a: CompactContent) -> Int {
+            order.firstIndex(of: a.key) ?? (100 + (CompactContent.rankable.firstIndex(of: a) ?? 50))
+        }
+        return list.sorted { rank($0) < rank($1) }
+    }
+
+    /// Puts an activity away until it ends.
+    func hide(_ activity: CompactContent) {
+        withAnimation(islandCloseSpring) {
+            hiddenActivities.insert(activity.key)
+            if chosenActivity == activity.key { chosenActivity = nil }
+        }
+    }
+
+    /// Everything happening right now, in no particular order.
+    private var runningActivities: [CompactContent] {
         var list: [CompactContent] = []
         if camera.isRecording { list.append(.cameraRecording) }
         if screenCapture.isRecording { list.append(.screenRecording) }
         if dictation.isRecording { list.append(.recording) }
-        if prefs.micIndicator && mic.isInUse { list.append(.micLive) }
+        // (Not when it's NotchIsland itself that is listening.)
+        if prefs.micIndicator && mic.isInUse && !dictation.isRecording && !assistant.isListening && !pacer.isListening
+            && Date().timeIntervalSince(ownMicEnded) > 2 { list.append(.micLive) }
         if prefs.aiCodingEnabled && !agents.working.isEmpty { list.append(.agent) }
         if prefs.eventCountdown, let next = nextEvent, next.start.timeIntervalSinceNow < 15 * 60 { list.append(.eventSoon) }
         if timer.isRunning && prefs.timerActivity { list.append(.timer) }
@@ -987,12 +1249,7 @@ final class IslandModel: ObservableObject {
         if prefs.downloadActivity && !downloads.items.isEmpty { list.append(.download) }
         if prefs.mediaActivity, let track = media.current, track.isPlaying || prefs.showPausedMedia { list.append(.media) }
         if prefs.sportsEnabled && prefs.sportsInNotch, let game = live.game, game.isLive { list.append(.sports) }
-        // Your priority order (Settings → Live Activities) decides which one leads.
-        let order = prefs.activityPriority
-        func rank(_ a: CompactContent) -> Int {
-            order.firstIndex(of: a.key) ?? (100 + (CompactContent.rankable.firstIndex(of: a) ?? 50))
-        }
-        return list.sorted { rank($0) < rank($1) }
+        return list
     }
 
     /// The next event that hasn't started yet.
@@ -1032,14 +1289,14 @@ final class IslandModel: ObservableObject {
         return list.first ?? ambient
     }
 
-    /// The next activity, shown as a small bubble beside the island (like iPhone's split Dynamic Island).
-    var secondaryActivity: CompactContent? {
-        guard prefs.activityBubble, !isOpen, peek == nil, !yieldsToMenuBar else { return nil }
+    /// The next activities, shown as small bubbles beside the island (up to three at once, as on iPhone).
+    var bubbles: [CompactContent] {
+        guard prefs.activityBubble, !isOpen, peek == nil, !yieldsToMenuBar else { return [] }
         let list = activities
-        guard list.count > 1 else { return nil }
-        // The next one after the activity in front, in your priority order.
+        guard list.count > 1 else { return [] }
+        // The ones after the activity in front, in your priority order.
         let index = list.firstIndex(of: primaryActivity) ?? 0
-        return list[(index + 1) % list.count]
+        return (1..<min(list.count, 3)).map { list[(index + $0) % list.count] }
     }
 
     var compact: CompactContent {
@@ -1075,10 +1332,10 @@ final class IslandModel: ObservableObject {
         case .peek(let p): return p.side
         case .cameraRecording, .screenRecording: return 70
         case .recording: return 60
-        case .micLive: return 58
+        case .micLive: return 66
         case .agent: return 96
         case .eventSoon: return 80
-        case .timer: return 70
+        case .timer: return timer.remaining >= 3600 ? 84 : 70
         case .stopwatch: return 70
         case .download: return 62
         case .media: return closedLyricLines == nil ? 44 : 72
@@ -1097,7 +1354,7 @@ final class IslandModel: ObservableObject {
         width = max(width, min(notchSize.width + 2 * tabBar, maxOpenWidth))
         // The Camera tab widens to fit the preview plus its controls (up to the screen's width).
         if tab == .mirror { width = min(max(width, cameraContentWidth), maxOpenWidth) }
-        return CGSize(width: width, height: notchSize.height + 25 + contentHeight)
+        return CGSize(width: width, height: notchSize.height + 25 + contentHeight + (isFloating ? 6 : 0))
     }
 
     /// Size of the island body (excluding the small flares at the top corners).
@@ -1115,10 +1372,9 @@ final class IslandModel: ObservableObject {
         let stretch = prefs.hoverStretch && !isHovering ? approach : 0
         // Pulling down with two fingers stretches it further, until it lets go and opens.
         let drawn = max(pull, 0)
-        return CGSize(
-            width: notchSize.width + 2 * compactSide + (grow ? 14 : 0) + stretch * 12 + drawn * 26,
-            height: notchSize.height + lyric + (grow ? 3 : 0) + stretch * 4 + drawn * 30
-        )
+        let width = notchSize.width + 2 * compactSide + (grow ? 14 : 0) + stretch * 12 + drawn * 26 + abs(lean) * 12
+        let height = notchSize.height + lyric + (grow ? 3 : 0) + stretch * 4 + drawn * 30
+        return CGSize(width: width, height: isFloating ? height - 2 : height)
     }
 
     /// Height of the tab content area; the Mirror and Teleprompter tabs can be taller.
@@ -1126,6 +1382,7 @@ final class IslandModel: ObservableObject {
         switch tab {
         case .mirror: return max(cameraHeight, CGFloat(prefs.contentHeight))
         case .teleprompter: return CGFloat(max(prefs.tpHeight, prefs.contentHeight))
+        case .home where isShowingAllLyrics: return max(CGFloat(prefs.contentHeight), 190)
         default: return CGFloat(prefs.contentHeight)
         }
     }
@@ -1156,9 +1413,20 @@ final class IslandModel: ObservableObject {
         return previewWidth + Self.cameraControlsWidth + 8
     }
 
-    var topRadius: CGFloat { isOpen ? 14 : (card != nil ? 10 : 6) }
+    /// There's no camera housing on this screen, so the island floats just under the top edge as a pill,
+    /// like the Dynamic Island on newer MacBook Pros.
+    var isFloating: Bool { !hasNotch && prefs.floatingPill }
+
+    /// Space between the top of the screen and the floating island.
+    var floatGap: CGFloat {
+        guard isFloating else { return 0 }
+        return isOpen ? 6 : (card != nil ? 5 : 2)
+    }
+
+    var topRadius: CGFloat { isFloating ? 0 : (isOpen ? 14 : (card != nil ? 10 : 6)) }
     var bottomRadius: CGFloat {
         if isOpen { return CGFloat(prefs.cornerRadius) }
+        if isFloating && card == nil { return closedLyricLines != nil || pull > 0 ? 18 : 40 }
         return card != nil ? 28 : (closedLyricLines != nil ? 16 : 10 + max(pull, 0) * 8)
     }
 

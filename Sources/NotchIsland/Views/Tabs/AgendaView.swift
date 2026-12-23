@@ -172,6 +172,7 @@ struct MonthGrid: View {
                                     removal: .opacity.animation(.easeOut(duration: 0.1))))
             Spacer(minLength: 0)
         }
+        .wheelTarget(.month) { steps in go(steps > 0 ? -1 : 1) }
         .onAppear { calendar.show(month: month) }
         .onChange(of: offset) { _, _ in calendar.show(month: self.month) }
     }

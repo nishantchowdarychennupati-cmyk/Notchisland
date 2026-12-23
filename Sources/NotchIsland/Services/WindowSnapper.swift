@@ -96,6 +96,25 @@ final class WindowSnapper: ObservableObject {
         apply(layout, to: window, on: screen)
     }
 
+    /// Moves the window you're working in. False when there isn't one.
+    @discardableResult
+    func snapFrontWindow(to layout: SnapLayout) -> Bool {
+        guard Self.hasPermission, let app = NSWorkspace.shared.frontmostApplication,
+              app.bundleIdentifier != Bundle.main.bundleIdentifier else { return false }
+        let element = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(element, 0.3)
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXFocusedWindowAttribute as CFString, &focused) == .success,
+              let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return false }
+        let window = focused as! AXUIElement
+        guard let frame = Self.frame(of: window) else { return false }
+        let primary = NSScreen.screens.first?.frame.height ?? 0
+        let middle = NSPoint(x: frame.midX, y: primary - frame.midY)
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(middle, $0.frame, false) }) ?? NSScreen.main else { return false }
+        apply(layout, to: window, on: screen)
+        return true
+    }
+
     func apply(_ layout: SnapLayout, to window: AXUIElement, on screen: NSScreen) {
         let visible = screen.visibleFrame
         let (fx, fy, fw, fh) = layout.fractions

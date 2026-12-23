@@ -7,6 +7,20 @@ import SwiftUI
 final class IslandPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    static func make(size: NSSize) -> IslandPanel {
+        let panel = IslandPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
+                                backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+        panel.isMovable = false
+        panel.hidesOnDeactivate = false
+        panel.ignoresMouseEvents = true
+        panel.animationBehavior = .none
+        return panel
+    }
 }
 
 /// Lets buttons respond to the first click even though the panel is never key.
@@ -22,6 +36,10 @@ final class IslandWindowController {
     let model: IslandModel
     private let prefs = Preferences.shared
     private let panel: IslandPanel
+    /// Copies of the closed island on the other displays ("Every Display"). The real one moves to whichever
+    /// display you reach for the notch on.
+    private var satellites: [CGDirectDisplayID: IslandPanel] = [:]
+    private var activeDisplay: CGDirectDisplayID?
     private var monitors: [Any] = []
     private var openWork: DispatchWorkItem?
     private var closeWork: DispatchWorkItem?
@@ -30,35 +48,41 @@ final class IslandWindowController {
     /// ends in another app, the island often never sees the mouse-up and would stay open.)
     private var isButtonDown: Bool { NSEvent.pressedMouseButtons & 1 != 0 }
     private var isDragging = false
+    private var cancellables = Set<AnyCancellable>()
+    private lazy var snapOverlay = SnapOverlay(snapper: model.snapper)
+
+    // Trackpad swipes
     private var scrollX: CGFloat = 0
     private var scrollY: CGFloat = 0
     private var gestureConsumed = false
     private var scrollingTabs = false
     /// Settles the slider if a swipe ends without a momentum glide following it.
     private var pendingSettle: DispatchWorkItem?
-    private var cancellables = Set<AnyCancellable>()
-    private lazy var snapOverlay = SnapOverlay(snapper: model.snapper)
+
+    // Mouse
+    /// A press on the closed island that may become a pull or a sideways drag.
+    private struct Grab {
+        enum Axis { case down, sideways }
+        let start: NSPoint
+        var axis: Axis?
+        var done = false
+    }
+    private var grab: Grab?
+    private var holdWork: DispatchWorkItem?
+    private var lastTabStep = Date.distantPast
+    /// How far a smooth wheel has turned towards its next click.
+    private var wheelTravel: CGFloat = 0
+    private var lastWheel: TimeInterval = 0
+    private var lastPointer: (point: NSPoint, time: TimeInterval) = (.zero, 0)
+    /// Points per second, to tell reaching for the notch from passing by it.
+    private var pointerSpeed: CGFloat = 0
 
     /// Fixed canvas; the island grows inside it. Transparent areas pass clicks through.
-    private static let panelSize = NSSize(width: 1800, height: 600)
+    private static let panelSize = NSSize(width: 1800, height: 620)
 
     init(model: IslandModel) {
         self.model = model
-        panel = IslandPanel(
-            contentRect: NSRect(origin: .zero, size: Self.panelSize),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
-        panel.isMovable = false
-        panel.hidesOnDeactivate = false
-        panel.ignoresMouseEvents = true
-        panel.animationBehavior = .none
-
+        panel = IslandPanel.make(size: Self.panelSize)
         let host = IslandHostingView(rootView: IslandView(model: model, prefs: prefs))
         host.sizingOptions = []
         host.frame = NSRect(origin: .zero, size: Self.panelSize)
@@ -68,8 +92,9 @@ final class IslandWindowController {
         applyCollectionBehavior()
         reposition()
 
-        prefs.$displayChoice
-            .dropFirst()
+        prefs.$displayChoice.map { _ in () }
+            .merge(with: prefs.$floatingPill.map { _ in () })
+            .dropFirst(2)
             .sink { [weak self] _ in DispatchQueue.main.async { self?.reposition() } }
             .store(in: &cancellables)
         // Show or hide the whole island.
@@ -81,7 +106,10 @@ final class IslandWindowController {
         prefs.$hideFromCapture
             .sink { [weak self] hide in
                 // .none keeps the island out of screenshots, recordings and screen sharing.
-                DispatchQueue.main.async { self?.panel.sharingType = hide ? .none : .readOnly }
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    for panel in [self.panel] + Array(self.satellites.values) { panel.sharingType = hide ? .none : .readOnly }
+                }
             }
             .store(in: &cancellables)
         // Autofade: step out of the way while chosen apps are in front (presentations, games…).
@@ -102,13 +130,21 @@ final class IslandWindowController {
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.evaluate() }
             .store(in: &cancellables)
+        // The same once it has answered you, or stopped following your voice.
+        model.assistant.$phase.map { $0 == .idle }
+            .merge(with: model.pacer.$isListening.map { !$0 })
+            .dropFirst(2)
+            .filter { $0 }
+            .debounce(for: .milliseconds(400), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in self?.evaluate() }
+            .store(in: &cancellables)
         // When the island changes size under a still cursor, re-check hover state.
         model.$isOpen
             .dropFirst()
             .debounce(for: .milliseconds(450), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.evaluate() }
             .store(in: &cancellables)
-        // Closed while the pointer is still on the notch (a swipe up, Esc, the shortcut): stay closed until
+        // Closed while the pointer is still on the notch (a swipe up, a click on the pin): stay closed until
         // the pointer has left, instead of springing open again at the next twitch of the mouse.
         model.$isOpen
             .dropFirst()
@@ -124,6 +160,13 @@ final class IslandWindowController {
             .dropFirst()
             .debounce(for: .milliseconds(500), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.evaluate() }
+            .store(in: &cancellables)
+        // Unpinned with the pointer elsewhere: close.
+        model.$isPinned
+            .dropFirst()
+            .removeDuplicates()
+            .filter { !$0 }
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.evaluate() } }
             .store(in: &cancellables)
     }
 
@@ -142,7 +185,7 @@ final class IslandWindowController {
         }
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.3
-            panel.animator().alphaValue = hide ? 0 : 1
+            for panel in [panel] + Array(satellites.values) { panel.animator().alphaValue = hide ? 0 : 1 }
         }
         if !hide { evaluate() }
     }
@@ -150,10 +193,12 @@ final class IslandWindowController {
     private func setIslandVisible(_ visible: Bool) {
         if visible {
             panel.orderFrontRegardless()
+            satellites.values.forEach { $0.orderFrontRegardless() }
         } else {
             model.close()
             panel.ignoresMouseEvents = true
             panel.orderOut(nil)
+            satellites.values.forEach { $0.orderOut(nil) }
         }
     }
 
@@ -166,12 +211,28 @@ final class IslandWindowController {
         }) {
             monitors.append(global)
         }
-        // Scroll events only reach us while the cursor is over the island, so this costs nothing elsewhere.
-        if let local = NSEvent.addLocalMonitorForEvents(matching: mask.union(.scrollWheel), handler: { [weak self] event in
+        // Scroll and button events only reach us while the cursor is over the island, so this costs nothing elsewhere.
+        if let local = NSEvent.addLocalMonitorForEvents(matching: mask.union([.scrollWheel, .otherMouseDown]), handler: { [weak self] event in
             guard let self else { return event }
-            if event.type == .scrollWheel {
-                if let turned = self.mouseWheelSideways(event) { return turned }
+            let ours = event.window === self.panel
+            switch event.type {
+            case .scrollWheel:
+                guard ours else { return event }
+                // A trackpad or Magic Mouse says when a gesture begins and ends. Other mice don't, even those that
+                // scroll smoothly.
+                if !event.hasPreciseScrollingDeltas || (event.phase.isEmpty && event.momentumPhase.isEmpty) {
+                    if self.handleWheel(event) { return nil }
+                    return self.mouseWheelSideways(event) ?? event
+                }
                 return self.handleScroll(event) ? nil : event
+            case .otherMouseDown:
+                return ours && self.handleButton(event.buttonNumber) ? nil : event
+            case .leftMouseDown where ours: self.beginGrab()
+            case .leftMouseDragged where self.grab != nil: self.moveGrab()
+            case .leftMouseUp:
+                self.holdWork?.cancel()
+                if self.grab != nil { self.endGrab() }
+            default: break
             }
             self.handle(event)
             return event
@@ -183,17 +244,18 @@ final class IslandWindowController {
     private func applyCollectionBehavior() {
         var behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         if prefs.showInFullScreen { behavior.insert(.fullScreenAuxiliary) }
-        panel.collectionBehavior = behavior
+        for panel in [panel] + Array(satellites.values) { panel.collectionBehavior = behavior }
     }
 
+    // MARK: - Displays
+
     private var targetScreen: NSScreen? {
+        let builtIn = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main
         switch prefs.displayChoice {
-        case .builtIn:
-            return NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main
-        case .main:
-            return NSScreen.screens.first ?? NSScreen.main
-        case .active:
-            return Self.screenWithPointer ?? NSScreen.main
+        case .builtIn: return builtIn
+        case .main: return NSScreen.screens.first ?? NSScreen.main
+        case .active: return Self.screenWithPointer ?? NSScreen.main
+        case .all: return NSScreen.screens.first { $0.displayID == activeDisplay } ?? builtIn
         }
     }
 
@@ -205,37 +267,77 @@ final class IslandWindowController {
     /// Frame of the screen the island is on, to notice when the pointer moves to another display.
     private var currentScreenFrame = NSRect.zero
 
+    /// Size of the camera housing, or of the pill that stands in for it on other screens.
+    static func notch(of screen: NSScreen) -> (size: CGSize, isReal: Bool) {
+        let inset = screen.safeAreaInsets.top
+        if inset > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+            return (CGSize(width: screen.frame.width - left.width - right.width, height: inset), true)
+        }
+        let bar = max(screen.frame.maxY - screen.visibleFrame.maxY, 24)
+        return (CGSize(width: 180, height: inset > 0 ? inset : min(bar, 40)), inset > 0)
+    }
+
+    private static func frame(on screen: NSScreen) -> NSRect {
+        NSRect(x: screen.frame.midX - panelSize.width / 2, y: screen.frame.maxY - panelSize.height,
+               width: panelSize.width, height: panelSize.height)
+    }
+
     /// Places the panel at the top-centre of the chosen display and measures its notch.
     func reposition() {
         guard let screen = targetScreen else { return }
         currentScreenFrame = screen.frame
-
-        let topInset = screen.safeAreaInsets.top
-        // Macs without a notch (and external displays) get a slimmer virtual notch.
-        var notchWidth: CGFloat = 180
-        if topInset > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
-            notchWidth = screen.frame.width - left.width - right.width
-        }
-        let height = topInset > 0 ? topInset : max(screen.frame.maxY - screen.visibleFrame.maxY, 24)
+        if prefs.displayChoice == .all { activeDisplay = screen.displayID }
+        updateSatellites(except: screen)
 
         // (Only what changed: this runs every time you switch Spaces, and each change redraws the island.)
-        if model.hasNotch != (topInset > 0) { model.hasNotch = topInset > 0 }
-        let notch = CGSize(width: notchWidth, height: height)
-        if model.notchSize != notch { model.notchSize = notch }
+        let notch = Self.notch(of: screen)
+        if model.hasNotch != notch.isReal { model.hasNotch = notch.isReal }
+        if model.notchSize != notch.size { model.notchSize = notch.size }
         // Leave a margin at the screen edges for the island's shadow and corners.
         let widest = min(screen.frame.width - 60, Self.panelSize.width - 60)
         if model.maxOpenWidth != widest { model.maxOpenWidth = widest }
 
-        let size = Self.panelSize
-        let frame = NSRect(
-            x: screen.frame.midX - size.width / 2,
-            y: screen.frame.maxY - size.height,
-            width: size.width,
-            height: size.height
-        )
+        let frame = Self.frame(on: screen)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
         // macOS sometimes drops floating panels after sleep or a display change; bring it back.
         if prefs.islandEnabled && !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    private func updateSatellites(except active: NSScreen) {
+        let wanted = prefs.displayChoice == .all ? NSScreen.screens.filter { $0.displayID != active.displayID } : []
+        let ids = Set(wanted.map(\.displayID))
+        for (id, panel) in satellites where !ids.contains(id) {
+            panel.orderOut(nil)
+            satellites[id] = nil
+        }
+        for screen in wanted {
+            let notch = Self.notch(of: screen)
+            let view = SatelliteIsland(model: model, prefs: prefs, notch: notch.size, hasNotch: notch.isReal)
+            if let panel = satellites[screen.displayID] {
+                (panel.contentView as? NSHostingView<SatelliteIsland>)?.rootView = view
+                panel.setFrame(Self.frame(on: screen), display: true)
+            } else {
+                let panel = IslandPanel.make(size: Self.panelSize)
+                panel.contentView = NSHostingView(rootView: view)
+                panel.collectionBehavior = self.panel.collectionBehavior
+                panel.sharingType = self.panel.sharingType
+                panel.setFrame(Self.frame(on: screen), display: true)
+                satellites[screen.displayID] = panel
+                if prefs.islandEnabled && !appHidden { panel.orderFrontRegardless() }
+            }
+        }
+    }
+
+    /// "Display with the pointer" follows at once; with an island on every display, the real one goes to the
+    /// display whose notch you reach for.
+    private func followPointer(_ mouse: NSPoint) {
+        guard prefs.displayChoice == .active || prefs.displayChoice == .all, !model.isOpen,
+              let screen = Self.screenWithPointer, screen.frame != currentScreenFrame else { return }
+        if prefs.displayChoice == .all {
+            guard mouse.y > screen.frame.maxY - 160, abs(mouse.x - screen.frame.midX) < 420 else { return }
+            activeDisplay = screen.displayID
+        }
+        reposition()
     }
 
     // MARK: - Mouse handling
@@ -248,8 +350,8 @@ final class IslandWindowController {
             model.snapper.mouseDown(at: NSEvent.mouseLocation)
             fallthrough
         case .leftMouseDown:
-            // Opened with the keyboard: a click anywhere else dismisses it.
-            if model.keyboardHold && !islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) {
+            // Opened with a shortcut: a click anywhere else dismisses it.
+            if model.keyboardHold && !model.isPinned && !islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) {
                 model.close()
             }
             isDragging = false
@@ -270,21 +372,204 @@ final class IslandWindowController {
             if prefs.snapEnabled && !isDragging, let screen = Self.screenWithPointer {
                 model.snapper.mouseDragged(to: NSEvent.mouseLocation, screen: screen)
             }
+        case .mouseMoved:
+            let point = NSEvent.mouseLocation, time = event.timestamp
+            let passed = time - lastPointer.time
+            if passed > 0.001 {
+                let distance = hypot(point.x - lastPointer.point.x, point.y - lastPointer.point.y)
+                let speed = distance / CGFloat(passed)
+                // After a pause the first event covers a long wait, so its speed is already low.
+                pointerSpeed = passed > 0.12 ? speed : pointerSpeed * 0.5 + speed * 0.5
+            }
+            lastPointer = (point, time)
         default:
             break
         }
         evaluate()
     }
 
+    // MARK: Press and drag
+
+    /// The closed island can be pulled with the mouse just like with two fingers: down to open it, sideways
+    /// to skip a song or bring up the next activity.
+    private func beginGrab() {
+        model.wasDragged = false
+        grab = nil
+        holdWork?.cancel()
+        let start = NSEvent.mouseLocation
+        let onClosedIsland = !model.isOpen && model.card == nil && islandRect(expandedForDrag: false).contains(start)
+        if prefs.assistantEnabled && prefs.holdToSpeak && (onClosedIsland || notchRect().contains(start)) {
+            // Pressed and held still, like the side button on an iPhone: it listens. (On the notch itself this
+            // works with the island open too, since it opens as soon as you point at it.)
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.isButtonDown, !self.model.wasDragged, !self.model.assistant.isBusy,
+                      hypot(NSEvent.mouseLocation.x - start.x, NSEvent.mouseLocation.y - start.y) < 5 else { return }
+                self.model.wasDragged = true
+                self.model.isPressed = false
+                self.grab = nil
+                self.model.assistant.listen()
+            }
+            holdWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42, execute: work)
+        }
+        guard prefs.mouseDrag, onClosedIsland else { return }
+        grab = Grab(start: start)
+    }
+
+    private func moveGrab() {
+        guard var g = grab, !g.done else { return }
+        let mouse = NSEvent.mouseLocation
+        let down = g.start.y - mouse.y, across = mouse.x - g.start.x
+        if g.axis == nil {
+            guard max(abs(down), abs(across)) > 4 else { return }
+            let canSkip = canStepSideways
+            g.axis = abs(across) > abs(down) && canSkip ? .sideways : .down
+            model.wasDragged = true
+            if model.isPressed { model.isPressed = false }
+        }
+        switch g.axis {
+        case .down:
+            let pull = max(down, 0) / 64
+            if pull >= 1 {
+                g.done = true
+                model.open()
+            } else {
+                setPull(pull)
+            }
+        case .sideways:
+            if stepSideways(across, reach: 58) { g.done = true }
+        case nil:
+            break
+        }
+        grab = g
+    }
+
+    private func endGrab() {
+        holdWork?.cancel()
+        grab = nil
+        if model.pull != 0 && !model.isOpen { model.pull = 0 }
+        if model.lean != 0 { model.lean = 0 }
+    }
+
+    /// Whether going sideways on the closed island does anything right now.
+    private var canStepSideways: Bool {
+        model.activities.count > 1 || (prefs.swipeTrack && model.compact == .media)
+    }
+
+    /// Leans the closed island the way you're going, and skips once you've gone far enough. True when it did.
+    private func stepSideways(_ distance: CGFloat, reach: CGFloat) -> Bool {
+        guard abs(distance) >= reach else {
+            // Resists more the further it goes.
+            let share = distance / reach
+            let lean = share * (1.35 - 0.35 * abs(share))
+            if abs(lean - model.lean) > 0.015 { model.lean = max(-1, min(1, lean)) }
+            return false
+        }
+        let flip = prefs.swipeReversed ? -1 : 1
+        let forward = (distance < 0 ? 1 : -1) * flip > 0
+        if model.activities.count > 1 {
+            model.cycleActivity(by: forward ? 1 : -1)
+        } else {
+            forward ? model.media.nextTrack() : model.media.previousTrack()
+            if prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+        }
+        model.lean = 0
+        return true
+    }
+
+    // MARK: Wheel and buttons
+
+    /// A regular mouse wheel turns what's under the pointer: tabs over the top row, the volume over the
+    /// player, the song over its progress bar, minutes on the timer's dial… Lists keep scrolling.
+    /// Returns false when it should just scroll.
+    private func handleWheel(_ event: NSEvent) -> Bool {
+        guard prefs.mouseWheel else { return false }
+        // What your finger does, whatever "natural scrolling" is set to: positive is rolling away from you.
+        let sign: CGFloat = event.isDirectionInvertedFromDevice ? -1 : 1
+        let up = event.scrollingDeltaY * sign, across = event.scrollingDeltaX * sign
+        guard up != 0 || across != 0 else { return false }
+        let sideways = abs(across) > abs(up)
+        // One click of the wheel is one step; spinning it goes faster. (Zero while a smooth wheel is still on its
+        // way to the next one.)
+        let clicks = wheelClicks(sideways ? across : up, event)
+
+        guard model.isOpen else {
+            // Rolling towards you pulls the island down.
+            if clicks < 0, !sideways, prefs.scrollToOpen { model.open() }
+            return true
+        }
+
+        let mouse = NSEvent.mouseLocation
+        let point = CGPoint(x: mouse.x - panel.frame.minX, y: panel.frame.maxY - mouse.y)
+        let overHeader = point.y <= model.notchSize.height + 4
+        // Shift (or a tilting wheel) goes sideways: tabs, unless there's a row to scroll.
+        if sideways || overHeader {
+            if sideways && !overHeader && tabScrollsSideways { return false }
+            if clicks != 0 { stepTab(clicks < 0 ? 1 : -1) }
+            return true
+        }
+        // The words of the song scroll like any other text.
+        if model.tab == .home && model.isShowingAllLyrics { return false }
+        if let turn = model.wheelTargets.action(at: point) {
+            if clicks != 0 { turn(Double(clicks)) }
+            return true
+        }
+        return false
+    }
+
+    /// Turns a movement of the wheel into clicks. Mice with smooth scrolling send many small movements instead
+    /// of clicks, so those are added up.
+    private func wheelClicks(_ amount: CGFloat, _ event: NSEvent) -> Int {
+        guard event.hasPreciseScrollingDeltas else { return Int(amount > 0 ? 1 : -1) * Int(max(1, min(abs(amount).rounded(), 4))) }
+        if event.timestamp - lastWheel > 0.35 || wheelTravel * amount < 0 { wheelTravel = 0 }
+        lastWheel = event.timestamp
+        wheelTravel += amount
+        let clicks = Int(wheelTravel / 16)
+        wheelTravel -= CGFloat(clicks) * 16
+        return max(-4, min(4, clicks))
+    }
+
+    /// One tab per click, however fast the wheel spins.
+    private func stepTab(_ offset: Int) {
+        guard Date().timeIntervalSince(lastTabStep) > 0.07 else { return }
+        lastTabStep = Date()
+        model.switchTab(by: offset)
+    }
+
+    private var tabScrollsSideways: Bool {
+        model.tab == .clipboard || (model.tab == .shelf && !model.shelf.items.isEmpty) || (model.tab == .capture && !model.captures.items.isEmpty)
+    }
+
+    /// Middle click plays or pauses. The side buttons go back and forth: songs on the closed island, tabs on the open one.
+    private func handleButton(_ number: Int) -> Bool {
+        guard prefs.mouseButtons else { return false }
+        switch number {
+        case 2:
+            guard model.media.current != nil else { return false }
+            model.media.playPause()
+        case 3, 4:
+            let forward = number == 4
+            if model.isOpen {
+                model.switchTab(by: forward ? 1 : -1)
+            } else {
+                guard model.media.current != nil else { return false }
+                forward ? model.media.nextTrack() : model.media.previousTrack()
+            }
+        default:
+            return false
+        }
+        if prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+        return true
+    }
+
     // MARK: - Trackpad gestures
 
-    /// Two-finger swipes: left/right switches tabs, down opens the island, up (on the header) closes it.
+    /// Two-finger swipes: left/right switches tabs, down opens the island, up closes it.
     ///
     /// In continuous mode the tabs behave like a slider: they keep advancing as the fingers travel
     /// (one tab per "step"), and the flick's momentum carries on through more tabs.
     /// Returns true when the event was used and shouldn't reach the content.
     private func handleScroll(_ event: NSEvent) -> Bool {
-        guard event.hasPreciseScrollingDeltas else { return false } // trackpad / Magic Mouse only
         let continuous = prefs.swipeStyle == .continuous
         let isMomentum = !event.momentumPhase.isEmpty
 
@@ -308,9 +593,10 @@ final class IslandWindowController {
                 scrollingTabs = false
             }
             if event.phase == .ended || event.phase == .cancelled {
-                let consumed = gestureConsumed || scrollingTabs || model.pull != 0
+                let consumed = gestureConsumed || scrollingTabs || model.pull != 0 || model.lean != 0
                 // Let go before it gave way: spring back.
                 if model.pull != 0 { model.pull = 0 }
+                if model.lean != 0 { model.lean = 0 }
                 scrollY = 0
                 // Keep the swipe alive for momentum; otherwise settle now. A slow lift produces no
                 // momentum at all, so settle shortly afterwards if none arrives.
@@ -341,13 +627,9 @@ final class IslandWindowController {
         let sensitivity = CGFloat(max(prefs.swipeSensitivity, 0.25))
         let flip: Int = prefs.swipeReversed ? -1 : 1
 
-        if model.isOpen && prefs.swipeTabs && (horizontal || scrollingTabs) {
-            if !scrollingTabs {
-                // Tabs whose content scrolls sideways keep their own scrolling unless you swipe on the header.
-                let contentScrollsSideways = model.tab == .clipboard || (model.tab == .shelf && !model.shelf.items.isEmpty)
-                    || (model.tab == .capture && !model.captures.items.isEmpty)
-                if contentScrollsSideways && !overHeader { return false }
-            }
+        if model.isOpen && prefs.swipeTabs && (horizontal || scrollingTabs) && model.pull == 0 {
+            // Tabs whose content scrolls sideways keep their own scrolling unless you swipe on the header.
+            if !scrollingTabs && tabScrollsSideways && !overHeader { return false }
 
             if continuous {
                 scrollingTabs = true
@@ -379,20 +661,9 @@ final class IslandWindowController {
             return true
         }
 
-        // Closed island showing music: swipe sideways to skip or go back a track.
-        if !model.isOpen && horizontal && prefs.swipeTrack && model.compact == .media && model.activities.count <= 1 {
-            guard abs(scrollX) > 50 / sensitivity else { return true }
-            if (scrollX < 0 ? 1 : -1) * flip > 0 { model.media.nextTrack() } else { model.media.previousTrack() }
-            if prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
-            gestureConsumed = true
-            return true
-        }
-
-        // Closed island with several live activities: swipe sideways to bring another one to the front.
-        if !model.isOpen && horizontal && model.activities.count > 1 {
-            guard abs(scrollX) > 40 / sensitivity else { return true }
-            model.cycleActivity(by: (scrollX < 0 ? 1 : -1) * flip)
-            gestureConsumed = true
+        // Closed island: sideways skips a song, or brings the next activity to the front.
+        if !model.isOpen && model.card == nil && canStepSideways && model.pull == 0 && (horizontal || model.lean != 0) {
+            if stepSideways(scrollX, reach: 52 / sensitivity) { gestureConsumed = true }
             return true
         }
 
@@ -425,7 +696,8 @@ final class IslandWindowController {
 
     private func setPull(_ value: CGFloat) {
         // Resists a little more the further it goes, like everything elastic on the Mac.
-        let eased = value < 0 ? -(1 - pow(1 + value, 1.6)) : 1 - pow(1 - value, 1.6)
+        let share = min(max(value, -1), 1)
+        let eased = share < 0 ? -(1 - pow(1 + share, 1.6)) : 1 - pow(1 - share, 1.6)
         if abs(eased - model.pull) > 0.01 || (eased == 0 && model.pull != 0) { model.pull = eased }
     }
 
@@ -433,19 +705,18 @@ final class IslandWindowController {
     private var contentScrollsVertically: Bool {
         switch model.tab {
         case .home:
+            if model.isShowingAllLyrics { return true }
             if prefs.showLyrics, case .plain = model.lyrics.state { return true }
             return false
-        case .timer, .shelf, .clipboard, .mirror, .capture, .dashboard: return false
+        case .timer, .shelf, .clipboard, .mirror, .capture, .dashboard, .controls: return false
         default: return true
         }
     }
 
-    /// A regular mouse wheel only scrolls up and down. Over modules whose lists run sideways
-    /// (Clipboard, File Shelf, Capture's recent strip) turn it into a sideways scroll — as Shift does.
+    /// Over modules whose lists run sideways (Clipboard, File Shelf, Capture's recent strip) a mouse wheel
+    /// scrolls them along — as Shift does elsewhere.
     private func mouseWheelSideways(_ event: NSEvent) -> NSEvent? {
-        guard !event.hasPreciseScrollingDeltas, model.isOpen,
-              [.clipboard, .shelf, .capture].contains(model.tab),
-              abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX),
+        guard model.isOpen, tabScrollsSideways, abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX),
               NSEvent.mouseLocation.y < panel.frame.maxY - model.notchSize.height - 4,
               let cg = event.cgEvent?.copy() else { return nil }
         let lines = cg.getIntegerValueField(.scrollWheelEventDeltaAxis1)
@@ -459,11 +730,6 @@ final class IslandWindowController {
         cg.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: 0)
         return NSEvent(cgEvent: cg)
     }
-
-    private var teleprompterHoldsOpen: Bool {
-        prefs.tpKeepOpen && model.tab == .teleprompter && model.teleprompter.isActive
-    }
-
 
     /// Ends a swipe and snaps the slider onto an icon: if it was dragged more than halfway
     /// towards the next tab, it moves there; otherwise it springs back.
@@ -480,6 +746,8 @@ final class IslandWindowController {
             withAnimation(islandSpring) { model.swipeProgress = 0 }
         }
     }
+
+    // MARK: - Where things are
 
     private func islandRect(expandedForDrag: Bool) -> NSRect {
         let size = model.currentSize
@@ -509,6 +777,8 @@ final class IslandWindowController {
 
     /// Where hovering opens the closed island.
     private func hoverZoneContains(_ point: NSPoint) -> Bool {
+        // Nothing to reach for: an empty pill isn't even drawn on screens without a camera housing.
+        if !model.isVisible { return false }
         if notchRect().contains(point) { return true }
         // An alert card is there to be read and pressed, so passing over it doesn't open the island.
         if model.card != nil { return false }
@@ -530,17 +800,26 @@ final class IslandWindowController {
         }
     }
 
-    /// The small bubble for a second live activity, just right of the closed island.
-    private func bubbleRect() -> NSRect {
+    /// The small bubbles for more live activities, just right of the closed island.
+    private func bubblesRect() -> NSRect {
+        let count = CGFloat(model.bubbles.count)
         let frame = panel.frame
-        let size = model.currentSize
         let diameter = model.notchSize.height
-        let x = frame.midX + (size.width + 2 * model.topRadius) / 2 + 6
-        return NSRect(x: x - 3, y: frame.maxY - diameter - 3, width: diameter + 6, height: diameter + 6)
+        let x = frame.midX + (model.currentSize.width + 2 * model.topRadius) / 2 + 6
+        return NSRect(x: x - 3, y: frame.maxY - diameter - 3, width: count * (diameter + 6), height: diameter + 6)
     }
 
     private func setYield(_ yield: Bool) {
         if model.yieldsToMenuBar != yield { model.yieldsToMenuBar = yield }
+    }
+
+    private var teleprompterHoldsOpen: Bool {
+        prefs.tpKeepOpen && model.tab == .teleprompter && (model.teleprompter.isActive || model.pacer.isListening)
+    }
+
+    /// Reasons to stay open with the pointer elsewhere.
+    private var isHeldOpen: Bool {
+        teleprompterHoldsOpen || model.keyboardHold || model.isPinned || model.assistant.isBusy
     }
 
     /// The island is closed and at rest and the pointer is nowhere near it. This is the case for nearly every
@@ -548,11 +827,14 @@ final class IslandWindowController {
     private func nothingToDo(at mouse: NSPoint) -> Bool {
         guard !model.isOpen, !isDragging, !model.isPressed, !model.isHovering, model.approach == 0, !model.yieldsToMenuBar,
               !waitForExit, !model.isFileDragActive, openWork == nil, closeWork == nil, panel.ignoresMouseEvents,
-              !model.snapper.isShowing, prefs.displayChoice != .active || NSMouseInRect(mouse, currentScreenFrame, false)
+              !model.snapper.isShowing,
+              prefs.displayChoice == .builtIn || prefs.displayChoice == .main || NSMouseInRect(mouse, currentScreenFrame, false)
         else { return false }
         let frame = panel.frame
         return mouse.y < frame.maxY - 150 || abs(mouse.x - frame.midX) > model.notchSize.width / 2 + 330
     }
+
+    // MARK: - Open or close?
 
     private func evaluate() {
         guard prefs.islandEnabled, !appHidden else { return }
@@ -562,6 +844,7 @@ final class IslandWindowController {
             return
         }
         if model.isPressed && !isButtonDown { model.isPressed = false }
+        if grab != nil && !isButtonDown { endGrab() }
         if isDragging && !isButtonDown {
             model.basket.dragEnded()
             isDragging = false
@@ -569,14 +852,12 @@ final class IslandWindowController {
         }
         // Window snap: keep the layout strip in step with the pointer (and finish if the mouse-up was missed).
         if model.snapper.isShowing && !isButtonDown { model.snapper.mouseUp() }
-        if let screen = Self.screenWithPointer {
+        if model.snapper.isShowing, let screen = Self.screenWithPointer {
             snapOverlay.update(mouse: mouse, screen: screen, notchHeight: model.notchSize.height)
+        } else {
+            snapOverlay.hideIfNeeded()
         }
-        // "Display with the pointer": follow the pointer to another screen (only while closed).
-        if prefs.displayChoice == .active, !model.isOpen, let screen = Self.screenWithPointer,
-           screen.frame != currentScreenFrame {
-            reposition()
-        }
+        followPointer(mouse)
 
         // Holding the pass-through key: get out of the way completely so menu bar items can be used
         // (including ⌘-dragging them to rearrange).
@@ -586,7 +867,7 @@ final class IslandWindowController {
             if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
             if model.isHovering { model.isHovering = false }
             setYield(prefs.effectiveYieldToMenuBar && activityZone().contains(mouse))
-            if model.isOpen && !teleprompterHoldsOpen && !isButtonDown { model.close() }
+            if model.isOpen && !isHeldOpen && !isButtonDown { model.close() }
             return
         }
 
@@ -599,9 +880,11 @@ final class IslandWindowController {
             inside = islandRect(expandedForDrag: draggingToShelf && !model.isOpen).contains(mouse)
         } else {
             let onNotch = notchRect().contains(mouse)
-            setYield(prefs.effectiveYieldToMenuBar && !onNotch && activityZone().contains(mouse))
-            inside = hoverZoneContains(mouse) || (model.card != nil && islandRect(expandedForDrag: false).contains(mouse))
-            onBubble = model.secondaryActivity != nil && bubbleRect().contains(mouse)
+            // (Not while it's being dragged: it would slip out from under the pointer.)
+            setYield(prefs.effectiveYieldToMenuBar && !onNotch && grab == nil && activityZone().contains(mouse))
+            inside = hoverZoneContains(mouse) || grab != nil
+                || (model.card != nil && islandRect(expandedForDrag: false).contains(mouse))
+            onBubble = !model.bubbles.isEmpty && bubblesRect().contains(mouse)
         }
 
         let acceptsMouse = inside || onBubble
@@ -609,7 +892,7 @@ final class IslandWindowController {
         let fileDrag = draggingToShelf && inside
         if model.isFileDragActive != fileDrag { model.isFileDragActive = fileDrag }
         updateApproach(mouse: mouse, inside: inside)
-        // Once the pointer reaches an island opened from the keyboard, it behaves normally again.
+        // Once the pointer reaches an island opened with a shortcut, it behaves normally again.
         if inside && model.keyboardHold { model.keyboardHold = false }
         let hovering = inside && !model.isOpen
         if model.isHovering != hovering { model.isHovering = hovering }
@@ -624,31 +907,76 @@ final class IslandWindowController {
                 return
             }
             guard prefs.openMode == .hover, !waitForExit, !isButtonDown, openWork == nil, hoverZoneContains(mouse) else { return }
-            let work = DispatchWorkItem { [weak self] in
-                guard let self else { return }
-                self.openWork = nil
-                if self.hoverZoneContains(NSEvent.mouseLocation) && !self.isButtonDown && !self.prefs.effectivePassThroughKey.isPressed {
-                    self.model.open()
-                }
-            }
-            openWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + prefs.hoverDelay, execute: work)
+            openWhenSettled(after: prefs.hoverDelay, patience: 8)
         } else {
             openWork?.cancel()
             openWork = nil
             // Stay open while a button is held (dragging a file out, scrubbing, etc.),
             // and while the teleprompter is running so you can read without hovering.
-            guard model.isOpen, !isButtonDown, closeWork == nil, !teleprompterHoldsOpen, !model.keyboardHold else { return }
+            guard model.isOpen, !isButtonDown, closeWork == nil, !isHeldOpen else { return }
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.closeWork = nil
-                if !self.islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) && !self.isButtonDown
-                    && !self.teleprompterHoldsOpen && !self.model.keyboardHold {
+                if !self.islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) && !self.isButtonDown && !self.isHeldOpen {
                     self.model.close()
                 }
             }
             closeWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + prefs.closeDelay, execute: work)
         }
+    }
+
+    /// Opens once the pointer has slowed down on the notch. A pointer that's still racing is on its way to a
+    /// menu, so it gets a few more moments before the island makes up its mind.
+    private func openWhenSettled(after delay: TimeInterval, patience: Int) {
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.openWork = nil
+            guard self.hoverZoneContains(NSEvent.mouseLocation), !self.isButtonDown, !self.waitForExit, !self.model.isOpen,
+                  !self.prefs.effectivePassThroughKey.isPressed else { return }
+            let still = ProcessInfo.processInfo.systemUptime - self.lastPointer.time > 0.05
+            if self.prefs.hoverIntent, !still, self.pointerSpeed > 700, patience > 0 {
+                self.openWhenSettled(after: 0.045, patience: patience - 1)
+            } else {
+                self.model.open()
+            }
+        }
+        openWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+}
+
+extension NSScreen {
+    var displayID: CGDirectDisplayID {
+        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+    }
+}
+
+/// The closed island as shown on the displays the real one isn't on.
+struct SatelliteIsland: View {
+    @ObservedObject var model: IslandModel
+    @ObservedObject var prefs: Preferences
+    let notch: CGSize
+    let hasNotch: Bool
+
+    var body: some View {
+        let floating = !hasNotch && prefs.floatingPill
+        let side = model.fullCompactSide
+        let flare: CGFloat = floating ? 0 : 6
+        let shape = NotchShape(topRadius: flare, bottomRadius: floating ? 40 : 10, gap: floating ? 2 : 0)
+        let shown = hasNotch || side > 0 || prefs.noNotchPill
+        ZStack(alignment: .top) {
+            shape.fill(.black)
+            CompactView(model: model, prefs: prefs, notch: notch, side: side)
+        }
+        .frame(width: notch.width + 2 * side + 2 * flare, height: floating ? notch.height - 2 : notch.height, alignment: .top)
+        .clipShape(shape)
+        .opacity(shown ? 1 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .fontDesign(prefs.roundedFont ? .rounded : .default)
+        .environment(\.colorScheme, .dark)
+        .animation(islandSpring, value: side)
+        .animation(islandSpring, value: model.compact.key)
+        .allowsHitTesting(false)
     }
 }

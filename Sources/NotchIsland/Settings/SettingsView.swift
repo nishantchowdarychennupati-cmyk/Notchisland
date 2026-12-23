@@ -11,7 +11,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general: return "General"
         case .appearance: return "Appearance"
         case .animation: return "Animation"
-        case .gestures: return "Keyboard & Trackpad"
+        case .gestures: return "Mouse & Trackpad"
         case .tabs: return "Modules"
         case .activities: return "Live Activities & HUDs"
         case .dashboard: return "Dashboard"
@@ -24,7 +24,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .mirror: return "Camera"
         case .capture: return "Screenshots & Recording"
         case .clipboard: return "Clipboard"
-        case .actions: return "Shortcuts & Dictation"
+        case .actions: return "Voice & Shortcuts"
         case .integrations: return "Integrations"
         case .performance: return "Battery & Performance"
         case .about: return "About"
@@ -36,7 +36,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general: return "gearshape.fill"
         case .appearance: return "paintbrush.fill"
         case .animation: return "sparkles"
-        case .gestures: return "hand.draw.fill"
+        case .gestures: return "computermouse.fill"
         case .tabs: return "square.grid.3x1.below.line.grid.1x2.fill"
         case .activities: return "slider.horizontal.below.rectangle"
         case .dashboard: return "square.grid.2x2.fill"
@@ -49,7 +49,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .mirror: return "camera.fill"
         case .capture: return "camera.viewfinder"
         case .clipboard: return "doc.on.clipboard.fill"
-        case .actions: return "wand.and.stars"
+        case .actions: return "waveform"
         case .integrations: return "puzzlepiece.extension.fill"
         case .performance: return "leaf.fill"
         case .about: return "info.circle.fill"
@@ -59,23 +59,23 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     /// Extra words that find this pane in Settings search.
     var keywords: String {
         switch self {
-        case .general: return "login menu bar hover click delay haptics display full screen standby reset"
+        case .general: return "login menu bar hover click delay haptics display full screen standby reset backup export import settings pill floating every display"
         case .appearance: return "theme style glass black color accent width corner shadow font visualizer preset export import"
-        case .animation: return "spring bouncy glow rainbow wobble stretch rubber band transition indicator breathing"
-        case .gestures: return "keyboard shortcut hotkey swipe trackpad scroll mute"
+        case .animation: return "speed fast slow spring bouncy glow rainbow wobble stretch rubber band transition indicator breathing"
+        case .gestures: return "mouse wheel drag middle click side buttons keyboard shortcut hotkey swipe trackpad scroll mute"
         case .tabs: return "modules tabs order reorder default remember shelf windows screen time bluetooth translate"
         case .dashboard: return "widgets slots profiles day progress time schedule work"
         case .dropSnap: return "drop actions compress zip convert jpeg png move airdrop window snap zones layout"
         case .code: return "github pull requests reviews claude code ai coding agent terminal"
-        case .activities: return "hud volume brightness airpods battery charging alert calendar"
+        case .activities: return "hud volume brightness airpods battery charging alert calendar wifi network drive usb desktop rain morning mouse trackpad"
         case .world: return "weather temperature location city clocks time zones sports scores football soccer basketball flight"
-        case .widgets: return "timer pomodoro focus reminders presets sound"
-        case .media: return "music spotify lyrics browser youtube player"
+        case .widgets: return "timer pomodoro focus reminders presets sound distraction block apps eye break rest"
+        case .media: return "music spotify lyrics browser youtube player lock screen"
         case .teleprompter: return "script speech speed"
         case .mirror: return "camera photo video record filter shape"
         case .capture: return "screenshot screen recording record capture ocr text colour color picker"
         case .clipboard: return "history snippets paste"
-        case .actions: return "shortcuts dictation voice focus"
+        case .actions: return "shortcuts dictation voice assistant commands apple intelligence siri ask focus"
         case .integrations: return "notifications focus do not disturb browser extension microphone mute downloads screenshot screen recording"
         case .performance: return "battery power low power stats"
         case .about: return "version update check token github"
@@ -129,12 +129,13 @@ struct SettingsView: View {
                 }
                 .tag(item)
             }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
             .searchable(text: $query, placement: .sidebar, prompt: "Search settings")
             .onChange(of: query) { _, q in
                 let found = SettingsPane.allCases.filter { $0.matches(q) }
                 if let first = found.first, let current = pane, !found.contains(current) { pane = first }
             }
+            // (Last, so nothing around the list can override it: narrower than this and the names are cut off.)
+            .navigationSplitViewColumnWidth(min: 215, ideal: 230, max: 280)
         } detail: {
             detail(pane ?? .general)
                 .formStyle(.grouped)
@@ -208,6 +209,22 @@ struct GeneralPane: View {
     @ObservedObject var prefs: Preferences
     @ObservedObject private var login = LaunchAtLogin.shared
     @State private var confirmReset = false
+    @State private var backupNote: String?
+
+    private func saveBackup() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "NotchIsland Settings.plist"
+        panel.allowedContentTypes = [.propertyList]
+        guard panel.runModal() == .OK, let url = panel.url, let data = prefs.export() else { return }
+        backupNote = (try? data.write(to: url)) != nil ? "Saved" : "It couldn’t be saved there"
+    }
+
+    private func restoreBackup() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.propertyList]
+        guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return }
+        backupNote = prefs.restore(from: data) ? "Restored" : "That isn’t a NotchIsland backup"
+    }
 
     var body: some View {
         Form {
@@ -225,28 +242,7 @@ struct GeneralPane: View {
             }
 
             Section {
-                ForEach(prefs.autoHideApps, id: \.self) { id in
-                    HStack {
-                        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
-                            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 18, height: 18)
-                        }
-                        Text(SystemNowPlaying.appName(for: id))
-                        Spacer()
-                        Button(role: .destructive) { prefs.autoHideApps.removeAll { $0 == id } } label: { Image(systemName: "minus.circle") }
-                            .buttonStyle(.borderless)
-                    }
-                }
-                Button("Add App…") {
-                    let panel = NSOpenPanel()
-                    panel.directoryURL = URL(fileURLWithPath: "/Applications")
-                    panel.allowedContentTypes = [.application]
-                    panel.allowsMultipleSelection = true
-                    if panel.runModal() == .OK {
-                        for url in panel.urls {
-                            if let id = Bundle(url: url)?.bundleIdentifier, !prefs.autoHideApps.contains(id) { prefs.autoHideApps.append(id) }
-                        }
-                    }
-                }
+                AppPickerList(apps: $prefs.autoHideApps)
             } header: {
                 Text("Autofade")
             } footer: {
@@ -303,6 +299,20 @@ struct GeneralPane: View {
                     get: { !prefs.hideFromCapture }, set: { prefs.hideFromCapture = !$0 }))
                 Toggle("On screens without a notch, always show a small pill", isOn: $prefs.noNotchPill)
                     .help("Otherwise the island stays invisible there until something is happening or you hover the top centre of the screen")
+                Toggle("Float below the edge on screens without a notch", isOn: $prefs.floatingPill)
+                    .help("A free-standing pill, like the Dynamic Island on iPhone, instead of a shape hanging from the edge of the screen")
+            }
+
+            Section {
+                HStack {
+                    Button("Save a Backup…") { saveBackup() }
+                    Button("Restore…") { restoreBackup() }
+                    if let backupNote { Text(backupNote).foregroundStyle(.secondary) }
+                }
+            } header: {
+                Text("Settings backup")
+            } footer: {
+                Text("One small file with all your settings, to keep or to take to another Mac. It leaves out clipboard history, notes, shelf files and access tokens.")
             }
 
             Section {
@@ -463,9 +473,10 @@ struct AnimationPane: View {
                     ForEach(AnimationStyle.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                SliderRow(title: "Speed", value: $prefs.animationSpeed, range: 0.6...1.6) { abs($0 - 1) < 0.03 ? "Normal" : String(format: "%.1f×", $0) }
                 LabeledContent("Try it") {
                     Button(demoOpen ? "Close" : "Open") {
-                        withAnimation(prefs.animationStyle.animation) { demoOpen.toggle() }
+                        withAnimation(prefs.animationStyle.animation.speed(prefs.animationSpeed)) { demoOpen.toggle() }
                     }
                 }
                 ZStack(alignment: .top) {
@@ -522,15 +533,17 @@ struct GesturesPane: View {
     var body: some View {
         Form {
             Section {
-                Picker("Open or close the island", selection: $prefs.hotKey) {
-                    ForEach(HotKeyChoice.allCases) { Text($0.title).tag($0) }
+                Toggle("Wheel: open the island, change tabs, volume and more", isOn: $prefs.mouseWheel)
+                Toggle("Drag the notch down to open it, or sideways to skip", isOn: $prefs.mouseDrag)
+                Toggle("Middle click pauses, side buttons change track or tab", isOn: $prefs.mouseButtons)
+                if prefs.openMode == .hover {
+                    Toggle("Wait until the pointer settles before opening", isOn: $prefs.hoverIntent)
+                        .help("Keeps the island closed when you’re only passing over it on the way to a menu")
                 }
-                Toggle("⌃⌥1 – ⌃⌥9 jump straight to a tab", isOn: $prefs.tabHotKeys)
-                Toggle("⌃⌥M mutes the microphone for every app", isOn: $prefs.muteHotKey)
             } header: {
-                Text("Keyboard shortcuts")
+                Text("Mouse")
             } footer: {
-                Text("These work from any app. Opened with the keyboard, the island stays open until you press the shortcut again or click elsewhere. Tab numbers follow the order of your tabs (\(prefs.enabledTabs.prefix(9).enumerated().map { "\($0.offset + 1) \($0.element.title)" }.joined(separator: ", "))).")
+                Text("The wheel works on whatever is under the pointer: the tab bar, a volume slider, the song’s progress bar, the timer dial, the month in Agenda. Over the closed notch it opens the island. To close it, click or drag up the handle that appears at its bottom edge, or just move away. The pin beside Settings keeps it open.")
             }
 
             Section {
@@ -561,6 +574,18 @@ struct GesturesPane: View {
             } footer: {
                 Text("Swipe down with two fingers over the notch to open the island; swipe up over the top row to close it.")
             }
+
+            Section {
+                Picker("Open or close the island", selection: $prefs.hotKey) {
+                    ForEach(HotKeyChoice.allCases) { Text($0.title).tag($0) }
+                }
+                Toggle("⌃⌥1 – ⌃⌥9 jump straight to a tab", isOn: $prefs.tabHotKeys)
+                Toggle("⌃⌥M mutes the microphone for every app", isOn: $prefs.muteHotKey)
+            } header: {
+                Text("Shortcuts from any app")
+            } footer: {
+                Text("Optional: turn off any you don’t want. Tab numbers follow the order of your tabs.")
+            }
         }
     }
 }
@@ -583,7 +608,10 @@ struct TeleprompterPane: View {
             }
 
             Section("Playback") {
+                Toggle("Follow my voice instead of a fixed speed", isOn: $prefs.tpFollowVoice)
+                    .help("Listens as you read and keeps your place: it waits when you pause and catches up when you skip ahead. Recognised on this Mac when possible.")
                 SliderRow(title: "Speed", value: $prefs.tpSpeed, range: 10...200) { "\(Int($0)) pt/s" }
+                    .disabled(prefs.tpFollowVoice)
                 Stepper(prefs.tpCountdown == 0 ? "No countdown" : "Countdown: \(prefs.tpCountdown) s",
                         value: $prefs.tpCountdown, in: 0...10)
                 Toggle("Start again from the top when it ends", isOn: $prefs.tpLoop)
@@ -802,6 +830,7 @@ struct TabsPane: View {
             if prefs.isEnabled(.shelf) {
                 Section("File Shelf") {
                     Toggle("Open the shelf when dragging files to the notch", isOn: $prefs.shelfOpenOnDrag)
+                    Toggle("Show recent files on the shelf", isOn: $prefs.shelfRecents)
                     Toggle("Shake while dragging files to summon a floating basket", isOn: $prefs.basketEnabled)
                     Toggle("Big preview when you rest the pointer on a file", isOn: $prefs.hoverPeek)
                     Toggle("Shrink idle baskets to a small bubble", isOn: $prefs.basketAutoCollapse)
@@ -877,8 +906,12 @@ struct ActivitiesPane: View {
                         if on && !MediaKeyInterceptor.hasPermission { MediaKeyInterceptor.requestPermission() }
                     }
                 if prefs.replaceSystemHUD && !MediaKeyInterceptor.hasPermission {
-                    Label("Allow NotchIsland in System Settings → Privacy & Security → Accessibility, then toggle this off and on.", systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption).foregroundStyle(.orange)
+                    HStack {
+                        Label("macOS needs your permission for this (again after each update).", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption).foregroundStyle(.orange)
+                        Spacer()
+                        Button("Allow…") { MediaKeyInterceptor.requestPermission() }
+                    }
                 }
             } header: {
                 Text("HUDs")
@@ -900,6 +933,19 @@ struct ActivitiesPane: View {
                 Toggle("File shelf badge", isOn: $prefs.shelfBadge)
             } header: {
                 Text("Beside the notch")
+            }
+
+            Section {
+                Toggle("Mouse, keyboard or trackpad battery is low", isOn: $prefs.accessoryAlerts)
+                Toggle("Internet connection lost or back", isOn: $prefs.networkAlerts)
+                Toggle("A drive or memory card is connected", isOn: $prefs.driveAlerts)
+                Toggle("Which desktop you’ve switched to", isOn: $prefs.desktopAlerts)
+                Toggle("Rain in the next 45 minutes", isOn: $prefs.rainAlerts)
+                Toggle("Good morning: weather and today’s first event", isOn: $prefs.morningBrief)
+            } header: {
+                Text("Good to know")
+            } footer: {
+                Text("Rain and the morning card use the weather, so they need Weather switched on in Weather, Clocks & Live.")
             }
 
             Section("Battery") {
@@ -973,6 +1019,19 @@ struct WidgetsPane: View {
             } footer: {
                 Text("Press Start Focus in the Timer tab. NotchIsland alternates focus and breaks and chimes at each switch.")
             }
+
+            Section {
+                Toggle("Hide distracting apps while a focus session runs", isOn: $prefs.focusShield)
+                if prefs.focusShield { AppPickerList(apps: $prefs.focusBlocked) }
+                Toggle("Remind me to rest my eyes", isOn: $prefs.breakReminders)
+                if prefs.breakReminders {
+                    Stepper("After \(prefs.breakMinutes) minutes at the screen", value: $prefs.breakMinutes, in: 10...120, step: 5)
+                }
+            } header: {
+                Text("Staying focused")
+            } footer: {
+                Text("Hidden apps keep running; they’re only put out of sight if you open them during a focus round. Eye breaks never interrupt a call, a film or a presentation.")
+            }
         }
     }
 
@@ -1001,7 +1060,12 @@ struct MediaPane: View {
                 }
                 Toggle("Any app (Safari, Chrome, Podcasts, TV, VLC…)", isOn: $prefs.systemMedia)
                 Toggle("Media controls on the lock screen", isOn: $prefs.lockScreenMedia)
-                Toggle("Timer and charging on the lock screen", isOn: $prefs.lockScreenStatus)
+                if prefs.lockScreenMedia { Toggle("Large player with volume", isOn: $prefs.lockScreenLarge) }
+                Toggle("Timer, charging and weather on the lock screen", isOn: $prefs.lockScreenStatus)
+                if prefs.lockScreenStatus {
+                    Toggle("Time of your next event on the lock screen", isOn: $prefs.lockScreenEvent)
+                        .help("Only the time is shown, never the event’s name")
+                }
                 Toggle("Unlock animation in the notch", isOn: $prefs.unlockAnimation)
             } footer: {
                 Text(SystemNowPlaying.isBundled
@@ -1023,11 +1087,24 @@ struct MediaPane: View {
                     }
                     .pickerStyle(.segmented)
                     Toggle("Glow on the current line", isOn: $prefs.lyricsGlow)
+                    Toggle("Fill each line as it’s sung", isOn: $prefs.lyricsSweep)
                 }
             } header: {
                 Text("Lyrics")
             } footer: {
                 Text("Synced lyrics come from LRCLIB (lrclib.net), a free community lyrics database. Only the song's title, artist, album and length are sent, once per song, while the Now Playing tab is open or live lyrics are on.")
+            }
+
+            if ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0)) {
+                Section {
+                    LabeledContent("Seeing two?") {
+                        Button("Open Menu Bar Settings") {
+                            if let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") { NSWorkspace.shared.open(url) }
+                        }
+                    }
+                } footer: {
+                    Text("This version of macOS shows its own Live Activities for Music and Clock in the menu bar. Turn them off there if you only want the island’s.")
+                }
             }
 
             Section {
@@ -1151,9 +1228,36 @@ struct ClipboardPane: View {
 struct ActionsPane: View {
     @ObservedObject var prefs: Preferences
     @ObservedObject var shortcuts: ShortcutsService
+    @State private var intelligence: String? = "Checking…"
 
     var body: some View {
         Form {
+            Section {
+                Toggle("Speak to the island", isOn: $prefs.assistantEnabled)
+                if prefs.assistantEnabled {
+                    Toggle("Press and hold the notch to speak", isOn: $prefs.holdToSpeak)
+                    LabeledContent("Apple Intelligence") {
+                        if let problem = intelligence {
+                            Text(problem).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                        } else {
+                            Label("Ready", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        }
+                    }
+                    .task { intelligence = await Task.detached { Intelligence.problem }.value }
+                    DisclosureGroup("What you can say") {
+                        ForEach(["“Timer ten minutes for the pasta” · “Start a focus session”", "“Remind me to call mum at six” · “Schedule lunch tomorrow at one”",
+                                 "“Add milk to my to-dos” · “Take a note…”", "“Next song” · “Volume to 40” · “Stop the music in half an hour”",
+                                 "“Open Safari” · “Quit Mail” · “Put this window on the left”", "“Turn on dark mode” · “Turn Wi-Fi off” · “Keep the Mac awake”",
+                                 "“Take a screenshot” · “Record the screen” · “Pick a colour”", "“What’s 18% of 240?” · “5 miles in km” · “What time is it in Tokyo?”",
+                                 "“Summarise what I copied” · or ask anything"], id: \.self) { Text($0).font(.callout).foregroundStyle(.secondary) }
+                    }
+                }
+            } header: {
+                Text("Voice")
+            } footer: {
+                Text("Press the waveform in the island (or hold the notch) and talk; it stops listening when you do. Your voice is recognised on this Mac when possible. Questions go to Apple’s on-device model, so they need Apple Intelligence.")
+            }
+
             Section {
                 if shortcuts.isLoading {
                     ProgressView()
@@ -1179,6 +1283,28 @@ struct ActionsPane: View {
                 Text("Pinned shortcuts")
             } footer: {
                 Text("Pinned shortcuts appear as buttons in the Shortcuts & Dictation tab. If none are pinned, the first few are shown.")
+            }
+
+            Section {
+                ForEach([("notchisland://timer?minutes=10&name=Tea", "Start a timer"), ("notchisland://focus", "Start a focus session"),
+                         ("notchisland://open?tab=agenda", "Open a tab"), ("notchisland://show?text=Hello", "Show a message"),
+                         ("notchisland://playpause", "Play or pause")], id: \.0) { link, what in
+                    LabeledContent(what) {
+                        HStack {
+                            Text(link).font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
+                            Button {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(link, forType: .string)
+                            } label: { Image(systemName: "doc.on.doc") }
+                            .buttonStyle(.borderless)
+                            .help("Copy")
+                        }
+                    }
+                }
+            } header: {
+                Text("Control the island from the Shortcuts app")
+            } footer: {
+                Text("Add an “Open URLs” action with one of these links to any shortcut or automation.")
             }
 
             Section {
@@ -1210,6 +1336,32 @@ struct ActionsPane: View {
             }
         }
         .onAppear { shortcuts.loadIfNeeded() }
+    }
+}
+
+/// A list of apps with a button to add more.
+struct AppPickerList: View {
+    @Binding var apps: [String]
+
+    var body: some View {
+        ForEach(apps, id: \.self) { id in
+            HStack {
+                AppIcon(bundleID: id).frame(width: 18, height: 18)
+                Text(SystemNowPlaying.appName(for: id))
+                Spacer()
+                Button(role: .destructive) { apps.removeAll { $0 == id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+            }
+        }
+        Button("Add App…") {
+            let panel = NSOpenPanel()
+            panel.directoryURL = URL(fileURLWithPath: "/Applications")
+            panel.allowedContentTypes = [.application]
+            panel.allowsMultipleSelection = true
+            guard panel.runModal() == .OK else { return }
+            for url in panel.urls {
+                if let id = Bundle(url: url)?.bundleIdentifier, !apps.contains(id), id != Bundle.main.bundleIdentifier { apps.append(id) }
+            }
+        }
     }
 }
 
@@ -1291,7 +1443,7 @@ struct AboutPane: View {
                     }
                 }
                 if case .available = updater.status, !updater.latestNotes.isEmpty {
-                    Text(updater.latestNotes).font(.callout).foregroundStyle(.secondary).lineLimit(6)
+                    Text(Self.highlights(updater.latestNotes)).font(.callout).foregroundStyle(.secondary).lineLimit(14)
                 }
             } header: {
                 Text("Updates")
@@ -1333,12 +1485,20 @@ struct AboutPane: View {
             }
 
             Section("Tips") {
-                Label("Hover over the notch (or press ⌃⌥ Space) to open the island.", systemImage: "cursorarrow.motionlines")
+                Label("Point at the notch to open the island; hold it and speak to ask for something.", systemImage: "cursorarrow.motionlines")
                 Label("Swipe with two fingers to change tabs; drag files onto the notch to shelve them.", systemImage: "hand.draw")
                 Label("Hold ⌘ to reach menu bar items underneath the island.", systemImage: "command")
             }
             .foregroundStyle(.secondary)
         }
+    }
+
+    /// What's new, without the installation steps that come first on the download page.
+    private static func highlights(_ notes: String) -> AttributedString {
+        let start = notes.range(of: "## New in")?.lowerBound ?? notes.startIndex
+        let text = notes[start...].replacingOccurrences(of: "## ", with: "").replacingOccurrences(of: "\n- ", with: "\n• ")
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
     }
 
     private var statusText: String {

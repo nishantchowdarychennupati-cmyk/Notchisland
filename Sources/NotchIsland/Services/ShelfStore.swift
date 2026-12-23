@@ -13,6 +13,9 @@ final class ShelfStore: ObservableObject {
         pruneMissing()
     }
 
+    /// A stand-in that's only looked at, never saved (see TabWarmer).
+    init(sample: [URL]) { items = sample }
+
     func add(_ urls: [URL]) {
         // One spelling per file, so the same one can't be added twice and folders are recognised without
         // asking the disk again each time the shelf redraws.

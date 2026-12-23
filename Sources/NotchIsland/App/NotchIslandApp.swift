@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var lockScreen: LockScreenController?
     private var finderServices: FinderServices?
     private var notchMask: NotchMask?
+    private var warmer: TabWarmer?
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var editorWindow: NSWindow?
@@ -36,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        PermissionRepair.afterUpdate()
 
         model.openSettingsHandler = { [weak self] in self?.openSettings() }
         model.openTeleprompterEditorHandler = { [weak self] in self?.openTeleprompterEditor() }
@@ -48,6 +50,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         lockScreen = LockScreenController(model: model)
         finderServices = FinderServices(model: model)
         notchMask = NotchMask()
+        let warmer = TabWarmer(model: model)
+        warmer.start()
+        self.warmer = warmer
 
         Preferences.shared.$showMenuBarIcon
             .sink { [weak self] show in DispatchQueue.main.async { self?.setStatusItemVisible(show) } }
@@ -58,12 +63,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Preferences.shared.objectWillChange
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.applySystemSettings() }
-            .store(in: &cancellables)
-        // Opened from the keyboard, the island can be driven from it too.
-        model.$keyboardHold
-            .removeDuplicates()
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] hold in self?.setIslandKeys(hold) }
             .store(in: &cancellables)
         idle.onIdle = { [weak self] in self?.showStandBy() }
         model.updater.startAutomaticChecks(Preferences.shared.autoCheckUpdates)
@@ -89,12 +88,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    /// Opening the app again (e.g. from Finder or Spotlight) shows settings.
+    /// notchisland://… links, for the Shortcuts app and other automations. Any website can try one too, so
+    /// they only do harmless things: nothing here listens, records, reads or deletes.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.scheme?.lowercased() == "notchisland" { follow(url) }
+    }
+
+    private func follow(_ url: URL) {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ name: String) -> String { String((items.first { $0.name.lowercased() == name }?.value ?? "").prefix(80)) }
+        switch (url.host ?? "").lowercased() {
+        case "open":
+            let wanted = value("tab").lowercased()
+            let tab = wanted.isEmpty ? nil : IslandTab.allCases.first { $0.rawValue.lowercased() == wanted || $0.title.lowercased() == wanted }
+            model.open(tab: tab)
+        case "close": model.close()
+        case "timer":
+            guard let minutes = Double(value("minutes")), minutes > 0, minutes <= 24 * 60 else { return }
+            model.timer.start(minutes: minutes, name: value("name"))
+        case "focus": model.startFocus()
+        case "show":
+            guard !value("text").isEmpty else { return }
+            model.showPeek(.info(symbol: "text.bubble.fill", text: value("text")), for: 4)
+        case "playpause": model.media.playPause()
+        case "next": model.media.nextTrack()
+        case "previous": model.media.previousTrack()
+        default: break
+        }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         model.notes.saveNow()
         model.clipboard.saveNow()
     }
 
+    /// Opening the app again (e.g. from Finder or Spotlight) shows settings.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         openSettings()
         return true
@@ -160,8 +188,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.title = "NotchIsland Settings"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.toolbarStyle = .unified
-            window.setContentSize(NSSize(width: 780, height: 560))
-            window.contentMinSize = NSSize(width: 680, height: 460)
+            window.setContentSize(NSSize(width: 840, height: 600))
+            window.contentMinSize = NSSize(width: 720, height: 460)
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.center()
@@ -171,6 +199,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+        // Opens on the settings themselves, not with the cursor in the search field.
+        DispatchQueue.main.async { [weak self] in self?.settingsWindow?.makeFirstResponder(nil) }
     }
 
     // MARK: - Welcome guide
@@ -212,47 +242,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.isMovableByWindowBackground = true
             window.isReleasedWhenClosed = false
             window.delegate = self
-            window.setContentSize(NSSize(width: 480, height: 540))
+            window.setContentSize(NSSize(width: 480, height: WhatsNewView.height))
             window.center()
             newsWindow = window
         }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         newsWindow?.makeKeyAndOrderFront(nil)
-    }
-
-    // MARK: - Keys while the island is held open
-
-    private var arrowKeysExpire: DispatchWorkItem?
-
-    /// ← → change tabs, Space plays or pauses, Esc closes. The arrows and Space are handed back after a few
-    /// seconds without use, so they work normally again in the app you're typing in.
-    private func setIslandKeys(_ on: Bool) {
-        arrowKeysExpire?.cancel()
-        hotKeys.unregister(group: "island")
-        hotKeys.unregister(group: "arrows")
-        guard on else { return }
-        hotKeys.register(keyCode: HotKeyManager.escape, modifiers: 0, group: "island") { [weak self] in self?.model.close() }
-        hotKeys.register(keyCode: HotKeyManager.leftArrow, modifiers: 0, group: "arrows") { [weak self] in
-            self?.model.switchTab(by: -1)
-            self?.keepArrowKeys()
-        }
-        hotKeys.register(keyCode: HotKeyManager.rightArrow, modifiers: 0, group: "arrows") { [weak self] in
-            self?.model.switchTab(by: 1)
-            self?.keepArrowKeys()
-        }
-        hotKeys.register(keyCode: HotKeyManager.space, modifiers: 0, group: "arrows") { [weak self] in
-            self?.model.media.playPause()
-            self?.keepArrowKeys()
-        }
-        keepArrowKeys()
-    }
-
-    private func keepArrowKeys() {
-        arrowKeysExpire?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.hotKeys.unregister(group: "arrows") }
-        arrowKeysExpire = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: work)
     }
 
     // MARK: - Teleprompter editor window

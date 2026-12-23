@@ -11,6 +11,11 @@ final class Teleprompter: ObservableObject {
     @Published private(set) var countdown: Int?
     /// Bumped whenever the paused position changes, so views redraw.
     @Published private(set) var revision = 0
+    /// Moving to where your voice has got to.
+    @Published private(set) var isGliding = false
+    private var glide: (from: CGFloat, to: CGFloat, start: Date)?
+    private var glideWork: DispatchWorkItem?
+    private static let glideTime = 0.75
 
     var loop = false
 
@@ -25,12 +30,35 @@ final class Teleprompter: ObservableObject {
 
     /// How far the script has scrolled, in points.
     func offset(at date: Date) -> CGFloat {
+        if let glide {
+            let t = min(max(date.timeIntervalSince(glide.start) / Self.glideTime, 0), 1)
+            // Eases in and out, so a new line arrives without a jerk.
+            let eased = t * t * (3 - 2 * t)
+            return glide.from + (glide.to - glide.from) * CGFloat(eased)
+        }
         guard let startedAt else { return baseOffset }
         return min(baseOffset + CGFloat(date.timeIntervalSince(startedAt) * speed), max(contentHeight, baseOffset))
     }
 
     var progress: Double {
         contentHeight > 0 ? Double(min(offset(at: Date()) / contentHeight, 1)) : 0
+    }
+
+    /// Follows your voice: slides to a new place in the script.
+    func follow(to y: CGFloat) {
+        let target = max(0, min(y, max(contentHeight, y)))
+        let now = offset(at: Date())
+        guard abs(target - now) > 1 else { return }
+        glide = (now, target, Date())
+        baseOffset = target
+        if !isGliding { isGliding = true }
+        glideWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.glide = nil
+            self?.isGliding = false
+        }
+        glideWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.glideTime + 0.03, execute: work)
     }
 
     func toggle(speed: Double, countdown: Int) {

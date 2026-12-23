@@ -8,8 +8,8 @@
     <key>CFBundleExecutable</key><string>NotchIsland</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>9.0</string>
-    <key>CFBundleVersion</key><string>40</string>
+    <key>CFBundleShortVersionString</key><string>10.0</string>
+    <key>CFBundleVersion</key><string>41</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
@@ -29,17 +29,30 @@
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>NotchIsland uses your approximate location to show the local weather.</string>
     <key>NSDownloadsFolderUsageDescription</key>
-    <string>NotchIsland shows download progress for files arriving in Downloads.</string>
+    <string>NotchIsland shows download progress for files arriving in Downloads, and your recent files on the shelf.</string>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>The shelf can show your recent files, including those on the Desktop.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>The shelf can show your recent files, including those in Documents.</string>
+    <key>NSRemovableVolumesUsageDescription</key>
+    <string>NotchIsland shows a drive's name and free space when you connect it.</string>
     <key>NSBluetoothAlwaysUsageDescription</key>
-    <string>The Bluetooth module lists your paired devices so you can connect and disconnect them from the notch.</string>
+    <string>NotchIsland lists your paired devices so you can connect them from the notch, and can switch Bluetooth on and off.</string>
     <key>NSAudioCaptureUsageDescription</key>
-    <string>NotchIsland listens to what your Mac is playing so the music visualizer moves with the song. Nothing is recorded or saved.</string>
+    <string>NotchIsland listens to what your Mac is playing so the visualizer moves with the song, and to change the volume of single apps. Nothing is recorded or saved.</string>
     <key>NSCameraUsageDescription</key>
     <string>The Camera tab and camera window show your camera and take photos and videos. The camera only runs while they're open or while recording.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Dictation turns your voice into text, and camera videos can record sound.</string>
+    <string>Speak to the island, dictate text, let the teleprompter follow your voice, and record sound with camera videos.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>Dictation in the notch turns your speech into text.</string>
+    <string>Turns what you say into commands and text, on this Mac when possible.</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key><string>local.notchisland.app</string>
+            <key>CFBundleURLSchemes</key><array><string>notchisland</string></array>
+        </dict>
+    </array>
     <key>NSServices</key>
     <array>
         <dict>

@@ -33,6 +33,21 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
     @Published private(set) var place = ""
     @Published private(set) var status: Status = .idle
     @Published private(set) var updated: Date?
+    /// Rain (mm) for each quarter of an hour ahead.
+    @Published private(set) var rainAhead: [(start: Date, amount: Double)] = []
+    /// It's dry now and about to rain: minutes until it starts.
+    var onRainSoon: ((Int) -> Void)?
+    private var rainWarnedAt = Date.distantPast
+
+    /// "Rain in about 25 min", or nil if it's dry for the next two hours (or raining already).
+    var rainText: String? { minutesToRain.map { "Rain in about \($0) min" } }
+
+    private var minutesToRain: Int? {
+        let ahead = rainAhead.filter { $0.start.timeIntervalSinceNow > -900 }
+        guard let now = ahead.first, now.amount < 0.1, let wet = ahead.first(where: { $0.amount >= 0.2 }) else { return nil }
+        let minutes = Int(wet.start.timeIntervalSinceNow / 60)
+        return minutes > 2 && minutes <= 120 ? max(minutes / 5 * 5, 5) : nil
+    }
 
     private let prefs: Preferences
     private let location = CLLocationManager()
@@ -136,6 +151,8 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
             URLQueryItem(name: "longitude", value: String(format: "%.3f", coordinate.longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m"),
             URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,is_day"),
+            URLQueryItem(name: "minutely_15", value: "precipitation"),
+            URLQueryItem(name: "forecast_minutely_15", value: "9"),
             URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min"),
             URLQueryItem(name: "forecast_days", value: "2"),
             URLQueryItem(name: "timezone", value: "auto"),
@@ -173,6 +190,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
                let days = hourly["is_day"] as? [Any] {
                 let formatter = DateFormatter()
                 formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+                formatter.locale = Locale(identifier: "en_US_POSIX")
                 formatter.timeZone = TimeZone(secondsFromGMT: offset)
                 let now = Date().addingTimeInterval(-3600)
                 for i in times.indices where i < temps.count && i < codes.count && i < days.count {
@@ -182,7 +200,23 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
                     if hours.count >= 8 { break }
                 }
             }
+            var rain: [(start: Date, amount: Double)] = []
+            if let quarters = json["minutely_15"] as? [String: Any], let times = quarters["time"] as? [String],
+               let amounts = quarters["precipitation"] as? [Any] {
+                let formatter = DateFormatter()
+                formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+                formatter.locale = Locale(identifier: "en_US_POSIX")
+                formatter.timeZone = TimeZone(secondsFromGMT: offset)
+                for (time, amount) in zip(times, amounts) {
+                    if let date = formatter.date(from: time) { rain.append((date, Self.number(amount))) }
+                }
+            }
             DispatchQueue.main.async {
+                self.rainAhead = rain
+                if let minutes = self.minutesToRain, minutes <= 45, Date().timeIntervalSince(self.rainWarnedAt) > 3 * 3600 {
+                    self.rainWarnedAt = Date()
+                    self.onRainSoon?(minutes)
+                }
                 self.current = current
                 self.hours = hours
                 self.updated = Date()

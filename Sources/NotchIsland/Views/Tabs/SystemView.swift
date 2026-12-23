@@ -8,7 +8,27 @@ struct SystemView: View {
     @ObservedObject var stats: SystemStats
     @ObservedObject var battery: BatteryMonitor
 
-    @AppStorage("systemShowsTopApps") private var showTopApps = false
+    private enum Page: String, CaseIterable {
+        case gauges, apps, mixer
+
+        var symbol: String {
+            switch self {
+            case .gauges: return "gauge.with.dots.needle.33percent"
+            case .apps: return "list.number"
+            case .mixer: return "slider.vertical.3"
+            }
+        }
+
+        var help: String {
+            switch self {
+            case .gauges: return "Gauges"
+            case .apps: return "The apps using the most CPU, GPU and memory"
+            case .mixer: return "A volume for each app"
+            }
+        }
+    }
+
+    @AppStorage("systemPage") private var page = Page.gauges
 
     init(model: IslandModel) {
         self.model = model
@@ -26,10 +46,12 @@ struct SystemView: View {
                     symbol: CompactView.volumeSymbol(audio.volume, muted: audio.isMuted),
                     color: .white
                 ) { audio.setVolume(Float($0)) }
+                .wheelTarget(.volume) { steps in audio.setVolume(audio.volume + Float(steps) / 32) }
                 if brightness.isAvailable {
                     IslandSlider(value: Double(brightness.brightness),
                                  symbol: brightness.brightness < 0.5 ? "sun.min.fill" : "sun.max.fill",
                                  color: .yellow) { brightness.set(Float($0)) }
+                        .wheelTarget(.brightness) { steps in brightness.set(min(max(brightness.brightness + Float(steps) / 32, 0), 1)) }
                 }
                 HStack(spacing: 6) {
                     Image(systemName: audio.outputSymbol).font(.system(size: 11))
@@ -49,31 +71,41 @@ struct SystemView: View {
             .frame(maxHeight: .infinity)
             .islandCard()
 
-            ZStack(alignment: .topTrailing) {
-                Group {
-                    if showTopApps {
-                        topApps.transition(.opacity.combined(with: .move(edge: .trailing)))
-                    } else {
-                        overview.transition(.opacity.combined(with: .move(edge: .leading)))
+            HStack(spacing: 6) {
+                ZStack {
+                    switch page {
+                    case .gauges: overview.transition(.blurReplace)
+                    case .apps: topApps.transition(.blurReplace)
+                    case .mixer: MixerPage(mixer: model.mixer).transition(.blurReplace)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-                Button {
-                    withAnimation(islandSpring) { showTopApps.toggle() }
-                } label: {
-                    Image(systemName: showTopApps ? "gauge.with.dots.needle.33percent" : "list.number")
+                VStack(spacing: 6) {
+                    ForEach(Page.allCases, id: \.self) { item in
+                        Button { withAnimation(islandSpring) { page = item } } label: {
+                            Image(systemName: item.symbol)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white.opacity(page == item ? 1 : 0.5))
+                                .frame(width: 28, height: 28)
+                                .background(Circle().fill(.white.opacity(page == item ? 0.18 : 0)))
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(PressableStyle())
+                        .help(item.help)
+                    }
                 }
-                .buttonStyle(IconButtonStyle(size: 20))
-                .help(showTopApps ? "Show gauges" : "Show the apps using the most CPU, GPU and memory")
             }
             .padding(10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .islandCard()
         }
-        .onAppear { stats.processesVisible = showTopApps }
+        .onAppear {
+            stats.processesVisible = page == .apps
+            battery.readHealth()
+        }
         .onDisappear { stats.processesVisible = false }
-        .onChange(of: showTopApps) { _, show in stats.processesVisible = show }
+        .onChange(of: page) { _, page in stats.processesVisible = page == .apps }
     }
 
     // MARK: Gauges
@@ -86,20 +118,32 @@ struct SystemView: View {
             }
             StatTile(title: "Memory", value: stats.memoryFraction, color: .green) {
                 Text(formatBytes(stats.memoryUsed))
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+            if stats.diskTotal > 0 {
+                StatTile(title: "Disk", value: 1 - stats.diskFree / stats.diskTotal, color: .orange) {
+                    Text("\(formatBytes(stats.diskFree)) free")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                        .fixedSize()
+                }
             }
             VStack(alignment: .leading, spacing: 5) {
                 Sparkline(values: stats.cpuHistory, color: .cyan)
-                    .frame(height: 30)
+                    .frame(height: 24)
                     .help("Processor use over the last minute or so")
                 row("arrow.down", formatBytes(stats.downBytesPerSec, perSecond: true), .cyan)
                 row("arrow.up", formatBytes(stats.upBytesPerSec, perSecond: true), .orange)
                 if battery.hasBattery { row(battery.isCharging ? "bolt.fill" : "battery.75", batteryText, .green) }
+                if let health = battery.health {
+                    row("heart.fill", "\(health)% health", health >= 80 ? .pink : .orange)
+                        .help(battery.cycles.map { "The battery has been through \($0) charge cycles" } ?? "How much of its original charge the battery still holds")
+                }
                 if stats.thermal != .nominal { row("thermometer.medium", thermalText, .orange) }
             }
             .frame(width: 118, alignment: .leading)
-            .padding(.trailing, 20)
         }
         .frame(maxHeight: .infinity)
     }
@@ -120,7 +164,6 @@ struct SystemView: View {
                     emptyText: "Idle") { "\(Int((max($0, 0) * 100).rounded()))%" }
             TopList(title: "Memory", color: .green, items: stats.topMemory) { formatBytes($0) }
         }
-        .padding(.trailing, 24)
     }
 
     private var batteryText: String {
@@ -128,6 +171,7 @@ struct SystemView: View {
             let time = "\(minutes / 60)h \(minutes % 60)m"
             return battery.isCharging ? "Full in \(time)" : "\(time) left"
         }
+        if let watts = battery.adapterWatts { return "\(battery.level)% · \(watts) W" }
         return "\(battery.level)%"
     }
 
@@ -161,7 +205,11 @@ struct StatTile<Extra: View>: View {
             .frame(width: 66, height: 66)
             VStack(spacing: 1) {
                 Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
-                extra()
+                // Always takes a line, so the rings stay level even when one of them has nothing to add.
+                ZStack {
+                    Color.clear.frame(width: 1, height: 14)
+                    extra()
+                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -202,40 +250,113 @@ struct TopList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title.uppercased())
-                .font(.system(size: 9, weight: .bold))
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(color)
             if items.isEmpty {
                 Text(emptyText)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.4))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.5))
             }
-            ForEach(items) { item in
-                HStack(spacing: 5) {
-                    Group {
-                        if let icon = item.icon {
-                            Image(nsImage: icon).resizable()
-                        } else {
-                            Image(systemName: "gearshape.fill")
-                                .font(.system(size: 9))
-                                .foregroundStyle(.white.opacity(0.5))
-                        }
-                    }
-                    .frame(width: 14, height: 14)
-                    Text(item.name)
-                        .font(.system(size: 10, weight: .medium))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 2)
-                    Text(format(item.value))
-                        .font(.system(size: 10, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(color)
-                }
-            }
+            ForEach(items) { item in TopRow(item: item, color: color, text: format(item.value)) }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .animation(.easeOut(duration: 0.2), value: items)
+    }
+}
+
+/// One busy app. Point at it for a button that quits it (the app can still ask you to save).
+private struct TopRow: View {
+    let item: ProcessUsage
+    let color: Color
+    let text: String
+    @State private var hovering = false
+
+    /// Only ordinary apps can be quit from here, never parts of macOS.
+    private var app: NSRunningApplication? {
+        guard let app = NSRunningApplication(processIdentifier: item.id), app.activationPolicy == .regular,
+              app.bundleIdentifier != "com.apple.finder" else { return nil }
+        return app
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Group {
+                if let icon = item.icon {
+                    Image(nsImage: icon).resizable()
+                } else {
+                    Image(systemName: "gearshape.fill").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5))
+                }
+            }
+            .frame(width: 18, height: 18)
+            Text(item.name).font(.system(size: 11, weight: .medium)).lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 2)
+            if hovering, let app {
+                Button { app.terminate() } label: { Image(systemName: "xmark") }
+                    .buttonStyle(IconButtonStyle(size: 20))
+                    .help("Quit \(item.name)")
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            } else {
+                Text(text).font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(color)
+            }
+        }
+        .frame(height: 24)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
+    }
+}
+
+/// A volume slider for each app that's playing sound.
+private struct MixerPage: View {
+    @ObservedObject var mixer: AppMixer
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            CardTitle("App Volume", symbol: "slider.vertical.3", color: .cyan)
+            if !mixer.isAvailable {
+                hint("This needs macOS 14.2 or later.")
+            } else if let problem = mixer.problem {
+                hint(problem)
+                Button("Open Settings") { SystemSettingsLink.open("Privacy_ScreenCapture") }.buttonStyle(PillButtonStyle())
+            } else if mixer.apps.isEmpty {
+                hint("Apps appear here while they play sound. Turn one down without touching the others.")
+            } else {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 7) {
+                        ForEach(mixer.apps) { app in
+                            MixerRow(app: app, level: Double(mixer.level(of: app))) { mixer.set(Float($0), for: app) }
+                        }
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onAppear { mixer.refresh() }
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct MixerRow: View {
+    let app: AppMixer.App
+    let level: Double
+    let set: (Double) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            AppIcon(bundleID: app.id).frame(width: 22, height: 22)
+            Text(app.name).font(.system(size: 12, weight: .medium)).lineLimit(1).frame(width: 84, alignment: .leading)
+            IslandSlider(value: level, symbol: CompactView.volumeSymbol(Float(level), muted: false), onChange: set)
+                .wheelTarget(.app(app.id)) { steps in set(min(max(level + steps / 32, 0), 1)) }
+            Text("\(Int((level * 100).rounded()))%")
+                .font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(.white.opacity(0.7))
+                .frame(width: 36, alignment: .trailing)
+        }
+        .opacity(app.isPlaying ? 1 : 0.6)
     }
 }

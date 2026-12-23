@@ -35,9 +35,11 @@ final class QuickTimer: ObservableObject {
     @Published private(set) var remaining: TimeInterval = 0
     @Published private(set) var total: TimeInterval = 0
     @Published private(set) var kind: Kind = .simple
+    /// What it's for ("Pasta"), if you said.
+    @Published var name = ""
 
     /// Called when a plain timer ends.
-    var onFinish: (() -> Void)?
+    var onFinish: ((String) -> Void)?
     /// Called when a Pomodoro phase changes (new phase).
     var onPhaseChange: ((Kind) -> Void)?
     /// Called with the minutes of each Focus phase that runs to completion (for statistics).
@@ -52,13 +54,15 @@ final class QuickTimer: ObservableObject {
     var fractionRemaining: Double { total > 0 ? min(1, remaining / total) : 0 }
     var roundsTotal: Int { config.rounds }
 
-    func start(minutes: Double) {
+    func start(minutes: Double, name: String = "") {
         kind = .simple
+        self.name = name
         begin(seconds: minutes * 60)
     }
 
     func startPomodoro(_ config: PomodoroConfig) {
         self.config = config
+        name = ""
         kind = .focus(round: 1)
         begin(seconds: config.focus * 60)
     }
@@ -70,7 +74,8 @@ final class QuickTimer: ObservableObject {
     }
 
     func add(minutes: Double) {
-        let extra = minutes * 60
+        // Taking time away stops short of zero, so it can't end by accident.
+        let extra = max(minutes * 60, min(5 - remaining, 0))
         if let paused = pausedRemaining {
             pausedRemaining = paused + extra
             remaining = paused + extra
@@ -105,6 +110,7 @@ final class QuickTimer: ObservableObject {
         pausedRemaining = nil
         remaining = 0
         kind = .simple
+        name = ""
     }
 
     private func begin(seconds: Double) {
@@ -133,8 +139,9 @@ final class QuickTimer: ObservableObject {
             if case .focus = kind { onFocusCompleted?(config.focus) }
             advancePomodoro()
         } else {
+            let finished = name
             cancel()
-            onFinish?()
+            onFinish?(finished)
         }
     }
 

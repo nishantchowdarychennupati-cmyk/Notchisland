@@ -7,7 +7,7 @@ extension Peek {
     var isCard: Bool {
         switch self {
         case .track, .device, .charging, .lowBattery, .notification, .event, .timerDone, .pomodoro,
-             .downloaded, .agent, .review, .captured: return true
+             .downloaded, .agent, .review, .captured, .accessoryLow, .drive, .takeBreak, .morning, .rain: return true
         default: return false
         }
     }
@@ -38,6 +38,13 @@ extension Peek {
         case .review(let title): return ("arrow.triangle.pull", title, .purple)
         case .info(let symbol, let text): return (symbol, text, .cyan)
         case .unlocked: return ("lock.open.fill", "Unlocked", .green)
+        case .accessoryLow(let name, let symbol, let level): return (symbol, "\(name) · \(level)%", .red)
+        case .drive(let name): return ("externaldrive.fill", "\(name) connected", .blue)
+        case .network(let on, let name): return (on ? "wifi" : "wifi.slash", on ? "\(name) connected" : "No internet connection", on ? .green : .orange)
+        case .desktop(let index, _): return ("menubar.dock.rectangle", "Desktop \(index)", .white)
+        case .takeBreak: return ("eye.fill", "Rest your eyes for 20 seconds", .green)
+        case .morning: return ("sun.horizon.fill", "Good morning", .orange)
+        case .rain(let minutes): return ("cloud.rain.fill", "Rain in about \(minutes) min", .cyan)
         }
     }
 }
@@ -46,6 +53,11 @@ extension Peek {
 struct IslandToast: View {
     @ObservedObject var model: IslandModel
     let peek: Peek
+
+    private var call: NotificationMirror.Banner? {
+        guard case .notification(let title, let body) = peek, let banner = model.banner(title: title, body: body), banner.isCall else { return nil }
+        return banner
+    }
 
     var body: some View {
         if peek.level != nil || peek.key == "volume" {
@@ -60,15 +72,42 @@ struct IslandToast: View {
                 Text(summary.text)
                     .font(.system(size: 12, weight: .semibold))
                     .lineLimit(1)
+                // A call can be answered without closing what you have open.
+                if let banner = call {
+                    ForEach(banner.actions.filter { $0.isAnswer || $0.isDecline }) { action in
+                        CallButton(action: action, size: 28) { model.perform(action, on: banner) }
+                    }
+                }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .padding(.leading, 14)
+            .padding(.trailing, call == nil ? 14 : 5)
+            .padding(.vertical, call == nil ? 8 : 5)
             .frame(maxWidth: 380)
             .fixedSize(horizontal: true, vertical: false)
             .background(ToastSurface())
             .foregroundStyle(.white)
             .onTapGesture { model.activateCard(peek) }
         }
+    }
+}
+
+/// Green to answer, red to decline, like the phone.
+private struct CallButton: View {
+    let action: NotificationMirror.Action
+    let size: CGFloat
+    let press: () -> Void
+
+    var body: some View {
+        Button(action: press) {
+            Image(systemName: action.isAnswer ? "phone.fill" : "phone.down.fill")
+                .font(.system(size: size * 0.4, weight: .semibold))
+                .frame(width: size, height: size)
+                .background(Circle().fill(action.isAnswer ? Color.green : Color.red))
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressableStyle())
+        .help(action.title)
+        .accessibilityLabel(action.title)
     }
 }
 
@@ -99,7 +138,7 @@ struct AlertCardView: View {
                     Text(detail)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.65))
-                        .lineLimit(isNotification ? 2 : 1)
+                        .lineLimit(isNotification || peek == .morning ? 2 : 1)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                 }
@@ -117,6 +156,12 @@ struct AlertCardView: View {
 
     private var isNotification: Bool { if case .notification = peek { return true } else { return false } }
 
+    /// The banner this card mirrors.
+    private var banner: NotificationMirror.Banner? {
+        guard case .notification(let title, let body) = peek else { return nil }
+        return model.banner(title: title, body: body)
+    }
+
     // MARK: Words
 
     private var title: String {
@@ -127,7 +172,7 @@ struct AlertCardView: View {
         case .lowBattery: return "Low Battery"
         case .notification(let title, _): return title
         case .event(let title, _): return title
-        case .timerDone: return "Timer Done"
+        case .timerDone: return model.finishedTimer.isEmpty ? "Timer Done" : model.finishedTimer
         case .pomodoro(let text): return text
         case .downloaded(let name): return name
         case .agent(let project, _): return project
@@ -135,6 +180,11 @@ struct AlertCardView: View {
         case .captured(let video):
             if model.lastCapture?.isScreen == false { return video ? "Video" : "Photo" }
             return video ? "Screen Recording" : "Screenshot"
+        case .accessoryLow(let name, _, _): return name
+        case .drive(let name): return name
+        case .takeBreak: return "Rest Your Eyes"
+        case .morning: return "Good Morning"
+        case .rain: return "Rain Soon"
         default: return ""
         }
     }
@@ -144,19 +194,42 @@ struct AlertCardView: View {
         case .track(_, let artist): return artist
         case .device: return batteries.isEmpty ? "Connected" : "Connected · Battery"
         case .charging:
-            guard let minutes = model.battery.minutesRemaining, model.battery.isCharging else { return "Power adapter connected" }
-            return minutes >= 60 ? "Full in \(minutes / 60)h \(minutes % 60)m" : "Full in \(minutes) min"
+            let watts = model.battery.adapterWatts.map { " · \($0) W" } ?? ""
+            guard let minutes = model.battery.minutesRemaining, model.battery.isCharging else { return "Power adapter" + watts }
+            return (minutes >= 60 ? "Full in \(minutes / 60)h \(minutes % 60)m" : "Full in \(minutes) min") + watts
         case .lowBattery: return "Plug in soon"
         case .notification(_, let body): return body
         case .event(_, let minutes): return minutes <= 0 ? "Starting now" : "Starts in \(minutes) min"
-        case .timerDone: return "Your timer has finished"
+        case .timerDone: return model.finishedTimer.isEmpty ? "Your timer has finished" : "Time’s up"
         case .pomodoro(let text): return text == "Focus" ? "Your next session has started" : "Nice work. Take a short break"
         case .downloaded: return "Download finished"
         case .agent(_, let needsInput): return needsInput ? "Claude needs you" : "Claude finished"
         case .review: return "Review requested"
         case .captured: return "Drag it anywhere"
+        case .accessoryLow: return "Battery low. Charge it soon"
+        case .drive(let name):
+            guard let free = model.drive(named: name)?.free, free > 0 else { return "Connected" }
+            return "\(formatBytes(Double(free))) free"
+        case .takeBreak: return "Look at something far away"
+        case .morning: return morning
+        case .rain(let minutes): return "Starts in about \(minutes) minutes"
         default: return ""
         }
+    }
+
+    /// "18°, partly cloudy · Stand-up at 9:30"
+    private var morning: String {
+        var parts: [String] = []
+        if let now = model.weather.current {
+            parts.append("\(model.weather.formatted(now.temperature)), \(WeatherService.describe(code: now.code).lowercased())")
+        }
+        let today = model.calendar.upcoming.filter { Calendar.current.isDateInToday($0.start) && $0.start > Date() }
+        if let first = today.first {
+            parts.append("\(first.title) at \(first.start.formatted(date: .omitted, time: .shortened))" + (today.count > 1 ? " +\(today.count - 1)" : ""))
+        } else if model.calendar.hasAccess {
+            parts.append("Nothing in your calendar")
+        }
+        return parts.joined(separator: "\n")
     }
 
     // MARK: Icon
@@ -170,7 +243,7 @@ struct AlertCardView: View {
         case .lowBattery: badge("battery.25", .red)
         case .notification:
             // The app's own icon, when the banner says which app it came from.
-            if let id = model.lastBannerApp {
+            if let id = banner?.appID {
                 AppIcon(bundleID: id)
             } else {
                 badge("bell.badge.fill", model.accent)
@@ -195,6 +268,18 @@ struct AlertCardView: View {
         case .agent(_, let needsInput):
             badge(needsInput ? "exclamationmark.bubble.fill" : "checkmark.circle.fill", needsInput ? .orange : .green)
         case .review: badge("arrow.triangle.pull", .purple)
+        case .accessoryLow(_, let symbol, _): badge(symbol, .red)
+        case .drive: badge("externaldrive.fill", .blue)
+        case .takeBreak: badge("eye.fill", .green)
+        case .rain: badge("cloud.rain.fill", .cyan)
+        case .morning:
+            if let now = model.weather.current {
+                Image(systemName: WeatherService.symbol(code: now.code, isDay: now.isDay))
+                    .symbolRenderingMode(.multicolor)
+                    .font(.system(size: 30))
+            } else {
+                badge("sun.horizon.fill", .orange)
+            }
         default: EmptyView()
         }
     }
@@ -230,14 +315,60 @@ struct AlertCardView: View {
             BatteryPill(level: level, color: .green)
         case .lowBattery(let level):
             BatteryPill(level: level, color: .red)
+        case .notification(let title, let body):
+            if let code = VerificationCode.find(in: title + " " + body) {
+                Button {
+                    model.clipboard.copyText(code)
+                    model.dismissPeek()
+                    model.showPeek(.copied, for: 1.4)
+                } label: { Label(code, systemImage: "doc.on.doc").monospacedDigit() }
+                .buttonStyle(PillButtonStyle(tint: .green, prominent: true))
+                .help("Copy the code")
+            } else if let banner, !banner.actions.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(banner.actions.prefix(2)) { action in
+                        if action.isAnswer || action.isDecline {
+                            CallButton(action: action, size: 38) { model.perform(action, on: banner) }
+                        } else {
+                            Button { model.perform(action, on: banner) } label: {
+                                if action.isReply { Label(action.title, systemImage: "mic.fill") } else { Text(action.title) }
+                            }
+                            .buttonStyle(PillButtonStyle(tint: action.isReply ? .green : .white, prominent: action.isReply))
+                            .help(action.isReply ? "Say your reply; you’ll see it before it’s sent" : action.title)
+                        }
+                    }
+                }
+                .fixedSize()
+            }
         case .event(let title, _):
             if let link = model.calendar.upcoming.first(where: { $0.title == title })?.link {
                 Button { NSWorkspace.shared.open(link); model.dismissPeek() } label: { Label("Join", systemImage: "video.fill") }
                     .buttonStyle(PillButtonStyle(tint: .green, prominent: true))
             }
         case .timerDone:
-            Button("+5 min") { model.timer.start(minutes: 5); model.dismissPeek() }
+            Button("+5 min") { model.timer.start(minutes: 5, name: model.finishedTimer); model.dismissPeek() }
                 .buttonStyle(PillButtonStyle(tint: .orange))
+        case .accessoryLow(_, _, let level):
+            BatteryPill(level: level, color: .red)
+        case .drive(let name):
+            if let drive = model.drive(named: name) {
+                HStack(spacing: 6) {
+                    Button("Open") { NSWorkspace.shared.open(drive.url); model.dismissPeek() }
+                        .buttonStyle(PillButtonStyle())
+                    cardButton("eject.fill", "Eject") {
+                        SystemWatch.eject(drive.url) { worked in
+                            model.dismissPeek()
+                            model.showPeek(.info(symbol: worked ? "eject.fill" : "exclamationmark.triangle.fill",
+                                                 text: worked ? "Safe to unplug" : "Still in use"), for: 2.6)
+                        }
+                    }
+                }
+            }
+        case .takeBreak:
+            CountdownRing(seconds: 20, color: .systemGreen).frame(width: 34, height: 34)
+        case .morning:
+            Button("Agenda") { model.dismissPeek(); model.open(tab: .agenda) }
+                .buttonStyle(PillButtonStyle())
         case .downloaded:
             if let url = model.lastDownload {
                 Button("Show") { NSWorkspace.shared.activateFileViewerSelecting([url]); model.dismissPeek() }
@@ -367,9 +498,57 @@ private struct BatteryPill: View {
     }
 }
 
+/// A ring that empties over a number of seconds. The window server animates it, so it takes no work from the app.
+struct CountdownRing: NSViewRepresentable {
+    let seconds: Double
+    let color: NSColor
+
+    func makeNSView(context: Context) -> RingView { RingView(seconds: seconds, color: color) }
+    func updateNSView(_ view: RingView, context: Context) {}
+
+    final class RingView: NSView {
+        private let track = CAShapeLayer(), ring = CAShapeLayer()
+        private let seconds: Double
+        private let began = CACurrentMediaTime()
+
+        init(seconds: Double, color: NSColor) {
+            self.seconds = seconds
+            super.init(frame: .zero)
+            wantsLayer = true
+            for (layer, stroke) in [(track, NSColor.white.withAlphaComponent(0.15)), (ring, color)] {
+                layer.fillColor = nil
+                layer.strokeColor = stroke.cgColor
+                layer.lineWidth = 4
+                layer.lineCap = .round
+                self.layer?.addSublayer(layer)
+            }
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
+
+        override func layout() {
+            super.layout()
+            let radius = min(bounds.width, bounds.height) / 2 - 2
+            guard radius > 0 else { return }
+            let path = CGMutablePath()
+            path.addArc(center: CGPoint(x: bounds.midX, y: bounds.midY), radius: radius, startAngle: .pi / 2, endAngle: .pi / 2 - 2 * .pi, clockwise: true)
+            track.path = path
+            ring.path = path
+            let done = min((CACurrentMediaTime() - began) / seconds, 1)
+            ring.removeAllAnimations()
+            ring.strokeEnd = 0
+            let drain = CABasicAnimation(keyPath: "strokeEnd")
+            drain.fromValue = 1 - done
+            drain.toValue = 0
+            drain.duration = max(seconds * (1 - done), 0.01)
+            ring.add(drain, forKey: "drain")
+        }
+    }
+}
+
 /// The line being sung, under the closed notch. (Settings → Now Playing → Live lyrics under the notch.)
 struct ClosedLyricsView: View {
-    let media: MediaController
+    @ObservedObject var media: MediaController
     let lines: [LyricLine]
 
     var body: some View {
@@ -378,13 +557,21 @@ struct ClosedLyricsView: View {
             let index = LyricsPanel.index(in: lines, at: media.position(at: context.date) + LyricsPanel.lead)
             let text = index >= 0 && index < lines.count ? lines[index].text : ""
             ZStack {
-                Text(text.isEmpty ? "♪" : text)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(text.isEmpty ? 0.4 : 0.92))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .id(index)
-                    .transition(.push(from: .bottom).combined(with: .opacity))
+                Group {
+                    if !text.isEmpty, text.count < 38, Preferences.shared.lyricsSweep {
+                        SweepLine(text: text, size: 12, weight: .semibold, start: lines[index].time,
+                                  duration: SweepLine.length(of: lines[index], until: index + 1 < lines.count ? lines[index + 1] : nil),
+                                  media: media, stamp: media.sampledAt, playing: media.isPlaying)
+                    } else {
+                        Text(text.isEmpty ? "♪" : text)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white.opacity(text.isEmpty ? 0.4 : 0.92))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                }
+                .id(index)
+                .transition(.push(from: .bottom).combined(with: .opacity))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()

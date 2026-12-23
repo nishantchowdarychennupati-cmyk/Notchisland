@@ -6,6 +6,7 @@ struct NowPlayingView: View {
     @ObservedObject var media: MediaController
     @ObservedObject var audio: SystemAudio
     @ObservedObject var prefs: Preferences
+    @Environment(\.isRehearsal) private var isRehearsal
 
     init(model: IslandModel, prefs: Preferences) {
         self.model = model
@@ -16,6 +17,12 @@ struct NowPlayingView: View {
 
     private var accent: Color { model.accent }
     private var animate: Bool { model.animateVisualizer }
+
+    /// The song's words, if it has timed ones and you've asked to see them all.
+    private var allLines: [LyricLine]? {
+        guard model.isShowingAllLyrics, case .synced(let lines) = model.lyrics.state else { return nil }
+        return lines
+    }
 
     var body: some View {
         HStack(spacing: 18) {
@@ -30,13 +37,25 @@ struct NowPlayingView: View {
                 .buttonStyle(CoverStyle())
                 .disabled(media.current?.appID == nil)
                 .help(media.current.map { "Open \($0.sourceLabel)" } ?? "")
-            if let track = media.current {
-                details(track)
-            } else {
-                emptyState
+            ZStack(alignment: .topLeading) {
+                if let lines = allLines {
+                    wordsPage(lines).transition(.blurReplace)
+                } else if let track = media.current {
+                    details(track).transition(.blurReplace)
+                } else {
+                    emptyState
+                }
             }
+            .animation(.spring(response: 0.42, dampingFraction: 0.88), value: allLines == nil)
         }
         .padding(.horizontal, 4)
+        // Rolling the wheel anywhere over the player turns the volume, as in most players.
+        .wheelTarget(.volume, outset: 0) { steps in audio.setVolume(audio.volume + Float(steps) / 32) }
+        // (Here rather than in the player, so the lyrics page moves on to the next song too.)
+        .task(id: media.current.map { "\($0.title)|\($0.artist)|\(prefs.showLyrics)" } ?? "") {
+            guard prefs.showLyrics, !isRehearsal, let track = media.current else { return }
+            model.lyrics.load(title: track.title, artist: track.artist, album: track.album, duration: track.duration)
+        }
     }
 
     // MARK: Artwork
@@ -62,10 +81,38 @@ struct NowPlayingView: View {
         .frame(width: 132, height: 132)
         .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
         .shadow(color: .black.opacity(model.artworkInFlight ? 0 : 0.45), radius: 8, y: 4)
+        // Whose song it is: the player's icon on the corner of the cover.
+        .overlay(alignment: .bottomTrailing) {
+            if let id = media.current?.appID {
+                AppIcon(bundleID: id)
+                    .frame(width: 26, height: 26)
+                    .shadow(color: .black.opacity(0.4), radius: 3, y: 1)
+                    .offset(x: 1, y: 1)
+                    .opacity(model.artworkInFlight ? 0 : 1)
+            }
+        }
         // Its glow and shadow settle in once the cover has landed.
         .animation(.easeOut(duration: 0.3), value: model.artworkInFlight)
         .scaleEffect(media.isPlaying || media.current == nil ? 1 : 0.9)
         .animation(.spring(response: 0.42, dampingFraction: 0.74), value: media.isPlaying)
+    }
+
+    // MARK: Every word of the song
+
+    private func wordsPage(_ lines: [LyricLine]) -> some View {
+        FullLyrics(media: media, lines: lines, sweep: prefs.lyricsSweep)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .topTrailing) {
+                VStack(spacing: 6) {
+                    Button { withAnimation(islandSpring) { model.showsFullLyrics = false } } label: { Image(systemName: "chevron.down") }
+                        .help("Back to the player")
+                    Button(action: media.playPause) {
+                        Image(systemName: media.isPlaying ? "pause.fill" : "play.fill").contentTransition(.symbolEffect(.replace))
+                    }
+                    .help(media.isPlaying ? "Pause" : "Play")
+                }
+                .buttonStyle(IconButtonStyle(size: 28))
+            }
     }
 
     // MARK: Track details and controls
@@ -90,9 +137,12 @@ struct NowPlayingView: View {
                                 style: prefs.lyricsStyle, glow: prefs.lyricsGlow)
                         .frame(maxWidth: .infinity, maxHeight: 54, alignment: .leading)
                 }
-                AudioVisualizer(style: prefs.visualizer, playing: track.isPlaying, animate: animate,
-                                color: accent, height: 20, tap: model.audioTap)
-                    .padding(.top, 4)
+                HStack(spacing: 6) {
+                    WordsButton(lyrics: model.lyrics, show: prefs.showLyrics) { withAnimation(islandSpring) { model.showsFullLyrics = true } }
+                    AudioVisualizer(style: prefs.visualizer, playing: track.isPlaying, animate: animate,
+                                    color: accent, height: 20, tap: model.audioTap)
+                }
+                .padding(.top, 2)
             }
 
             if prefs.showProgress && track.duration > 0 {
@@ -105,6 +155,10 @@ struct NowPlayingView: View {
                     )
                 }
                 .frame(height: 14)
+                .wheelTarget(.scrub, outset: 7) { steps in
+                    guard let track = media.current, track.duration > 0 else { return }
+                    media.seek(to: min(max(media.position(at: Date()) + steps * 5, 0), track.duration - 1))
+                }
             }
 
             // Play sits in the middle, with the modes on one side and the sound on the other.
@@ -139,18 +193,14 @@ struct NowPlayingView: View {
                         symbol: CompactView.volumeSymbol(audio.volume, muted: audio.isMuted),
                         color: .white
                     ) { audio.setVolume(Float($0)) }
-                    .frame(maxWidth: 116)
+                    .frame(maxWidth: 108)
+                    SleepMenu(sleep: model.sleepTimer, media: media, accent: accent)
                     OutputPicker(audio: audio, accent: accent)
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .animation(islandSpring, value: track.title)
-        .task(id: track.title + "|" + track.artist + "|\(prefs.showLyrics)") {
-            if prefs.showLyrics {
-                model.lyrics.load(title: track.title, artist: track.artist, album: track.album, duration: track.duration)
-            }
-        }
     }
 
     private var emptyState: some View {
@@ -224,6 +274,55 @@ private struct SongSlide: ViewModifier {
     }
 }
 
+/// Opens the full lyrics. Only there when the song has timed ones.
+private struct WordsButton: View {
+    @ObservedObject var lyrics: LyricsService
+    let show: Bool
+    let action: () -> Void
+
+    var body: some View {
+        if show, case .synced = lyrics.state {
+            Button(action: action) { Image(systemName: "quote.bubble.fill") }
+                .buttonStyle(IconButtonStyle(size: 24))
+                .help("Show all the lyrics")
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+        }
+    }
+}
+
+/// Stop the music by itself: after a while, or when this song ends.
+private struct SleepMenu: View {
+    @ObservedObject var sleep: SleepTimer
+    let media: MediaController
+    let accent: Color
+
+    var body: some View {
+        Menu {
+            Section("Stop the Music") {
+                ForEach([15, 30, 45, 60], id: \.self) { minutes in
+                    Button("In \(minutes) Minutes") { sleep.start(after: Double(minutes * 60)) }
+                }
+                if let track = media.current, track.duration > 0 {
+                    Button("When This Song Ends") { sleep.start(after: max(track.duration - media.position(at: Date()) - 8, 1)) }
+                }
+            }
+            if let end = sleep.endsAt {
+                Divider()
+                Button("Turn Off (stops at \(end.formatted(date: .omitted, time: .shortened)))") { sleep.cancel() }
+            }
+        } label: {
+            Image(systemName: sleep.endsAt == nil ? "moon.zzz" : "moon.zzz.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(sleep.endsAt == nil ? Color.white.opacity(0.7) : accent)
+                .frame(width: 24, height: 24)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(sleep.endsAt.map { "The music stops at \($0.formatted(date: .omitted, time: .shortened))" } ?? "Sleep timer")
+    }
+}
+
 /// A cover that dips slightly when pressed and never greys out.
 private struct CoverStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -271,6 +370,8 @@ struct ScrubBar: View {
 
     @State private var dragFraction: Double?
     @State private var hovering = false
+    /// Where the pointer is along the bar, for the time preview.
+    @State private var pointer: CGFloat?
 
     var body: some View {
         let fraction = dragFraction ?? (duration > 0 ? position / duration : 0)
@@ -288,11 +389,31 @@ struct ScrubBar: View {
                 }
                 .frame(height: active ? 7 : 4)
                 .frame(maxHeight: .infinity)
+                // The time you'd jump to, right above the pointer.
+                .overlay(alignment: .topLeading) {
+                    if let pointer, active {
+                        let share = Double(min(max(pointer / max(geo.size.width, 1), 0), 1))
+                        Text(formatTime(share * duration))
+                            .font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7).padding(.vertical, 2.5)
+                            .background(Capsule().fill(.black.opacity(0.8)).overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 0.75)))
+                            .fixedSize()
+                            .frame(width: 0, height: 0)
+                            .offset(x: min(max(pointer, 18), geo.size.width - 18), y: -9)
+                            .allowsHitTesting(false)
+                            .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .bottom)))
+                    }
+                }
                 .contentShape(Rectangle())
+                .onContinuousHover { phase in
+                    if case .active(let point) = phase { pointer = point.x } else { pointer = nil }
+                }
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
                             dragFraction = min(max(value.location.x / max(geo.size.width, 1), 0), 1)
+                            pointer = value.location.x
                         }
                         .onEnded { value in
                             let f = min(max(value.location.x / max(geo.size.width, 1), 0), 1)
@@ -362,7 +483,7 @@ struct LyricsPanel: View {
             TimelineView(.explicit(Self.lineChanges(lines, media: media))) { context in
                 let position = media.position(at: context.date) + Self.lead
                 SyncedLyricsLines(lines: lines, index: Self.index(in: lines, at: position),
-                                  accent: accent, style: style, glow: glow)
+                                  accent: accent, style: style, glow: glow, media: Preferences.shared.lyricsSweep ? media : nil)
             }
         }
     }
@@ -401,6 +522,8 @@ struct SyncedLyricsLines: View {
     let accent: Color
     let style: LyricsStyle
     let glow: Bool
+    /// Given when lines should fill as they're sung.
+    var media: MediaController? = nil
 
     private func text(_ i: Int) -> String {
         guard i >= 0, i < lines.count else { return i < 0 ? "♪" : "" }
@@ -417,12 +540,20 @@ struct SyncedLyricsLines: View {
                         .foregroundStyle(.white.opacity(0.3))
                         .lineLimit(1)
                 }
-                Text(text(index))
-                    .font(.system(size: style == .threeLines ? 14 : 15, weight: .bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(style == .threeLines ? 1 : 2)
-                    .minimumScaleFactor(0.75)
-                    .shadow(color: glow ? accent.opacity(0.7) : .clear, radius: 6)
+                if let media, index >= 0, index < lines.count, !lines[index].text.isEmpty, lines[index].text.count < 44 {
+                    // Fills as it's sung.
+                    SweepLine(text: lines[index].text, size: style == .threeLines ? 14 : 15, start: lines[index].time,
+                              duration: SweepLine.length(of: lines[index], until: index + 1 < lines.count ? lines[index + 1] : nil),
+                              media: media, stamp: media.sampledAt, playing: media.isPlaying)
+                        .shadow(color: glow ? accent.opacity(0.7) : .clear, radius: 6)
+                } else {
+                    Text(text(index))
+                        .font(.system(size: style == .threeLines ? 14 : 15, weight: .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(style == .threeLines ? 1 : 2)
+                        .minimumScaleFactor(0.75)
+                        .shadow(color: glow ? accent.opacity(0.7) : .clear, radius: 6)
+                }
                 if style == .threeLines {
                     Text(text(index + 1))
                         .font(.system(size: 11, weight: .medium))

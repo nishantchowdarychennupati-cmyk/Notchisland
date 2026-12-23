@@ -18,7 +18,17 @@ struct ExpandedView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .id(model.tab)
                     .transition(prefs.tabTransition.transition(forward: model.tabForward))
+                    // Steps back while the island is listening to you or answering.
+                    .opacity(model.assistant.isBusy ? 0 : 1)
+                    .blur(radius: model.assistant.isBusy ? 12 : 0)
+                    .scaleEffect(model.assistant.isBusy ? 0.96 : 1)
+                    .allowsHitTesting(!model.assistant.isBusy)
+                if model.assistant.isBusy {
+                    AssistantView(model: model)
+                        .transition(.blurReplace.combined(with: .scale(1.03)))
+                }
             }
+            .animation(.spring(response: 0.42, dampingFraction: 0.86), value: model.assistant.isBusy)
             // Top-anchored: if a tab is ever taller than this, only its bottom can be clipped, never the top.
             .frame(height: model.contentHeight, alignment: .top)
             .padding(.horizontal, 18)
@@ -36,6 +46,7 @@ struct ExpandedView: View {
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)
+        .overlay(alignment: .bottom) { Grabber(model: model) }
     }
 
     @ViewBuilder private func content(for tab: IslandTab) -> some View {
@@ -48,7 +59,7 @@ struct ExpandedView: View {
         let side = max((model.openSize.width - model.notchSize.width) / 2, 60)
         return HStack(spacing: 0) {
             HStack(spacing: 6) {
-                TabSwitcher(model: model, hover: hover, tabs: prefs.enabledTabs, style: prefs.tabIndicator,
+                TabSwitcher(model: model, swipe: model.tabSwipe, hover: hover, tabs: prefs.enabledTabs, style: prefs.tabIndicator,
                             shelfCount: model.shelf.items.count, accent: model.accent,
                             maxWidth: side - TabSwitcher.sidePadding)
                 Spacer(minLength: 0)
@@ -92,17 +103,102 @@ struct ExpandedView: View {
                 if prefs.batteryInHeader {
                     BatteryBadge(battery: model.battery, showPercent: prefs.batteryPercent)
                 }
-                Button { model.openSettings() } label: {
-                    Image(systemName: "gearshape.fill")
+                HStack(spacing: 0) {
+                    if side > 230 {
+                        if prefs.assistantEnabled {
+                            headerButton("waveform", "Speak to the island: timers, reminders, apps, questions…",
+                                         active: model.assistant.isListening) { model.assistant.toggle() }
+                        }
+                        headerButton(model.isPinned ? "pin.fill" : "pin", model.isPinned ? "Let it close again" : "Keep the island open",
+                                     active: model.isPinned) { model.isPinned.toggle() }
+                    }
+                    headerButton("gearshape.fill", "NotchIsland Settings") { model.openSettings() }
                 }
-                .buttonStyle(IconButtonStyle(size: 24))
-                .help("NotchIsland Settings")
+                .padding(.trailing, -6)
             }
             .padding(.leading, 10)
             .padding(.trailing, 16)
             .frame(width: side)
         }
         .frame(height: model.notchSize.height)
+    }
+
+    /// The whole height of the top row is the button, right up to the edge of the screen, so a quick flick of
+    /// the mouse upwards always lands on it.
+    private func headerButton(_ symbol: String, _ help: String, active: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(HeaderButtonStyle(active: active, accent: model.accent))
+        .help(help)
+    }
+}
+
+/// Round highlight, full-height hit area.
+struct HeaderButtonStyle: ButtonStyle {
+    var active = false
+    var accent: Color = .white
+
+    func makeBody(configuration: Configuration) -> some View { HeaderButtonBody(configuration: configuration, active: active, accent: accent) }
+
+    private struct HeaderButtonBody: View {
+        let configuration: ButtonStyleConfiguration
+        let active: Bool
+        let accent: Color
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(active ? accent : Color.white.opacity(hovering ? 1 : 0.75))
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(.white.opacity(configuration.isPressed ? 0.24 : (hovering ? 0.14 : 0))))
+                .scaleEffect(configuration.isPressed ? 0.86 : 1)
+                .frame(width: 27)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .animation(.spring(response: 0.22, dampingFraction: 0.62), value: configuration.isPressed)
+                .animation(.easeOut(duration: 0.15), value: hovering)
+                .animation(.easeOut(duration: 0.2), value: active)
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
+/// A handle that appears when the pointer reaches the bottom edge: click it, or drag it up, to put the island away.
+private struct Grabber: View {
+    @ObservedObject var model: IslandModel
+    @State private var hovering = false
+    @State private var dragging = false
+
+    var body: some View {
+        let shown = hovering || dragging
+        Capsule()
+            .fill(.white.opacity(dragging ? 0.8 : 0.5))
+            .frame(width: shown ? 44 : 26, height: 4.5)
+            .opacity(shown ? 1 : 0)
+            .frame(width: 190, height: 15)
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let up = max(-value.translation.height, 0)
+                        guard up > 2 || dragging else { return }
+                        dragging = true
+                        model.pull = -min(up / 90, 1)
+                    }
+                    .onEnded { value in
+                        let up = -value.translation.height
+                        let clicked = !dragging
+                        dragging = false
+                        if clicked || up > 34 { model.close() } else { model.pull = 0 }
+                    }
+            )
+            .animation(.spring(response: 0.3, dampingFraction: 0.75), value: shown)
+            .help("Close the island")
+            .accessibilityHidden(true)
     }
 }
 
@@ -113,16 +209,17 @@ private struct HeaderTitle: View {
 
     var body: some View {
         let tab = hover.tab ?? model.tab
+        let title = model.assistant.isBusy && hover.tab == nil ? "Voice" : tab.title
         ZStack(alignment: .leading) {
-            Text(tab.title)
+            Text(title)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white.opacity(tab == model.tab ? 0.92 : 0.6))
                 .lineLimit(1)
                 .fixedSize()
-                .id(tab)
+                .id(title)
                 .transition(.blurReplace)
         }
-        .animation(.spring(response: 0.28, dampingFraction: 0.9), value: tab)
+        .animation(.spring(response: 0.28, dampingFraction: 0.9), value: title)
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -132,6 +229,7 @@ private struct HeaderTitle: View {
 /// stretches with speed, magnifies the icon beneath it, and springs into the nearest tab when released.
 struct TabSwitcher: View {
     @ObservedObject var model: IslandModel
+    @ObservedObject var swipe: TabSwipe
     let hover: TabHover
     let tabs: [IslandTab]
     let style: TabIndicator
@@ -185,9 +283,9 @@ struct TabSwitcher: View {
     @ViewBuilder private var bar: some View {
         let index = CGFloat(tabs.firstIndex(of: model.tab) ?? 0)
         let width = segment * CGFloat(tabs.count)
-        let swipeShift = CGFloat(model.swipeProgress) * segment
+        let swipeShift = CGFloat(swipe.progress) * segment
         let center = dragCenter ?? ((index + 0.5) * segment + swipeShift)
-        let moving = dragCenter != nil || model.swipeProgress != 0
+        let moving = dragCenter != nil || swipe.progress != 0
         // Stretch along the direction of travel, like a drop of liquid.
         let stretch = moving ? min(0.12 + abs(dragSpeed) / 2400, 0.4) : 0
 
@@ -206,7 +304,7 @@ struct TabSwitcher: View {
                     let lensScale = moving && style == .glass ? 1 + 0.3 * max(0, 1 - distance) : 1
                     let lit = distance < 0.5
                     let pointed = hovered == tab && !moving
-                    Image(systemName: tab.symbol)
+                    TabIcon(symbol: tab.symbol, selected: model.tab == tab, hops: !model.reduceEffects)
                         .font(.system(size: iconSize, weight: .semibold))
                         .foregroundStyle(lit ? (style == .underline || style == .dot ? accent : Color.white)
                                          : Color.white.opacity(pointed ? 0.95 : 0.55))
@@ -239,8 +337,9 @@ struct TabSwitcher: View {
         }
         .frame(width: width, height: height)
         .padding(2)
-        .background(Capsule().fill(.black.opacity(0.001)))
-        .contentShape(Capsule())
+        // The icons can be hit anywhere up to the edge of the screen, so there's nothing to aim for vertically.
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
         .onContinuousHover { phase in
             var tab: IslandTab?
             if case .active(let point) = phase {
@@ -265,6 +364,7 @@ struct TabSwitcher: View {
                 }
                 .onEnded { value in
                     pressed = false
+                    if model.assistant.isBusy { model.assistant.dismiss() }
                     selectTab(at: min(max(value.location.x - 2, 0), width - 1))
                     dragSpeed = 0
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.68)) { dragCenter = nil }
@@ -320,6 +420,22 @@ struct TabSwitcher: View {
                 Circle().fill(accent).frame(width: 4, height: 4).offset(y: 2)
             }
         }
+    }
+}
+
+/// A tab's icon. It gives a small hop when you land on it.
+private struct TabIcon: View {
+    let symbol: String
+    let selected: Bool
+    let hops: Bool
+    @State private var landed = 0
+
+    var body: some View {
+        Image(systemName: symbol)
+            .symbolEffect(.bounce, value: landed)
+            .onChange(of: selected) { _, on in
+                if on && hops && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { landed += 1 }
+            }
     }
 }
 
@@ -379,6 +495,7 @@ struct ModuleContent: View {
         case .code: CodeView(model: model, prefs: prefs)
         case .capture: CaptureView(model: model, prefs: prefs)
         case .terminal: TerminalView(terminal: model.terminal, prefs: prefs, model: model)
+        case .controls: ControlsView(model: model)
         }
     }
 }

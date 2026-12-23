@@ -4,13 +4,21 @@ import UniformTypeIdentifiers
 struct IslandView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
+    /// Only this view follows your fingers; what's inside the island stays as it is.
+    @ObservedObject private var motion: IslandMotion
     @State private var wobble = false
     @State private var bloom: Double = 0
+
+    init(model: IslandModel, prefs: Preferences) {
+        self.model = model
+        self.prefs = prefs
+        motion = model.motion
+    }
 
     var body: some View {
         let size = model.currentSize
         let flare = model.topRadius
-        let shape = NotchShape(topRadius: flare, bottomRadius: model.bottomRadius)
+        let shape = NotchShape(topRadius: flare, bottomRadius: model.bottomRadius, gap: model.floatGap)
         let workspace = NSWorkspace.shared
         let glass = prefs.islandStyle.isGlass && !workspace.accessibilityDisplayShouldReduceTransparency
             && !workspace.accessibilityDisplayShouldIncreaseContrast
@@ -59,8 +67,8 @@ struct IslandView: View {
             }
 
             // The microphone is listening: the island's edge lights up with your voice.
-            if model.dictation.isRecording && !model.reduceEffects {
-                VoiceGlow(dictation: model.dictation, shape: shape)
+            if (model.dictation.isRecording || model.assistant.isListening) && !model.reduceEffects {
+                VoiceGlow(dictation: model.assistant.isListening ? model.assistant.ear : model.dictation, shape: shape)
                     .allowsHitTesting(false)
                     .transition(.opacity.animation(.easeInOut(duration: 0.35)))
             }
@@ -75,6 +83,8 @@ struct IslandView: View {
             }
 
             content(glass: glass, card: card)
+                // Going sideways, the content runs a little ahead of the island around it.
+                .offset(x: model.lean * 9)
                 // Clip to the real outline, so nothing pokes out of the rounded corners mid-animation.
                 .clipShape(shape)
         }
@@ -87,7 +97,11 @@ struct IslandView: View {
         // Gives way slightly under a click, like something soft.
         .scaleEffect(x: model.isPressed ? 0.965 : 1, y: model.isPressed ? 0.94 : 1, anchor: .top)
         .animation(.spring(response: 0.24, dampingFraction: 0.58), value: model.isPressed)
+        .offset(x: model.lean * 8)
+        .animation(model.lean == 0 ? .spring(response: 0.42, dampingFraction: 0.56) : follow, value: model.lean)
         .onTapGesture {
+            // Letting go after dragging the island isn't a click.
+            if model.wasDragged { return }
             if let card = model.card {
                 model.activateCard(card)
             } else if case .peek(.notification) = model.compact {
@@ -122,6 +136,9 @@ struct IslandView: View {
         }
         // Right-click the notch for quick options.
         .contextMenu {
+            if !model.isOpen, model.activities.contains(model.primaryActivity) {
+                Button("Hide \(model.primaryActivity.title) Until It Ends") { model.hide(model.primaryActivity) }
+            }
             if model.activities.count > 1 {
                 Menu("Show Activity") {
                     ForEach(model.activities, id: \.key) { activity in
@@ -175,21 +192,25 @@ struct IslandView: View {
         // A second live activity sits in its own little bubble beside the island (click it to swap).
         // It splits off like a drop of liquid, and is drawn back in when there's only one left.
         .overlay(alignment: .topTrailing) {
-            if let second = model.secondaryActivity {
-                let gap: CGFloat = 6
-                ActivityBubble(model: model, prefs: prefs, activity: second)
-                    .modifier(DropletSplit(progress: 1, diameter: model.notchSize.height, wall: gap + flare))
-                    .offset(x: model.notchSize.height + gap)
+            let bubbles = model.bubbles
+            let gap: CGFloat = 6, diameter = model.notchSize.height
+            ForEach(Array(bubbles.enumerated()), id: \.element.key) { index, activity in
+                let wall = index == 0 ? gap + flare : gap
+                ActivityBubble(model: model, prefs: prefs, activity: activity,
+                               extra: index == bubbles.count - 1 ? model.activities.count - 1 - bubbles.count : 0)
+                    .modifier(DropletSplit(progress: 1, diameter: diameter, wall: wall))
+                    .offset(x: (diameter + gap) * CGFloat(index + 1))
                     .transition(.asymmetric(
-                        insertion: .modifier(
-                            active: DropletSplit(progress: 0, diameter: model.notchSize.height, wall: gap + flare),
-                            identity: DropletSplit(progress: 1, diameter: model.notchSize.height, wall: gap + flare)),
+                        // Waits for the island to finish closing, then splits off it.
+                        insertion: .modifier(active: DropletSplit(progress: 0, diameter: diameter, wall: wall),
+                                             identity: DropletSplit(progress: 1, diameter: diameter, wall: wall))
+                            .animation(.spring(response: 0.5, dampingFraction: 0.72).delay(0.3 + Double(index) * 0.09)),
                         // Gone in a blink: it usually leaves because the island is opening over it.
                         removal: .opacity.combined(with: .scale(scale: 0.6, anchor: .leading)).animation(.easeOut(duration: 0.09))
                     ))
             }
         }
-        .animation(.spring(response: 0.5, dampingFraction: 0.74), value: model.secondaryActivity?.key)
+        .animation(.spring(response: 0.5, dampingFraction: 0.74), value: model.bubbles.map(\.key))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // Album art doesn't fade out in one place and in at another: it travels between the closed island
         // and the player.
@@ -208,6 +229,7 @@ struct IslandView: View {
         .fontDesign(prefs.roundedFont ? .rounded : .default)
         .environment(\.colorScheme, .dark)
         .environment(\.onGlass, glass)
+        .environment(\.wheelTargets, model.wheelTargets)
         .animation(down, value: size)
         .animation(down, value: model.isOpen)
         .animation(down, value: model.compact.key)
@@ -242,6 +264,7 @@ struct IslandView: View {
                         .frame(width: open.width, height: open.height, alignment: .top)
                         .modifier(GlassLegibility(active: glass && model.tab != .mirror))
                         .modifier(ContentReveal(style: prefs.contentEntrance, shown: model.isOpen))
+                        .padding(.top, model.isFloating ? 6 : 0)
                         .allowsHitTesting(model.isOpen)
                         .accessibilityHidden(!model.isOpen)
                         .transition(.identity)
@@ -256,7 +279,7 @@ struct IslandView: View {
                         // Unfolds out of the notch, and clears before the island shrinks back.
                         .transition(.asymmetric(
                             insertion: .modifier(active: CardReveal(progress: 1), identity: CardReveal(progress: 0))
-                                .animation(islandSpring.delay(0.05)),
+                                .animation(islandSpring.delay(0.02)),
                             removal: .opacity.combined(with: .scale(scale: 0.94, anchor: .top)).animation(.easeOut(duration: 0.13))
                         ))
                 }
@@ -447,8 +470,9 @@ struct CardReveal: ViewModifier, Animatable {
     func body(content: Content) -> some View {
         let p = max(progress, 0)
         content
-            .blur(radius: 8 * min(p, 1))
-            .opacity(1 - min(p, 1))
+            .blur(radius: 6 * min(p, 1))
+            // Readable well before the card has finished unfolding.
+            .opacity(min((1 - min(p, 1)) * 1.6, 1))
             .scaleEffect(1 - 0.12 * p, anchor: .top)
             .offset(y: -14 * p)
     }
@@ -557,9 +581,13 @@ struct CompactView: View {
     @ObservedObject var prefs: Preferences
     /// Drawn in the small bubble beside the island rather than in the island itself.
     var inBubble = false
+    /// For the copies of the island on other displays, which have their own notch size.
+    var notch: CGSize? = nil
+    var side: CGFloat? = nil
 
     var body: some View {
-        let side = model.compactSide
+        let side = self.side ?? model.compactSide
+        let notch = self.notch ?? model.notchSize
         let content = model.compact
         let grow: CGFloat = model.isHovering && prefs.hoverGrow ? 7 : 0
 
@@ -568,13 +596,13 @@ struct CompactView: View {
                 .frame(width: side + grow)
                 .id(content.key + "-l")
                 .transition(.blurReplace.combined(with: .scale(0.6)))
-            Color.clear.frame(width: model.notchSize.width)
+            Color.clear.frame(width: notch.width)
             trailing(content)
                 .frame(width: side + grow)
                 .id(content.key + "-r")
                 .transition(.blurReplace.combined(with: .scale(0.6)))
         }
-        .frame(height: model.notchSize.height)
+        .frame(height: notch.height)
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(.white)
     }
@@ -600,8 +628,9 @@ struct CompactView: View {
                 .foregroundStyle(.red)
                 .symbolEffect(.pulse, isActive: !model.reduceEffects)
         case .micLive:
-            Image(systemName: model.mic.isMuted ? "mic.slash.fill" : "mic.fill")
-                .foregroundStyle(model.mic.isMuted ? Color.red : Color.orange)
+            Image(systemName: model.mic.isMuted ? "mic.slash.fill" : (model.isOnCamera ? "video.fill" : "mic.fill"))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(model.mic.isMuted ? Color.red : (model.isOnCamera ? Color.green : Color.orange))
         case .agent:
             Image(systemName: "sparkles")
                 .foregroundStyle(Color(red: 0.85, green: 0.47, blue: 0.34))
@@ -635,7 +664,7 @@ struct CompactView: View {
         case .media:
             if prefs.compactArtwork {
                 ArtworkView(image: model.media.artwork, cornerRadius: 6, accent: model.accent,
-                            spinning: prefs.artworkSpin && model.animateVisualizer)
+                            spinning: prefs.artworkSpin && model.animateVisualizer, slide: model.media.skipDirection)
                     .frame(width: 22, height: 22)
                     .artworkSpot(inBubble ? "bubble" : "closed", inFlight: model.artworkInFlight && !inBubble)
                     .scaleEffect(model.media.isPlaying ? 1 : 0.85)
@@ -705,6 +734,16 @@ struct CompactView: View {
                 .contentTransition(.symbolEffect(.replace))
         case .unlocked:
             UnlockGlyph()
+        case .network(let on, let name):
+            Image(systemName: on ? (name == "Ethernet" ? "cable.connector" : "wifi") : "wifi.slash")
+                .foregroundStyle(on ? Color.green : Color.orange)
+                .symbolEffect(.bounce, value: bounce ? model.peek : nil)
+        case .desktop(let index, _):
+            Image(systemName: "\(min(index, 50)).square.fill").font(.system(size: 14)).contentTransition(.symbolEffect(.replace))
+        default:
+            // Shown as cards; this is only for when cards are switched off.
+            let summary = peek.summary
+            Image(systemName: summary.symbol).foregroundStyle(summary.color)
         }
     }
 
@@ -729,8 +768,16 @@ struct CompactView: View {
         case .recording:
             DictationLevelDots(dictation: model.dictation)
         case .micLive:
-            Text(model.mic.isMuted ? "Muted" : "Live")
-                .foregroundStyle(model.mic.isMuted ? Color.red : Color.orange)
+            // How long you've been on this call.
+            if model.mic.isMuted {
+                Text("Muted").foregroundStyle(.red)
+            } else {
+                TimelineView(.periodic(from: model.mic.startedAt ?? .now, by: 1)) { context in
+                    Text(formatTime(max(context.date.timeIntervalSince(model.mic.startedAt ?? context.date), 0)))
+                        .foregroundStyle(model.isOnCamera ? Color.green : Color.orange)
+                        .monospacedDigit()
+                }
+            }
         case .agent:
             Text(model.agents.working.first?.project ?? "Claude")
                 .lineLimit(1)
@@ -849,6 +896,17 @@ struct CompactView: View {
                 .contentTransition(.numericText())
         case .unlocked:
             Text("Unlocked").foregroundStyle(.white.opacity(0.9))
+        case .network(let on, let name):
+            Text(on ? name : "Offline").lineLimit(1).foregroundStyle(on ? Color.white : Color.orange)
+        case .desktop(let index, let count):
+            DesktopDots(index: index, count: count)
+        case .accessoryLow(_, _, let level):
+            Text("\(level)%").foregroundStyle(.red).monospacedDigit()
+        case .drive(let name):
+            Text(name).lineLimit(1).font(.system(size: 11, weight: .semibold)).padding(.horizontal, 8)
+        case .takeBreak: Text("Rest").foregroundStyle(.green)
+        case .morning: Text("Hello")
+        case .rain(let minutes): Text("\(minutes)m").foregroundStyle(.cyan).monospacedDigit()
         case .review(let title):
             VStack(alignment: .leading, spacing: 0) {
                 Text("Review requested").font(.system(size: 10, weight: .bold)).foregroundStyle(.purple)
@@ -864,6 +922,21 @@ struct CompactView: View {
         if v < 0.34 { return "speaker.wave.1.fill" }
         if v < 0.67 { return "speaker.wave.2.fill" }
         return "speaker.wave.3.fill"
+    }
+}
+
+/// One dot per desktop, the current one stretched, like the page dots on an iPhone.
+private struct DesktopDots: View {
+    let index: Int
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(1...max(min(count, 8), 1), id: \.self) { i in
+                Capsule().fill(.white.opacity(i == index ? 1 : 0.32)).frame(width: i == index ? 13 : 5, height: 5)
+            }
+        }
+        .animation(.spring(response: 0.34, dampingFraction: 0.72), value: index)
     }
 }
 
@@ -905,6 +978,8 @@ struct ActivityBubble: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
     let activity: CompactContent
+    /// Further activities waiting behind this one.
+    var extra = 0
     @State private var hovering = false
 
     var body: some View {
@@ -922,10 +997,9 @@ struct ActivityBubble: View {
                 .scaleEffect(0.85)
         }
         .frame(width: size, height: size)
-        // With three or more activities, a small count shows how many more are waiting.
+        // With more activities than there's room for, a small count shows how many are waiting.
         // (Bottom corner: the top edge of the bubble touches the top of the screen.)
         .overlay(alignment: .bottomTrailing) {
-            let extra = model.activities.count - 2
             if extra > 0 {
                 Text("+\(extra)")
                     .font(.system(size: 8, weight: .heavy))
@@ -939,11 +1013,9 @@ struct ActivityBubble: View {
         .scaleEffect(hovering ? 1.12 : 1)
         .contentShape(Circle())
         .onHover { hovering = $0 }
-        .onTapGesture {
-            // Two activities: swap them. Three or more: step through them all in priority order.
-            if model.activities.count > 2 { model.cycleActivity(by: 1) } else { model.chooseActivity(activity) }
-        }
-        .help("Show this activity in the island (right-click the notch to pick from all \(model.activities.count))")
+        .onTapGesture { model.chooseActivity(activity) }
+        .contextMenu { Button("Hide \(activity.title) Until It Ends") { model.hide(activity) } }
+        .help("Bring \(activity.title) to the island")
         .animation(.spring(response: 0.25, dampingFraction: 0.6), value: hovering)
     }
 }

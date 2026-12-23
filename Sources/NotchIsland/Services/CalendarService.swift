@@ -165,6 +165,48 @@ final class CalendarService: ObservableObject {
         }
     }
 
+    /// Adds to your default list. Calls back with what went wrong, or nil.
+    func addReminder(title: String, due: Date?, done: @escaping (String?) -> Void) {
+        store.requestFullAccessToReminders { [weak self] granted, _ in
+            guard let self else { return }
+            guard granted, let list = self.store.defaultCalendarForNewReminders() else {
+                return DispatchQueue.main.async { done("NotchIsland can’t add reminders yet") }
+            }
+            let reminder = EKReminder(eventStore: self.store)
+            reminder.title = title
+            reminder.calendar = list
+            if let due {
+                reminder.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: due)
+                reminder.addAlarm(EKAlarm(absoluteDate: due))
+            }
+            let worked = (try? self.store.save(reminder, commit: true)) != nil
+            DispatchQueue.main.async {
+                self.reload()
+                done(worked ? nil : "The reminder couldn’t be saved")
+            }
+        }
+    }
+
+    func addEvent(title: String, start: Date, minutes: Int, done: @escaping (String?) -> Void) {
+        store.requestFullAccessToEvents { [weak self] granted, _ in
+            guard let self else { return }
+            guard granted, let calendar = self.store.defaultCalendarForNewEvents else {
+                return DispatchQueue.main.async { done("NotchIsland can’t add events yet") }
+            }
+            let event = EKEvent(eventStore: self.store)
+            event.title = title
+            event.calendar = calendar
+            event.startDate = start
+            event.endDate = start.addingTimeInterval(Double(max(minutes, 15)) * 60)
+            event.addAlarm(EKAlarm(relativeOffset: -600))
+            let worked = (try? self.store.save(event, span: .thisEvent, commit: true)) != nil
+            DispatchQueue.main.async {
+                self.reload()
+                done(worked ? nil : "The event couldn’t be saved")
+            }
+        }
+    }
+
     func complete(_ reminder: AgendaReminder) {
         reminders.removeAll { $0.id == reminder.id }
         guard let object = reminderObjects.removeValue(forKey: reminder.id) else { return }

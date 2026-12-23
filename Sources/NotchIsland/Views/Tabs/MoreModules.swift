@@ -399,6 +399,50 @@ struct TranslatePanel: View {
 
 // MARK: - Code & AI
 
+/// Today's tokens and what they'd cost at API prices. Click for the split by model.
+private struct UsageLine: View {
+    @ObservedObject var usage: CodeUsageReader
+    let color: Color
+    @State private var showModels = false
+
+    var body: some View {
+        if usage.replies > 0 {
+            Button { withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) { showModels.toggle() } } label: {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        Text(CodeCost.money(usage.dollars))
+                            .font(.system(size: 17, weight: .semibold, design: .rounded)).contentTransition(.numericText())
+                        Text("today · \(CodeCost.short(usage.tokens)) tokens")
+                            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.4))
+                            .rotationEffect(.degrees(showModels ? 180 : 0))
+                    }
+                    .monospacedDigit()
+                    if showModels {
+                        ForEach(usage.models) { model in
+                            HStack(spacing: 6) {
+                                Text(model.name)
+                                GeometryReader { geo in
+                                    Capsule().fill(color)
+                                        .frame(width: max(geo.size.width * CGFloat(model.dollars / max(usage.dollars, 0.0001)), 4))
+                                }
+                                .frame(height: 5)
+                                Text(CodeCost.money(model.dollars)).monospacedDigit()
+                            }
+                            .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+                        }
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("What today’s Claude Code use would cost at API prices. On a Claude plan you don’t pay this; it shows what the plan is worth."
+                  + (usage.incomplete ? " Some of it came from a model NotchIsland has no price for." : ""))
+        }
+    }
+}
+
 struct CodeView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
@@ -423,6 +467,7 @@ struct CodeView: View {
                     Button { agents.openTerminal() } label: { Image(systemName: "terminal") }
                         .buttonStyle(IconButtonStyle(size: 20)).help("Open your terminal")
                 }
+                UsageLine(usage: model.codeUsage, color: claudeColor)
                 if !AgentMonitor.isInstalled {
                     Text("Connect Claude Code in Settings → Code & AI to see your sessions here.")
                         .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))

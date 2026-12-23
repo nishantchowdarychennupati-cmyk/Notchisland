@@ -9,12 +9,16 @@ final class DictationService: ObservableObject {
     @Published private(set) var errorMessage: String?
 
     var onFinished: ((String) -> Void)?
+    /// Finishes by itself once you've stopped talking for this long.
+    var stopsAfterSilence: TimeInterval?
+    private var silence: DispatchWorkItem?
 
     private let prefs: Preferences
-    private let engine = AVAudioEngine()
+    // (Made on first use, so listening costs nothing until you speak.)
+    private lazy var engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
-    private let recognizer = SFSpeechRecognizer()
+    private lazy var recognizer = SFSpeechRecognizer()
     private var lastLevelUpdate = Date.distantPast
 
     init(prefs: Preferences) {
@@ -83,16 +87,34 @@ final class DictationService: ObservableObject {
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             DispatchQueue.main.async {
                 guard let self else { return }
-                if let result { self.transcript = result.bestTranscription.formattedString }
+                if let result, self.isRecording {
+                    let text = result.bestTranscription.formattedString
+                    if text != self.transcript {
+                        self.transcript = text
+                        self.waitForSilence(self.stopsAfterSilence)
+                    }
+                }
                 if error != nil || result?.isFinal == true {
                     if self.isRecording { self.stop() }
                 }
             }
         }
         isRecording = true
+        // Nobody said anything at all.
+        waitForSilence(stopsAfterSilence.map { _ in 7 })
     }
 
-    func stop() {
+    private func waitForSilence(_ seconds: TimeInterval?) {
+        silence?.cancel()
+        guard let seconds else { return }
+        let work = DispatchWorkItem { [weak self] in self?.stop() }
+        silence = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+
+    /// `silently` throws away what was heard.
+    func stop(silently: Bool = false) {
+        silence?.cancel()
         guard isRecording else { return }
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
@@ -103,7 +125,7 @@ final class DictationService: ObservableObject {
         isRecording = false
         level = 0
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.isEmpty { onFinished?(text) }
+        if !text.isEmpty && !silently { onFinished?(text) }
     }
 
     func clear() {

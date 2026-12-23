@@ -65,9 +65,13 @@ struct WorldView: View {
                             Text(weather.formatted(now.temperature))
                                 .font(.system(size: 28, weight: .semibold))
                                 .monospacedDigit()
-                            Text(WeatherService.describe(code: now.code))
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.7))
+                            if let rain = weather.rainText {
+                                Label(rain, systemImage: "umbrella.fill")
+                                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(.cyan).lineLimit(1)
+                            } else {
+                                Text(WeatherService.describe(code: now.code))
+                                    .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+                            }
                         }
                         Spacer(minLength: 0)
                         VStack(alignment: .trailing, spacing: 2) {

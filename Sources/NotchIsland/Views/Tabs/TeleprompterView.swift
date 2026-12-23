@@ -5,12 +5,17 @@ import SwiftUI
 struct TeleprompterView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var tp: Teleprompter
+    @ObservedObject var pacer: VoicePacer
     @ObservedObject var prefs: Preferences
     let accent: Color
+    /// Where each word sits, for following your voice.
+    @State private var layout: ScriptLayout?
+    @State private var textWidth: CGFloat = 0
 
     init(model: IslandModel, prefs: Preferences, accent: Color) {
         self.model = model
         tp = model.teleprompter
+        pacer = model.pacer
         self.prefs = prefs
         self.accent = accent
     }
@@ -35,8 +40,37 @@ struct TeleprompterView: View {
         }
         .onAppear { tp.loop = prefs.tpLoop }
         .onChange(of: prefs.tpLoop) { _, loop in tp.loop = loop }
-        .onChange(of: prefs.teleprompterIndex) { _, _ in tp.reset() }
-        .onChange(of: script) { _, _ in if !tp.isActive { tp.reset() } }
+        .onChange(of: prefs.teleprompterIndex) { _, _ in
+            pacer.stop()
+            tp.reset()
+        }
+        .onChange(of: script) { _, _ in
+            pacer.stop()
+            if !tp.isActive { tp.reset() }
+        }
+        // Scrolled by hand: carry on listening from there.
+        .onChange(of: tp.revision) { _, _ in
+            if pacer.isListening, let layout { pacer.jump(to: layout.location(at: tp.offset(at: Date()))) }
+        }
+        .onChange(of: prefs.tpFontSize) { _, _ in if pacer.isListening { measure() } }
+        .onDisappear { pacer.stop() }
+    }
+
+    private func measure() {
+        layout = ScriptLayout(script: script, fontSize: prefs.tpFontSize, lineSpacing: prefs.tpFontSize * 0.3, width: textWidth)
+    }
+
+    /// Play either scrolls at a steady speed or listens and keeps your pace.
+    private func playOrPause() {
+        guard prefs.tpFollowVoice else { return tp.toggle(speed: prefs.tpSpeed, countdown: prefs.tpCountdown) }
+        if pacer.isListening { return pacer.stop() }
+        if tp.isActive { tp.pause() }
+        measure()
+        pacer.onProgress = { location in
+            guard let layout else { return }
+            tp.follow(to: layout.top(of: location))
+        }
+        pacer.start(script: script, from: layout?.location(at: tp.offset(at: Date())) ?? 0)
     }
 
     // MARK: Scrolling text
@@ -45,7 +79,7 @@ struct TeleprompterView: View {
         GeometryReader { geo in
             let readingY = geo.size.height * 0.24
             ZStack(alignment: .topLeading) {
-                TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !tp.isPlaying)) { context in
+                TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !tp.isPlaying && !tp.isGliding)) { context in
                     let offset = tp.offset(at: context.date)
                     Text(script)
                         .font(.system(size: prefs.tpFontSize, weight: .semibold, design: .rounded))
@@ -102,8 +136,16 @@ struct TeleprompterView: View {
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             .clipped()
             .onPreferenceChange(ScriptHeightKey.self) { tp.setContentHeight($0) }
+            .onAppear { textWidth = max(geo.size.width - 32, 50) }
+            .onChange(of: geo.size.width) { _, width in textWidth = max(width - 32, 50) }
         }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(alignment: .bottom) {
+            if let problem = pacer.problem {
+                Text(problem).font(.system(size: 12, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(ToastSurface()).padding(8)
+            }
+        }
     }
 
     // MARK: Controls
@@ -115,10 +157,8 @@ struct TeleprompterView: View {
                 Button { tp.restart() } label: { Image(systemName: "backward.end.fill") }
                     .buttonStyle(IconButtonStyle(size: 24))
                     .help("Back to the start")
-                Button {
-                    tp.toggle(speed: prefs.tpSpeed, countdown: prefs.tpCountdown)
-                } label: {
-                    Image(systemName: tp.isActive ? "pause.fill" : "play.fill")
+                Button(action: playOrPause) {
+                    Image(systemName: tp.isActive || pacer.isListening ? "pause.fill" : (prefs.tpFollowVoice ? "mic.fill" : "play.fill"))
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.black)
                         .frame(width: 38, height: 38)
@@ -134,6 +174,24 @@ struct TeleprompterView: View {
                 .help("Mirror text (for teleprompter glass)")
             }
 
+            // Scroll by itself, or keep pace with your voice.
+            Button {
+                pacer.stop()
+                tp.pause()
+                withAnimation(.easeOut(duration: 0.2)) { prefs.tpFollowVoice.toggle() }
+            } label: {
+                Label(pacer.isListening ? "Listening" : "Follow Voice", systemImage: "waveform")
+                    .font(.system(size: 11, weight: .semibold))
+                    .symbolEffect(.variableColor.iterative, isActive: pacer.isListening)
+                    .foregroundStyle(prefs.tpFollowVoice ? Color.black : Color.white.opacity(0.85))
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .background(Capsule().fill(prefs.tpFollowVoice ? accent : Color.white.opacity(0.14)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(PressableStyle())
+            .help("Scrolls as you speak: slows down, pauses and catches up with you")
+
             HStack(spacing: 4) {
                 Button { changeSpeed(-5) } label: { Image(systemName: "tortoise.fill") }
                 Text("\(Int(prefs.tpSpeed))")
@@ -144,6 +202,8 @@ struct TeleprompterView: View {
                 Button { changeSpeed(5) } label: { Image(systemName: "hare.fill") }
             }
             .buttonStyle(IconButtonStyle(size: 22))
+            .disabled(prefs.tpFollowVoice)
+            .opacity(prefs.tpFollowVoice ? 0.35 : 1)
 
             HStack(spacing: 2) {
                 Button { prefs.tpFontSize = max(14, prefs.tpFontSize - 2) } label: { Image(systemName: "textformat.size.smaller") }

@@ -49,10 +49,6 @@ final class HotKeyManager {
 
     /// Virtual key codes for the number row 1–9.
     static let numberKeys: [UInt32] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
-    static let leftArrow: UInt32 = 123
-    static let rightArrow: UInt32 = 124
-    static let space: UInt32 = 49
-    static let escape: UInt32 = 53
     static let mKey: UInt32 = 46
     static let sKey: UInt32 = 1
     static let rKey: UInt32 = 15

@@ -2,6 +2,28 @@ import AppKit
 import QuickLookThumbnailing
 import SwiftUI
 
+/// Icons that are ready to draw.
+///
+/// macOS hands over an icon as a bundle of sizes and only unpacks it the first time it's drawn, which would be on
+/// the main thread, in the middle of an animation. Drawing it once here, in the background, avoids that.
+enum ReadyIcon {
+    static func of(file path: String, points: CGFloat = 64) -> NSImage { ready(NSWorkspace.shared.icon(forFile: path), points: points) }
+
+    static func ready(_ icon: NSImage, points: CGFloat = 64) -> NSImage {
+        let pixels = Int(points * 2)
+        var rect = CGRect(x: 0, y: 0, width: pixels, height: pixels)
+        guard let source = icon.cgImage(forProposedRect: &rect, context: nil, hints: nil),
+              let space = source.colorSpace?.model == .rgb ? source.colorSpace : CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        else { return icon }
+        context.interpolationQuality = .high
+        context.draw(source, in: CGRect(x: 0, y: 0, width: pixels, height: pixels))
+        guard let image = context.makeImage() else { return icon }
+        return NSImage(cgImage: image, size: NSSize(width: points, height: points))
+    }
+}
+
 /// A real preview of the file (photo, PDF page, video frame…) instead of a generic icon.
 struct FileThumbnail: View {
     let url: URL
@@ -44,7 +66,7 @@ struct FileThumbnail: View {
             icon = known
         } else {
             let path = url.path
-            let found = await Task.detached(priority: .userInitiated) { NSWorkspace.shared.icon(forFile: path) }.value
+            let found = await Task.detached(priority: .userInitiated) { ReadyIcon.of(file: path) }.value
             Self.icons.setObject(found, forKey: path as NSString)
             icon = found
         }
@@ -80,7 +102,7 @@ struct AppIcon: View {
             let (path, bundleID) = (path, bundleID)
             let found = await Task.detached(priority: .userInitiated) { () -> NSImage? in
                 let file = path ?? bundleID.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)?.path }
-                return file.map { NSWorkspace.shared.icon(forFile: $0) }
+                return file.map { ReadyIcon.of(file: $0) }
             }.value
             if let found { Self.cache.setObject(found, forKey: key as NSString) }
             image = found

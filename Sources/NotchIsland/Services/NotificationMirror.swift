@@ -12,13 +12,31 @@ final class NotificationMirror {
         let body: String
         /// The app that sent it, if it could be worked out.
         let appID: String?
+        /// What the banner itself offers: Reply, Mark as Read, Accept, Decline…
+        var actions: [Action] = []
+        /// The banner on screen, and the part of it that opens the notification.
+        fileprivate var root: AXUIElement?
+        fileprivate var target: AXUIElement?
+
+        /// Someone is ringing.
+        var isCall: Bool { actions.contains { $0.isAnswer } && actions.contains { $0.isDecline } }
+    }
+
+    struct Action: Identifiable {
+        let id: Int
+        let title: String
+        fileprivate let element: AXUIElement
+        fileprivate let name: String
+
+        var isAnswer: Bool { ["accept", "answer", "join"].contains { title.lowercased().hasPrefix($0) } }
+        var isDecline: Bool { ["decline", "ignore", "reject"].contains { title.lowercased().hasPrefix($0) } }
+        var isReply: Bool { title.lowercased().hasPrefix("reply") }
     }
 
     var onNotification: ((Banner) -> Void)?
 
     private var observer: AXObserver?
     private var appElement: AXUIElement?
-    private(set) var lastBanner: AXUIElement?
     private var workspaceObserver: NSObjectProtocol?
     private var lastText = ""
     private var lastTime = Date.distantPast
@@ -75,10 +93,94 @@ final class NotificationMirror {
         workspaceObserver = nil
     }
 
-    /// Clicks the last banner (opens the notification in its app).
-    func activateLast() {
-        guard let lastBanner else { return }
-        AXUIElementPerformAction(lastBanner, kAXPressAction as CFString)
+    /// Clicks the banner, which opens the notification in its app. If it has already gone, opens the app.
+    func activate(_ banner: Banner) {
+        if let target = banner.target, AXUIElementPerformAction(target, kAXPressAction as CFString) == .success { return }
+        guard let id = banner.appID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: .init())
+    }
+
+    /// Whether the banner is still on screen. (A call's goes away when it's answered elsewhere or rings out.)
+    func isShowing(_ banner: Banner) -> Bool {
+        guard let root = banner.root else { return false }
+        var role: CFTypeRef?
+        return AXUIElementCopyAttributeValue(root, kAXRoleAttribute as CFString, &role) != .invalidUIElement
+    }
+
+    /// Presses one of the banner's own buttons. False if the banner has gone.
+    @discardableResult
+    func perform(_ action: Action) -> Bool {
+        AXUIElementPerformAction(action.element, action.name as CFString) == .success
+    }
+
+    /// Fills in the banner's reply box (opened by its Reply button) and sends it. Calls back with whether it worked.
+    func sendReply(_ text: String, to banner: Banner, done: @escaping (Bool) -> Void) {
+        guard let root = banner.root, let field = Self.find(root, where: { Self.role($0) == kAXTextFieldRole as String || Self.role($0) == kAXTextAreaRole as String }) else {
+            return done(false)
+        }
+        AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+        guard AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, text as CFString) == .success else { return done(false) }
+        // The Send button wakes up a moment after there's something to send.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            let send = Self.find(root) { Self.role($0) == kAXButtonRole as String && Self.name(of: $0).lowercased().hasPrefix("send") }
+            if let send, AXUIElementPerformAction(send, kAXPressAction as CFString) == .success { return done(true) }
+            done(AXUIElementPerformAction(field, kAXConfirmAction as CFString) == .success)
+        }
+    }
+
+    private static func role(_ element: AXUIElement) -> String {
+        var value: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &value)
+        return value as? String ?? ""
+    }
+
+    private static func name(of element: AXUIElement) -> String {
+        for attribute in [kAXTitleAttribute, kAXDescriptionAttribute] {
+            var value: CFTypeRef?
+            if AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success, let text = value as? String, !text.isEmpty { return text }
+        }
+        return ""
+    }
+
+    private static func children(of element: AXUIElement) -> [AXUIElement] {
+        var value: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value)
+        return value as? [AXUIElement] ?? []
+    }
+
+    private static func find(_ element: AXUIElement, depth: Int = 0, where matches: (AXUIElement) -> Bool) -> AXUIElement? {
+        if matches(element) { return element }
+        guard depth < 10 else { return nil }
+        for child in children(of: element) {
+            if let found = find(child, depth: depth + 1, where: matches) { return found }
+        }
+        return nil
+    }
+
+    /// A banner's choices are either buttons in it (calls, alerts) or named actions on it (Reply, Mark as Read).
+    private static func actions(in element: AXUIElement) -> [Action] {
+        let ignored = ["close", "clear", "show", "press", "options", "scroll", "raise", "pick", "cancel", "expand", "collapse", "dismiss"]
+        var list: [Action] = []
+        func add(_ title: String, _ element: AXUIElement, _ name: String) {
+            let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty, title.count < 24, list.count < 4, !ignored.contains(where: { title.lowercased().hasPrefix($0) }),
+                  !list.contains(where: { $0.title == title }) else { return }
+            list.append(Action(id: list.count, title: title, element: element, name: name))
+        }
+        func look(_ element: AXUIElement, _ depth: Int) {
+            guard depth < 8 else { return }
+            if role(element) == kAXButtonRole as String { add(name(of: element), element, kAXPressAction as String) }
+            var names: CFArray?
+            if AXUIElementCopyActionNames(element, &names) == .success {
+                // Named actions read "Name:Reply\nTarget:…"; the standard ones ("AXPress") aren't choices.
+                for name in (names as? [String]) ?? [] where name.hasPrefix("Name:") {
+                    add(String(name.dropFirst(5).prefix { $0 != "\n" }), element, name)
+                }
+            }
+            children(of: element).forEach { look($0, depth + 1) }
+        }
+        look(element, 0)
+        return list
     }
 
     private func handle(_ element: AXUIElement) {
@@ -96,8 +198,8 @@ final class NotificationMirror {
             if key == self.lastText && Date().timeIntervalSince(self.lastTime) < 5 { return }
             self.lastText = key
             self.lastTime = Date()
-            self.lastBanner = self.pressable(element)
-            self.onNotification?(Banner(title: title, body: body, appID: Self.appID(in: labels)))
+            self.onNotification?(Banner(title: title, body: body, appID: Self.appID(in: labels), actions: Self.actions(in: element),
+                                        root: element, target: self.pressable(element)))
         }
     }
 

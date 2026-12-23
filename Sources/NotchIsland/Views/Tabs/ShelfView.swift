@@ -8,6 +8,10 @@ struct ShelfView: View {
     /// Files are being dragged in from another app: show the drop zones.
     var fileDragActive = false
     var model: IslandModel? = nil
+    @StateObject private var recents = RecentFiles()
+    @ObservedObject private var prefs = Preferences.shared
+    @Environment(\.isRehearsal) private var isRehearsal
+    @State private var showRecents = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -16,9 +20,25 @@ struct ShelfView: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             } else if shelf.items.isEmpty {
                 dropZone
+                    .overlay(alignment: .bottomTrailing) {
+                        if !prefs.shelfRecents {
+                            Button { prefs.shelfRecents = true } label: { Label("Show Recent Files", systemImage: "clock.arrow.circlepath") }
+                                .buttonStyle(PillButtonStyle())
+                                .padding(12)
+                                .help("macOS may ask whether NotchIsland can look in your folders")
+                        }
+                    }
+                if prefs.shelfRecents && !recents.files.isEmpty {
+                    recentStrip
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .transition(.opacity.combined(with: .move(edge: .trailing)))
+                }
+            } else if showRecents {
+                recentStrip.frame(maxWidth: .infinity, maxHeight: .infinity).transition(.blurReplace)
+                recentsButton.frame(width: 40)
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                SideScroller(spacing: 6) {
+                    Group {
                         ForEach(shelf.items, id: \.self) { url in
                             ShelfItemView(url: url, shelf: shelf, model: model) {
                                 withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { shelf.remove(url) }
@@ -50,7 +70,8 @@ struct ShelfView: View {
                         .islandCard(cornerRadius: 12)
                         .overlay(DragAllHandle(urls: shelf.items))
                         .help("Drag from here to drop all \(shelf.items.count) files into another app at once")
-                    HStack(spacing: 4) {
+                    HStack(spacing: 2) {
+                        recentsButton
                         Button { shelf.airDropAll() } label: { Image(systemName: "dot.radiowaves.left.and.right") }
                             .help("AirDrop everything")
                         Button { FileDrag.copy(shelf.items) } label: { Image(systemName: "doc.on.doc") }
@@ -60,12 +81,44 @@ struct ShelfView: View {
                         }
                         .help("Clear the shelf (pinned files stay). Right-click the shelf to add a folder.")
                     }
-                    .buttonStyle(IconButtonStyle(size: 28))
+                    .buttonStyle(IconButtonStyle(size: 26))
                 }
-                .frame(width: 96)
+                .frame(width: 112)
             }
         }
         .animation(islandSpring, value: fileDragActive)
+        .animation(.spring(response: 0.4, dampingFraction: 0.86), value: recents.files.isEmpty)
+        .onAppear { if !isRehearsal && prefs.shelfRecents { recents.start() } }
+        .onChange(of: prefs.shelfRecents) { _, on in on ? recents.start() : recents.stop() }
+        .onDisappear { recents.stop() }
+    }
+
+    private var recentsButton: some View {
+        Button {
+            if !prefs.shelfRecents { prefs.shelfRecents = true }
+            withAnimation(islandSpring) { showRecents.toggle() }
+        } label: {
+            Image(systemName: showRecents ? "tray.full.fill" : "clock.arrow.circlepath").contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(IconButtonStyle(size: 26))
+        .help(showRecents ? "Back to the shelf" : "Your recent files")
+    }
+
+    /// Files you've used lately: drag one straight out, or add it to the shelf.
+    private var recentStrip: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            CardTitle("Recent Files", symbol: "clock.arrow.circlepath", color: accent)
+                .padding(.horizontal, 12)
+            SideScroller(spacing: 2) {
+                ForEach(recents.files, id: \.self) { url in
+                    RecentFileView(url: url) { withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) { shelf.add([url]) } }
+                }
+            }
+            .overlay { if recents.files.isEmpty { EmptyHint(symbol: "clock.arrow.circlepath", text: "Files you open or save show up here") } }
+        }
+        .padding(.top, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .islandCard()
     }
 
     private var dropZone: some View {
@@ -88,6 +141,41 @@ struct ShelfView: View {
                 }
             }
             .animation(.easeOut(duration: 0.2), value: isTargeted)
+    }
+}
+
+private struct RecentFileView: View {
+    let url: URL
+    let onAdd: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(spacing: 4) {
+            FileThumbnail(url: url, size: 46)
+            Text(url.lastPathComponent)
+                .font(.system(size: 11, weight: .medium)).lineLimit(2).multilineTextAlignment(.center)
+                .frame(width: 74)
+        }
+        .padding(5)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(hovering ? 0.1 : 0)))
+        .overlay(alignment: .topTrailing) {
+            if hovering {
+                Button(action: onAdd) { Image(systemName: "plus") }
+                    .buttonStyle(IconButtonStyle(size: 20))
+                    .help("Keep it on the shelf")
+            }
+        }
+        .contentShape(Rectangle())
+        .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hovering = h } }
+        .onTapGesture(count: 2) { NSWorkspace.shared.open(url) }
+        .onDrag { FileDrag.provider(for: url) }
+        .contextMenu {
+            Button("Open") { NSWorkspace.shared.open(url) }
+            Button("Add to Shelf", action: onAdd)
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            Button("Copy") { FileDrag.copy([url]) }
+        }
+        .help(url.path)
     }
 }
 

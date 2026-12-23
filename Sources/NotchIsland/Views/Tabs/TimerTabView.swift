@@ -25,6 +25,9 @@ struct TimerTabView: View {
                             if mode == .timer && model.timer.isRunning && model.timerMode != .timer {
                                 Circle().fill(Color.orange).frame(width: 5, height: 5)
                             }
+                            if mode == .sounds && model.sounds.playing != nil && model.timerMode != .sounds {
+                                Circle().fill(Color.teal).frame(width: 5, height: 5)
+                            }
                         }
                         .font(.system(size: 11, weight: .semibold))
                         .padding(.horizontal, 8)
@@ -47,6 +50,9 @@ struct TimerTabView: View {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 case .stopwatch:
                     StopwatchView(stopwatch: stopwatch)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                case .sounds:
+                    SoundsView(sounds: model.sounds)
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             }
@@ -89,6 +95,9 @@ struct CountdownView: View {
                 .allowsHitTesting(false)
             }
             .frame(width: 124, height: 124)
+            .wheelTarget(.dial, outset: 6) { steps in
+                if timer.isRunning { timer.add(minutes: steps) } else { picked = min(max(picked + Int(steps), 1), 60) }
+            }
 
             if timer.isRunning {
                 runningControls
@@ -174,8 +183,15 @@ struct CountdownView: View {
 
     private var runningControls: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(timer.kind.isPomodoro ? (timer.kind.isBreak ? "Take a breather" : "Stay focused") : "Timer running")
-                .font(.system(size: 16, weight: .bold))
+            HStack(spacing: 8) {
+                Text(timer.kind.isPomodoro ? (timer.kind.isBreak ? "Take a breather" : "Stay focused") : (timer.name.isEmpty ? "Timer running" : timer.name))
+                    .font(.system(size: 16, weight: .bold))
+                    .lineLimit(1)
+                if let end = timer.endDate, !timer.isPaused {
+                    Text("until \(end.formatted(date: .omitted, time: .shortened))")
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.55)).monospacedDigit()
+                }
+            }
             if timer.kind.isPomodoro {
                 HStack(spacing: 6) {
                     ForEach(1...max(timer.roundsTotal, 1), id: \.self) { round in
@@ -208,6 +224,41 @@ struct CountdownView: View {
         case .focus(let round), .shortBreak(let round): return round
         case .longBreak: return timer.roundsTotal
         case .simple: return 0
+        }
+    }
+}
+
+/// Calm sound to work or fall asleep to, made on the spot.
+struct SoundsView: View {
+    @ObservedObject var sounds: FocusSounds
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(FocusSounds.Sound.allCases) { sound in
+                let on = sounds.playing == sound
+                Button { sounds.toggle(sound) } label: {
+                    VStack(spacing: 10) {
+                        Image(systemName: sound.symbol)
+                            .font(.system(size: 26, weight: .medium))
+                            .symbolEffect(.variableColor.iterative, isActive: on)
+                            .foregroundStyle(on ? Color.white : Color.white.opacity(0.75))
+                            .frame(height: 32)
+                        Text(sound.title).font(.system(size: 12, weight: .semibold))
+                        Text(on ? "Playing" : "Play").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(LinearGradient(colors: [.teal.opacity(0.75), .blue.opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .opacity(on ? 1 : 0)
+                    }
+                    .islandCard()
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(TileStyle())
+                .animation(.easeOut(duration: 0.3), value: on)
+                .help(on ? "Stop" : "Play \(sound.title.lowercased())")
+            }
         }
     }
 }

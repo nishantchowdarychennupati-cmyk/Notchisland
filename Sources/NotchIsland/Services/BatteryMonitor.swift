@@ -9,6 +9,34 @@ final class BatteryMonitor: ObservableObject {
     @Published private(set) var hasBattery = false
     /// Minutes until empty or full, if macOS has an estimate.
     @Published private(set) var minutesRemaining: Int?
+    /// What the connected power adapter can give, in watts.
+    @Published private(set) var adapterWatts: Int?
+
+    /// How much of its original capacity the battery still holds (percent), and how often it's been charged.
+    @Published private(set) var health: Int?
+    @Published private(set) var cycles: Int?
+
+    /// Read when the System tab opens; it changes over months.
+    func readHealth() {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
+            guard service != 0 else { return }
+            defer { IOObjectRelease(service) }
+            func number(_ key: String) -> Int? {
+                (IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? NSNumber)?.intValue
+            }
+            let cycles = number("CycleCount"), design = number("DesignCapacity")
+            // Apple silicon reports the real figure under its own name; "MaxCapacity" is a percentage there.
+            let now = number("NominalChargeCapacity") ?? number("AppleRawMaxCapacity")
+            var health: Int?
+            if let design, let now, design > 0, now > 100 { health = min(Int((Double(now) / Double(design) * 100).rounded()), 100) }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if self.health != health { self.health = health }
+                if self.cycles != cycles { self.cycles = cycles }
+            }
+        }
+    }
 
     /// Called when the power adapter is connected (not on launch).
     var onPluggedIn: ((Int) -> Void)?
@@ -57,6 +85,10 @@ final class BatteryMonitor: ObservableObject {
             let minutesKey = charging ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey
             let minutes = info[minutesKey] as? Int
             let remaining = (minutes ?? -1) > 0 ? minutes : nil
+
+            let adapter = plugged ? IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any] : nil
+            let watts = (adapter?[kIOPSPowerAdapterWattsKey] as? NSNumber)?.intValue
+            if adapterWatts != watts { adapterWatts = watts }
 
             if !hasBattery { hasBattery = true }
             if level != newLevel { level = newLevel }

@@ -243,10 +243,24 @@ enum LyricsStyle: String, CaseIterable, Identifiable {
 }
 
 enum TimerMode: String, CaseIterable, Identifiable {
-    case timer, stopwatch
+    case timer, stopwatch, sounds
     var id: Self { self }
-    var title: String { self == .timer ? "Timer" : "Stopwatch" }
-    var symbol: String { self == .timer ? "timer" : "stopwatch" }
+
+    var title: String {
+        switch self {
+        case .timer: return "Timer"
+        case .stopwatch: return "Stopwatch"
+        case .sounds: return "Sounds"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .timer: return "timer"
+        case .stopwatch: return "stopwatch"
+        case .sounds: return "waveform"
+        }
+    }
 }
 
 enum SwipeStyle: String, CaseIterable, Identifiable {

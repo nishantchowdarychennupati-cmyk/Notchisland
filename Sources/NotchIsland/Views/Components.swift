@@ -2,50 +2,69 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// The island outline: flat top that flares into the menu bar, and bottom corners with the continuous
-/// curvature Apple uses for its hardware, windows and icons (the edge eases into the curve instead of
-/// switching to it, which is what makes plain rounded corners look slightly off next to them).
+/// The island outline, with the continuous curvature Apple uses for its hardware, windows and icons (the
+/// edge eases into the curve instead of switching to it, which is what makes plain rounded corners look
+/// slightly off next to them).
+///
+/// Around a camera housing it has a flat top that flares into the menu bar. On screens without one it
+/// floats just below the top edge as a pill (`gap` > 0).
 struct NotchShape: Shape {
     var topRadius: CGFloat
     var bottomRadius: CGFloat
+    var gap: CGFloat = 0
 
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(topRadius, bottomRadius) }
-        set { topRadius = newValue.first; bottomRadius = newValue.second }
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(topRadius, AnimatablePair(bottomRadius, gap)) }
+        set { topRadius = newValue.first; bottomRadius = newValue.second.first; gap = newValue.second.second }
     }
 
+    /// A continuous corner starts bending 1.53 radii before the corner.
+    private static let reach: CGFloat = 1.528665
+
     func path(in rect: CGRect) -> Path {
+        gap > 0.01 ? pill(in: rect) : attached(in: rect)
+    }
+
+    private func attached(in rect: CGRect) -> Path {
         let t = max(0, min(topRadius, rect.width / 4, rect.height / 2))
         let left = rect.minX + t
         let right = rect.maxX - t
-        // A continuous corner starts bending 1.53 radii before the corner.
-        let reach: CGFloat = 1.528665
-        let room = min((rect.height - t) / reach, (right - left) / 2 / reach)
+        let room = min((rect.height - t) / Self.reach, (right - left) / 2 / Self.reach)
         let b = max(0, min(bottomRadius, room))
-
-        // Points measured from each bottom corner, in radii: `x` along the bottom edge, `y` up the side.
-        func leftCorner(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: left + x * b, y: rect.maxY - y * b) }
-        func rightCorner(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: right - x * b, y: rect.maxY - y * b) }
 
         var p = Path()
         p.move(to: CGPoint(x: rect.minX, y: rect.minY))
         p.addCurve(to: CGPoint(x: left, y: rect.minY + t),
                    control1: CGPoint(x: rect.minX + t * 0.5523, y: rect.minY),
                    control2: CGPoint(x: left, y: rect.minY + t * 0.4477))
-        p.addLine(to: leftCorner(0, reach))
-        p.addCurve(to: leftCorner(0.074911, 0.631494), control1: leftCorner(0, 1.088493), control2: leftCorner(0, 0.868407))
-        p.addCurve(to: leftCorner(0.631494, 0.074911), control1: leftCorner(0.169060, 0.372824), control2: leftCorner(0.372824, 0.169060))
-        p.addCurve(to: leftCorner(reach, 0), control1: leftCorner(0.868407, 0), control2: leftCorner(1.088493, 0))
-        p.addLine(to: rightCorner(reach, 0))
-        p.addCurve(to: rightCorner(0.631494, 0.074911), control1: rightCorner(1.088493, 0), control2: rightCorner(0.868407, 0))
-        p.addCurve(to: rightCorner(0.074911, 0.631494), control1: rightCorner(0.372824, 0.169060), control2: rightCorner(0.169060, 0.372824))
-        p.addCurve(to: rightCorner(0, reach), control1: rightCorner(0, 0.868407), control2: rightCorner(0, 1.088493))
+        Self.corner(&p, at: CGPoint(x: left, y: rect.maxY), radius: b, from: CGVector(dx: 0, dy: -1), to: CGVector(dx: 1, dy: 0))
+        Self.corner(&p, at: CGPoint(x: right, y: rect.maxY), radius: b, from: CGVector(dx: -1, dy: 0), to: CGVector(dx: 0, dy: -1))
         p.addLine(to: CGPoint(x: right, y: rect.minY + t))
         p.addCurve(to: CGPoint(x: rect.maxX, y: rect.minY),
                    control1: CGPoint(x: right, y: rect.minY + t * 0.4477),
                    control2: CGPoint(x: rect.maxX - t * 0.5523, y: rect.minY))
         p.closeSubpath()
         return p
+    }
+
+    private func pill(in full: CGRect) -> Path {
+        let rect = CGRect(x: full.minX, y: full.minY + gap, width: full.width, height: max(full.height - gap, 1))
+        let half = min(rect.width, rect.height) / 2
+        // A true pill has plain round ends; continuous corners need room to ease in.
+        if bottomRadius >= half - 0.5 { return Path(roundedRect: rect, cornerRadius: half) }
+        let r = min(bottomRadius, half / Self.reach * 1.2, half)
+        return Path(roundedRect: rect, cornerRadius: r, style: .continuous)
+    }
+
+    /// One continuous corner. `from` points back along the edge we arrive on, `to` along the one we leave on.
+    private static func corner(_ p: inout Path, at c: CGPoint, radius r: CGFloat, from a: CGVector, to b: CGVector) {
+        func at(_ along: CGFloat, _ away: CGFloat) -> CGPoint {
+            CGPoint(x: c.x + a.dx * along * r + b.dx * away * r, y: c.y + a.dy * along * r + b.dy * away * r)
+        }
+        p.addLine(to: at(reach, 0))
+        p.addCurve(to: at(0.631494, 0.074911), control1: at(1.088493, 0), control2: at(0.868407, 0))
+        p.addCurve(to: at(0.074911, 0.631494), control1: at(0.372824, 0.169060), control2: at(0.169060, 0.372824))
+        p.addCurve(to: at(0, reach), control1: at(0, 0.868407), control2: at(0, 1.088493))
     }
 }
 
@@ -590,12 +609,13 @@ struct RingGauge: View {
 struct PillButtonStyle: ButtonStyle {
     var tint: Color = .white
     var prominent = false
+    var large = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 11, weight: .semibold))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
+            .font(.system(size: large ? 13 : 11, weight: .semibold))
+            .padding(.horizontal, large ? 14 : 9)
+            .padding(.vertical, large ? 7 : 5)
             .foregroundStyle(prominent ? Color.black : tint)
             .background(
                 Capsule().fill(prominent ? tint.opacity(configuration.isPressed ? 0.75 : 0.95)

@@ -1,4 +1,4 @@
-# NotchIsland 9.0
+# NotchIsland 10.0
 
 A refined Dynamic Island–style app for notched MacBooks, built for the **MacBook Air M4 15"**. It sits over the notch and blends into it. It expands with spring animations, shows live activities, and uses **Liquid Glass** on macOS 26 and later.
 
@@ -39,10 +39,20 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 | 📅 Agenda | A month view, upcoming events with a Join button, and today's reminders; tick reminders off from the notch |
 | 🗂 File Shelf | Drop files on the notch, drag them out later, AirDrop them all |
 | 📋 Clipboard | History of copied text, links, colours and files; pin items; reusable snippets; optional direct paste |
+| 🎛 Controls | Control Centre in the notch: switches, sliders and one-press actions |
 | 🖥 System | Volume and brightness sliders, output device, live CPU (with graph), GPU, memory, **CPU/GPU temperatures**, network, battery time left, thermal state, and **Top Apps** by CPU, GPU and memory |
 | 📝 Teleprompter | Write and paste speeches in the app's **Teleprompter editor window** (Paste, Paste & Play, Play in Notch); the notch shows the script scrolling just under the camera: play/pause with countdown, speed, text size, two-finger scrolling, mirrored text, reading line, multiple scripts; stays open while playing |
 | 📷 Camera | Live preview in 6 shapes and 4 sizes (up to 340 pt) or a **floating camera window**; **photos** (self-timer, screen flash, saved with filter/zoom/brightness) and **video recording** with sound (keeps recording when the island closes, timer in the notch); choose built-in, iPhone (Continuity Camera) or USB cameras; grid, brightness, filters, ring light, macOS Video Effects; recent captures strip |
 | ✨ Shortcuts & Dictation | Run pinned Siri Shortcuts; on-device voice-to-text that copies the result for you |
+
+## New in 10.0
+- **Made for the mouse:** the wheel works on whatever is under the pointer (tabs, volume, the song, the timer dial, the calendar) and opens the closed island; drag the notch down to open it or sideways to skip; middle click pauses, side buttons go back and forth; a pin keeps it open
+- **Voice:** hold the notch (or press the waveform) and speak. Timers with names, reminders, events, notes, music, apps, windows, switches, screenshots, sums, units and world times work without internet; questions, summaries and rewrites use Apple Intelligence on the Mac
+- **Lyrics:** lines fill as they're sung, and a full page of lyrics where any line can be clicked
+- **Controls tab:** Wi-Fi, Bluetooth, Dark Mode, Night Shift, Keep Awake, microphone, brightness, sound, keyboard light, lock, screen saver, cleaning mode
+- **App volume:** a slider for every app that's playing (System tab), a sleep timer for music, and focus sounds (Timer tab)
+- **Alerts:** calls with Answer and Decline, notification buttons and spoken replies, drives with Eject, low mouse or keyboard battery, connection lost, which desktop you're on, rain on the way, a good-morning card, eye breaks
+- **More:** teleprompter that follows your voice, distraction blocker during Focus, Claude Code usage and cost, QR codes, recent files, quit busy apps, larger lock screen player with widgets, every display at once, a floating pill on screens without a notch, animation speed, settings backup, and `notchisland://` links for the Shortcuts app
 
 ## New in 7.0 (MacNotch-style)
 - **Modules:** turn each module on or off, reorder them, choose which opens first, and open any module in its own floating window (right-click its icon or the notch)
@@ -92,13 +102,14 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 - **Automation (Music / Spotify):** to show and control what's playing
 - **Calendars and Reminders:** for the Agenda tab, calendar widget and event alerts
 - **Camera:** for the Mirror tab
-- **Microphone and Speech Recognition:** for dictation
-- **Accessibility:** only if you turn on "paste directly" for the clipboard
+- **Microphone and Speech Recognition:** for voice, dictation and the voice-following teleprompter
+- **Screen & System Audio Recording:** for the live visualizer and per-app volume
+- **Accessibility:** for replacing the volume pop-up, notifications in the notch, moving windows, cleaning mode and "paste directly"
 
 ## Notes
-- Now Playing works with **Apple Music and Spotify**. Apple blocks third-party apps from system-wide now-playing info on macOS 15.4 and later, so browser audio can't be shown.
+- Now Playing works with Apple Music, Spotify and, through the system's Now Playing, other players and websites.
 - Requires macOS 14 or later, on any Mac (Apple silicon or Intel). The Liquid Glass style needs macOS 26 or later and an app built with Xcode 26; older systems get a frosted blur instead.
-- macOS may still show its own small volume/brightness indicator next to NotchIsland's HUD. Hiding the system one isn't possible for third-party apps.
+- macOS shows its privacy dot whenever an app listens to audio. That includes the live visualizer, voice and per-app volume.
 - The app isn't signed with a developer certificate. Because of that, macOS may ask for permissions again after you rebuild.
 
 ## Project layout

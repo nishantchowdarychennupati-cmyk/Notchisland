@@ -214,7 +214,8 @@ struct WelcomeView: View {
             heading("You're ready", prefs.openMode == .hover ? "Move the pointer to the notch to open the island."
                                                             : "Click the notch to open the island.")
             VStack(alignment: .leading, spacing: 14) {
-                tip("arrow.left.arrow.right", "Swipe with two fingers to change tabs")
+                tip("arrow.left.arrow.right", "Swipe with two fingers, or roll the mouse wheel over the icons, to change tabs")
+                tip("waveform", "Press and hold the notch, then say what you need")
                 tip("tray.and.arrow.down.fill", "Drop files on the notch to keep them on the shelf")
                 tip("cursorarrow.click.2", "Right-click a tab to hide it or choose others")
                 tip("gearshape.fill", "The gear in the island opens every setting")

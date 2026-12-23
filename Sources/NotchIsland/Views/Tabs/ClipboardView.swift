@@ -9,6 +9,8 @@ struct ClipboardView: View {
     @State private var showSnippets = false
     @State private var query = ""
     @State private var filter: Filter = .all
+    /// Shown as a QR code to scan with a phone.
+    @State private var code: String?
 
     enum Filter: Hashable {
         case all, favourites
@@ -62,7 +64,18 @@ struct ClipboardView: View {
             }
             .buttonStyle(IconButtonStyle(size: 22))
             .frame(height: 24)
-            if inWindow && !showSnippets { grid } else { strip }
+            if inWindow && !showSnippets { grid } else { strip.frame(maxWidth: .infinity, maxHeight: .infinity) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .opacity(code == nil ? 1 : 0)
+        .blur(radius: code == nil ? 0 : 8)
+        .allowsHitTesting(code == nil)
+        .overlay {
+            if let code {
+                QRCard(text: code) { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { self.code = nil } }
+                    .islandCard()
+                    .transition(.blurReplace.combined(with: .scale(0.94)))
+            }
         }
     }
 
@@ -136,8 +149,8 @@ struct ClipboardView: View {
 
     private var strip: some View {
         let nothing = showSnippets ? prefs.snippets.isEmpty : visible.isEmpty
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+        return SideScroller(spacing: 8) {
+            Group {
                 if showSnippets {
                     ForEach(Array(prefs.snippets.enumerated()), id: \.offset) { _, snippet in
                         ClipCard(item: ClipItem(text: snippet, kind: .text), accent: accent, copied: false,
@@ -176,6 +189,10 @@ struct ClipboardView: View {
                  onFlag: { withAnimation(islandSpring) { store.toggleFlag(item) } },
                  onTag: { tag, on in store.setTag(tag, on: item, enabled: on) },
                  onDelete: { withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { store.remove(item) } },
+                 onThink: item.kind == .text && model != nil && Intelligence.isReady ? { action in model?.assistant.work(action, on: item.text) } : nil,
+                 onCode: item.text.utf8.count < 900 && (item.kind == .link || item.kind == .text) ? {
+                     withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) { code = item.text }
+                 } : nil,
                  height: height)
             .transition(.asymmetric(insertion: .dropIn, removal: .poof))
     }
@@ -183,6 +200,50 @@ struct ClipboardView: View {
     private func emptyState(_ text: String) -> some View {
         EmptyHint(symbol: showSnippets ? "text.quote" : "doc.on.clipboard", text: text)
             .frame(maxHeight: .infinity)
+    }
+}
+
+/// A QR code big enough to scan from the screen. Made on this Mac.
+struct QRCard: View {
+    let text: String
+    let onClose: () -> Void
+    @State private var image: NSImage?
+
+    var body: some View {
+        HStack(spacing: 18) {
+            // The white card is there from the start; the code fades in on it.
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white)
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    if let image {
+                        Image(nsImage: image).interpolation(.none).resizable().aspectRatio(1, contentMode: .fit).padding(9).transition(.opacity)
+                    }
+                }
+                .padding(.vertical, 4)
+                .animation(.easeOut(duration: 0.2), value: image == nil)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Scan with your phone").font(.system(size: 17, weight: .semibold))
+                Text(text).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).lineLimit(3)
+                Spacer(minLength: 0)
+                Button("Done", action: onClose).buttonStyle(PillButtonStyle(tint: .white, prominent: true))
+            }
+            .padding(.vertical, 10)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task {
+            let text = self.text
+            image = await Task.detached(priority: .userInitiated) { Self.image(text) }.value
+        }
+    }
+
+    private static func image(_ text: String) -> NSImage? {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(Data(text.utf8), forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let output = filter.outputImage, let cg = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        return NSImage(cgImage: cg, size: output.extent.size)
     }
 }
 
@@ -205,6 +266,8 @@ struct ClipCard: View {
     var onFlag: (() -> Void)? = nil
     var onTag: ((String, Bool) -> Void)? = nil
     var onDelete: (() -> Void)? = nil
+    var onThink: ((VoiceIntent.ClipAction) -> Void)? = nil
+    var onCode: (() -> Void)? = nil
     /// Nil fills the height it's given (the strip in the island).
     var height: CGFloat? = nil
     @State private var hovering = false
@@ -292,9 +355,17 @@ struct ClipCard: View {
                     }
                 }
             }
+            if let onThink {
+                Menu("Apple Intelligence") {
+                    ForEach([VoiceIntent.ClipAction.summarise, .rewrite, .fix, .reply], id: \.menuTitle) { action in
+                        Button(action.menuTitle) { onThink(action) }
+                    }
+                }
+            }
             if item.kind == .link, let url = URL(string: item.text) {
                 Button("Open Link") { NSWorkspace.shared.open(url) }
             }
+            if let onCode { Button("Show QR Code", action: onCode) }
             if item.kind == .file || item.kind == .image {
                 Button("Show in Finder") {
                     let url = item.kind == .image ? item.imageURL : URL(fileURLWithPath: item.text)
