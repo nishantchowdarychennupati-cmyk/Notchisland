@@ -111,7 +111,7 @@ struct FileActionsMenu: View {
             Button("Remove Background") {
                 model?.showPeek(.info(symbol: "wand.and.stars", text: "Lifting the subject…"), for: 2)
                 FileTools.removeBackground(url, shelf: shelf) { ok in
-                    model?.showPeek(.info(symbol: ok ? "checkmark.circle.fill" : "person.crop.square.badge.xmark",
+                    model?.showPeek(.info(symbol: ok ? "checkmark.circle.fill" : "xmark.circle.fill",
                                           text: ok ? "Cutout added to the shelf" : "No subject found"), for: 2.5)
                 }
             }

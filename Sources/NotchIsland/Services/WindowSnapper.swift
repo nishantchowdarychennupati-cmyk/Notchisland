@@ -59,6 +59,8 @@ final class WindowSnapper: ObservableObject {
         guard Self.hasPermission, let app = NSWorkspace.shared.frontmostApplication,
               app.bundleIdentifier != Bundle.main.bundleIdentifier else { return }
         let appElement = AXUIElementCreateApplication(app.processIdentifier)
+        // Never wait long for an app that's busy: this runs on every click.
+        AXUIElementSetMessagingTimeout(appElement, 0.1)
         var focused: CFTypeRef?
         guard AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &focused) == .success,
               let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return }

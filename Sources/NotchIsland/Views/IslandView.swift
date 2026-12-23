@@ -11,13 +11,16 @@ struct IslandView: View {
         let size = model.currentSize
         let flare = model.topRadius
         let shape = NotchShape(topRadius: flare, bottomRadius: model.bottomRadius)
-        let glass = prefs.islandStyle.isGlass && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-        // Opening has a soft overshoot; closing is quicker and lands without one.
+        let workspace = NSWorkspace.shared
+        let glass = prefs.islandStyle.isGlass && !workspace.accessibilityDisplayShouldReduceTransparency
+            && !workspace.accessibilityDisplayShouldIncreaseContrast
         let card = model.card
-        let lyricLines = model.closedLyricLines
         let expanded = model.isOpen || card != nil
-        let motion = expanded ? islandSpring : islandCloseSpring
-        let open = model.openSize
+        // Opening has a soft overshoot; closing is quicker and lands without one. While two fingers pull on
+        // the island it simply keeps up with them.
+        let follow = Animation.interactiveSpring(response: 0.16, dampingFraction: 0.86)
+        let down = model.pull != 0 ? follow : (expanded ? islandSpring : islandCloseSpring)
+        let across = model.pull != 0 ? follow : (expanded ? islandSpreadSpring : islandCloseSpring)
 
         ZStack(alignment: .top) {
             IslandBackground(
@@ -45,15 +48,21 @@ struct IslandView: View {
                 }
             }
 
-            if model.isOpen || model.compactSide > 0 {
-                GlowBorder(shape: shape, style: prefs.glowStyle, accent: model.accent,
-                           animate: model.isOpen && !model.reduceEffects, intensity: prefs.glowIntensity)
-                    .allowsHitTesting(false)
-            }
+            GlowBorder(shape: shape, style: prefs.glowStyle, accent: model.accent,
+                       animate: model.isOpen && !model.reduceEffects, intensity: prefs.glowIntensity)
+                .opacity(model.isOpen || model.compactSide > 0 ? 1 : 0)
+                .allowsHitTesting(false)
 
             if prefs.idleBreathing && !model.isOpen && model.compact == .media && model.animateVisualizer {
                 BreathingGlow(shape: shape, color: model.accent, intensity: prefs.glowIntensity)
                     .allowsHitTesting(false)
+            }
+
+            // The microphone is listening: the island's edge lights up with your voice.
+            if model.dictation.isRecording && !model.reduceEffects {
+                VoiceGlow(dictation: model.dictation, shape: shape)
+                    .allowsHitTesting(false)
+                    .transition(.opacity.animation(.easeInOut(duration: 0.35)))
             }
 
             // A soft flash of light around the island when an alert arrives.
@@ -65,55 +74,19 @@ struct IslandView: View {
                     .allowsHitTesting(false)
             }
 
-            ZStack(alignment: .top) {
-                if model.isOpen {
-                    ExpandedView(model: model, prefs: prefs)
-                        // Laid out once at its final size; the growing island only reveals it. (It used to
-                        // be squeezed into the animating width and re-laid out on every frame.)
-                        .frame(width: open.width, height: open.height, alignment: .top)
-                        .modifier(GlassLegibility(active: glass && model.tab != .mirror))
-                        .transition(.asymmetric(
-                            insertion: prefs.contentEntrance.transition.animation(islandSpring.delay(0.04)),
-                            removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
-                                .animation(.easeOut(duration: 0.14))
-                        ))
-                } else if let card {
-                    AlertCardView(model: model, prefs: prefs, peek: card)
-                        .frame(width: model.cardSize.width, height: model.cardSize.height - model.notchSize.height - 6)
-                        .padding(.top, model.notchSize.height)
-                        .modifier(GlassLegibility(active: glass))
-                        .id(card.key)
-                        // Unfolds out of the notch, and clears before the island shrinks back.
-                        .transition(.asymmetric(
-                            insertion: .modifier(active: CardReveal(progress: 1), identity: CardReveal(progress: 0))
-                                .animation(islandSpring.delay(0.05)),
-                            removal: .opacity.combined(with: .scale(scale: 0.94, anchor: .top)).animation(.easeOut(duration: 0.13))
-                        ))
-                } else {
-                    VStack(spacing: 0) {
-                        CompactView(model: model, prefs: prefs)
-                        if let lyricLines {
-                            ClosedLyricsView(media: model.media, lines: lyricLines)
-                                .frame(width: size.width, height: 22)
-                                .transition(.opacity.animation(.easeOut(duration: 0.2)))
-                        }
-                    }
-                        // Waits for the open content to clear, so the two never overlap.
-                        .transition(.asymmetric(
-                            insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)),
-                            removal: .opacity.animation(.easeOut(duration: 0.08))
-                        ))
-                }
-            }
-            .frame(width: size.width, height: size.height, alignment: .top)
-            .frame(width: size.width + 2 * flare)
-            // Clip to the real outline, so nothing pokes out of the rounded corners mid-animation.
-            .clipShape(shape)
+            content(glass: glass, card: card)
+                // Clip to the real outline, so nothing pokes out of the rounded corners mid-animation.
+                .clipShape(shape)
         }
-        .frame(width: size.width + 2 * flare, height: size.height)
+        .frame(width: size.width + 2 * flare)
+        .animation(across, value: size.width)
+        .frame(height: size.height)
         .opacity(model.isVisible ? 1 : 0)
         .contentShape(shape)
         .scaleEffect(x: wobble ? 1.06 : 1, y: wobble ? 0.94 : 1, anchor: .top)
+        // Gives way slightly under a click, like something soft.
+        .scaleEffect(x: model.isPressed ? 0.965 : 1, y: model.isPressed ? 0.94 : 1, anchor: .top)
+        .animation(.spring(response: 0.24, dampingFraction: 0.58), value: model.isPressed)
         .onTapGesture {
             if let card = model.card {
                 model.activateCard(card)
@@ -137,6 +110,7 @@ struct IslandView: View {
         // A quick liquid wobble when an alert arrives.
         .onChange(of: model.peek?.key) { _, key in
             guard key != nil, prefs.alertWobble, !model.reduceEffects, !model.isOpen, model.card == nil,
+                  !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
                   key != "volume", key != "brightness" else { return }
             withAnimation(.spring(response: 0.16, dampingFraction: 0.5)) { wobble = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
@@ -199,22 +173,261 @@ struct IslandView: View {
         }
         // (Added after the island's hit area so the bubble is clickable.)
         // A second live activity sits in its own little bubble beside the island (click it to swap).
+        // It splits off like a drop of liquid, and is drawn back in when there's only one left.
         .overlay(alignment: .topTrailing) {
             if let second = model.secondaryActivity {
+                let gap: CGFloat = 6
                 ActivityBubble(model: model, prefs: prefs, activity: second)
-                    .offset(x: model.notchSize.height + 6)
-                    .transition(.scale(scale: 0.3, anchor: .leading).combined(with: .opacity))
+                    .modifier(DropletSplit(progress: 1, diameter: model.notchSize.height, wall: gap + flare))
+                    .offset(x: model.notchSize.height + gap)
+                    .transition(.modifier(
+                        active: DropletSplit(progress: 0, diameter: model.notchSize.height, wall: gap + flare),
+                        identity: DropletSplit(progress: 1, diameter: model.notchSize.height, wall: gap + flare)
+                    ))
             }
         }
-        .animation(islandSpring, value: model.secondaryActivity?.key)
+        .animation(.spring(response: 0.5, dampingFraction: 0.74), value: model.secondaryActivity?.key)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // Album art doesn't fade out in one place and in at another: it travels between the closed island
+        // and the player.
+        .overlayPreferenceValue(ArtworkSpot.self) { spots in
+            GeometryReader { proxy in
+                if let closed = spots["closed"], let open = spots["open"] {
+                    FlyingArtwork(progress: model.isOpen ? 1 : 0, closed: proxy[closed], open: proxy[open],
+                                  image: model.media.artwork, accent: model.accent)
+                        .animation(model.isOpen ? islandSpring : islandCloseSpring, value: model.isOpen)
+                        .opacity(model.artworkInFlight ? 1 : 0)
+                        .transaction(value: model.artworkInFlight) { $0.animation = nil }
+                }
+            }
+            .allowsHitTesting(false)
+        }
         .fontDesign(prefs.roundedFont ? .rounded : .default)
         .environment(\.colorScheme, .dark)
         .environment(\.onGlass, glass)
-        .animation(motion, value: size)
-        .animation(motion, value: model.isOpen)
-        .animation(motion, value: model.compact.key)
-        .animation(motion, value: card?.key)
+        .animation(down, value: size)
+        .animation(down, value: model.isOpen)
+        .animation(down, value: model.compact.key)
+        .animation(down, value: card?.key)
+    }
+
+    /// Everything inside the outline. Each part is laid out at its own final size, centred under the camera,
+    /// so it keeps still while the island grows or shrinks around it.
+    private func content(glass: Bool, card: Peek?) -> some View {
+        let open = model.openSize
+        let compact = !model.isOpen && card == nil
+        return Color.clear.overlay(alignment: .top) {
+            ZStack(alignment: .top) {
+                // Always there, so closing has something to come back to and the album art a place to land.
+                VStack(spacing: 0) {
+                    CompactView(model: model, prefs: prefs)
+                    if let lines = model.closedLyricLines {
+                        ClosedLyricsView(media: model.media, lines: lines)
+                            .frame(width: model.currentSize.width, height: 22)
+                            .transition(.opacity.animation(.easeOut(duration: 0.2)))
+                    }
+                }
+                .animation(compact ? .easeOut(duration: 0.22).delay(0.12) : .easeOut(duration: 0.1)) { view in
+                    // Waits for the open content to clear, so the two are never readable on top of each other.
+                    view.opacity(compact ? 1 : 0).blur(radius: compact ? 0 : 5)
+                }
+                .allowsHitTesting(compact)
+                .accessibilityHidden(!compact)
+
+                if model.isPrimed || model.isOpen {
+                    ExpandedView(model: model, prefs: prefs)
+                        .frame(width: open.width, height: open.height, alignment: .top)
+                        .modifier(GlassLegibility(active: glass && model.tab != .mirror))
+                        .modifier(ContentReveal(style: prefs.contentEntrance, shown: model.isOpen))
+                        .allowsHitTesting(model.isOpen)
+                        .accessibilityHidden(!model.isOpen)
+                        .transition(.identity)
+                }
+
+                if let card {
+                    AlertCardView(model: model, prefs: prefs, peek: card)
+                        .frame(width: model.cardSize.width, height: model.cardSize.height - model.notchSize.height - 6)
+                        .padding(.top, model.notchSize.height)
+                        .modifier(GlassLegibility(active: glass))
+                        .id(card.key)
+                        // Unfolds out of the notch, and clears before the island shrinks back.
+                        .transition(.asymmetric(
+                            insertion: .modifier(active: CardReveal(progress: 1), identity: CardReveal(progress: 0))
+                                .animation(islandSpring.delay(0.05)),
+                            removal: .opacity.combined(with: .scale(scale: 0.94, anchor: .top)).animation(.easeOut(duration: 0.13))
+                        ))
+                }
+            }
+        }
+    }
+}
+
+/// The open content comes into focus as the island opens, and slips back out of it as it closes.
+/// The content is already built and laid out by then; only cheap drawing effects change.
+struct ContentReveal: ViewModifier {
+    let style: ContentEntrance
+    let shown: Bool
+
+    func body(content: Content) -> some View {
+        let motion: Animation = shown ? islandSpring.delay(0.02) : .easeOut(duration: 0.17)
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        content
+            .animation(motion) { view in
+                view
+                    .blur(radius: shown || reduce ? 0 : style.blur)
+                    // Drawn smaller, but not laid out smaller: the album art needs to know where it will land.
+                    .modifier(DrawnScale(scale: shown || reduce ? 1 : style.scale, dy: shown || reduce ? 0 : style.lift).ignoredByLayout())
+            }
+            .animation(shown ? .easeOut(duration: 0.24).delay(0.03) : .easeOut(duration: 0.14)) { view in
+                view.opacity(shown ? 1 : 0)
+            }
+    }
+}
+
+/// Scales from the top centre and shifts vertically.
+struct DrawnScale: GeometryEffect {
+    var scale: CGFloat
+    var dy: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(scale, dy) }
+        set { scale = newValue.first; dy = newValue.second }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: size.width / 2 * (1 - scale), ty: dy))
+    }
+}
+
+// MARK: - Travelling album art
+
+/// Where album art sits in the closed island and in the player.
+struct ArtworkSpot: PreferenceKey {
+    static var defaultValue: [String: Anchor<CGRect>] { [:] }
+    static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+extension View {
+    /// Marks a place album art travels to and from; the picture itself hides while it's on its way.
+    func artworkSpot(_ name: String, inFlight: Bool) -> some View {
+        anchorPreference(key: ArtworkSpot.self, value: .bounds) { [name: $0] }
+            .opacity(inFlight ? 0 : 1)
+            .transaction(value: inFlight) { $0.animation = nil }
+    }
+}
+
+private struct FlyingArtwork: View, Animatable {
+    /// 0 beside the notch, 1 in the player.
+    var progress: CGFloat
+    let closed: CGRect
+    let open: CGRect
+    let image: NSImage?
+    let accent: Color
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        func between(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * progress }
+        return ArtworkView(image: image, cornerRadius: max(between(6, 20), 0), accent: accent)
+            .frame(width: max(between(closed.width, open.width), 1), height: max(between(closed.height, open.height), 1))
+            .position(x: between(closed.midX, open.midX), y: between(closed.midY, open.midY))
+    }
+}
+
+// MARK: - Droplet
+
+/// The second activity's bubble leaving the island: joined to it by a neck that thins and snaps, like a
+/// drop of liquid splitting in two (and the reverse when it goes back).
+struct DropletSplit: ViewModifier, Animatable {
+    /// 0 inside the island, 1 in its place beside it.
+    var progress: CGFloat
+    let diameter: CGFloat
+    /// Distance from the bubble's resting place to the island's side.
+    let wall: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let travel = (diameter + wall) * (1 - progress)
+        content
+            .scaleEffect(0.6 + 0.4 * min(max(progress, 0), 1.05))
+            .offset(x: -travel)
+            .background(alignment: .topLeading) {
+                DropletNeck(separation: wall - travel, radius: diameter / 2)
+                    .fill(.black)
+                    .frame(width: diameter, height: diameter)
+                    .offset(x: -wall)
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
+/// The neck between the island's side (x = 0) and a circle `separation` points away from it.
+private struct DropletNeck: Shape {
+    var separation: CGFloat
+    let radius: CGFloat
+    /// The neck lets go at this distance.
+    private var reach: CGFloat { radius * 0.62 }
+
+    init(separation: CGFloat, radius: CGFloat) {
+        self.separation = separation
+        self.radius = radius
+    }
+
+    var animatableData: CGFloat {
+        get { separation }
+        set { separation = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        guard separation > -radius * 1.2, separation < reach else { return Path() }
+        let hold = 1 - max(separation, 0) / reach
+        let middle = rect.midY
+        let atWall = radius * (0.35 + 0.6 * hold)
+        let waist = radius * 0.72 * pow(hold, 1.3)
+        let angle = 0.35 + 0.75 * hold
+        let centre = separation + radius
+        let x = centre - radius * cos(angle), y = radius * sin(angle)
+        var path = Path()
+        path.move(to: CGPoint(x: -1, y: middle - atWall))
+        path.addQuadCurve(to: CGPoint(x: x, y: middle - y), control: CGPoint(x: max(separation, 0) * 0.5, y: middle - waist))
+        path.addLine(to: CGPoint(x: x, y: middle + y))
+        path.addQuadCurve(to: CGPoint(x: -1, y: middle + atWall), control: CGPoint(x: max(separation, 0) * 0.5, y: middle + waist))
+        path.closeSubpath()
+        return path
+    }
+}
+
+// MARK: - Voice
+
+/// Coloured light along the island's edge that swells with your voice while dictating.
+/// Watches only the dictation service, so the rest of the island isn't redrawn with it.
+private struct VoiceGlow: View {
+    @ObservedObject var dictation: DictationService
+    let shape: NotchShape
+    @State private var turned = false
+
+    var body: some View {
+        let level = CGFloat(min(max(dictation.level, 0), 1))
+        shape
+            .stroke(
+                LinearGradient(colors: [.cyan, .blue, .purple, .pink, .orange], startPoint: .leading, endPoint: .trailing),
+                lineWidth: 2 + 2.5 * level
+            )
+            .hueRotation(.degrees(turned ? 40 : -40))
+            .blur(radius: 3 + 5 * level)
+            .opacity(0.55 + 0.45 * level)
+            .animation(.easeOut(duration: 0.12), value: level)
+            .animation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true), value: turned)
+            .onAppear { turned = true }
     }
 }
 
@@ -302,10 +515,10 @@ struct IslandBackground: View {
                 // Only the fade uses this timing; the outline keeps following the island's spring.
                 .animation(.easeOut(duration: glassy ? 0.28 : 0.18)) { $0.opacity(glassy ? 0 : 1) }
 
-            if isOpen && !style.isGlass {
+            if !style.isGlass {
                 // A whisper of lift towards the bottom so the surface doesn't look flat.
                 shape.fill(LinearGradient(colors: [.clear, .white.opacity(0.035)], startPoint: .top, endPoint: .bottom))
-                    .transition(.opacity)
+                    .opacity(isOpen ? 1 : 0)
             }
 
             if let ambient {
@@ -323,11 +536,11 @@ struct IslandBackground: View {
                                        startPoint: .top, endPoint: .bottom), lineWidth: 1)
                 .opacity(isOpen ? 1 : 0)
 
-            if dropTargeted {
-                shape
-                    .stroke(accent, lineWidth: 2)
-                    .shadow(color: accent.opacity(0.6), radius: 8)
-            }
+            shape
+                .stroke(accent, lineWidth: 2)
+                .shadow(color: accent.opacity(0.6), radius: 8)
+                .opacity(dropTargeted ? 1 : 0)
+                .animation(.easeOut(duration: 0.2), value: dropTargeted)
         }
     }
 }
@@ -337,6 +550,8 @@ struct IslandBackground: View {
 struct CompactView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
+    /// Drawn in the small bubble beside the island rather than in the island itself.
+    var inBubble = false
 
     var body: some View {
         let side = model.compactSide
@@ -417,6 +632,7 @@ struct CompactView: View {
                 ArtworkView(image: model.media.artwork, cornerRadius: 6, accent: model.accent,
                             spinning: prefs.artworkSpin && model.animateVisualizer)
                     .frame(width: 22, height: 22)
+                    .artworkSpot(inBubble ? "bubble" : "closed", inFlight: model.artworkInFlight && !inBubble)
                     .scaleEffect(model.media.isPlaying ? 1 : 0.85)
             } else {
                 Image(systemName: "music.note").foregroundStyle(model.accent)
@@ -514,13 +730,13 @@ struct CompactView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .padding(.horizontal, 6)
         case .eventSoon:
-            if let next = model.calendar.upcoming.first {
+            if let next = model.nextEvent {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
-                    Text("in \(max(1, Int(next.startDate.timeIntervalSince(context.date) / 60) + 1))m")
+                    Text("in \(max(1, Int(next.start.timeIntervalSince(context.date) / 60) + 1))m")
                         .foregroundStyle(.red)
                         .monospacedDigit()
                 }
-                .help(next.title ?? "Event")
+                .help(next.title)
             }
         case .download:
             Text("\(Int(((model.downloads.overallFraction ?? 0) * 100).rounded()))%")
@@ -674,7 +890,7 @@ struct ActivityBubble: View {
                 LinearGradient(colors: [.white.opacity(0.05), .white.opacity(0.16)], startPoint: .top, endPoint: .bottom),
                 lineWidth: 0.75
             )
-            CompactView(model: model, prefs: prefs)
+            CompactView(model: model, prefs: prefs, inBubble: true)
                 .leading(activity)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white)

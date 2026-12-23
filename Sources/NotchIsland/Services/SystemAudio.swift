@@ -188,10 +188,10 @@ final class SystemAudio: ObservableObject {
 
     private func symbol(for name: String, transport: UInt32) -> String {
         let lower = name.lowercased()
-        if lower.contains("airpods max") { return "airpodsmax" }
-        if lower.contains("airpods pro") { return "airpods.pro" }
+        if lower.contains("airpods max") { return Symbol.first("airpods.max", "airpodsmax", "headphones") }
+        if lower.contains("airpods pro") { return Symbol.first("airpods.pro", "airpodspro", "airpods") }
         if lower.contains("airpods") { return "airpods" }
-        if lower.contains("beats") { return "beats.headphones" }
+        if lower.contains("beats") { return Symbol.first("beats.headphones", "headphones") }
         if transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE { return "headphones" }
         if transport == kAudioDeviceTransportTypeBuiltIn { return lower.contains("headphone") ? "headphones" : "laptopcomputer" }
         if transport == kAudioDeviceTransportTypeAirPlay { return "airplayaudio" }

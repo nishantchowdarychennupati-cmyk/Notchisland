@@ -93,31 +93,36 @@ final class ScreenCaptureService: NSObject, ObservableObject {
 
     private func finishScreenshot(_ url: URL, clipboardOnly: Bool) {
         let destination = prefs.shotDestination
-        if destination == "clipboard" || destination == "both" {
-            Self.copyImage(at: url, includeFile: !clipboardOnly)
-        }
         if clipboardOnly {
-            try? FileManager.default.removeItem(at: url)
-            onMessage?("doc.on.clipboard.fill", "Screenshot copied")
+            Self.copyImage(at: url, includeFile: false) { [weak self] in
+                try? FileManager.default.removeItem(at: url)
+                self?.onMessage?("doc.on.clipboard.fill", "Screenshot copied")
+            }
             return
         }
+        if destination == "both" { Self.copyImage(at: url, includeFile: true) {} }
         onCaptured?(url, false)
         if prefs.captureOpenAfter { NSWorkspace.shared.open(url) }
     }
 
     /// Puts the image on the clipboard (and the file too, so Finder and chat apps can paste it as a file).
-    private static func copyImage(at url: URL, includeFile: Bool) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        let item = NSPasteboardItem()
-        if let image = NSImage(contentsOf: url), let tiff = image.tiffRepresentation {
-            item.setData(tiff, forType: .tiff)
-            if let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-                item.setData(png, forType: .png)
+    /// The converting happens in the background, so a big screenshot doesn't freeze the island.
+    static func copyImage(at url: URL, includeFile: Bool, done: @escaping () -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let tiff = NSImage(contentsOf: url)?.tiffRepresentation
+            let png = url.pathExtension.lowercased() == "png" ? try? Data(contentsOf: url)
+                : tiff.flatMap { NSBitmapImageRep(data: $0)?.representation(using: .png, properties: [:]) }
+            DispatchQueue.main.async {
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                let item = NSPasteboardItem()
+                if let png { item.setData(png, forType: .png) }
+                if let tiff { item.setData(tiff, forType: .tiff) }
+                if includeFile { item.setString(url.absoluteString, forType: .fileURL) }
+                pasteboard.writeObjects([item])
+                done()
             }
         }
-        if includeFile { item.setString(url.absoluteString, forType: .fileURL) }
-        pasteboard.writeObjects([item])
     }
 
     /// Opens macOS's own screenshot toolbar (the one from ⇧⌘5).

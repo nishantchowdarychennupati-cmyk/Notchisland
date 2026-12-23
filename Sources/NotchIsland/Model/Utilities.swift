@@ -22,29 +22,75 @@ extension Color {
     }
 }
 
-extension NSImage {
-    /// Average colour of the image, nudged to be bright enough to use as a UI accent on black.
-    func vibrantAverageColor() -> NSColor? {
-        guard let cg = cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
-        var pixel = [UInt8](repeating: 0, count: 4)
-        let drawn: Bool = pixel.withUnsafeMutableBytes { buffer in
-            guard let ctx = CGContext(
-                data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+extension CGImage {
+    /// The colour that stands out in the picture (not its muddy average), adjusted so it reads well as an
+    /// accent on black or dark glass. Neutral covers give a soft white.
+    func prominentColor() -> NSColor? {
+        let side = 28
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             ) else { return false }
-            ctx.interpolationQuality = .medium
-            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            context.interpolationQuality = .medium
+            context.draw(self, in: CGRect(x: 0, y: 0, width: side, height: side))
             return true
         }
         guard drawn else { return nil }
 
-        let base = NSColor(srgbRed: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
+        // Sort the vivid pixels into hues and keep the strongest group.
+        struct Group { var weight = 0.0, red = 0.0, green = 0.0, blue = 0.0 }
+        var groups = [Group](repeating: Group(), count: 12)
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let red = Double(pixels[i]) / 255, green = Double(pixels[i + 1]) / 255, blue = Double(pixels[i + 2]) / 255
+            let high = max(red, green, blue), low = min(red, green, blue)
+            let spread = high - low
+            guard high > 0.2, spread / high > 0.24 else { continue }
+            var hue: Double
+            if high == red {
+                hue = (green - blue) / spread
+            } else if high == green {
+                hue = (blue - red) / spread + 2
+            } else {
+                hue = (red - green) / spread + 4
+            }
+            if hue < 0 { hue += 6 }
+            let index = min(Int(hue * 2), 11)
+            let saturation = spread / high
+            let weight = saturation * saturation * high
+            groups[index].weight += weight
+            groups[index].red += red * weight
+            groups[index].green += green * weight
+            groups[index].blue += blue * weight
+        }
+        guard let best = groups.max(by: { $0.weight < $1.weight }), best.weight > Double(side * side) * 0.012 else {
+            return NSColor(white: 0.92, alpha: 1)
+        }
+        let base = NSColor(srgbRed: best.red / best.weight, green: best.green / best.weight, blue: best.blue / best.weight, alpha: 1)
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         base.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
-        if s < 0.12 { return NSColor(white: 0.92, alpha: 1) }
-        return NSColor(hue: h, saturation: min(1, max(s, 0.5)), brightness: max(b, 0.85), alpha: 1)
+        let vivid = NSColor(hue: h, saturation: min(max(s, 0.45), 0.9), brightness: max(b, 0.9), alpha: 1)
+        // Deep blues and purples look dark even at full brightness; lift them towards white.
+        guard let rgb = vivid.usingColorSpace(.sRGB) else { return vivid }
+        let luminance = 0.2126 * rgb.redComponent + 0.7152 * rgb.greenComponent + 0.0722 * rgb.blueComponent
+        return luminance < 0.36 ? (rgb.blended(withFraction: min(0.36 - luminance + 0.08, 0.4), of: .white) ?? rgb) : rgb
     }
+}
+
+/// SF Symbols come and go between macOS versions; a missing one draws nothing at all.
+enum Symbol {
+    private static var known: [String: Bool] = [:]
+
+    static func exists(_ name: String) -> Bool {
+        if let answer = known[name] { return answer }
+        let answer = NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+        known[name] = answer
+        return answer
+    }
+
+    /// The first of these that this macOS has.
+    static func first(_ names: String...) -> String { names.first(where: exists) ?? names.last ?? "circle" }
 }
 
 enum SystemSettingsLink {

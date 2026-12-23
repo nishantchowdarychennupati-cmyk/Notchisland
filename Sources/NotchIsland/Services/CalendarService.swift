@@ -1,18 +1,46 @@
+import AppKit
 import EventKit
-import Foundation
+
+/// One calendar event, copied out of EventKit so views can redraw without touching the calendar database.
+struct AgendaEvent: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let start: Date
+    let end: Date
+    let color: NSColor
+    /// A video-call link found in the event.
+    let link: URL?
+    let location: String
+
+    func isNow(at date: Date) -> Bool { start <= date && end > date }
+}
+
+struct AgendaReminder: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let due: Date?
+    let color: NSColor
+}
 
 /// Upcoming events and reminders. Refreshes on EventKit change notifications plus a relaxed minute timer.
+///
+/// Searching the calendar can take a while with a few accounts set up, so it happens on its own queue.
+/// (On the main thread it made the island hesitate as the Agenda opened, and hiccup once a minute.)
 final class CalendarService: ObservableObject {
-    @Published private(set) var upcoming: [EKEvent] = []
-    @Published private(set) var reminders: [EKReminder] = []
+    @Published private(set) var upcoming: [AgendaEvent] = []
+    /// Today's all-day events (birthdays, holidays, trips).
+    @Published private(set) var allDay: [AgendaEvent] = []
+    @Published private(set) var reminders: [AgendaReminder] = []
     @Published private(set) var eventStatus: EKAuthorizationStatus = EKEventStore.authorizationStatus(for: .event)
     @Published private(set) var reminderStatus: EKAuthorizationStatus = EKEventStore.authorizationStatus(for: .reminder)
 
-    /// (title, minutes until start)
-    var onEventSoon: ((String, Int) -> Void)?
+    /// (event, minutes until start)
+    var onEventSoon: ((AgendaEvent, Int) -> Void)?
 
     private let prefs: Preferences
     private let store = EKEventStore()
+    private let queue = DispatchQueue(label: "notchisland.calendar", qos: .userInitiated)
+    private var reminderObjects: [String: EKReminder] = [:]
     private var notified = Set<String>()
     private var timer: Timer?
 
@@ -58,53 +86,78 @@ final class CalendarService: ObservableObject {
         let end = cal.date(byAdding: .day, value: 2, to: startOfToday) ?? now.addingTimeInterval(86_400)
 
         if hasAccess {
-            let predicate = store.predicateForEvents(withStart: startOfToday, end: end, calendars: nil)
-            upcoming = Array(
-                store.events(matching: predicate)
-                    .filter { !$0.isAllDay && $0.endDate > now }
-                    .sorted { $0.startDate < $1.startDate }
-                    .prefix(6)
-            )
-            checkAlerts()
-        } else if !upcoming.isEmpty {
-            upcoming = []
+            queue.async { [weak self] in
+                guard let self else { return }
+                let predicate = self.store.predicateForEvents(withStart: startOfToday, end: end, calendars: nil)
+                let found = self.store.events(matching: predicate).sorted { $0.startDate < $1.startDate }
+                let timed = found.filter { !$0.isAllDay && $0.endDate > now }.prefix(8).map(Self.copy)
+                let whole = found.filter { $0.isAllDay && $0.startDate <= now && $0.endDate > now }.prefix(4).map(Self.copy)
+                DispatchQueue.main.async {
+                    if self.upcoming != timed { self.upcoming = timed }
+                    if self.allDay != whole { self.allDay = whole }
+                    self.checkAlerts()
+                }
+            }
+        } else {
+            if !upcoming.isEmpty { upcoming = [] }
+            if !allDay.isEmpty { allDay = [] }
         }
 
         if hasReminderAccess && prefs.showReminders {
             let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: end, calendars: nil)
             store.fetchReminders(matching: predicate) { [weak self] result in
-                let items = (result ?? [])
-                    .sorted { ($0.dueDateComponents?.date ?? .distantFuture) < ($1.dueDateComponents?.date ?? .distantFuture) }
-                DispatchQueue.main.async { self?.reminders = Array(items.prefix(8)) }
+                let sorted = (result ?? []).sorted {
+                    ($0.dueDateComponents?.date ?? .distantFuture) < ($1.dueDateComponents?.date ?? .distantFuture)
+                }.prefix(8)
+                let items = sorted.map {
+                    AgendaReminder(id: $0.calendarItemIdentifier, title: $0.title ?? "Reminder", due: $0.dueDateComponents?.date,
+                                   color: $0.calendar?.color ?? .systemOrange)
+                }
+                let objects = Dictionary(sorted.map { ($0.calendarItemIdentifier, $0) }, uniquingKeysWith: { first, _ in first })
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.reminderObjects = objects
+                    if self.reminders != items { self.reminders = items }
+                }
             }
         } else if !reminders.isEmpty {
             reminders = []
         }
     }
 
-    func complete(_ reminder: EKReminder) {
-        reminder.isCompleted = true
-        do {
-            try store.save(reminder, commit: true)
-        } catch {
-            NSLog("NotchIsland: could not complete reminder: \(error)")
+    func complete(_ reminder: AgendaReminder) {
+        reminders.removeAll { $0.id == reminder.id }
+        guard let object = reminderObjects.removeValue(forKey: reminder.id) else { return }
+        queue.async { [store] in
+            object.isCompleted = true
+            do {
+                try store.save(object, commit: true)
+            } catch {
+                NSLog("NotchIsland: could not complete reminder: \(error)")
+            }
         }
-        reminders.removeAll { $0.calendarItemIdentifier == reminder.calendarItemIdentifier }
     }
 
     private func checkAlerts() {
         let window = Double(prefs.calendarAlertMinutes) * 60
         for event in upcoming {
-            let seconds = event.startDate.timeIntervalSinceNow
-            let id = (event.eventIdentifier ?? "") + "\(event.startDate.timeIntervalSince1970)"
+            let seconds = event.start.timeIntervalSinceNow
+            let id = event.id + "\(event.start.timeIntervalSince1970)"
             guard seconds > 0, seconds <= window, !notified.contains(id) else { continue }
             notified.insert(id)
-            onEventSoon?(event.title ?? "Event", Int((seconds / 60).rounded(.up)))
+            onEventSoon?(event, Int((seconds / 60).rounded(.up)))
         }
+    }
+
+    private static func copy(_ event: EKEvent) -> AgendaEvent {
+        AgendaEvent(id: "\(event.calendarItemIdentifier)-\(event.startDate.timeIntervalSince1970)",
+                    title: event.title ?? "Event", start: event.startDate, end: event.endDate,
+                    color: event.calendar?.color ?? .systemBlue, link: event.meetingURL,
+                    location: event.location?.components(separatedBy: .newlines).first ?? "")
     }
 }
 
-extension EKEvent {
+private extension EKEvent {
     /// A video-call link found in the event (Zoom, Google Meet, Teams, Webex, Whereby, FaceTime).
     var meetingURL: URL? {
         var texts: [String] = []

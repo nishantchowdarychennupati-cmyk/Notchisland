@@ -92,8 +92,8 @@ final class BluetoothService: ObservableObject {
 
     private static func symbol(for device: IOBluetoothDevice, name: String) -> String {
         let lower = name.lowercased()
-        if lower.contains("airpods max") { return "airpodsmax" }
-        if lower.contains("airpods pro") { return "airpods.pro" }
+        if lower.contains("airpods max") { return Symbol.first("airpods.max", "airpodsmax", "headphones") }
+        if lower.contains("airpods pro") { return Symbol.first("airpods.pro", "airpodspro", "airpods") }
         if lower.contains("airpods") { return "airpods" }
         if lower.contains("keyboard") { return "keyboard" }
         if lower.contains("trackpad") { return "rectangle.and.hand.point.up.left" }

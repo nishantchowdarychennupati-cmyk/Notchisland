@@ -7,8 +7,14 @@ import ApplicationServices
 /// banner windows through the Accessibility API (needs Accessibility permission) and reads their text.
 /// It's best-effort: if a macOS update changes the banners, mirroring quietly stops.
 final class NotificationMirror {
-    /// (title, body)
-    var onNotification: ((String, String) -> Void)?
+    struct Banner {
+        let title: String
+        let body: String
+        /// The app that sent it, if it could be worked out.
+        let appID: String?
+    }
+
+    var onNotification: ((Banner) -> Void)?
 
     private var observer: AXObserver?
     private var appElement: AXUIElement?
@@ -39,6 +45,8 @@ final class NotificationMirror {
         }
         guard AXObserverCreate(pid, callback, &newObserver) == .success, let newObserver else { return }
         let element = AXUIElementCreateApplication(pid)
+        // Reading a banner happens on the main thread; never wait long for Notification Center.
+        AXUIElementSetMessagingTimeout(element, 0.25)
         let refcon = Unmanaged.passUnretained(self).toOpaque()
         AXObserverAddNotification(newObserver, element, kAXWindowCreatedNotification as CFString, refcon)
         AXObserverAddNotification(newObserver, element, kAXCreatedNotification as CFString, refcon)
@@ -77,8 +85,10 @@ final class NotificationMirror {
         // Banners take a moment to fill in their text.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             guard let self else { return }
+            AXUIElementSetMessagingTimeout(element, 0.25)
             var texts: [String] = []
-            self.collectText(element, into: &texts, depth: 0)
+            var labels: [String] = []
+            self.collectText(element, into: &texts, labels: &labels, depth: 0)
             let unique = texts.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
             guard let title = unique.first else { return }
             let body = unique.dropFirst().prefix(2).joined(separator: " · ")
@@ -87,12 +97,30 @@ final class NotificationMirror {
             self.lastText = key
             self.lastTime = Date()
             self.lastBanner = self.pressable(element)
-            self.onNotification?(title, body)
+            self.onNotification?(Banner(title: title, body: body, appID: Self.appID(in: labels)))
         }
     }
 
-    private func collectText(_ element: AXUIElement, into texts: inout [String], depth: Int) {
+    /// Banners are described as "App name, title, text", so the app is the first part that is an app.
+    private static func appID(in labels: [String]) -> String? {
+        let running = NSWorkspace.shared.runningApplications
+        for label in labels {
+            guard let name = label.components(separatedBy: ", ").first?.trimmingCharacters(in: .whitespaces),
+                  !name.isEmpty, name.count < 40 else { continue }
+            if let app = running.first(where: { $0.localizedName?.caseInsensitiveCompare(name) == .orderedSame }) {
+                return app.bundleIdentifier
+            }
+        }
+        return nil
+    }
+
+    private func collectText(_ element: AXUIElement, into texts: inout [String], labels: inout [String], depth: Int) {
         guard depth < 10, texts.count < 6 else { return }
+        var label: CFTypeRef?
+        if labels.count < 6, AXUIElementCopyAttributeValue(element, kAXDescriptionAttribute as CFString, &label) == .success,
+           let text = label as? String, text.contains(", ") {
+            labels.append(text)
+        }
         var role: CFTypeRef?
         AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role)
         if (role as? String) == (kAXStaticTextRole as String) {
@@ -105,7 +133,7 @@ final class NotificationMirror {
         var children: CFTypeRef?
         AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children)
         for child in (children as? [AXUIElement]) ?? [] {
-            collectText(child, into: &texts, depth: depth + 1)
+            collectText(child, into: &texts, labels: &labels, depth: depth + 1)
         }
     }
 

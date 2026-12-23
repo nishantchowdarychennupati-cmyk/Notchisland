@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 
 struct NowPlaying: Equatable {
     enum Source: String, CaseIterable {
@@ -77,6 +78,8 @@ final class MediaController: ObservableObject {
     @Published private(set) var artwork: NSImage?
     @Published private(set) var accentColor: NSColor?
     private(set) var sampledAt = Date()
+    /// 1 after skipping forward, -1 after going back, so the new song can slide in from the right side.
+    private(set) var skipDirection: CGFloat = 1
 
     /// Called when a new track starts (title, artist).
     var onTrackChange: ((String, String) -> Void)?
@@ -86,6 +89,10 @@ final class MediaController: ObservableObject {
     private let prefs: Preferences
     private let queue = DispatchQueue(label: "notchisland.media", qos: .utility)
     private var states: [NowPlaying.Source: NowPlaying] = [:]
+    /// When each player's position was read. Kept per player: with one shared time, a second player
+    /// reporting in made the first one's progress jump backwards.
+    private var sampleTimes: [NowPlaying.Source: Date] = [:]
+    private var publishPending = false
     private var artworkKey = ""
     private var lastTrackKey = ""
     private var holdUntil = Date.distantPast
@@ -112,7 +119,7 @@ final class MediaController: ObservableObject {
             guard let self else { return }
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             for source in NowPlaying.Source.appleScriptSources where source.bundleID == app?.bundleIdentifier {
-                self.states[source] = nil
+                self.store(nil, for: source)
             }
             self.publish()
         })
@@ -132,29 +139,29 @@ final class MediaController: ObservableObject {
 
     private func updateSystem(_ info: SystemNowPlaying.Info?) {
         guard let info else {
-            states[.system] = nil
+            store(nil, for: .system)
             systemArtwork = nil
             return publish()
         }
         // Music and Spotify are read directly (richer data and controls), so skip them here.
         let direct = NowPlaying.Source.appleScriptSources.contains { $0.bundleID == info.bundleID && states[$0] != nil }
         if direct {
-            states[.system] = nil
+            store(nil, for: .system)
             return publish()
         }
         systemArtwork = info.artwork
-        states[.system] = NowPlaying(
+        store(NowPlaying(
             source: .system, title: info.title, artist: info.artist, album: info.album,
             isPlaying: info.isPlaying, duration: info.duration, position: info.position,
             artworkURL: "", shuffle: info.shuffle, repeatMode: info.repeatMode,
             site: info.appName, appBundleID: info.bundleID
-        )
+        ), for: .system)
         publish()
-        // An optimistic update may be holding publishes back; show the real state once it ends.
-        if Date() < holdUntil {
-            let wait = holdUntil.timeIntervalSinceNow + 0.05
-            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.publish() }
-        }
+    }
+
+    private func store(_ track: NowPlaying?, for source: NowPlaying.Source, at time: Date = Date()) {
+        states[source] = track
+        sampleTimes[source] = track == nil ? nil : time
     }
 
     /// Called by the island so positions stay accurate only while someone is looking.
@@ -187,14 +194,15 @@ final class MediaController: ObservableObject {
 
     private func refresh(_ source: NowPlaying.Source) {
         guard source.isRunning() else {
-            if states[source] != nil { states[source] = nil; publish() }
+            if states[source] != nil { store(nil, for: source); publish() }
             return
         }
         queue.async { [weak self] in
             guard let self else { return }
             let value = self.queryAppleScript(source)
+            let time = Date()
             DispatchQueue.main.async {
-                self.states[source] = value
+                self.store(value, for: source, at: time)
                 self.publish()
             }
         }
@@ -259,7 +267,16 @@ final class MediaController: ObservableObject {
     // MARK: - Publishing
 
     private func publish() {
-        if Date() < holdUntil { return }
+        // An optimistic change is on screen (you just pressed pause): show the real state once it settles.
+        if Date() < holdUntil {
+            guard !publishPending else { return }
+            publishPending = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + holdUntil.timeIntervalSinceNow + 0.05) { [weak self] in
+                self?.publishPending = false
+                self?.publish()
+            }
+            return
+        }
         let candidates = states.values.filter { track in
             switch prefs.preferredPlayer {
             case .auto: return true
@@ -275,7 +292,7 @@ final class MediaController: ObservableObject {
             ?? sorted.first(where: \.isPlaying)
             ?? sorted.first
 
-        sampledAt = Date()
+        sampledAt = pick.flatMap { sampleTimes[$0.source] } ?? Date()
         if current != pick { current = pick }
 
         guard let pick else {
@@ -297,31 +314,62 @@ final class MediaController: ObservableObject {
         }
     }
 
+    private final class Cover {
+        let image: NSImage
+        let color: NSColor?
+        init(image: NSImage, color: NSColor?) { self.image = image; self.color = color }
+    }
+
+    /// Covers already prepared, so going back to a song shows its art at once.
+    private let covers: NSCache<NSString, Cover> = {
+        let cache = NSCache<NSString, Cover>()
+        cache.countLimit = 40
+        return cache
+    }()
+
+    /// Decodes and shrinks the art and picks its colour in the background. Players hand over covers up to
+    /// 3000 pixels wide, and decoding one of those on the main thread made the island stutter as a song began.
     private func loadArtwork(for track: NowPlaying, key: String) {
-        let deliver: (NSImage?) -> Void = { [weak self] image in
+        if let known = covers.object(forKey: key as NSString) {
+            artwork = known.image
+            accentColor = known.color
+            return
+        }
+        let deliver: (Data?) -> Void = { [weak self] data in
+            let cover = data.flatMap(Self.prepare)
             DispatchQueue.main.async {
                 guard let self, self.artworkKey == key else { return }
-                self.artwork = image
-                self.accentColor = image?.vibrantAverageColor()
+                if let cover { self.covers.setObject(cover, forKey: key as NSString) }
+                self.artwork = cover?.image
+                self.accentColor = cover?.color
             }
         }
         switch track.source {
         case .system:
             let data = systemArtwork
-            queue.async { deliver(data.flatMap(NSImage.init(data:))) }
+            queue.async { deliver(data) }
         case .spotify, .browser:
             guard let url = URL(string: track.artworkURL), !track.artworkURL.isEmpty else { return deliver(nil) }
-            URLSession.shared.dataTask(with: url) { data, _, _ in
-                deliver(data.flatMap(NSImage.init(data:)))
-            }.resume()
+            URLSession.shared.dataTask(with: url) { data, _, _ in deliver(data) }.resume()
         case .music:
             queue.async {
                 var error: NSDictionary?
                 let script = NSAppleScript(source: "tell application \"Music\" to get raw data of artwork 1 of current track")
-                let data = script?.executeAndReturnError(&error).data
-                deliver(data.flatMap(NSImage.init(data:)))
+                deliver(script?.executeAndReturnError(&error).data)
             }
         }
+    }
+
+    private static func prepare(_ data: Data) -> Cover? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: 640
+        ]
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return Cover(image: NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height)), color: cg.prominentColor())
     }
 
     // MARK: - Controls
@@ -332,13 +380,20 @@ final class MediaController: ObservableObject {
             track.isPlaying.toggle()
             sampledAt = Date()
             current = track
-            states[track.source] = track
+            store(track, for: track.source, at: sampledAt)
         }
         send("playpause")
     }
 
-    func nextTrack() { send("next track") }
-    func previousTrack() { send("previous track") }
+    func nextTrack() {
+        skipDirection = 1
+        send("next track")
+    }
+
+    func previousTrack() {
+        skipDirection = -1
+        send("previous track")
+    }
 
     func toggleShuffle() {
         guard var track = current, track.supportsModes else { return }
@@ -401,7 +456,7 @@ final class MediaController: ObservableObject {
             track.position = seconds
             sampledAt = Date()
             current = track
-            states[track.source] = track
+            store(track, for: track.source, at: sampledAt)
         }
         send("set player position to \(Int(seconds))")
     }
@@ -411,9 +466,15 @@ final class MediaController: ObservableObject {
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
     }
 
+    private static var installed: [NowPlaying.Source: Bool] = [:]
+
+    /// Looked up once: finding an app is too slow to repeat every time a view redraws.
     func isInstalled(_ source: NowPlaying.Source) -> Bool {
+        if let known = Self.installed[source] { return known }
         guard let id = source.bundleID else { return false }
-        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil
+        let found = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil
+        Self.installed[source] = found
+        return found
     }
 
     // MARK: - Browser (via the NotchIsland extension)
@@ -421,20 +482,23 @@ final class MediaController: ObservableObject {
     /// Called by the browser bridge whenever a tab reports what it's playing.
     func updateBrowser(_ state: BrowserBridge.State?) {
         if let state {
-            states[.browser] = NowPlaying(
+            store(NowPlaying(
                 source: .browser, title: state.title, artist: state.artist, album: "",
                 isPlaying: state.isPlaying, duration: state.duration, position: state.position,
                 artworkURL: state.artwork, site: state.site
-            )
+            ), for: .browser, at: state.updated)
         } else {
-            states[.browser] = nil
+            store(nil, for: .browser)
         }
         publish()
     }
 
     private func send(_ command: String) {
         guard let source = current?.source else { return }
-        holdUntil = Date().addingTimeInterval(0.6)
+        // Pausing or seeking shows its result straight away, so ignore reports of the old state for a
+        // moment. Skipping has nothing to show until the player answers: take that answer at once.
+        let skipping = command == "next track" || command == "previous track"
+        holdUntil = skipping ? .distantPast : Date().addingTimeInterval(0.6)
         if source == .system {
             if command == "playpause" { system.send(.toggle) }
             else if command == "next track" { system.send(.next) }
@@ -458,7 +522,7 @@ final class MediaController: ObservableObject {
         queue.async { [weak self] in
             var error: NSDictionary?
             NSAppleScript(source: "tell application \"\(source.appName)\" to \(command)")?.executeAndReturnError(&error)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { self?.refresh(source) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (skipping ? 0.15 : 0.65)) { self?.refresh(source) }
         }
     }
 }

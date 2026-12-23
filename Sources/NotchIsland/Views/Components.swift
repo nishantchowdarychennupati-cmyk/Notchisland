@@ -2,7 +2,9 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// The island outline: flat top that flares into the menu bar, rounded bottom corners.
+/// The island outline: flat top that flares into the menu bar, and bottom corners with the continuous
+/// curvature Apple uses for its hardware, windows and icons (the edge eases into the curve instead of
+/// switching to it, which is what makes plain rounded corners look slightly off next to them).
 struct NotchShape: Shape {
     var topRadius: CGFloat
     var bottomRadius: CGFloat
@@ -13,21 +15,35 @@ struct NotchShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
-        let t = min(topRadius, rect.width / 4)
-        let b = max(0, min(bottomRadius, rect.height - t, (rect.width - 2 * t) / 2))
+        let t = max(0, min(topRadius, rect.width / 4, rect.height / 2))
+        let left = rect.minX + t
+        let right = rect.maxX - t
+        // A continuous corner starts bending 1.53 radii before the corner.
+        let reach: CGFloat = 1.528665
+        let room = min((rect.height - t) / reach, (right - left) / 2 / reach)
+        let b = max(0, min(bottomRadius, room))
+
+        // Points measured from each bottom corner, in radii: `x` along the bottom edge, `y` up the side.
+        func leftCorner(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: left + x * b, y: rect.maxY - y * b) }
+        func rightCorner(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: right - x * b, y: rect.maxY - y * b) }
+
         var p = Path()
         p.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        p.addQuadCurve(to: CGPoint(x: rect.minX + t, y: rect.minY + t),
-                       control: CGPoint(x: rect.minX + t, y: rect.minY))
-        p.addLine(to: CGPoint(x: rect.minX + t, y: rect.maxY - b))
-        p.addQuadCurve(to: CGPoint(x: rect.minX + t + b, y: rect.maxY),
-                       control: CGPoint(x: rect.minX + t, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.maxX - t - b, y: rect.maxY))
-        p.addQuadCurve(to: CGPoint(x: rect.maxX - t, y: rect.maxY - b),
-                       control: CGPoint(x: rect.maxX - t, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.maxX - t, y: rect.minY + t))
-        p.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY),
-                       control: CGPoint(x: rect.maxX - t, y: rect.minY))
+        p.addCurve(to: CGPoint(x: left, y: rect.minY + t),
+                   control1: CGPoint(x: rect.minX + t * 0.5523, y: rect.minY),
+                   control2: CGPoint(x: left, y: rect.minY + t * 0.4477))
+        p.addLine(to: leftCorner(0, reach))
+        p.addCurve(to: leftCorner(0.074911, 0.631494), control1: leftCorner(0, 1.088493), control2: leftCorner(0, 0.868407))
+        p.addCurve(to: leftCorner(0.631494, 0.074911), control1: leftCorner(0.169060, 0.372824), control2: leftCorner(0.372824, 0.169060))
+        p.addCurve(to: leftCorner(reach, 0), control1: leftCorner(0.868407, 0), control2: leftCorner(1.088493, 0))
+        p.addLine(to: rightCorner(reach, 0))
+        p.addCurve(to: rightCorner(0.631494, 0.074911), control1: rightCorner(1.088493, 0), control2: rightCorner(0.868407, 0))
+        p.addCurve(to: rightCorner(0.074911, 0.631494), control1: rightCorner(0.372824, 0.169060), control2: rightCorner(0.169060, 0.372824))
+        p.addCurve(to: rightCorner(0, reach), control1: rightCorner(0, 0.868407), control2: rightCorner(0, 1.088493))
+        p.addLine(to: CGPoint(x: right, y: rect.minY + t))
+        p.addCurve(to: CGPoint(x: rect.maxX, y: rect.minY),
+                   control1: CGPoint(x: right, y: rect.minY + t * 0.4477),
+                   control2: CGPoint(x: rect.maxX - t * 0.5523, y: rect.minY))
         p.closeSubpath()
         return p
     }

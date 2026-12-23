@@ -54,7 +54,7 @@ final class BrowserBridge {
         listener = nil
         sweepTimer?.invalidate()
         sweepTimer = nil
-        states.removeAll()
+        queue.async { self.states.removeAll() }
         onState?(nil)
     }
 

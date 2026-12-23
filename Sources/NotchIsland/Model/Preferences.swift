@@ -108,6 +108,18 @@ enum AnimationStyle: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Growing sideways is a touch quicker and steadier than growing down, so the island pours out of the
+    /// notch instead of scaling up like a picture.
+    var spreading: Animation {
+        switch self {
+        case .dynamic: return .spring(response: 0.38, dampingFraction: 0.84)
+        case .snappy: return .spring(response: 0.26, dampingFraction: 0.9)
+        case .bouncy: return .spring(response: 0.4, dampingFraction: 0.68)
+        case .smooth: return .spring(response: 0.37, dampingFraction: 0.88)
+        case .gentle: return .spring(response: 0.54, dampingFraction: 0.96)
+        }
+    }
+
     /// Closing is quicker than opening and never overshoots, so the island tucks into the notch
     /// instead of bouncing past it.
     var closing: Animation {
@@ -200,6 +212,12 @@ enum IslandTab: String, CaseIterable, Identifiable {
 var islandSpring: Animation {
     if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .easeInOut(duration: 0.18) }
     return Preferences.shared.animationStyle.animation
+}
+
+/// Sideways growth of the island (see `AnimationStyle.spreading`).
+var islandSpreadSpring: Animation {
+    if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .easeInOut(duration: 0.18) }
+    return Preferences.shared.animationStyle.spreading
 }
 
 /// Counterpart of `islandSpring` for closing.
@@ -472,7 +490,7 @@ final class Preferences: ObservableObject {
     @Published var tabIndicator: TabIndicator = .glass { didSet { save(tabIndicator.rawValue, "tabIndicator") } }
     @Published var idleBreathing: Bool = false { didSet { save(idleBreathing, "idleBreathing") } }
     @Published var glowIntensity: Double = 1 { didSet { save(glowIntensity, "glowIntensity") } }
-    @Published var contentHeight: Double = 126 { didSet { save(contentHeight, "contentHeight") } }
+    @Published var contentHeight: Double = 140 { didSet { save(contentHeight, "contentHeight") } }
 
     // Teleprompter
     @Published var teleprompterScripts: [String] = [Preferences.sampleScript] { didSet { save(teleprompterScripts, "teleprompterScripts") } }
@@ -854,7 +872,7 @@ final class Preferences: ObservableObject {
         tabIndicator = e("tabIndicator", TabIndicator.glass)
         idleBreathing = v("idleBreathing", false)
         glowIntensity = v("glowIntensity", 1.0)
-        contentHeight = v("contentHeight", 126.0)
+        contentHeight = v("contentHeight", 140.0)
 
         teleprompterScripts = v("teleprompterScripts", [Preferences.sampleScript])
         if teleprompterScripts.isEmpty { teleprompterScripts = [""] }

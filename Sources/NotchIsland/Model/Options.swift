@@ -193,15 +193,31 @@ enum ContentEntrance: String, CaseIterable, Identifiable {
         }
     }
 
-    var transition: AnyTransition {
+    /// How the content looks just before it appears.
+    var blur: CGFloat {
         switch self {
-        case .materialize:
-            return .modifier(active: MaterializeModifier(amount: 1), identity: MaterializeModifier(amount: 0))
-        case .rise: return .opacity.combined(with: .scale(scale: 0.92, anchor: .top)).combined(with: .offset(y: -6))
-        case .zoom: return .opacity.combined(with: .scale(scale: 0.7, anchor: .top))
-        case .fade: return .opacity
-        case .blur: return AnyTransition(.blurReplace)
-        case .drop: return .opacity.combined(with: .offset(y: -30))
+        case .materialize: return 7
+        case .blur: return 14
+        default: return 0
+        }
+    }
+
+    var scale: CGFloat {
+        switch self {
+        case .materialize: return 0.9
+        case .rise: return 0.92
+        case .zoom: return 0.7
+        case .blur: return 0.97
+        default: return 1
+        }
+    }
+
+    var lift: CGFloat {
+        switch self {
+        case .materialize: return -12
+        case .rise: return -6
+        case .drop: return -34
+        default: return 0
         }
     }
 }
@@ -361,20 +377,6 @@ enum SportsLeague: String, CaseIterable, Identifiable {
         case .mlb: return "baseball/mlb"
         case .nhl: return "hockey/nhl"
         }
-    }
-}
-
-/// Content condensing out of a soft blur as the island opens.
-struct MaterializeModifier: ViewModifier {
-    let amount: CGFloat
-
-    func body(content: Content) -> some View {
-        content
-            // A light blur: heavy blur over the whole open island made opening stutter.
-            .blur(radius: 4 * amount)
-            .scaleEffect(1 - 0.07 * amount, anchor: .top)
-            .offset(y: -10 * amount)
-            .opacity(1 - Double(amount))
     }
 }
 

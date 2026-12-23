@@ -14,8 +14,11 @@ enum FileTools {
     static func isArchive(_ url: URL) -> Bool { url.pathExtension.lowercased() == "zip" }
     static func isAudio(_ url: URL) -> Bool { contentType(of: url)?.conforms(to: .audio) ?? false }
 
+    /// From the file's extension when it has one: menus ask this for every file on each redraw, which is
+    /// too often to read the disk.
     private static func contentType(of url: URL) -> UTType? {
-        (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? UTType(filenameExtension: url.pathExtension)
+        if !url.pathExtension.isEmpty { return UTType(filenameExtension: url.pathExtension) }
+        return url.hasDirectoryPath ? .folder : (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType
     }
 
     // MARK: Look & share

@@ -52,6 +52,23 @@ enum Peek: Equatable {
         }
     }
 
+    /// Volume or brightness level, for alerts that are one.
+    var level: Float? {
+        switch self {
+        case .volume(let level, let muted): return muted ? 0 : level
+        case .brightness(let level): return level
+        default: return nil
+        }
+    }
+
+    /// Alerts that shouldn't get lost if something else interrupts them.
+    var isImportant: Bool {
+        switch self {
+        case .lowBattery, .timerDone, .pomodoro, .event, .notification, .agent, .review, .captured: return true
+        default: return false
+        }
+    }
+
     /// Width added on each side of the notch.
     var side: CGFloat {
         switch self {
@@ -153,6 +170,14 @@ enum CompactContent: Equatable {
 
 final class IslandModel: ObservableObject {
     @Published var isOpen = false
+    /// The open island's content exists and is waiting, invisibly, for the opening animation. Building a
+    /// whole tab takes longer than one frame, so it's done while the pointer is still arriving and opening
+    /// itself only has to animate.
+    @Published private(set) var isPrimed = false
+    /// Two-finger pull on the island: 0…1 stretches the closed one, 0…-1 squeezes the open one.
+    @Published var pull: CGFloat = 0
+    /// The mouse button is down on the closed island or a card.
+    @Published var isPressed = false
     @Published var tab: IslandTab = .home {
         didSet { UserDefaults.standard.set(tab.rawValue, forKey: "lastTab") }
     }
@@ -164,7 +189,12 @@ final class IslandModel: ObservableObject {
     @Published var swipeProgress: Double = 0
     @Published var timerMode: TimerMode = .timer
     @Published var isDropTargeted = false
-    @Published var isHovering = false
+    @Published var isHovering = false {
+        didSet {
+            guard isHovering != oldValue else { return }
+            if isHovering { prime() } else { scheduleUnprime() }
+        }
+    }
     /// True while the pointer is in the menu bar beside a live activity: the activity tucks back
     /// into the notch so the menu bar items underneath can be seen and clicked.
     @Published var yieldsToMenuBar = false
@@ -286,10 +316,10 @@ final class IslandModel: ObservableObject {
                                body: kind.isBreak ? "Nice work — take a short break." : "Your next focus session has started.",
                                prefs: self.prefs)
         }
-        calendar.onEventSoon = { [weak self] title, minutes in
+        calendar.onEventSoon = { [weak self] event, minutes in
             guard let self, self.prefs.calendarAlerts else { return }
-            self.showPeek(.event(title: title, minutes: minutes), for: 6)
-            self.notifier.post(.calendar, title: title, body: "Starts in \(minutes) min", prefs: self.prefs)
+            self.showPeek(.event(title: event.title, minutes: minutes), for: 7)
+            self.notifier.post(.calendar, title: event.title, body: "Starts in \(minutes) min", prefs: self.prefs)
         }
         audio.onVolumeChange = { [weak self] volume, muted in
             guard let self, self.prefs.hudVolume else { return }
@@ -312,10 +342,8 @@ final class IslandModel: ObservableObject {
         watchedFolder.onNewFiles = { [weak self] urls in
             guard let self else { return }
             self.shelf.add(urls)
-            if !self.isOpen {
-                self.showPeek(.info(symbol: "tray.and.arrow.down.fill",
-                                    text: urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) new files on the shelf"), for: 2.5)
-            }
+            self.showPeek(.info(symbol: "tray.and.arrow.down.fill",
+                                text: urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) new files on the shelf"), for: 2.5)
         }
         mediaKeys.handler = { [weak self] key, fine in
             self?.handleMediaKey(key, fine: fine) ?? false
@@ -335,7 +363,8 @@ final class IslandModel: ObservableObject {
         camera.onCaptured = { [weak self] url, isVideo in
             guard let self else { return }
             self.captures.add(url, isVideo: isVideo)
-            if !self.isOpen { self.showPeek(.captured(video: isVideo), for: 2.5) }
+            self.lastCapture = Capture(url: url, isVideo: isVideo, isScreen: false)
+            self.showPeek(.captured(video: isVideo), for: 5)
         }
         timer.onFocusCompleted = { [weak self] minutes in
             self?.focusStats.record(minutes: minutes)
@@ -344,7 +373,8 @@ final class IslandModel: ObservableObject {
             guard let self else { return }
             self.captures.add(url, isVideo: isVideo)
             if self.prefs.captureToShelf && self.prefs.isEnabled(.shelf) { self.shelf.add([url]) }
-            self.showPeek(.captured(video: isVideo), for: 2.5)
+            self.lastCapture = Capture(url: url, isVideo: isVideo, isScreen: true)
+            self.showPeek(.captured(video: isVideo), for: 6)
         }
         screenCapture.onMessage = { [weak self] symbol, text in
             self?.showPeek(.info(symbol: symbol, text: text), for: text.hasPrefix("Recording in") ? 1.1 : 2.2)
@@ -353,7 +383,7 @@ final class IslandModel: ObservableObject {
             guard let self else { return }
             if self.prefs.downloadsToShelf { self.shelf.add([url]) }
             self.lastDownload = url
-            if !self.isOpen { self.showPeek(.downloaded(name: url.lastPathComponent), for: 4.5) }
+            self.showPeek(.downloaded(name: url.lastPathComponent), for: 5)
             self.notifier.post(.downloads, title: "Download finished", body: url.lastPathComponent, prefs: self.prefs)
         }
         live.onScoreChange = { [weak self] text in
@@ -363,8 +393,9 @@ final class IslandModel: ObservableObject {
             guard let self, self.prefs.focusAlerts else { return }
             self.showPeek(.focus(on: on, name: name), for: 3)
         }
-        notifications.onNotification = { [weak self] title, body in
-            self?.showPeek(.notification(title: title, body: body), for: 5)
+        notifications.onNotification = { [weak self] banner in
+            self?.lastBannerApp = banner.appID
+            self?.showPeek(.notification(title: banner.title, body: banner.body), for: 5)
         }
         browser.onAgentEvent = { [weak self] json in
             guard let self, self.prefs.aiCodingEnabled else { return }
@@ -390,7 +421,7 @@ final class IslandModel: ObservableObject {
         dictation.onFinished = { [weak self] text in
             guard let self, self.prefs.dictationAutoCopy else { return }
             self.clipboard.copyText(text)
-            if !self.isOpen { self.showPeek(.copied, for: 2) }
+            self.showPeek(.copied, for: 2)
         }
 
         battery.$level
@@ -418,13 +449,24 @@ final class IslandModel: ObservableObject {
         dictation.$isRecording.removeDuplicates().dropFirst()
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
+        // Reduce Transparency, Reduce Motion and Increase Contrast take effect the moment they're changed.
+        NSWorkspace.shared.notificationCenter
+            .publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
     }
 
     /// Starts and stops services so that only what's on screen (or switched on) uses power.
     private func wireServices() {
         Publishers.CombineLatest3($isOpen, $tab, $moduleWindows)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] open, tab, _ in self?.updateVisibleServices(open: open, tab: tab) }
+            .sink { [weak self] _ in
+                // Where things stand now, not at each step on the way: choosing the Teleprompter and opening
+                // are two changes, and acting on the first alone paused the script that was about to play.
+                guard let self else { return }
+                self.updateVisibleServices(open: self.isOpen || self.isOpening, tab: self.tab)
+            }
             .store(in: &cancellables)
 
         prefs.objectWillChange.merge(with: power.objectWillChange)
@@ -556,15 +598,66 @@ final class IslandModel: ObservableObject {
 
     // MARK: - Open / close
 
+    private var isOpening = false
+    private var unprimeWork: DispatchWorkItem?
+
+    /// Builds the open content out of sight (the pointer has reached the notch and is likely to open it).
+    func prime() {
+        unprimeWork?.cancel()
+        unprimeWork = nil
+        if !isPrimed && prefs.islandEnabled { isPrimed = true }
+    }
+
+    /// Lets the hidden content go once it's clear nobody is about to need it.
+    private func scheduleUnprime() {
+        unprimeWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, !self.isOpen, !self.isOpening, !self.isHovering else { return }
+            self.isPrimed = false
+        }
+        unprimeWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
+    }
+
     func open(tab: IslandTab? = nil) {
         guard prefs.islandEnabled else { return }
+        var target = self.tab
         if let tab {
-            self.tab = tab
-        } else if !isOpen, !prefs.rememberTab, prefs.isEnabled(prefs.defaultTab) {
-            self.tab = prefs.defaultTab
+            target = tab
+        } else if !isOpen, !prefs.rememberTab {
+            target = prefs.defaultTab
         }
-        if !prefs.isEnabled(self.tab) { self.tab = .home }
-        guard !isOpen else { return }
+        if !prefs.isEnabled(target) { target = .home }
+        if isOpen {
+            select(target)
+            return
+        }
+        let ready = isPrimed && target == self.tab
+        if target != self.tab {
+            // Nobody can see the change, so don't animate it underneath the opening.
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) { self.tab = target }
+        }
+        guard !isOpening else { return }
+        if ready {
+            finishOpening()
+        } else {
+            // Opened without warning (a shortcut, a click on an alert): build first, animate a frame later.
+            isOpening = true
+            prime()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+                guard let self, self.isOpening else { return }
+                self.finishOpening()
+            }
+        }
+    }
+
+    private func finishOpening() {
+        isOpening = false
+        unprimeWork?.cancel()
+        isPressed = false
+        pull = 0
         isOpen = true
         if prefs.haptics {
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
@@ -573,13 +666,16 @@ final class IslandModel: ObservableObject {
 
     func close() {
         keyboardHold = false
+        if isOpening {
+            isOpening = false
+            scheduleUnprime()
+        }
         guard isOpen else { return }
         isOpen = false
-        // A volume/brightness change made while open has already been shown; don't replay it on close.
-        if let key = peek?.key, key == "volume" || key == "brightness" {
-            peekWork?.cancel()
-            peek = nil
-        }
+        pull = 0
+        scheduleUnprime()
+        // Whatever the open island was showing has been seen; don't replay it as a card on the way out.
+        if peek != nil { dismissPeek() }
     }
 
     private var capsLockOn = NSEvent.modifierFlags.contains(.capsLock)
@@ -593,13 +689,16 @@ final class IslandModel: ObservableObject {
         showPeek(.info(symbol: on ? "capslock.fill" : "capslock", text: on ? "Caps Lock On" : "Caps Lock Off"), for: 1.6)
     }
 
-    /// Volume or brightness level to show as an overlay while the island is open.
-    var openHUD: Peek? {
+    /// The alert to show at the top of the open island (unless the tab you're on already shows it).
+    var openToast: Peek? {
         guard isOpen, let peek else { return nil }
         switch peek {
-        case .volume: return tab == .home ? nil : peek   // Now Playing already has its own volume slider
-        case .brightness: return peek
-        default: return nil
+        case .volume: return tab == .home || tab == .system ? nil : peek
+        case .brightness: return tab == .system ? nil : peek
+        case .track: return tab == .home ? nil : peek
+        case .shelfAdded: return tab == .shelf ? nil : peek
+        case .captured: return tab == .mirror ? nil : peek
+        default: return peek
         }
     }
 
@@ -610,7 +709,6 @@ final class IslandModel: ObservableObject {
             close()
             return
         }
-        if let target { select(target) }
         open(tab: target)
         keyboardHold = true
     }
@@ -618,7 +716,7 @@ final class IslandModel: ObservableObject {
     /// Clicking a mirrored notification opens it in its app.
     func activateNotification() {
         notifications.activateLast()
-        peek = nil
+        dismissPeek()
     }
 
     /// Opens a module in its own window (right-click a tab, or the notch).
@@ -689,30 +787,80 @@ final class IslandModel: ObservableObject {
 
     // MARK: - Alerts
 
-    func showPeek(_ peek: Peek, for seconds: TimeInterval) {
+    /// Alerts take turns. When a few arrive together (you plug in, your AirPods connect, a message lands)
+    /// each one is shown for long enough to read instead of being cut off by the next. Quick feedback such
+    /// as the volume always shows at once, and an alert it interrupts comes back afterwards.
+    private struct Alert {
+        let peek: Peek
+        let seconds: TimeInterval
+        let queued = Date()
+    }
+
+    private var waiting: [Alert] = []
+    private var peekShownAt = Date.distantPast
+    private var peekUntil = Date.distantPast
+
+    func showPeek(_ new: Peek, for seconds: TimeInterval) {
         guard !power.isScreenAsleep else { return }
-        self.peek = peek
+        if let current = peek, current.key != new.key {
+            let left = peekUntil.timeIntervalSinceNow
+            if new.isCard && left > 0.25 {
+                waiting.removeAll { $0.peek.key == new.key }
+                waiting.append(Alert(peek: new, seconds: seconds))
+                if waiting.count > 4 { waiting.removeFirst() }
+                // Make room soon, but not before the current one could be read.
+                if current.isCard {
+                    let readable = peekShownAt.addingTimeInterval(2.6).timeIntervalSinceNow
+                    endPeek(after: min(max(readable, 0.05), left), holds: 12)
+                }
+                return
+            }
+            if !new.isCard && current.isImportant && left > 0.8 {
+                waiting.insert(Alert(peek: current, seconds: max(left, 2)), at: 0)
+            }
+        }
+        present(new, for: seconds)
+    }
+
+    private func present(_ new: Peek, for seconds: TimeInterval) {
+        if peek?.key != new.key { peekShownAt = Date() }
+        if let level = new.level, let before = peek?.level, before == level, peek?.key == new.key, level <= 0.001 || level >= 0.999 {
+            hudBump += 1
+        }
+        peek = new
         endPeek(after: seconds, holds: 12)
     }
+
+    /// Goes up when a volume or brightness key is pressed with the level already at its limit, so the
+    /// bar can nudge against the end instead of doing nothing.
+    @Published private(set) var hudBump = 0
 
     /// A card stays while the pointer is on it, so there's time to read it or press its button
     /// (but not forever, in case the pointer was simply left there).
     private func endPeek(after seconds: TimeInterval, holds: Int) {
         peekWork?.cancel()
+        peekUntil = Date().addingTimeInterval(seconds)
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             if self.card != nil && self.isHovering && holds > 0 {
                 self.endPeek(after: 1, holds: holds - 1)
             } else {
-                self.peek = nil
+                self.dismissPeek()
             }
         }
         peekWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
+    /// Ends the current alert and moves on to the next one waiting, if it's still news.
     func dismissPeek() {
         peekWork?.cancel()
+        while !waiting.isEmpty {
+            let next = waiting.removeFirst()
+            guard Date().timeIntervalSince(next.queued) < (next.peek.isImportant ? 60 : 15) else { continue }
+            present(next.peek, for: next.seconds)
+            return
+        }
         peek = nil
     }
 
@@ -721,6 +869,16 @@ final class IslandModel: ObservableObject {
     /// Battery levels of the device that just connected, e.g. "L 80% · R 75% · Case 60%".
     @Published private(set) var deviceBattery = ""
     private(set) var lastDownload: URL?
+    /// The app behind the last mirrored notification, for its icon.
+    private(set) var lastBannerApp: String?
+
+    struct Capture: Equatable {
+        let url: URL
+        let isVideo: Bool
+        /// A screenshot or screen recording, rather than something from the camera.
+        let isScreen: Bool
+    }
+    private(set) var lastCapture: Capture?
 
     /// The alert to show as a card under the notch, if it's that kind of alert.
     var card: Peek? {
@@ -729,7 +887,7 @@ final class IslandModel: ObservableObject {
     }
 
     var cardSize: CGSize {
-        CGSize(width: min(max(notchSize.width + 170, 370), maxOpenWidth), height: notchSize.height + 72)
+        CGSize(width: min(max(notchSize.width + 180, 384), maxOpenWidth), height: notchSize.height + 76)
     }
 
     /// Clicking a card takes you to what it's about.
@@ -739,6 +897,8 @@ final class IslandModel: ObservableObject {
         case .notification: notifications.activateLast()
         case .downloaded:
             if let lastDownload { NSWorkspace.shared.activateFileViewerSelecting([lastDownload]) }
+        case .captured:
+            if let lastCapture { NSWorkspace.shared.open(lastCapture.url) }
         case .track: open(tab: .home)
         case .event: open(tab: .agenda)
         case .timerDone, .pomodoro: open(tab: .timer)
@@ -780,8 +940,8 @@ final class IslandModel: ObservableObject {
         guard prefs.isEnabled(.shelf) else { return false }
         return shelf.handleDrop(providers) { [weak self] count in
             guard let self, count > 0 else { return }
-            self.tab = .shelf
-            if !self.isOpen { self.showPeek(.shelfAdded(count), for: 2.5) }
+            if !self.isOpen { self.tab = .shelf }
+            self.showPeek(.shelfAdded(count), for: 2.5)
         }
     }
 
@@ -795,8 +955,7 @@ final class IslandModel: ObservableObject {
         if dictation.isRecording { list.append(.recording) }
         if prefs.micIndicator && mic.isInUse { list.append(.micLive) }
         if prefs.aiCodingEnabled && !agents.working.isEmpty { list.append(.agent) }
-        if prefs.eventCountdown, let next = calendar.upcoming.first,
-           next.startDate > Date(), next.startDate.timeIntervalSinceNow < 15 * 60 { list.append(.eventSoon) }
+        if prefs.eventCountdown, let next = nextEvent, next.start.timeIntervalSinceNow < 15 * 60 { list.append(.eventSoon) }
         if timer.isRunning && prefs.timerActivity { list.append(.timer) }
         if stopwatch.isRunning && prefs.timerActivity { list.append(.stopwatch) }
         if prefs.downloadActivity && !downloads.items.isEmpty { list.append(.download) }
@@ -808,6 +967,12 @@ final class IslandModel: ObservableObject {
             order.firstIndex(of: a.key) ?? (100 + (CompactContent.rankable.firstIndex(of: a) ?? 50))
         }
         return list.sorted { rank($0) < rank($1) }
+    }
+
+    /// The next event that hasn't started yet.
+    var nextEvent: AgendaEvent? {
+        let now = Date()
+        return calendar.upcoming.first { $0.start > now }
     }
 
     /// Ordered list of every rankable activity for the priority editor.
@@ -911,15 +1076,22 @@ final class IslandModel: ObservableObject {
 
     /// Size of the island body (excluding the small flares at the top corners).
     var currentSize: CGSize {
-        if isOpen { return openSize }
+        if isOpen {
+            // Swiping up squeezes the island a little before it lets go.
+            let squeeze = min(pull, 0)
+            let full = openSize
+            return CGSize(width: full.width + squeeze * 14, height: full.height + squeeze * 24)
+        }
         if card != nil { return cardSize }
         let lyric: CGFloat = closedLyricLines == nil ? 0 : 26
         let grow = isHovering && prefs.hoverGrow
         // "Rubber band": the island leans out a little as the pointer approaches.
         let stretch = prefs.hoverStretch && !isHovering ? approach : 0
+        // Pulling down with two fingers stretches it further, until it lets go and opens.
+        let drawn = max(pull, 0)
         return CGSize(
-            width: notchSize.width + 2 * compactSide + (grow ? 14 : 0) + stretch * 12,
-            height: notchSize.height + lyric + (grow ? 3 : 0) + stretch * 4
+            width: notchSize.width + 2 * compactSide + (grow ? 14 : 0) + stretch * 12 + drawn * 26,
+            height: notchSize.height + lyric + (grow ? 3 : 0) + stretch * 4 + drawn * 30
         )
     }
 
@@ -928,8 +1100,6 @@ final class IslandModel: ObservableObject {
         switch tab {
         case .mirror: return max(cameraHeight, CGFloat(prefs.contentHeight))
         case .teleprompter: return CGFloat(max(prefs.tpHeight, prefs.contentHeight))
-        // Room for the filter strip above the cards.
-        case .clipboard: return CGFloat(prefs.contentHeight) + 30
         default: return CGFloat(prefs.contentHeight)
         }
     }
@@ -963,7 +1133,7 @@ final class IslandModel: ObservableObject {
     var topRadius: CGFloat { isOpen ? 14 : (card != nil ? 10 : 6) }
     var bottomRadius: CGFloat {
         if isOpen { return CGFloat(prefs.cornerRadius) }
-        return card != nil ? 26 : (closedLyricLines != nil ? 14 : 10)
+        return card != nil ? 28 : (closedLyricLines != nil ? 16 : 10 + max(pull, 0) * 8)
     }
 
     /// Hide the closed pill on screens without a notch when there's nothing to show (unless you asked for a pill).

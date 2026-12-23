@@ -10,11 +10,13 @@ final class ShelfStore: ObservableObject {
     init() {
         let paths = UserDefaults.standard.stringArray(forKey: key) ?? []
         items = paths.map { URL(fileURLWithPath: $0) }
-            .filter { FileManager.default.fileExists(atPath: $0.path) }
+        pruneMissing()
     }
 
     func add(_ urls: [URL]) {
-        for url in urls where !items.contains(url) {
+        // One spelling per file, so the same one can't be added twice and folders are recognised without
+        // asking the disk again each time the shelf redraws.
+        for url in urls.map({ URL(fileURLWithPath: $0.path) }) where !items.contains(url) {
             items.append(url)
         }
         save()
@@ -23,7 +25,7 @@ final class ShelfStore: ObservableObject {
     /// Keeps the item's place when a file is renamed.
     func replace(_ old: URL, with new: URL) {
         guard let index = items.firstIndex(of: old) else { return add([new]) }
-        items[index] = new
+        items[index] = URL(fileURLWithPath: new.path)
         save()
     }
 
@@ -58,9 +60,7 @@ final class ShelfStore: ObservableObject {
     // MARK: Folders
 
     static func isFolder(_ url: URL) -> Bool {
-        var dir: ObjCBool = false
-        return FileManager.default.fileExists(atPath: url.path, isDirectory: &dir) && dir.boolValue
-            && url.pathExtension.isEmpty
+        url.hasDirectoryPath && url.pathExtension.isEmpty
     }
 
     /// A new, empty folder on the shelf. Drop files onto it to collect them.
@@ -96,10 +96,17 @@ final class ShelfStore: ObservableObject {
 
     /// Removes items whose files no longer exist (moved or deleted since they were shelved).
     func pruneMissing() {
-        let existing = items.filter { FileManager.default.fileExists(atPath: $0.path) }
-        if existing.count != items.count {
-            items = existing
-            save()
+        let list = items
+        guard !list.isEmpty else { return }
+        // In the background: a file on a sleeping disk or a slow server can take seconds to answer.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let missing = Set(list.filter { !FileManager.default.fileExists(atPath: $0.path) })
+            guard !missing.isEmpty else { return }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.items.removeAll { missing.contains($0) }
+                self.save()
+            }
         }
     }
 
