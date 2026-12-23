@@ -359,6 +359,8 @@ struct DropletSplit: ViewModifier, Animatable {
         let travel = (diameter + wall) * (1 - progress)
         content
             .scaleEffect(0.6 + 0.4 * min(max(progress, 0), 1.05))
+            // Its icon isn't readable while it's still part of the island.
+            .opacity(Double(min(max(progress * 3 - 0.3, 0), 1)))
             .offset(x: -travel)
             .background(alignment: .topLeading) {
                 DropletNeck(separation: wall - travel, radius: diameter / 2)
