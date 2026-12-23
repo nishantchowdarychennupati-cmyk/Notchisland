@@ -51,7 +51,7 @@ struct NowPlayingView: View {
                     .aspectRatio(contentMode: .fill)
                     .frame(width: 102, height: 102)
                     .blur(radius: 8)
-                    .opacity(media.isPlaying ? 0.55 : 0.22)
+                    .opacity(model.artworkInFlight ? 0 : (media.isPlaying ? 0.55 : 0.22))
             }
             ArtworkView(image: media.artwork, cornerRadius: 20, accent: accent,
                         spinning: prefs.artworkSpin && animate, slide: media.skipDirection)
@@ -62,6 +62,8 @@ struct NowPlayingView: View {
         .frame(width: 132, height: 132)
         .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
         .shadow(color: .black.opacity(model.artworkInFlight ? 0 : 0.45), radius: 8, y: 4)
+        // Its glow and shadow settle in once the cover has landed.
+        .animation(.easeOut(duration: 0.3), value: model.artworkInFlight)
         .scaleEffect(media.isPlaying || media.current == nil ? 1 : 0.9)
         .animation(.spring(response: 0.42, dampingFraction: 0.74), value: media.isPlaying)
     }

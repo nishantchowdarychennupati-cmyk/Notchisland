@@ -154,7 +154,7 @@ struct AlertCardView: View {
         case .downloaded: return "Download finished"
         case .agent(_, let needsInput): return needsInput ? "Claude needs you" : "Claude finished"
         case .review: return "Review requested"
-        case .captured: return "Drag it anywhere, or click to open"
+        case .captured: return "Drag it anywhere"
         default: return ""
         }
     }

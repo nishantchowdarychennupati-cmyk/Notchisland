@@ -180,9 +180,12 @@ struct IslandView: View {
                 ActivityBubble(model: model, prefs: prefs, activity: second)
                     .modifier(DropletSplit(progress: 1, diameter: model.notchSize.height, wall: gap + flare))
                     .offset(x: model.notchSize.height + gap)
-                    .transition(.modifier(
-                        active: DropletSplit(progress: 0, diameter: model.notchSize.height, wall: gap + flare),
-                        identity: DropletSplit(progress: 1, diameter: model.notchSize.height, wall: gap + flare)
+                    .transition(.asymmetric(
+                        insertion: .modifier(
+                            active: DropletSplit(progress: 0, diameter: model.notchSize.height, wall: gap + flare),
+                            identity: DropletSplit(progress: 1, diameter: model.notchSize.height, wall: gap + flare)),
+                        // Gone in a blink: it usually leaves because the island is opening over it.
+                        removal: .opacity.combined(with: .scale(scale: 0.6, anchor: .leading)).animation(.easeOut(duration: 0.09))
                     ))
             }
         }
