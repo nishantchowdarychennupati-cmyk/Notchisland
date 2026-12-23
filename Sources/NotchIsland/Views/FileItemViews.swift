@@ -22,11 +22,21 @@ struct FileThumbnail: View {
             } else if let icon = icon ?? Self.icons.object(forKey: url.path as NSString) {
                 Image(nsImage: icon).resizable()
             } else {
-                Color.clear
+                // Until macOS hands over the real icon, never an empty space.
+                Image(systemName: stand)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .foregroundStyle(.white.opacity(0.35))
+                    .padding(size * 0.14)
             }
         }
         .frame(width: size, height: size)
         .task(id: url) { await load() }
+    }
+
+    private var stand: String {
+        if url.pathExtension == "app" { return "app.fill" }
+        return url.hasDirectoryPath && url.pathExtension.isEmpty ? "folder.fill" : "doc.fill"
     }
 
     private func load() async {
