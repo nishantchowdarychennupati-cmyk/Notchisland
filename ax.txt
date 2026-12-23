@@ -1,0 +1,176 @@
+{
+    History =     {
+        MouseKeys =         (
+                        {
+                Date = "2026-12-13 20:15:11";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:15:40";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:15:40";
+                Reason = LoadingPrefsC;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:15:40";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:15:40";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:17:21";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:19:42";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:22:32";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-14 21:41:21";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-14 21:48:25";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-15 05:51:08";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-15 06:33:27";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-15 07:10:18";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-15 07:25:41";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-23 14:15:31";
+                Reason = Reset;
+                State = 0;
+            }
+        );
+    };
+    closeViewHotkeysEnabled = 0;
+    closeViewZoomDisplayID = 0;
+    closeViewZoomFactor = 1;
+    login = 0;
+    reduceMotion = 1;
+    reduceTransparency = 1;
+    sessionChange = 0;
+}
+{
+    History =     {
+        MouseKeys =         (
+                        {
+                Date = "2026-12-13 20:15:11";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:15:40";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:15:40";
+                Reason = LoadingPrefsC;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:15:40";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:15:40";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:17:21";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:19:42";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-13 20:22:32";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-14 21:41:21";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-14 21:48:25";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-15 05:51:08";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-15 06:33:27";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-15 07:10:18";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-15 07:25:41";
+                Reason = Reset;
+                State = 0;
+            },
+                        {
+                Date = "2026-12-23 14:15:31";
+                Reason = Reset;
+                State = 0;
+            }
+        );
+    };
+    closeViewHotkeysEnabled = 0;
+    closeViewZoomDisplayID = 0;
+    closeViewZoomFactor = 1;
+    login = 0;
+    reduceMotion = 0;
+    reduceTransparency = 0;
+    sessionChange = 0;
+}
