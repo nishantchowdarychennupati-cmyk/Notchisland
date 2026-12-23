@@ -140,7 +140,7 @@ struct MonthGrid: View {
         let month = self.month
         VStack(spacing: 3) {
             HStack(spacing: 2) {
-                Text(month.start.formatted(offset == 0 ? .dateTime.month(.wide) : .dateTime.month(.wide).year()))
+                Text(offset == 0 ? month.start.formatted(.dateTime.month(.wide)) : month.start.formatted(.dateTime.month(.wide).year()))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.red)
                     .id(offset)

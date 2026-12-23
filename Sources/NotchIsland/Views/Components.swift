@@ -225,6 +225,11 @@ struct ArtworkView: View {
     /// 1 or -1 to bring a new cover in from that side (0 dissolves it).
     var slide: CGFloat = 0
 
+    private var change: AnyTransition {
+        if slide == 0 || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return AnyTransition.opacity }
+        return AnyTransition.push(from: slide > 0 ? .trailing : .leading)
+    }
+
     var body: some View {
         ZStack {
             if let image {
@@ -233,8 +238,7 @@ struct ArtworkView: View {
                     .aspectRatio(contentMode: .fill)
                     // A new cover dissolves over the old one (or slides in) instead of popping in.
                     .id(ObjectIdentifier(image))
-                    .transition(slide == 0 || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .opacity
-                                : .push(from: slide > 0 ? .trailing : .leading))
+                    .transition(change)
             } else {
                 Color.white.opacity(0.09)
                 GeometryReader { geo in

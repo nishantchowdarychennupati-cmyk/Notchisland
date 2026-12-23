@@ -143,8 +143,10 @@ final class CalendarService: ObservableObject {
         queue.async { [weak self] in
             guard let self else { return }
             let found = self.store.events(matching: self.store.predicateForEvents(withStart: start, end: end, calendars: nil))
-                .sorted { ($0.isAllDay ? 0 : 1, $0.startDate) < ($1.isAllDay ? 0 : 1, $1.startDate) }.prefix(12).map(Self.copy)
-            DispatchQueue.main.async { if self.selectedDay == day { self.dayEvents = found } }
+                .sorted { $0.startDate < $1.startDate }
+            // All-day events first.
+            let list = (found.filter(\.isAllDay) + found.filter { !$0.isAllDay }).prefix(12).map(Self.copy)
+            DispatchQueue.main.async { if self.selectedDay == day { self.dayEvents = list } }
         }
     }
 
