@@ -9,12 +9,12 @@ struct DashboardView: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let profile = prefs.activeDashboardProfile(at: context.date)
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 ForEach(Array(profile.slots.prefix(4).enumerated()), id: \.offset) { index, widget in
                     DashboardWidgetView(model: model, prefs: prefs, widget: widget, now: context.date)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .padding(9)
-                        .islandCard(cornerRadius: 14)
+                        .padding(12)
+                        .islandCard()
                         .staggerIn(index)
                 }
             }
@@ -41,103 +41,147 @@ struct DashboardWidgetView: View {
     let widget: DashboardWidget
     let now: Date
 
+    private var tint: Color {
+        switch widget {
+        case .nextEvent: return .red
+        case .todos, .quickTimer, .focus: return .orange
+        case .weather, .cpu, .network, .worldClock, .clock: return .cyan
+        case .dayProgress: return .mint
+        case .battery, .memory: return .green
+        case .storage, .screenTime: return .purple
+        case .media: return .pink
+        case .apps, .empty: return .white
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label(widget.title, systemImage: widget.symbol)
-                .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(.white.opacity(0.5))
-                .lineLimit(1)
+        VStack(alignment: .leading, spacing: 6) {
+            CardTitle(widget.title, symbol: widget.symbol, color: tint)
             content
             Spacer(minLength: 0)
         }
     }
 
+    private func big(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 26, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .contentTransition(.numericText())
+    }
+
+    private func small(_ text: String) -> some View {
+        Text(text).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(2)
+    }
+
     @ViewBuilder private var content: some View {
         switch widget {
         case .clock:
-            Text(now, format: .dateTime.hour().minute())
-                .font(.system(size: 26, weight: .semibold)).monospacedDigit()
-            Text(now, format: .dateTime.weekday(.wide).day().month())
-                .font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
+            big(now.formatted(date: .omitted, time: .shortened))
+            small(now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
         case .weather:
             if let current = model.weather.current {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Image(systemName: WeatherService.symbol(code: current.code, isDay: current.isDay))
-                        .symbolRenderingMode(.multicolor).font(.system(size: 20))
-                    Text(model.weather.formatted(current.temperature)).font(.system(size: 22, weight: .semibold))
+                        .symbolRenderingMode(.multicolor).font(.system(size: 24))
+                    big(model.weather.formatted(current.temperature))
                 }
-                Text(WeatherService.describe(code: current.code)).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
+                small(WeatherService.describe(code: current.code))
             } else {
-                Text(prefs.weatherEnabled ? "Loading…" : "Turn on weather in Settings").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5))
+                small(prefs.weatherEnabled ? "Loading…" : "Turn on weather in Settings")
             }
         case .nextEvent:
-            if let event = model.calendar.upcoming.first {
-                EventRow(event: event)
-            } else {
-                Text(model.calendar.hasAccess ? "Nothing coming up" : "Allow Calendar access").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+            HStack(alignment: .top, spacing: 10) {
+                VStack(spacing: -2) {
+                    Text(now, format: .dateTime.weekday(.abbreviated)).font(.system(size: 11, weight: .semibold)).foregroundStyle(.red)
+                    Text(now, format: .dateTime.day()).font(.system(size: 30, weight: .medium, design: .rounded))
+                }
+                if let event = model.calendar.upcoming.first {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(event.title).font(.system(size: 12, weight: .semibold)).lineLimit(2)
+                        small(EventRow.timeText(for: event, now: now))
+                    }
+                } else {
+                    small(model.calendar.hasAccess ? "Nothing coming up" : "Allow access in Agenda").padding(.top, 4)
+                }
             }
         case .todos:
             let open = model.notes.openTodos
-            Text("\(open.count) to do").font(.system(size: 18, weight: .semibold))
-            ForEach(open.prefix(2)) { item in
-                Button { withAnimation { model.notes.toggle(item) } } label: {
-                    Label(item.text, systemImage: "circle").font(.system(size: 10)).lineLimit(1)
+            if open.isEmpty {
+                big("0")
+                small("Nothing to do")
+            } else {
+                ForEach(open.prefix(3)) { item in
+                    Button { withAnimation(islandSpring) { model.notes.toggle(item) } } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "circle").font(.system(size: 13)).foregroundStyle(.orange)
+                            Text(item.text).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                if open.count > 3 { small("+\(open.count - 3) more") }
             }
         case .dayProgress:
             DayProgressBars(now: now, prefs: prefs)
         case .focus:
-            Text("\(model.focusStats.todayMinutes) min").font(.system(size: 20, weight: .semibold))
-            Text(model.focusStats.streak > 0 ? "🔥 \(model.focusStats.streak)-day streak" : "No streak yet")
-                .font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
-        case .battery:
-            HStack(spacing: 6) {
-                Image(systemName: model.battery.symbolName).font(.system(size: 18))
-                Text("\(model.battery.level)%").font(.system(size: 20, weight: .semibold)).monospacedDigit()
+            HStack(spacing: 10) {
+                ZStack {
+                    RingGauge(value: Double(model.focusStats.todayMinutes) / Double(max(prefs.pomodoroFocus * prefs.pomodoroRounds, 1)), color: .orange, lineWidth: 6)
+                    Image(systemName: "brain.head.profile").font(.system(size: 17, weight: .medium)).foregroundStyle(.orange)
+                }
+                .frame(width: 52, height: 52)
+                VStack(alignment: .leading, spacing: 0) {
+                    big("\(model.focusStats.todayMinutes)")
+                    small("min today")
+                }
             }
-            Text(model.battery.isCharging ? "Charging" : (model.battery.minutesRemaining.map { formatDuration(Double($0 * 60)) + " left" } ?? "On battery"))
-                .font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
+            if model.focusStats.streak > 0 { small("\(model.focusStats.streak)-day streak") }
+        case .battery:
+            HStack(spacing: 10) {
+                ZStack {
+                    RingGauge(value: Double(model.battery.level) / 100, color: model.battery.level <= 20 ? .red : .green, lineWidth: 6)
+                    Image(systemName: model.battery.isCharging ? "bolt.fill" : "laptopcomputer").font(.system(size: 15, weight: .semibold))
+                }
+                .frame(width: 52, height: 52)
+                big("\(model.battery.level)%")
+            }
+            small(model.battery.isCharging ? "Charging" : (model.battery.minutesRemaining.map { formatDuration(Double($0 * 60)) + " left" } ?? "On battery"))
         case .cpu:
             LiveStats(stats: model.stats) { stats in
-                Text("\(Int(stats.cpu * 100))%").font(.system(size: 20, weight: .semibold)).monospacedDigit()
-                    .contentTransition(.numericText())
-                Sparkline(values: stats.cpuHistory, color: .cyan).frame(height: 18)
+                big("\(Int(stats.cpu * 100))%")
+                Sparkline(values: stats.cpuHistory, color: .cyan).frame(height: 34)
             }
         case .memory:
             LiveStats(stats: model.stats) { stats in
-                Text(formatBytes(stats.memoryUsed)).font(.system(size: 18, weight: .semibold))
+                big("\(Int(stats.memoryFraction * 100))%")
                 LevelBar(value: stats.memoryFraction, color: .green)
+                small("\(formatBytes(stats.memoryUsed)) in use")
             }
         case .network:
             LiveStats(stats: model.stats) { stats in
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.cyan)
-                    Text(formatBytes(stats.downBytesPerSec, perSecond: true)).font(.system(size: 14, weight: .semibold)).monospacedDigit()
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down").font(.system(size: 12, weight: .bold)).foregroundStyle(.cyan)
+                    Text(formatBytes(stats.downBytesPerSec, perSecond: true)).font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit()
                 }
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.up").font(.system(size: 10, weight: .bold)).foregroundStyle(.orange)
-                    Text(formatBytes(stats.upBytesPerSec, perSecond: true)).font(.system(size: 12, weight: .medium)).monospacedDigit()
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)).foregroundStyle(.orange)
+                    Text(formatBytes(stats.upBytesPerSec, perSecond: true)).font(.system(size: 14, weight: .medium, design: .rounded)).monospacedDigit()
                         .foregroundStyle(.white.opacity(0.75))
                 }
             }
         case .storage:
-            let disk = DiskSpace.current()
-            Text(formatBytes(disk.free) + " free").font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                .minimumScaleFactor(0.7)
-            LevelBar(value: disk.total > 0 ? (disk.total - disk.free) / disk.total : 0,
-                     color: disk.total > 0 && disk.free / disk.total < 0.1 ? .red : .purple)
-            Text("of \(formatBytes(disk.total))").font(.system(size: 9)).foregroundStyle(.white.opacity(0.5))
+            StorageWidget()
         case .screenTime:
-            Text(formatDuration(model.screenTime.todayTotal)).font(.system(size: 20, weight: .semibold))
-            if let top = model.screenTime.today().first {
-                Text("Most: \(top.name)").font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
-            }
+            big(formatDuration(model.screenTime.todayTotal))
+            if let top = model.screenTime.today().first { small("Mostly \(top.name)") }
         case .apps:
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 2), spacing: 4) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2), spacing: 6) {
                 ForEach(prefs.pinnedApps.prefix(4), id: \.self) { path in
                     Button { NSWorkspace.shared.open(URL(fileURLWithPath: path)) } label: {
-                        AppIcon(path: path).frame(width: 28, height: 28)
+                        AppIcon(path: path).frame(width: 40, height: 40)
                     }
                     .buttonStyle(PressableStyle())
                     .help(((path as NSString).lastPathComponent as NSString).deletingPathExtension)
@@ -145,25 +189,36 @@ struct DashboardWidgetView: View {
             }
         case .media:
             if let track = model.media.current {
-                Text(track.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                Text(track.artist).font(.system(size: 10)).foregroundStyle(model.accent).lineLimit(1)
-                HStack(spacing: 14) {
+                HStack(spacing: 8) {
+                    ArtworkView(image: model.media.artwork, cornerRadius: 8, accent: model.accent).frame(width: 38, height: 38)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(track.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                        small(track.artist).lineLimit(1)
+                    }
+                }
+                HStack(spacing: 18) {
                     Button(action: model.media.previousTrack) { Image(systemName: "backward.fill") }
-                    Button(action: model.media.playPause) { Image(systemName: track.isPlaying ? "pause.fill" : "play.fill") }
+                    Button(action: model.media.playPause) {
+                        Image(systemName: track.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 20, weight: .semibold))
+                            .contentTransition(.symbolEffect(.replace))
+                    }
                     Button(action: model.media.nextTrack) { Image(systemName: "forward.fill") }
                 }
                 .buttonStyle(PressableStyle())
-                .font(.system(size: 12))
+                .font(.system(size: 14, weight: .semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.top, 4)
             } else {
-                Text("Nothing playing").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+                small("Nothing playing")
             }
         case .quickTimer:
             if model.timer.isRunning {
-                Text(model.timer.formatted).font(.system(size: 22, weight: .semibold)).monospacedDigit().foregroundStyle(.orange)
+                big(model.timer.formatted).foregroundStyle(.orange)
+                Button("Stop") { model.timer.cancel() }.buttonStyle(PillButtonStyle(tint: .orange))
             } else {
-                HStack(spacing: 3) {
+                VStack(alignment: .leading, spacing: 5) {
                     ForEach(prefs.timerPresets, id: \.self) { minutes in
-                        Button("\(minutes)m") { model.timer.start(minutes: Double(minutes)) }
+                        Button("\(minutes) min") { model.timer.start(minutes: Double(minutes)) }
                     }
                 }
                 .buttonStyle(PillButtonStyle(tint: .orange))
@@ -172,10 +227,10 @@ struct DashboardWidgetView: View {
             ForEach(prefs.worldClocks.prefix(3), id: \.self) { id in
                 if let zone = TimeZone(identifier: id) {
                     HStack {
-                        Text(ClockRow.city(zone)).font(.system(size: 10)).lineLimit(1)
+                        Text(ClockRow.city(zone)).font(.system(size: 11)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
                         Spacer(minLength: 2)
                         Text(now.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: zone)))
-                            .font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                            .font(.system(size: 12, weight: .semibold)).monospacedDigit()
                     }
                 }
             }
@@ -191,7 +246,7 @@ struct DayProgressBars: View {
     @ObservedObject var prefs: Preferences
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 6) {
             row("Work", workFraction)
             row("Day", fraction(.day))
             row("Week", fraction(.weekOfYear))
@@ -201,9 +256,9 @@ struct DayProgressBars: View {
 
     private func row(_ label: String, _ value: Double) -> some View {
         HStack(spacing: 5) {
-            Text(label).font(.system(size: 9, weight: .semibold)).frame(width: 28, alignment: .leading)
+            Text(label).font(.system(size: 11, weight: .semibold)).frame(width: 32, alignment: .leading)
             LevelBar(value: value, color: .mint)
-            Text("\(Int(value * 100))%").font(.system(size: 9)).monospacedDigit().frame(width: 26, alignment: .trailing)
+            Text("\(Int(value * 100))%").font(.system(size: 11)).monospacedDigit().frame(width: 30, alignment: .trailing)
         }
         .foregroundStyle(.white.opacity(0.75))
     }
@@ -232,13 +287,40 @@ struct LiveStats<Content: View>: View {
     }
 }
 
-/// Free and total space on the startup disk.
-enum DiskSpace {
-    static func current() -> (free: Double, total: Double) {
+/// Free space on the startup disk. Working out how much can be freed takes macOS a moment, so it's read in
+/// the background and remembered for a minute.
+private struct StorageWidget: View {
+    @State private var disk = DiskSpace.last
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let disk, disk.total > 0 {
+                Text(formatBytes(disk.free)).font(.system(size: 22, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+                LevelBar(value: (disk.total - disk.free) / disk.total, color: disk.free / disk.total < 0.1 ? .red : .purple)
+                Text("free of \(formatBytes(disk.total))").font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+            } else {
+                Text("Measuring…").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+            }
+        }
+        .task {
+            if let known = DiskSpace.last, Date().timeIntervalSince(known.at) < 60 { return }
+            let fresh = await Task.detached(priority: .utility) { DiskSpace.read() }.value
+            DiskSpace.last = fresh
+            withAnimation(.easeOut(duration: 0.3)) { disk = fresh }
+        }
+    }
+}
+
+struct DiskSpace {
+    let free: Double
+    let total: Double
+    let at: Date
+    static var last: DiskSpace?
+
+    static func read() -> DiskSpace {
         let url = URL(fileURLWithPath: NSHomeDirectory())
         let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
-        let free = Double(values?.volumeAvailableCapacityForImportantUsage ?? 0)
-        let total = Double(values?.volumeTotalCapacity ?? 0)
-        return (free, total)
+        return DiskSpace(free: Double(values?.volumeAvailableCapacityForImportantUsage ?? 0),
+                         total: Double(values?.volumeTotalCapacity ?? 0), at: Date())
     }
 }

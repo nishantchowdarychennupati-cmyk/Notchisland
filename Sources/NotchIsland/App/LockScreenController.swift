@@ -55,7 +55,7 @@ final class LockScreenController {
         // Welcome back: a little unlock activity in the notch (like iPhone's Face ID padlock).
         if !locked && model.prefs.unlockAnimation {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-                self?.model.showPeek(.info(symbol: "lock.open.fill", text: "Unlocked"), for: 1.4)
+                self?.model.showPeek(.unlocked, for: 1.7)
             }
         }
     }
@@ -76,6 +76,8 @@ final class LockScreenController {
                 SkyLightOperator.shared.delegateWindow(panel)
                 delegated = true
             }
+            // Already up: its contents update by themselves. (Fading it in again made it flash.)
+            guard !panel.isVisible else { return }
             panel.alphaValue = 0
             panel.orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { ctx in

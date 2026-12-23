@@ -34,6 +34,13 @@ final class CalendarService: ObservableObject {
     @Published private(set) var eventStatus: EKAuthorizationStatus = EKEventStore.authorizationStatus(for: .event)
     @Published private(set) var reminderStatus: EKAuthorizationStatus = EKEventStore.authorizationStatus(for: .reminder)
 
+    /// The day picked in the month view (nil: whatever comes next).
+    @Published private(set) var selectedDay: Date?
+    @Published private(set) var dayEvents: [AgendaEvent] = []
+    /// Days with something in them, for the dots in the month view.
+    @Published private(set) var busyDays: Set<Date> = []
+    private var shownMonth: DateInterval?
+
     /// (event, minutes until start)
     var onEventSoon: ((AgendaEvent, Int) -> Void)?
 
@@ -96,6 +103,7 @@ final class CalendarService: ObservableObject {
                     if self.upcoming != timed { self.upcoming = timed }
                     if self.allDay != whole { self.allDay = whole }
                     self.checkAlerts()
+                    if let month = self.shownMonth { self.show(month: month) }
                 }
             }
         } else {
@@ -122,6 +130,36 @@ final class CalendarService: ObservableObject {
             }
         } else if !reminders.isEmpty {
             reminders = []
+        }
+    }
+
+    /// Shows one day's events (or goes back to what's next).
+    func select(day: Date?) {
+        selectedDay = day
+        dayEvents = []
+        guard let day, hasAccess else { return }
+        let start = Calendar.current.startOfDay(for: day)
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        queue.async { [weak self] in
+            guard let self else { return }
+            let found = self.store.events(matching: self.store.predicateForEvents(withStart: start, end: end, calendars: nil))
+                .sorted { ($0.isAllDay ? 0 : 1, $0.startDate) < ($1.isAllDay ? 0 : 1, $1.startDate) }.prefix(12).map(Self.copy)
+            DispatchQueue.main.async { if self.selectedDay == day { self.dayEvents = found } }
+        }
+    }
+
+    /// Finds the days with events in a month.
+    func show(month: DateInterval) {
+        shownMonth = month
+        guard hasAccess else { return }
+        queue.async { [weak self] in
+            guard let self else { return }
+            let cal = Calendar.current
+            var days = Set<Date>()
+            for event in self.store.events(matching: self.store.predicateForEvents(withStart: month.start, end: month.end, calendars: nil)) {
+                days.insert(cal.startOfDay(for: max(event.startDate, month.start)))
+            }
+            DispatchQueue.main.async { if self.shownMonth == month, self.busyDays != days { self.busyDays = days } }
         }
     }
 

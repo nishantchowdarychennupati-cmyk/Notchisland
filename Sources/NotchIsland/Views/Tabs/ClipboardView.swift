@@ -305,7 +305,7 @@ struct ClipCard: View {
                     .font(.system(size: 11)).lineLimit(3)
             }
         default:
-            Text(item.text)
+            Text(item.preview)
                 .font(.system(size: 11, design: item.kind == .text ? .default : .monospaced))
                 .lineLimit(4)
                 .multilineTextAlignment(.leading)

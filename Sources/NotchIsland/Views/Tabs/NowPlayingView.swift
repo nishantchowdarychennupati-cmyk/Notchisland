@@ -54,13 +54,14 @@ struct NowPlayingView: View {
                     .opacity(media.isPlaying ? 0.55 : 0.22)
             }
             ArtworkView(image: media.artwork, cornerRadius: 20, accent: accent,
-                        spinning: prefs.artworkSpin && animate)
-                .frame(width: 112, height: 112)
+                        spinning: prefs.artworkSpin && animate, slide: media.skipDirection)
+                .frame(width: 118, height: 118)
+                .artworkSpot("open", inFlight: model.artworkInFlight)
         }
         // The halo fades out inside a box that fits the tab's height, so no edge of it is ever cut.
-        .frame(width: 126, height: 126)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .shadow(color: .black.opacity(0.45), radius: 8, y: 4)
+        .frame(width: 132, height: 132)
+        .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
+        .shadow(color: .black.opacity(model.artworkInFlight ? 0 : 0.45), radius: 8, y: 4)
         .scaleEffect(media.isPlaying || media.current == nil ? 1 : 0.9)
         .animation(.spring(response: 0.42, dampingFraction: 0.74), value: media.isPlaying)
     }
@@ -68,7 +69,7 @@ struct NowPlayingView: View {
     // MARK: Track details and controls
 
     private func details(_ track: NowPlaying) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .top, spacing: 10) {
                 TrackHeading(lyrics: model.lyrics, showLyrics: prefs.showLyrics) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -81,7 +82,7 @@ struct NowPlayingView: View {
                         .lineLimit(1)
                   }
                   .id(track.title + track.artist)
-                  .transition(.blurReplace)
+                  .transition(.song(media.skipDirection))
                 } panel: {
                     LyricsPanel(lyrics: model.lyrics, media: media, accent: accent,
                                 style: prefs.lyricsStyle, glow: prefs.lyricsGlow)
@@ -104,22 +105,12 @@ struct NowPlayingView: View {
                 .frame(height: 14)
             }
 
+            // Play sits in the middle, with the modes on one side and the sound on the other.
             HStack(spacing: 0) {
-                HStack(spacing: 16) {
+                HStack(spacing: 10) {
                     if track.supportsModes {
                         ModeButton(symbol: "shuffle", isOn: track.shuffle, accent: accent, help: "Shuffle",
                                    action: media.toggleShuffle)
-                    }
-                    controlButton("backward.fill", size: 20, action: media.previousTrack)
-                    Button(action: media.playPause) {
-                        Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 28, weight: .semibold))
-                            .frame(width: 40, height: 40)
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                    .buttonStyle(PressableStyle())
-                    controlButton("forward.fill", size: 20, action: media.nextTrack)
-                    if track.supportsModes {
                         ModeButton(symbol: track.repeatMode.symbol, isOn: track.repeatMode != .off, accent: accent,
                                    help: repeatHelp(track), action: media.cycleRepeat)
                     }
@@ -128,14 +119,28 @@ struct NowPlayingView: View {
                                    help: track.loved ? "Unfavourite" : "Favourite this song", action: media.toggleLove)
                     }
                 }
-                Spacer(minLength: 12)
-                IslandSlider(
-                    value: audio.isMuted ? 0 : Double(audio.volume),
-                    symbol: CompactView.volumeSymbol(audio.volume, muted: audio.isMuted),
-                    color: .white
-                ) { audio.setVolume(Float($0)) }
-                .frame(width: 112)
-                OutputPicker(audio: audio, accent: accent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 14) {
+                    SkipButton(forward: false, action: media.previousTrack)
+                    Button(action: media.playPause) {
+                        Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 31, weight: .semibold))
+                            .frame(width: 44, height: 40)
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .buttonStyle(PressableStyle())
+                    SkipButton(forward: true, action: media.nextTrack)
+                }
+                HStack(spacing: 6) {
+                    IslandSlider(
+                        value: audio.isMuted ? 0 : Double(audio.volume),
+                        symbol: CompactView.volumeSymbol(audio.volume, muted: audio.isMuted),
+                        color: .white
+                    ) { audio.setVolume(Float($0)) }
+                    .frame(maxWidth: 116)
+                    OutputPicker(audio: audio, accent: accent)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .animation(islandSpring, value: track.title)
@@ -174,13 +179,46 @@ struct NowPlayingView: View {
         }
     }
 
-    private func controlButton(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: size, weight: .semibold))
-                .frame(width: 32, height: 32)
+}
+
+/// Next / previous. The arrows nudge in their direction when pressed, as in Apple Music.
+private struct SkipButton: View {
+    let forward: Bool
+    let action: () -> Void
+    @State private var nudge: CGFloat = 0
+
+    var body: some View {
+        Button {
+            action()
+            guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+            withAnimation(.easeOut(duration: 0.09)) { nudge = forward ? 6 : -6 }
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.5).delay(0.09)) { nudge = 0 }
+        } label: {
+            Image(systemName: forward ? "forward.fill" : "backward.fill")
+                .font(.system(size: 21, weight: .semibold))
+                .offset(x: nudge)
+                .frame(width: 36, height: 34)
         }
         .buttonStyle(PressableStyle())
+        .help(forward ? "Next" : "Previous")
+    }
+}
+
+extension AnyTransition {
+    /// A new song arrives from the side you skipped towards, sharpening as it lands.
+    static func song(_ direction: CGFloat) -> AnyTransition {
+        .asymmetric(
+            insertion: .modifier(active: SongSlide(amount: 1, dx: 34 * direction), identity: SongSlide(amount: 0, dx: 0)),
+            removal: .modifier(active: SongSlide(amount: 1, dx: -34 * direction), identity: SongSlide(amount: 0, dx: 0))
+        )
+    }
+}
+
+private struct SongSlide: ViewModifier {
+    let amount: CGFloat
+    let dx: CGFloat
+    func body(content: Content) -> some View {
+        content.offset(x: dx).blur(radius: 6 * amount).opacity(1 - Double(amount))
     }
 }
 
@@ -265,9 +303,10 @@ struct ScrubBar: View {
             }
             Text("-" + formatTime(duration - clamped * duration))
         }
-        .font(.system(size: 10, weight: .medium))
+        .font(.system(size: 11, weight: .medium))
         .monospacedDigit()
-        .foregroundStyle(.white.opacity(0.55))
+        .foregroundStyle(.white.opacity(active ? 0.9 : 0.6))
+        .animation(.easeOut(duration: 0.15), value: active)
     }
 }
 

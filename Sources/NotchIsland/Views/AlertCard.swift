@@ -7,9 +7,77 @@ extension Peek {
     var isCard: Bool {
         switch self {
         case .track, .device, .charging, .lowBattery, .notification, .event, .timerDone, .pomodoro,
-             .downloaded, .agent, .review: return true
+             .downloaded, .agent, .review, .captured: return true
         default: return false
         }
+    }
+
+    /// The same alert in a few words, for the capsule shown while the island is open.
+    var summary: (symbol: String, text: String, color: Color) {
+        switch self {
+        case .charging(let level): return ("bolt.fill", "Charging · \(level)%", .green)
+        case .lowBattery(let level): return ("battery.25", "Low battery · \(level)%", .red)
+        case .timerDone: return ("timer", "Timer done", .orange)
+        case .pomodoro(let text): return ("brain.head.profile", text, .orange)
+        case .event(let title, let minutes): return ("calendar", "\(title) · in \(minutes) min", .red)
+        case .shelfAdded(let count): return ("tray.and.arrow.down.fill", count == 1 ? "Added to the shelf" : "\(count) files added", .cyan)
+        case .volume: return ("speaker.wave.2.fill", "", .white)
+        case .brightness: return ("sun.max.fill", "", .white)
+        case .device(let name, let symbol): return (symbol, name, .white)
+        case .track(let title, let artist): return ("music.note", artist.isEmpty ? title : "\(title) · \(artist)", .pink)
+        case .shortcut(let name, let ok): return (ok ? "checkmark.circle.fill" : "xmark.octagon.fill", name, ok ? .green : .red)
+        case .copied: return ("doc.on.clipboard.fill", "Copied", .cyan)
+        case .captured(let video): return (video ? "video.fill" : "camera.fill", video ? "Recording saved" : "Picture saved", .cyan)
+        case .notification(let title, let body): return ("bell.badge.fill", body.isEmpty ? title : "\(title): \(body)", .orange)
+        case .focus(let on, let name): return (on ? "moon.fill" : "moon", on ? (name ?? "Focus") : "Focus off", .indigo)
+        case .downloaded(let name): return ("arrow.down.circle.fill", name, .green)
+        case .score(let text): return ("sportscourt.fill", text, .green)
+        case .agent(let project, let needsInput):
+            return (needsInput ? "exclamationmark.bubble.fill" : "checkmark.circle.fill",
+                    needsInput ? "\(project) needs you" : "\(project) finished", needsInput ? .orange : .green)
+        case .review(let title): return ("arrow.triangle.pull", title, .purple)
+        case .info(let symbol, let text): return (symbol, text, .cyan)
+        case .unlocked: return ("lock.open.fill", "Unlocked", .green)
+        }
+    }
+}
+
+/// An alert while the island is open: a small capsule over the content. Click it to act on it.
+struct IslandToast: View {
+    @ObservedObject var model: IslandModel
+    let peek: Peek
+
+    var body: some View {
+        if peek.level != nil || peek.key == "volume" {
+            OpenHUD(peek: peek, accent: model.accent, bump: model.hudBump)
+        } else {
+            let summary = peek.summary
+            HStack(spacing: 8) {
+                Image(systemName: summary.symbol)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(summary.color)
+                    .contentTransition(.symbolEffect(.replace))
+                Text(summary.text)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .frame(maxWidth: 380)
+            .fixedSize(horizontal: true, vertical: false)
+            .background(ToastSurface())
+            .foregroundStyle(.white)
+            .onTapGesture { model.activateCard(peek) }
+        }
+    }
+}
+
+struct ToastSurface: View {
+    var body: some View {
+        Capsule()
+            .fill(Color.black.opacity(0.84))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.75))
+            .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
     }
 }
 
@@ -64,6 +132,9 @@ struct AlertCardView: View {
         case .downloaded(let name): return name
         case .agent(let project, _): return project
         case .review(let title): return title
+        case .captured(let video):
+            if model.lastCapture?.isScreen == false { return video ? "Video" : "Photo" }
+            return video ? "Screen Recording" : "Screenshot"
         default: return ""
         }
     }
@@ -83,6 +154,7 @@ struct AlertCardView: View {
         case .downloaded: return "Download finished"
         case .agent(_, let needsInput): return needsInput ? "Claude needs you" : "Claude finished"
         case .review: return "Review requested"
+        case .captured: return "Drag it anywhere, or click to open"
         default: return ""
         }
     }
@@ -96,7 +168,26 @@ struct AlertCardView: View {
         case .device(_, let symbol): badge(symbol, .white)
         case .charging: badge("bolt.fill", .green)
         case .lowBattery: badge("battery.25", .red)
-        case .notification: badge("bell.badge.fill", model.accent)
+        case .notification:
+            // The app's own icon, when the banner says which app it came from.
+            if let id = model.lastBannerApp {
+                AppIcon(bundleID: id)
+            } else {
+                badge("bell.badge.fill", model.accent)
+            }
+        case .captured(let video):
+            if let url = model.lastCapture?.url {
+                FileThumbnail(url: url, size: 46)
+                    .overlay {
+                        if video {
+                            Image(systemName: "play.circle.fill").font(.system(size: 18))
+                                .symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.5))
+                        }
+                    }
+                    .onDrag { FileDrag.provider(for: url) }
+            } else {
+                badge(video ? "video.fill" : "camera.fill", model.accent)
+            }
         case .event: badge("calendar", .red)
         case .timerDone: badge("timer", .orange)
         case .pomodoro: badge("brain.head.profile", .orange)
@@ -140,7 +231,7 @@ struct AlertCardView: View {
         case .lowBattery(let level):
             BatteryPill(level: level, color: .red)
         case .event(let title, _):
-            if let link = model.calendar.upcoming.first(where: { $0.title == title })?.meetingURL {
+            if let link = model.calendar.upcoming.first(where: { $0.title == title })?.link {
                 Button { NSWorkspace.shared.open(link); model.dismissPeek() } label: { Label("Join", systemImage: "video.fill") }
                     .buttonStyle(PillButtonStyle(tint: .green, prominent: true))
             }
@@ -152,9 +243,37 @@ struct AlertCardView: View {
                 Button("Show") { NSWorkspace.shared.activateFileViewerSelecting([url]); model.dismissPeek() }
                     .buttonStyle(PillButtonStyle())
             }
+        case .captured(let video):
+            if let url = model.lastCapture?.url {
+                HStack(spacing: 2) {
+                    cardButton("doc.on.doc", "Copy") {
+                        if video { FileDrag.copy([url]) } else { ScreenCaptureService.copyImage(at: url, includeFile: true) {} }
+                        model.dismissPeek()
+                        model.showPeek(.copied, for: 1.4)
+                    }
+                    cardButton("folder", "Show in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                        model.dismissPeek()
+                    }
+                    cardButton("trash", "Move to Trash") {
+                        NSWorkspace.shared.recycle([url]) { _, _ in
+                            DispatchQueue.main.async {
+                                model.captures.reload(photoFolder: prefs.photoFolderURL, videoFolder: prefs.videoFolderURL)
+                            }
+                        }
+                        model.dismissPeek()
+                    }
+                }
+            }
         default:
             EmptyView()
         }
+    }
+
+    private func cardButton(_ symbol: String, _ help: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol) }
+            .buttonStyle(IconButtonStyle(size: 30))
+            .help(help)
     }
 
     private func transport(_ symbol: String, _ action: @escaping () -> Void) -> some View {

@@ -59,6 +59,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.applySystemSettings() }
             .store(in: &cancellables)
+        // Opened from the keyboard, the island can be driven from it too.
+        model.$keyboardHold
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] hold in self?.setIslandKeys(hold) }
+            .store(in: &cancellables)
         idle.onIdle = { [weak self] in self?.showStandBy() }
         model.updater.startAutomaticChecks(Preferences.shared.autoCheckUpdates)
 
@@ -74,7 +80,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         if !UserDefaults.standard.bool(forKey: "hasLaunchedBefore") {
             UserDefaults.standard.set(true, forKey: "hasLaunchedBefore")
+            UserDefaults.standard.set(WhatsNewView.version, forKey: "whatsNewSeen")
             openWelcome()
+        } else if UserDefaults.standard.string(forKey: "whatsNewSeen") != WhatsNewView.version {
+            // Once after an update.
+            UserDefaults.standard.set(WhatsNewView.version, forKey: "whatsNewSeen")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.openWhatsNew() }
         }
     }
 
@@ -125,6 +136,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let welcome = NSMenuItem(title: "Welcome Guide…", action: #selector(openWelcome), keyEquivalent: "")
             welcome.target = self
             menu.addItem(welcome)
+            let news = NSMenuItem(title: "What’s New…", action: #selector(openWhatsNew), keyEquivalent: "")
+            news.target = self
+            menu.addItem(news)
             menu.addItem(.separator())
             let quit = NSMenuItem(title: "Quit NotchIsland", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
             menu.addItem(quit)
@@ -183,6 +197,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         welcomeWindow?.makeKeyAndOrderFront(nil)
     }
 
+    // MARK: - What's New
+
+    private var newsWindow: NSWindow?
+
+    @objc func openWhatsNew() {
+        if newsWindow == nil {
+            let view = WhatsNewView { [weak self] in self?.newsWindow?.close() }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.title = "What’s New"
+            window.styleMask = [.titled, .closable, .fullSizeContentView]
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.isMovableByWindowBackground = true
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            window.setContentSize(NSSize(width: 480, height: 540))
+            window.center()
+            newsWindow = window
+        }
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        newsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: - Keys while the island is held open
+
+    private var arrowKeysExpire: DispatchWorkItem?
+
+    /// ← → change tabs, Space plays or pauses, Esc closes. The arrows and Space are handed back after a few
+    /// seconds without use, so they work normally again in the app you're typing in.
+    private func setIslandKeys(_ on: Bool) {
+        arrowKeysExpire?.cancel()
+        hotKeys.unregister(group: "island")
+        hotKeys.unregister(group: "arrows")
+        guard on else { return }
+        hotKeys.register(keyCode: HotKeyManager.escape, modifiers: 0, group: "island") { [weak self] in self?.model.close() }
+        hotKeys.register(keyCode: HotKeyManager.leftArrow, modifiers: 0, group: "arrows") { [weak self] in
+            self?.model.switchTab(by: -1)
+            self?.keepArrowKeys()
+        }
+        hotKeys.register(keyCode: HotKeyManager.rightArrow, modifiers: 0, group: "arrows") { [weak self] in
+            self?.model.switchTab(by: 1)
+            self?.keepArrowKeys()
+        }
+        hotKeys.register(keyCode: HotKeyManager.space, modifiers: 0, group: "arrows") { [weak self] in
+            self?.model.media.playPause()
+            self?.keepArrowKeys()
+        }
+        keepArrowKeys()
+    }
+
+    private func keepArrowKeys() {
+        arrowKeysExpire?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.hotKeys.unregister(group: "arrows") }
+        arrowKeysExpire = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: work)
+    }
+
     // MARK: - Teleprompter editor window
 
     @objc func openTeleprompterEditor() {
@@ -230,7 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func registerHotKeys() {
         let prefs = Preferences.shared
-        hotKeys.unregisterAll()
+        hotKeys.unregister(group: "main")
         if let combo = prefs.hotKey.combo {
             hotKeys.register(keyCode: combo.key, modifiers: combo.modifiers) { [weak self] in
                 self?.model.toggleFromKeyboard()
@@ -431,9 +503,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.moduleWindows.remove(tab)
             return
         }
-        guard [settingsWindow, editorWindow, notesWindow, welcomeWindow].contains(where: { $0 != nil && $0 === closing }) else { return }
+        guard [settingsWindow, editorWindow, notesWindow, welcomeWindow, newsWindow].contains(where: { $0 != nil && $0 === closing }) else { return }
         // Drop the Dock icon once no NotchIsland windows are left open.
-        let othersOpen = [settingsWindow, editorWindow, notesWindow, welcomeWindow].contains { $0 != nil && $0 !== closing && $0?.isVisible == true }
+        let othersOpen = [settingsWindow, editorWindow, notesWindow, welcomeWindow, newsWindow].contains { $0 != nil && $0 !== closing && $0?.isVisible == true }
         if !othersOpen { NSApp.setActivationPolicy(.accessory) }
     }
 }

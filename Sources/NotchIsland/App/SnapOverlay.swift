@@ -33,6 +33,10 @@ final class SnapOverlay {
         panel.contentView = host
     }
 
+    func hideIfNeeded() {
+        if panel.isVisible { panel.orderOut(nil) }
+    }
+
     /// Shows/hides the strip and updates which layout is under the pointer.
     func update(mouse: NSPoint, screen: NSScreen, notchHeight: CGFloat) {
         guard snapper.isShowing else {

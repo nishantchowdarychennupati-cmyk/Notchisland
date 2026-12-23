@@ -1,8 +1,14 @@
 import SwiftUI
 
+/// Which tab icon the pointer is on. Kept apart from the model, so only the header reacts to it.
+final class TabHover: ObservableObject {
+    @Published var tab: IslandTab?
+}
+
 struct ExpandedView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
+    @StateObject private var hover = TabHover()
 
     var body: some View {
         VStack(spacing: 6) {
@@ -17,15 +23,16 @@ struct ExpandedView: View {
             .frame(height: model.contentHeight, alignment: .top)
             .padding(.horizontal, 18)
             .clipped()
-            // Volume/brightness keys still show feedback while the island is open.
+            // Volume, chargers, finished downloads…: everything still tells you while the island is open.
             .overlay(alignment: .top) {
-                if let hud = model.openHUD {
-                    OpenHUD(peek: hud, accent: model.accent)
+                if let toast = model.openToast {
+                    IslandToast(model: model, peek: toast)
                         .padding(.top, 2)
+                        .id(toast.key)
                         .transition(.move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.9, anchor: .top)))
                 }
             }
-            .animation(.spring(response: 0.32, dampingFraction: 0.8), value: model.openHUD?.key)
+            .animation(.spring(response: 0.36, dampingFraction: 0.78), value: model.openToast?.key)
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)
@@ -35,14 +42,13 @@ struct ExpandedView: View {
         ModuleContent(model: model, prefs: prefs, tab: tab)
     }
 
-    /// Header row sits beside the physical notch.
-    /// Header row: tabs on the left of the physical notch, battery and settings on the right.
+    /// Header row: tabs on the left of the physical notch; the tab's name, battery and settings on the right.
     /// Each side gets exactly the space beside the notch, so nothing is ever pushed out of view.
     private var header: some View {
         let side = max((model.openSize.width - model.notchSize.width) / 2, 60)
         return HStack(spacing: 0) {
             HStack(spacing: 6) {
-                TabSwitcher(model: model, tabs: prefs.enabledTabs, style: prefs.tabIndicator,
+                TabSwitcher(model: model, hover: hover, tabs: prefs.enabledTabs, style: prefs.tabIndicator,
                             shelfCount: model.shelf.items.count, accent: model.accent,
                             maxWidth: side - TabSwitcher.sidePadding)
                 Spacer(minLength: 0)
@@ -54,6 +60,7 @@ struct ExpandedView: View {
             Color.clear.frame(width: model.notchSize.width)
 
             HStack(spacing: 8) {
+                if side > 190 { HeaderTitle(model: model, hover: hover) }
                 Spacer(minLength: 0)
                 if model.keepAwake.isOn {
                     Button { model.keepAwake.stop() } label: {
@@ -99,11 +106,33 @@ struct ExpandedView: View {
     }
 }
 
+/// The name of the tab you're on, or of the one under the pointer.
+private struct HeaderTitle: View {
+    @ObservedObject var model: IslandModel
+    @ObservedObject var hover: TabHover
+
+    var body: some View {
+        let tab = hover.tab ?? model.tab
+        ZStack(alignment: .leading) {
+            Text(tab.title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white.opacity(tab == model.tab ? 0.92 : 0.6))
+                .lineLimit(1)
+                .fixedSize()
+                .id(tab)
+                .transition(.blurReplace)
+        }
+        .animation(.spring(response: 0.28, dampingFraction: 0.9), value: tab)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// Segmented tab slider modelled on the macOS 26/27 segmented control (e.g. Activity Monitor):
 /// a glass "lens" that you can grab and drag. It follows the pointer or your fingers continuously,
 /// stretches with speed, magnifies the icon beneath it, and springs into the nearest tab when released.
 struct TabSwitcher: View {
     @ObservedObject var model: IslandModel
+    let hover: TabHover
     let tabs: [IslandTab]
     let style: TabIndicator
     let shelfCount: Int
@@ -116,6 +145,7 @@ struct TabSwitcher: View {
     @State private var dragCenter: CGFloat?
     @State private var dragSpeed: CGFloat = 0
     @State private var pressed = false
+    @State private var hovered: IslandTab?
 
     /// Space the header keeps free around the bar on its side of the notch.
     static let sidePadding: CGFloat = 26
@@ -175,10 +205,13 @@ struct TabSwitcher: View {
                     let distance = abs((CGFloat(i) + 0.5) * segment - center) / segment
                     let lensScale = moving && style == .glass ? 1 + 0.3 * max(0, 1 - distance) : 1
                     let lit = distance < 0.5
+                    let pointed = hovered == tab && !moving
                     Image(systemName: tab.symbol)
                         .font(.system(size: iconSize, weight: .semibold))
-                        .foregroundStyle(lit ? (style == .underline || style == .dot ? accent : Color.white) : Color.white.opacity(0.45))
-                        .scaleEffect(lensScale)
+                        .foregroundStyle(lit ? (style == .underline || style == .dot ? accent : Color.white)
+                                         : Color.white.opacity(pointed ? 0.95 : 0.55))
+                        .scaleEffect(lensScale * (pointed && !lit ? 1.22 : 1))
+                        .animation(.spring(response: 0.26, dampingFraction: 0.62), value: pointed)
                         .frame(width: segment, height: height)
                         .overlay(alignment: .topTrailing) {
                             if tab == .shelf && shelfCount > 0 {
@@ -208,6 +241,17 @@ struct TabSwitcher: View {
         .padding(2)
         .background(Capsule().fill(.black.opacity(0.001)))
         .contentShape(Capsule())
+        .onContinuousHover { phase in
+            var tab: IslandTab?
+            if case .active(let point) = phase {
+                let i = Int((point.x - 2) / segment)
+                if point.x >= 2, tabs.indices.contains(i) { tab = tabs[i] }
+            }
+            if hovered != tab {
+                hovered = tab
+                hover.tab = tab
+            }
+        }
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { value in
@@ -343,6 +387,9 @@ struct ModuleContent: View {
 struct OpenHUD: View {
     let peek: Peek
     let accent: Color
+    /// Changes when a key is pressed with the level already at its limit: the pill nudges against the end.
+    var bump = 0
+    @State private var nudge: CGFloat = 0
 
     var body: some View {
         let (symbol, level): (String, Float) = {
@@ -375,12 +422,12 @@ struct OpenHUD: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
-        .background(
-            Capsule()
-                .fill(Color.black.opacity(0.82))
-                .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.75))
-                .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
-        )
+        .background(ToastSurface())
         .foregroundStyle(.white)
+        .offset(x: nudge)
+        .onChange(of: bump) { _, _ in
+            withAnimation(.easeOut(duration: 0.07)) { nudge = level > 0.5 ? 6 : -6 }
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.42).delay(0.07)) { nudge = 0 }
+        }
     }
 }

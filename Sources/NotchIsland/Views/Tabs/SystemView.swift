@@ -79,37 +79,35 @@ struct SystemView: View {
     // MARK: Gauges
 
     private var overview: some View {
-        HStack(alignment: .top, spacing: 10) {
-            StatTile(title: "CPU", value: stats.cpu, color: .cyan) {
-                VStack(spacing: 2) {
-                    Sparkline(values: stats.cpuHistory, color: .cyan).frame(height: 12)
-                    TemperatureLabel(celsius: stats.cpuTemperature)
-                }
-            }
+        HStack(spacing: 6) {
+            StatTile(title: "CPU", value: stats.cpu, color: .cyan) { TemperatureLabel(celsius: stats.cpuTemperature) }
             StatTile(title: "GPU", value: stats.gpu ?? 0, color: .purple, unavailable: stats.gpu == nil) {
                 TemperatureLabel(celsius: stats.gpuTemperature)
             }
             StatTile(title: "Memory", value: stats.memoryFraction, color: .green) {
                 Text(formatBytes(stats.memoryUsed))
-                    .font(.system(size: 9, weight: .medium))
+                    .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.white.opacity(0.55))
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Label(formatBytes(stats.downBytesPerSec, perSecond: true), systemImage: "arrow.down")
-                Label(formatBytes(stats.upBytesPerSec, perSecond: true), systemImage: "arrow.up")
-                if battery.hasBattery {
-                    Label(batteryText, systemImage: battery.isCharging ? "bolt.fill" : "battery.75")
-                }
-                if stats.thermal != .nominal {
-                    Label(thermalText, systemImage: "thermometer.medium").foregroundStyle(.orange)
-                }
+            VStack(alignment: .leading, spacing: 5) {
+                Sparkline(values: stats.cpuHistory, color: .cyan)
+                    .frame(height: 30)
+                    .help("Processor use over the last minute or so")
+                row("arrow.down", formatBytes(stats.downBytesPerSec, perSecond: true), .cyan)
+                row("arrow.up", formatBytes(stats.upBytesPerSec, perSecond: true), .orange)
+                if battery.hasBattery { row(battery.isCharging ? "bolt.fill" : "battery.75", batteryText, .green) }
+                if stats.thermal != .nominal { row("thermometer.medium", thermalText, .orange) }
             }
-            .font(.system(size: 10, weight: .medium))
-            .monospacedDigit()
-            .foregroundStyle(.white.opacity(0.75))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 4)
-            .padding(.trailing, 22)
+            .frame(width: 118, alignment: .leading)
+            .padding(.trailing, 20)
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private func row(_ symbol: String, _ text: String, _ color: Color) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).font(.system(size: 10, weight: .bold)).foregroundStyle(color).frame(width: 14)
+            Text(text).font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.85)).lineLimit(1)
         }
     }
 
@@ -153,18 +151,20 @@ struct StatTile<Extra: View>: View {
     var body: some View {
         VStack(spacing: 5) {
             ZStack {
-                RingGauge(value: unavailable ? 0 : value, color: color, lineWidth: 4)
+                RingGauge(value: unavailable ? 0 : value, color: color, lineWidth: 6)
                 Text(unavailable ? "–" : "\(Int((value * 100).rounded()))%")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .animation(.easeOut(duration: 0.3), value: value)
             }
-            .frame(width: 46, height: 46)
-            Text(title)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.6))
-            extra()
+            .frame(width: 66, height: 66)
+            VStack(spacing: 1) {
+                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+                extra()
+            }
         }
-        .frame(width: 64)
+        .frame(maxWidth: .infinity)
     }
 }
 

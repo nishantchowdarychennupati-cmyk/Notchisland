@@ -61,25 +61,34 @@ struct CountdownView: View {
     @ObservedObject var stats: FocusStats
     @ObservedObject var timer: QuickTimer
     @ObservedObject var prefs: Preferences
+    /// Minutes set on the dial.
+    @AppStorage("timerDialMinutes") private var picked = 10
 
     private var tint: Color { timer.kind.isBreak ? .green : .orange }
 
     var body: some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 18) {
             ZStack {
-                RingGauge(value: timer.isRunning ? timer.fractionRemaining : 0, color: tint, lineWidth: 8)
-                VStack(spacing: 2) {
-                    Text(timer.isRunning ? timer.formatted : "0:00")
-                        .font(.system(size: 24, weight: .semibold))
+                if timer.isRunning {
+                    RingGauge(value: timer.fractionRemaining, color: tint, lineWidth: 8)
+                        .transition(.opacity)
+                } else {
+                    TimerDial(minutes: $picked, tint: tint)
+                        .transition(.opacity)
+                }
+                VStack(spacing: 1) {
+                    Text(timer.isRunning ? timer.formatted : "\(picked):00")
+                        .font(.system(size: 26, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(timer.isRunning ? tint : Color.white.opacity(0.4))
+                        .foregroundStyle(timer.isRunning ? tint : Color.white)
                         .contentTransition(.numericText(countsDown: true))
                     Text(statusText)
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.55))
                 }
+                .allowsHitTesting(false)
             }
-            .frame(width: 108, height: 108)
+            .frame(width: 124, height: 124)
 
             if timer.isRunning {
                 runningControls
@@ -93,13 +102,13 @@ struct CountdownView: View {
     }
 
     private var statusText: String {
-        if !timer.isRunning { return "READY" }
-        if timer.isPaused { return "PAUSED" }
+        if !timer.isRunning { return "Turn to set" }
+        if timer.isPaused { return "Paused" }
         switch timer.kind {
-        case .simple: return "TIMER"
-        case .focus(let round): return "FOCUS \(round)/\(timer.roundsTotal)"
-        case .shortBreak: return "BREAK"
-        case .longBreak: return "LONG BREAK"
+        case .simple: return "Timer"
+        case .focus(let round): return "Focus \(round) of \(timer.roundsTotal)"
+        case .shortBreak: return "Break"
+        case .longBreak: return "Long break"
         }
     }
 
@@ -108,9 +117,13 @@ struct CountdownView: View {
     private var startOptions: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
-                Label("Quick Timer", systemImage: "timer")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.orange)
+                CardTitle("Timer", symbol: "timer", color: .orange)
+                Button { timer.start(minutes: Double(picked)) } label: {
+                    Label("Start \(picked) min", systemImage: "play.fill")
+                        .contentTransition(.numericText())
+                }
+                .buttonStyle(PillButtonStyle(tint: .orange, prominent: true))
+                Spacer(minLength: 0)
                 HStack(spacing: 6) {
                     ForEach(Array(prefs.timerPresets.enumerated()), id: \.offset) { _, minutes in
                         Button("\(minutes)m") { timer.start(minutes: Double(minutes)) }
@@ -126,9 +139,7 @@ struct CountdownView: View {
             .islandCard()
 
             VStack(alignment: .leading, spacing: 8) {
-                Label("Focus Session", systemImage: "brain.head.profile")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.orange)
+                CardTitle("Focus Session", symbol: "brain.head.profile", color: .orange)
                 Text("\(prefs.pomodoroFocus) min focus · \(prefs.pomodoroShortBreak) min break · \(prefs.pomodoroRounds) rounds")
                     .font(.system(size: 11))
                     .lineLimit(2)
@@ -140,7 +151,7 @@ struct CountdownView: View {
                         Label("\(stats.streak)-day streak", systemImage: "flame.fill").foregroundStyle(.orange)
                     }
                 }
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.6))
                 .help("This week: \(stats.weekMinutes) min")
                 Button {
@@ -270,5 +281,78 @@ struct StopwatchView: View {
             .frame(maxHeight: .infinity)
             .islandCard()
         }
+    }
+}
+
+/// An egg-timer dial: drag around it to set up to an hour. Each minute clicks under your finger.
+struct TimerDial: View {
+    @Binding var minutes: Int
+    let tint: Color
+    @State private var dragging = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = min(geo.size.width, geo.size.height)
+            let line: CGFloat = 8
+            let radius = size / 2 - line / 2
+            let turn = Double(minutes) / 60
+            ZStack {
+                Circle().inset(by: line / 2).stroke(.white.opacity(0.12), lineWidth: line)
+                DialTicks().stroke(.white.opacity(0.35), lineWidth: 1).padding(line + 4)
+                Circle().inset(by: line / 2)
+                    .trim(from: 0, to: turn)
+                    .stroke(tint, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Circle()
+                    .fill(.white)
+                    .frame(width: dragging ? 19 : 15, height: dragging ? 19 : 15)
+                    .shadow(color: .black.opacity(0.4), radius: 3, y: 1)
+                    .offset(x: CGFloat(sin(turn * 2 * Double.pi)) * radius, y: -CGFloat(cos(turn * 2 * Double.pi)) * radius)
+            }
+            .frame(width: size, height: size)
+            .contentShape(Circle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        dragging = true
+                        let x = Double(value.location.x - size / 2), y = Double(value.location.y - size / 2)
+                        guard x * x + y * y > 100 else { return }
+                        var angle = atan2(x, -y) / (2 * Double.pi)
+                        if angle < 0 { angle += 1 }
+                        var new = Int((angle * 60).rounded())
+                        // Don't jump between an hour and a minute at the top of the dial.
+                        if minutes > 45 && new < 15 { new = 60 } else if minutes < 15 && new > 45 { new = 1 }
+                        new = min(max(new, 1), 60)
+                        guard new != minutes else { return }
+                        minutes = new
+                        if Preferences.shared.haptics {
+                            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                        }
+                    }
+                    .onEnded { _ in dragging = false }
+            )
+            .animation(.spring(response: 0.22, dampingFraction: 0.8), value: minutes)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: dragging)
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Timer length")
+        .accessibilityValue("\(minutes) minutes")
+        .accessibilityAdjustableAction { direction in
+            minutes = min(max(minutes + (direction == .increment ? 1 : -1), 1), 60)
+        }
+    }
+}
+
+private struct DialTicks: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let radius = min(rect.width, rect.height) / 2
+        for i in 0..<12 {
+            let angle = Double(i) / 12 * 2 * Double.pi
+            let dx = CGFloat(sin(angle)), dy = -CGFloat(cos(angle))
+            path.move(to: CGPoint(x: rect.midX + dx * radius, y: rect.midY + dy * radius))
+            path.addLine(to: CGPoint(x: rect.midX + dx * (radius - 4), y: rect.midY + dy * (radius - 4)))
+        }
+        return path
     }
 }

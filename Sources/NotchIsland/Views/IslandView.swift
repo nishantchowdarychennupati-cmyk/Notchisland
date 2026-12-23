@@ -698,6 +698,8 @@ struct CompactView: View {
         case .info(let symbol, _):
             Image(systemName: symbol).foregroundStyle(model.accent)
                 .contentTransition(.symbolEffect(.replace))
+        case .unlocked:
+            UnlockGlyph()
         }
     }
 
@@ -840,6 +842,8 @@ struct CompactView: View {
         case .info(_, let text):
             Text(text).lineLimit(1).font(.system(size: 11, weight: .semibold)).padding(.horizontal, 8)
                 .contentTransition(.numericText())
+        case .unlocked:
+            Text("Unlocked").foregroundStyle(.white.opacity(0.9))
         case .review(let title):
             VStack(alignment: .leading, spacing: 0) {
                 Text("Review requested").font(.system(size: 10, weight: .bold)).foregroundStyle(.purple)
@@ -855,6 +859,22 @@ struct CompactView: View {
         if v < 0.34 { return "speaker.wave.1.fill" }
         if v < 0.67 { return "speaker.wave.2.fill" }
         return "speaker.wave.3.fill"
+    }
+}
+
+/// A padlock that springs open, like the iPhone's after Face ID.
+private struct UnlockGlyph: View {
+    @State private var open = false
+
+    var body: some View {
+        Image(systemName: open ? "lock.open.fill" : "lock.fill")
+            .font(.system(size: 14, weight: .semibold))
+            .contentTransition(.symbolEffect(.replace.downUp))
+            .foregroundStyle(open ? Color.green : Color.white)
+            .scaleEffect(open ? 1.08 : 0.92)
+            .onAppear {
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.55).delay(0.22)) { open = true }
+            }
     }
 }
 

@@ -83,13 +83,24 @@ final class AgentMonitor: ObservableObject {
 
     static let hookEvents = ["UserPromptSubmit", "Notification", "Stop", "SessionEnd"]
 
+    private static var installedCache: (value: Bool, at: Date)?
+
+    /// Read at most every few seconds: views ask for this each time they redraw.
     static var isInstalled: Bool {
+        if let known = installedCache, Date().timeIntervalSince(known.at) < 5 { return known.value }
+        let value = readInstalled()
+        installedCache = (value, Date())
+        return value
+    }
+
+    private static func readInstalled() -> Bool {
         guard let data = try? Data(contentsOf: settingsURL), let text = String(data: data, encoding: .utf8) else { return false }
         return text.contains("127.0.0.1:\(BrowserBridge.port)/agent")
     }
 
     /// Adds NotchIsland's hooks to ~/.claude/settings.json (keeping a backup and everything already there).
     static func installHooks() -> String? {
+        defer { installedCache = nil }
         let fm = FileManager.default
         var settings: [String: Any] = [:]
         if let data = try? Data(contentsOf: settingsURL) {

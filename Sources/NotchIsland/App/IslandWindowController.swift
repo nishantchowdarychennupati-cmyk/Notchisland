@@ -3,7 +3,6 @@ import Combine
 import SwiftUI
 
 /// Borderless, transparent panel that sits over the notch and never steals focus.
-/// Borderless, transparent panel that sits over the notch and never steals focus.
 /// (Typing happens in the app's Teleprompter editor window; the island only displays.)
 final class IslandPanel: NSPanel {
     override var canBecomeKey: Bool { false }
@@ -109,6 +108,17 @@ final class IslandWindowController {
             .debounce(for: .milliseconds(450), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.evaluate() }
             .store(in: &cancellables)
+        // Closed while the pointer is still on the notch (a swipe up, Esc, the shortcut): stay closed until
+        // the pointer has left, instead of springing open again at the next twitch of the mouse.
+        model.$isOpen
+            .dropFirst()
+            .removeDuplicates()
+            .filter { !$0 }
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.waitForExit = self.notchRect().insetBy(dx: -30, dy: -20).contains(NSEvent.mouseLocation)
+            }
+            .store(in: &cancellables)
         // Switching to a narrower/wider tab changes the island's size too.
         model.$tab
             .dropFirst()
@@ -118,6 +128,8 @@ final class IslandWindowController {
     }
 
     private var appHidden = false
+    /// Don't open on hover until the pointer has left the notch once.
+    private var waitForExit = false
 
     private func updateAppHidden() {
         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
@@ -206,10 +218,13 @@ final class IslandWindowController {
         }
         let height = topInset > 0 ? topInset : max(screen.frame.maxY - screen.visibleFrame.maxY, 24)
 
-        model.hasNotch = topInset > 0
-        model.notchSize = CGSize(width: notchWidth, height: height)
+        // (Only what changed: this runs every time you switch Spaces, and each change redraws the island.)
+        if model.hasNotch != (topInset > 0) { model.hasNotch = topInset > 0 }
+        let notch = CGSize(width: notchWidth, height: height)
+        if model.notchSize != notch { model.notchSize = notch }
         // Leave a margin at the screen edges for the island's shadow and corners.
-        model.maxOpenWidth = min(screen.frame.width - 60, Self.panelSize.width - 60)
+        let widest = min(screen.frame.width - 60, Self.panelSize.width - 60)
+        if model.maxOpenWidth != widest { model.maxOpenWidth = widest }
 
         let size = Self.panelSize
         let frame = NSRect(
@@ -239,7 +254,11 @@ final class IslandWindowController {
             }
             isDragging = false
             dragCountAtMouseDown = NSPasteboard(name: .drag).changeCount
+            if !model.isOpen, !panel.ignoresMouseEvents, islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) {
+                model.isPressed = true
+            }
         case .leftMouseUp:
+            if model.isPressed { model.isPressed = false }
             if isDragging { model.basket.dragEnded() }
             isDragging = false
             if model.snapper.isShowing { model.snapper.mouseUp() }
@@ -289,7 +308,9 @@ final class IslandWindowController {
                 scrollingTabs = false
             }
             if event.phase == .ended || event.phase == .cancelled {
-                let consumed = gestureConsumed || scrollingTabs
+                let consumed = gestureConsumed || scrollingTabs || model.pull != 0
+                // Let go before it gave way: spring back.
+                if model.pull != 0 { model.pull = 0 }
                 scrollY = 0
                 // Keep the swipe alive for momentum; otherwise settle now. A slow lift produces no
                 // momentum at all, so settle shortly afterwards if none arrives.
@@ -375,19 +396,48 @@ final class IslandWindowController {
             return true
         }
 
-        if prefs.scrollToOpen && vertical && !scrollingTabs {
-            if !model.isOpen && scrollY > 18 {
-                model.open()
-                gestureConsumed = true
+        // The island gives as you pull it down (or push it up), and opens or closes once it's pulled far enough.
+        if prefs.scrollToOpen && !scrollingTabs && (vertical || model.pull != 0) {
+            let reach = 52 / sensitivity
+            if !model.isOpen && (scrollY > 0 || model.pull > 0) {
+                let pull = max(scrollY, 0) / reach
+                if pull >= 1 {
+                    model.open()
+                    gestureConsumed = true
+                } else {
+                    setPull(pull)
+                }
                 return true
             }
-            if model.isOpen && overHeader && scrollY < -30 {
-                model.close()
-                gestureConsumed = true
+            if model.isOpen && (scrollY < 0 || model.pull < 0) && (overHeader || !contentScrollsVertically) {
+                let pull = max(-scrollY, 0) / reach
+                if pull >= 1 {
+                    model.close()
+                    gestureConsumed = true
+                } else {
+                    setPull(-pull)
+                }
                 return true
             }
         }
         return false
+    }
+
+    private func setPull(_ value: CGFloat) {
+        // Resists a little more the further it goes, like everything elastic on the Mac.
+        let eased = value < 0 ? -(1 - pow(1 + value, 1.6)) : 1 - pow(1 - value, 1.6)
+        if abs(eased - model.pull) > 0.01 || (eased == 0 && model.pull != 0) { model.pull = eased }
+    }
+
+    /// Tabs with a list that scrolls up and down keep that; everywhere else a swipe up closes the island.
+    private var contentScrollsVertically: Bool {
+        switch model.tab {
+        case .home:
+            if prefs.showLyrics, case .plain = model.lyrics.state { return true }
+            return false
+        case .timer, .shelf, .clipboard, .mirror, .capture, .dashboard: return false
+        default: return true
+        }
     }
 
     /// A regular mouse wheel only scrolls up and down. Over modules whose lists run sideways
@@ -493,9 +543,25 @@ final class IslandWindowController {
         if model.yieldsToMenuBar != yield { model.yieldsToMenuBar = yield }
     }
 
+    /// The island is closed and at rest and the pointer is nowhere near it. This is the case for nearly every
+    /// mouse movement, so it's decided first and costs next to nothing.
+    private func nothingToDo(at mouse: NSPoint) -> Bool {
+        guard !model.isOpen, !isDragging, !model.isPressed, !model.isHovering, model.approach == 0, !model.yieldsToMenuBar,
+              !waitForExit, !model.isFileDragActive, openWork == nil, closeWork == nil, panel.ignoresMouseEvents,
+              !model.snapper.isShowing, prefs.displayChoice != .active || NSMouseInRect(mouse, currentScreenFrame, false)
+        else { return false }
+        let frame = panel.frame
+        return mouse.y < frame.maxY - 150 || abs(mouse.x - frame.midX) > model.notchSize.width / 2 + 330
+    }
+
     private func evaluate() {
         guard prefs.islandEnabled, !appHidden else { return }
         let mouse = NSEvent.mouseLocation
+        if nothingToDo(at: mouse) {
+            snapOverlay.hideIfNeeded()
+            return
+        }
+        if model.isPressed && !isButtonDown { model.isPressed = false }
         if isDragging && !isButtonDown {
             model.basket.dragEnded()
             isDragging = false
@@ -547,6 +613,7 @@ final class IslandWindowController {
         if inside && model.keyboardHold { model.keyboardHold = false }
         let hovering = inside && !model.isOpen
         if model.isHovering != hovering { model.isHovering = hovering }
+        if waitForExit && !inside && !notchRect().insetBy(dx: -30, dy: -20).contains(mouse) { waitForExit = false }
 
         if inside {
             closeWork?.cancel()
@@ -556,7 +623,7 @@ final class IslandWindowController {
                 model.open(tab: .shelf)
                 return
             }
-            guard prefs.openMode == .hover, !isButtonDown, openWork == nil, hoverZoneContains(mouse) else { return }
+            guard prefs.openMode == .hover, !waitForExit, !isButtonDown, openWork == nil, hoverZoneContains(mouse) else { return }
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.openWork = nil

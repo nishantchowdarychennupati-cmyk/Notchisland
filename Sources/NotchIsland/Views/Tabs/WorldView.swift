@@ -106,22 +106,18 @@ struct WorldView: View {
 
     private var clocksCard: some View {
         TimelineView(.everyMinute) { context in
-            ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 5) {
-                Label("World Clock", systemImage: "globe")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.cyan)
-                if prefs.worldClocks.isEmpty {
-                    Text("Add cities in Settings → Weather, Clocks & Live.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
-                }
-                ForEach(prefs.worldClocks.prefix(4), id: \.self) { identifier in
-                    if let zone = TimeZone(identifier: identifier) {
-                        ClockRow(zone: zone, now: context.date)
+            if prefs.worldClocks.isEmpty {
+                EmptyHint(symbol: "globe", text: "Add cities in Settings → Weather, Clocks & Live")
+            } else {
+                HStack(spacing: 0) {
+                    ForEach(Array(prefs.worldClocks.prefix(prefs.weatherEnabled || prefs.sportsEnabled ? 4 : 6)), id: \.self) { identifier in
+                        if let zone = TimeZone(identifier: identifier) {
+                            WorldClockFace(zone: zone, now: context.date).frame(maxWidth: .infinity)
+                        }
                     }
                 }
-                Spacer(minLength: 0)
-            }
-            .padding(10)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }
@@ -176,6 +172,70 @@ struct WorldView: View {
         }
         .padding(10)
         }
+    }
+}
+
+/// An analogue clock for one city: a light face by day, a dark one by night.
+struct WorldClockFace: View {
+    let zone: TimeZone
+    let now: Date
+    var size: CGFloat = 74
+
+    var body: some View {
+        let parts = Calendar.current.dateComponents(in: zone, from: now)
+        let hour = parts.hour ?? 12, minute = parts.minute ?? 0
+        let day = (6..<19).contains(hour)
+        VStack(spacing: 5) {
+            ClockDial(hour: hour, minute: minute, day: day)
+                .frame(width: size, height: size)
+            VStack(spacing: 0) {
+                Text(ClockRow.city(zone)).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text("\(now.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: zone))) · \(offsetText)")
+                    .font(.system(size: 10, weight: .medium)).monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private var offsetText: String {
+        let hours = Double(zone.secondsFromGMT(for: now) - TimeZone.current.secondsFromGMT(for: now)) / 3600
+        return hours == 0 ? "here" : String(format: "%+gh", hours)
+    }
+}
+
+private struct ClockDial: View {
+    let hour: Int
+    let minute: Int
+    let day: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let radius = min(size.width, size.height) / 2
+            let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+            let ink: Color = day ? .black : .white
+            context.fill(Path(ellipseIn: CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2)),
+                         with: .color(day ? Color(white: 0.97) : Color(white: 0.11)))
+            for i in 1...12 {
+                let angle = Double(i) / 12 * 2 * Double.pi - Double.pi / 2
+                let spot = CGPoint(x: centre.x + CGFloat(cos(angle)) * radius * 0.78, y: centre.y + CGFloat(sin(angle)) * radius * 0.78)
+                context.draw(Text("\(i)").font(.system(size: radius * 0.24, weight: .semibold, design: .rounded)).foregroundStyle(ink.opacity(0.85)), at: spot)
+            }
+            func hand(_ turn: Double, length: CGFloat, width: CGFloat, color: Color) {
+                let angle = turn * 2 * Double.pi - Double.pi / 2
+                var path = Path()
+                path.move(to: centre)
+                path.addLine(to: CGPoint(x: centre.x + CGFloat(cos(angle)) * radius * length, y: centre.y + CGFloat(sin(angle)) * radius * length))
+                context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
+            }
+            let minutes = Double(minute) / 60
+            hand((Double(hour % 12) + minutes) / 12, length: 0.46, width: 3, color: ink)
+            hand(minutes, length: 0.7, width: 2, color: ink)
+            let dot: CGFloat = 2.6
+            context.fill(Path(ellipseIn: CGRect(x: centre.x - dot, y: centre.y - dot, width: dot * 2, height: dot * 2)), with: .color(.orange))
+        }
+        .overlay(Circle().strokeBorder(.white.opacity(day ? 0 : 0.18), lineWidth: 0.75))
+        .shadow(color: .black.opacity(0.3), radius: 5, y: 2)
     }
 }
 

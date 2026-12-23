@@ -222,6 +222,8 @@ struct ArtworkView: View {
     let cornerRadius: CGFloat
     var accent: Color = .white
     var spinning = false
+    /// 1 or -1 to bring a new cover in from that side (0 dissolves it).
+    var slide: CGFloat = 0
 
     var body: some View {
         ZStack {
@@ -229,9 +231,10 @@ struct ArtworkView: View {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    // A new cover dissolves over the old one instead of popping in.
+                    // A new cover dissolves over the old one (or slides in) instead of popping in.
                     .id(ObjectIdentifier(image))
-                    .transition(.opacity)
+                    .transition(slide == 0 || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .opacity
+                                : .push(from: slide > 0 ? .trailing : .leading))
             } else {
                 Color.white.opacity(0.09)
                 GeometryReader { geo in
@@ -244,7 +247,7 @@ struct ArtworkView: View {
         }
         .clipShape(spinning ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)))
         .modifier(SpinModifier(active: spinning))
-        .animation(.easeInOut(duration: 0.4), value: image.map { ObjectIdentifier($0) })
+        .animation(slide == 0 ? .easeInOut(duration: 0.4) : .spring(response: 0.46, dampingFraction: 0.86), value: image.map { ObjectIdentifier($0) })
     }
 }
 
