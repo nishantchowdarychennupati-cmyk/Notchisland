@@ -67,7 +67,7 @@ struct MirrorView: View {
                          thumbSize: 30)
                 .frame(width: 168, height: 30)
             if let error = camera.lastError {
-                Text(error).font(.system(size: 9)).foregroundStyle(.orange).lineLimit(2)
+                Text(error).font(.system(size: 11)).foregroundStyle(.orange).lineLimit(2)
             }
             Spacer(minLength: 0)
         }

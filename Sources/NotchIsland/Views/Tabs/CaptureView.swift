@@ -20,20 +20,20 @@ struct CaptureView: View {
     var body: some View {
         HStack(spacing: 10) {
             screenshotCard
-                .frame(width: 214)
+                .frame(width: 208)
                 .frame(maxHeight: .infinity, alignment: .top)
-                .padding(9)
+                .padding(12)
                 .islandCard()
                 .staggerIn(0)
             recordCard
-                .frame(width: 214)
+                .frame(width: 208)
                 .frame(maxHeight: .infinity, alignment: .top)
-                .padding(9)
+                .padding(12)
                 .islandCard()
                 .staggerIn(1)
             recentCard
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(9)
+                .padding(12)
                 .islandCard()
                 .staggerIn(2)
         }
@@ -44,9 +44,7 @@ struct CaptureView: View {
     private var screenshotCard: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 4) {
-                Label("Screenshot", systemImage: "camera.viewfinder")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(accent)
+                CardTitle("Screenshot", symbol: "camera.viewfinder", color: accent)
                 Spacer(minLength: 0)
                 shotOptions
             }
@@ -65,7 +63,7 @@ struct CaptureView: View {
                 }
                 Spacer(minLength: 0)
                 Text(destinationLabel)
-                    .font(.system(size: 9, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.white.opacity(0.45))
                     .lineLimit(1)
             }
@@ -119,9 +117,7 @@ struct CaptureView: View {
     private var recordCard: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 4) {
-                Label("Record", systemImage: "record.circle")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.red)
+                CardTitle("Record", symbol: "record.circle", color: .red)
                 Spacer(minLength: 0)
                 if !capture.isRecording {
                     ForEach(ScreenCaptureService.Source.allCases) { source in
@@ -165,14 +161,14 @@ struct CaptureView: View {
                                 .font(.system(size: 17, weight: .semibold, design: .rounded).monospacedDigit())
                                 .foregroundStyle(.red)
                         }
-                        Text("Click the island's red dot to stop")
-                            .font(.system(size: 9))
+                        Text("Click the red dot to stop")
+                            .font(.system(size: 11))
                             .foregroundStyle(.white.opacity(0.5))
                     } else {
                         Text(capture.isPreparing ? "Get ready…" : capture.source.title)
                             .font(.system(size: 13, weight: .semibold))
                         Text(sourceHint)
-                            .font(.system(size: 9))
+                            .font(.system(size: 11))
                             .foregroundStyle(.white.opacity(0.5))
                             .lineLimit(2)
                     }
@@ -227,19 +223,14 @@ struct CaptureView: View {
     private var recentCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Label("Recent", systemImage: "clock.arrow.circlepath")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.7))
+                CardTitle("Recent", symbol: "clock.arrow.circlepath", color: .white.opacity(0.8))
                 Spacer()
-                Text("Drag out to share")
-                    .font(.system(size: 9))
+                Text(captures.items.isEmpty ? "" : "Drag out to share")
+                    .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.4))
             }
             if captures.items.isEmpty {
-                Text("Your screenshots and recordings appear here.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.5))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                EmptyHint(symbol: "photo.on.rectangle.angled", text: "New captures land here")
             } else {
                 CaptureStrip(store: model.captures, folder: prefs.photoFolderURL, thumbSize: 46)
             }
@@ -272,12 +263,12 @@ struct CaptureView: View {
     private func bigButton(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 3) {
-                Image(systemName: symbol).font(.system(size: 17, weight: .medium))
-                Text(title).font(.system(size: 10, weight: .semibold))
+                Image(systemName: symbol).font(.system(size: 18, weight: .medium))
+                Text(title).font(.system(size: 11, weight: .semibold))
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 46)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(accent.opacity(0.22)))
+            .frame(height: 52)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(accent.opacity(0.24)))
         }
         .buttonStyle(PressableStyle())
         .help("Screenshot: \(title)")

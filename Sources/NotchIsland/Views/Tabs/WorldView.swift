@@ -40,20 +40,20 @@ struct WorldView: View {
         switch weather.status {
         case .needsLocation:
             VStack(alignment: .leading, spacing: 6) {
-                Label("Weather", systemImage: "cloud.sun.fill").font(.system(size: 11, weight: .semibold))
+                CardTitle("Weather", symbol: "cloud.sun.fill", color: .cyan)
                 Text("Allow location, or set a city in Settings → Weather, Clocks & Live.")
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
                 Button("Use My Location") { weather.requestLocationAccess() }
                     .buttonStyle(PillButtonStyle())
             }
-            .padding(10)
+            .padding(12)
         case .failed(let message) where weather.current == nil:
             VStack(alignment: .leading, spacing: 6) {
-                Label("Weather", systemImage: "cloud.sun.fill").font(.system(size: 11, weight: .semibold))
+                CardTitle("Weather", symbol: "cloud.sun.fill", color: .cyan)
                 Text(message).font(.system(size: 11)).foregroundStyle(.orange)
                 Button("Try Again") { weather.refresh() }.buttonStyle(PillButtonStyle())
             }
-            .padding(10)
+            .padding(12)
         default:
             if let now = weather.current {
                 VStack(alignment: .leading, spacing: 6) {
@@ -82,7 +82,7 @@ struct WorldView: View {
                         ForEach(weather.hours.prefix(6)) { hour in
                             VStack(spacing: 3) {
                                 Text(hour.date, format: .dateTime.hour())
-                                    .font(.system(size: 9, weight: .medium))
+                                    .font(.system(size: 10, weight: .medium))
                                     .foregroundStyle(.white.opacity(0.55))
                                 Image(systemName: WeatherService.symbol(code: hour.code, isDay: hour.isDay))
                                     .symbolRenderingMode(.multicolor)
@@ -95,7 +95,7 @@ struct WorldView: View {
                         }
                     }
                 }
-                .padding(10)
+                .padding(12)
             } else {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -148,7 +148,7 @@ struct WorldView: View {
                     }
                     HStack(spacing: 4) {
                         if game.isLive { Circle().fill(Color.red).frame(width: 5, height: 5) }
-                        Text(game.detail).font(.system(size: 9)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                        Text(game.detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     }
                 } else {
                     Text("No game found").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5))
@@ -162,15 +162,15 @@ struct WorldView: View {
                     if let route = flight.route { Text(route).font(.system(size: 11, weight: .bold)) }
                     Text(flight.onGround ? "On the ground" :
                             "\(flight.altitudeFeet.map { "\($0.formatted()) ft" } ?? "—") · \(flight.speedKnots.map { "\($0) kt" } ?? "—")")
-                        .font(.system(size: 9)).monospacedDigit().foregroundStyle(.white.opacity(0.65))
+                        .font(.system(size: 10)).monospacedDigit().foregroundStyle(.white.opacity(0.65))
                 } else {
                     Text(live.flightStatus.isEmpty ? "Looking…" : live.flightStatus)
-                        .font(.system(size: 9)).foregroundStyle(.white.opacity(0.5))
+                        .font(.system(size: 10)).foregroundStyle(.white.opacity(0.5))
                 }
             }
             Spacer(minLength: 0)
         }
-        .padding(10)
+        .padding(12)
         }
     }
 }
@@ -249,14 +249,14 @@ struct ClockRow: View {
         let hour = Calendar.current.dateComponents(in: zone, from: now).hour ?? 12
         HStack(spacing: 6) {
             Image(systemName: (6..<19).contains(hour) ? "sun.max.fill" : "moon.fill")
-                .font(.system(size: 9))
+                .font(.system(size: 10))
                 .foregroundStyle((6..<19).contains(hour) ? Color.yellow : Color.indigo)
             Text(Self.city(zone))
                 .font(.system(size: 11, weight: .semibold))
                 .lineLimit(1)
             Spacer(minLength: 4)
             Text(diffHours == 0 ? "Same" : String(format: "%+gh", diffHours))
-                .font(.system(size: 9))
+                .font(.system(size: 10))
                 .foregroundStyle(.white.opacity(0.45))
             Text(now.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: zone)))
                 .font(.system(size: 12, weight: .semibold))

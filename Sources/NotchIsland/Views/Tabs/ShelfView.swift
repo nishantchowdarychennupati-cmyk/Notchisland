@@ -103,7 +103,7 @@ struct ShelfItemView: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            FileThumbnail(url: url, size: 46)
+            FileThumbnail(url: url, size: 54)
                 .overlay(alignment: .bottomLeading) {
                     if shelf.isPinned(url) {
                         Image(systemName: "pin.circle.fill")
@@ -117,10 +117,10 @@ struct ShelfItemView: View {
                 .scaleEffect(folderTargeted ? 1.15 : 1)
                 .animation(.spring(response: 0.3, dampingFraction: 0.6), value: folderTargeted)
             Text(url.lastPathComponent)
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: 11, weight: .medium))
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
-                .frame(width: 70)
+                .frame(width: 76)
         }
         .padding(6)
         .background(

@@ -15,55 +15,80 @@ struct ScreenTimeView: View {
         let today = tracker.today()
         let total = tracker.todayTotal
         HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                Label("Today", systemImage: "hourglass").font(.system(size: 11, weight: .semibold)).foregroundStyle(.cyan)
-                Text(formatDuration(total)).font(.system(size: 26, weight: .semibold)).monospacedDigit()
+            VStack(alignment: .leading, spacing: 3) {
+                CardTitle("Today", symbol: "hourglass", color: .cyan)
+                Text(formatDuration(total)).font(.system(size: 26, weight: .semibold, design: .rounded)).monospacedDigit()
+                    .contentTransition(.numericText())
                 let week = tracker.week()
                 let peak = max(week.map(\.seconds).max() ?? 1, 1)
-                HStack(alignment: .bottom, spacing: 4) {
-                    ForEach(week, id: \.day) { entry in
-                        VStack(spacing: 2) {
-                            Capsule()
-                                .fill(Calendar.current.isDateInToday(entry.day) ? Color.cyan : Color.white.opacity(0.3))
-                                .frame(width: 10, height: max(3, 40 * entry.seconds / peak))
+                HStack(alignment: .bottom, spacing: 0) {
+                    ForEach(Array(week.enumerated()), id: \.element.day) { index, entry in
+                        let today = Calendar.current.isDateInToday(entry.day)
+                        VStack(spacing: 3) {
+                            GrowingBar(height: max(4, 40 * entry.seconds / peak), delay: Double(index) * 0.035,
+                                       color: today ? .cyan : .white.opacity(0.3))
                             Text(entry.day, format: .dateTime.weekday(.narrow))
-                                .font(.system(size: 8)).foregroundStyle(.white.opacity(0.5))
+                                .font(.system(size: 10, weight: today ? .bold : .medium))
+                                .foregroundStyle(.white.opacity(today ? 0.95 : 0.55))
                         }
+                        .frame(maxWidth: .infinity)
                     }
                 }
-                .frame(height: 52, alignment: .bottom)
+                .frame(maxHeight: .infinity, alignment: .bottom)
                 .help("Last 7 days")
             }
-            .padding(10)
-            .frame(width: 150)
+            .padding(12)
+            .frame(width: 172)
             .frame(maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("MOST USED").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+            VStack(alignment: .leading, spacing: 7) {
+                CardTitle("Most Used", symbol: "square.stack.3d.up.fill", color: .cyan)
                 if today.isEmpty {
                     Text(model.prefs.screenTimeEnabled ? "Counting starts now." : "Screen Time is off in Settings.")
                         .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
                 }
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 4) {
+                    VStack(spacing: 6) {
                         ForEach(today.prefix(8)) { usage in
-                            HStack(spacing: 6) {
-                                AppIcon(bundleID: usage.bundleID).frame(width: 16, height: 16)
-                                Text(usage.name).font(.system(size: 11, weight: .medium)).lineLimit(1)
-                                    .frame(width: 110, alignment: .leading)
-                                LevelBar(value: total > 0 ? usage.seconds / (today.first?.seconds ?? 1) : 0, color: .cyan)
-                                Text(formatDuration(usage.seconds)).font(.system(size: 10)).monospacedDigit()
-                                    .frame(width: 52, alignment: .trailing)
+                            HStack(spacing: 8) {
+                                AppIcon(bundleID: usage.bundleID).frame(width: 20, height: 20)
+                                Text(usage.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                                    .frame(width: 120, alignment: .leading)
+                                LevelBar(value: total > 0 ? usage.seconds / max(today.first?.seconds ?? 1, 1) : 0, color: .cyan)
+                                Text(formatDuration(usage.seconds)).font(.system(size: 11, weight: .medium)).monospacedDigit()
+                                    .foregroundStyle(.white.opacity(0.75))
+                                    .frame(width: 58, alignment: .trailing)
                             }
                         }
                     }
                 }
             }
-            .padding(10)
+            .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
         }
+    }
+}
+
+/// A chart bar that rises into place.
+private struct GrowingBar: View {
+    let height: CGFloat
+    let delay: Double
+    let color: Color
+    @State private var shown = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 4, style: .continuous)
+            .fill(color)
+            .frame(width: 13, height: shown ? height : 4)
+            .onAppear {
+                if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                    shown = true
+                } else {
+                    withAnimation(.spring(response: 0.5, dampingFraction: 0.72).delay(0.08 + delay)) { shown = true }
+                }
+            }
     }
 }
 
@@ -84,12 +109,11 @@ struct BluetoothView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right")
-                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.blue)
+                CardTitle("Bluetooth", symbol: "dot.radiowaves.left.and.right", color: .blue)
                 let connected = bluetooth.devices.filter(\.connected).count
                 if !bluetooth.devices.isEmpty {
                     Text("\(connected) connected · \(bluetooth.devices.count) paired")
-                        .font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.45))
+                        .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.55))
                 }
                 Spacer()
                 Button { bluetooth.refresh() } label: { Image(systemName: "arrow.clockwise") }
@@ -115,7 +139,7 @@ struct BluetoothView: View {
                 .animation(.spring(response: 0.35, dampingFraction: 0.85), value: sorted.map(\.id))
             }
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .islandCard()
     }
@@ -136,16 +160,17 @@ struct BluetoothView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(device.name).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                    Text(device.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                     Text(device.battery ?? (device.connected ? "Connected" : "Not connected"))
-                        .font(.system(size: 9))
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(device.connected ? Color.green.opacity(0.9) : Color.white.opacity(0.5))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: device.connected ? "link" : "plus.circle")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.4))
+                Image(systemName: device.connected ? "checkmark.circle.fill" : "plus.circle")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(device.connected ? Color.green : Color.white.opacity(0.4))
+                    .contentTransition(.symbolEffect(.replace))
             }
             .padding(6)
             .background(
@@ -210,17 +235,17 @@ struct TranslatePanel: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("COPIED TEXT").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                    CardTitle("Copied Text", symbol: "doc.on.clipboard", color: .white.opacity(0.8))
                     Spacer()
                     Button { loadClipboard() } label: { Image(systemName: "arrow.clockwise") }
-                        .buttonStyle(IconButtonStyle(size: 18))
+                        .buttonStyle(IconButtonStyle(size: 20))
                         .help("Use what's on the clipboard now")
                 }
                 ScrollView { Text(source.isEmpty ? "Copy some text, then open this tab." : source)
-                    .font(.system(size: 11)).frame(maxWidth: .infinity, alignment: .leading)
-                    .foregroundStyle(source.isEmpty ? Color.white.opacity(0.4) : Color.white.opacity(0.8)) }
+                    .font(.system(size: 13)).frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(source.isEmpty ? Color.white.opacity(0.5) : Color.white.opacity(0.85)) }
             }
-            .padding(10)
+            .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
 
@@ -235,7 +260,7 @@ struct TranslatePanel: View {
                     if working || downloading { ProgressView().controlSize(.mini) }
                     Spacer()
                     Button { model.clipboard.copyText(result) } label: { Image(systemName: "doc.on.doc") }
-                        .buttonStyle(IconButtonStyle(size: 18))
+                        .buttonStyle(IconButtonStyle(size: 20))
                         .disabled(result.isEmpty)
                         .help("Copy the translation")
                 }
@@ -244,14 +269,14 @@ struct TranslatePanel: View {
                 } else {
                     ScrollView {
                         Text(error ?? (result.isEmpty ? "…" : result))
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(error == nil ? Color.white : Color.orange)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .textSelection(.enabled)
                     }
                 }
             }
-            .padding(10)
+            .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
         }
@@ -393,10 +418,10 @@ struct CodeView: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
-                    Label("Claude Code", systemImage: "sparkles").font(.system(size: 11, weight: .semibold)).foregroundStyle(claudeColor)
+                    CardTitle("Claude Code", symbol: "sparkles", color: claudeColor)
                     Spacer()
                     Button { agents.openTerminal() } label: { Image(systemName: "terminal") }
-                        .buttonStyle(IconButtonStyle(size: 18)).help("Open your terminal")
+                        .buttonStyle(IconButtonStyle(size: 20)).help("Open your terminal")
                 }
                 if !AgentMonitor.isInstalled {
                     Text("Connect Claude Code in Settings → Code & AI to see your sessions here.")
@@ -418,11 +443,11 @@ struct CodeView: View {
                                 }
                                 .frame(width: 14)
                                 VStack(alignment: .leading, spacing: 0) {
-                                    Text(session.project).font(.system(size: 11, weight: .semibold)).lineLimit(1)
-                                    Text(session.message).font(.system(size: 9)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                                    Text(session.project).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                                    Text(session.message).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                                 }
                                 Spacer(minLength: 2)
-                                Text(session.updated, style: .relative).font(.system(size: 8)).foregroundStyle(.white.opacity(0.4))
+                                Text(session.updated, style: .relative).font(.system(size: 10)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
                             }
                             .contentShape(Rectangle())
                             .onTapGesture { agents.openTerminal() }
@@ -430,15 +455,15 @@ struct CodeView: View {
                     }
                 }
             }
-            .padding(10)
+            .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
 
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
-                    Label("Pull Requests", systemImage: "arrow.triangle.pull").font(.system(size: 11, weight: .semibold)).foregroundStyle(.purple)
+                    CardTitle("Pull Requests", symbol: "arrow.triangle.pull", color: .purple)
                     Spacer()
-                    Button { code.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(IconButtonStyle(size: 18))
+                    Button { code.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(IconButtonStyle(size: 20))
                 }
                 if !prefs.codeHostingEnabled {
                     Text("Turn on GitHub in Settings → Code & AI.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
@@ -448,17 +473,17 @@ struct CodeView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 4) {
                         if !code.reviewRequests.isEmpty {
-                            Text("REVIEW REQUESTED").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.45))
+                            Text("Review requested").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
                             ForEach(code.reviewRequests) { pr in row(pr) }
                         }
                         if !code.myPullRequests.isEmpty {
-                            Text("YOURS").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.45))
+                            Text("Yours").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
                             ForEach(code.myPullRequests) { pr in row(pr) }
                         }
                     }
                 }
             }
-            .padding(10)
+            .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
         }
@@ -467,10 +492,10 @@ struct CodeView: View {
     private func row(_ pr: CodeHostingService.PullRequest) -> some View {
         Button { NSWorkspace.shared.open(pr.url) } label: {
             HStack(spacing: 5) {
-                Circle().fill(color(pr.checks)).frame(width: 6, height: 6)
+                Circle().fill(color(pr.checks)).frame(width: 8, height: 8)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(pr.title).font(.system(size: 10, weight: .semibold)).lineLimit(1)
-                    Text("\(pr.repo) #\(pr.number)").font(.system(size: 8)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                    Text(pr.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Text("\(pr.repo) #\(pr.number)").font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
                 }
             }
         }

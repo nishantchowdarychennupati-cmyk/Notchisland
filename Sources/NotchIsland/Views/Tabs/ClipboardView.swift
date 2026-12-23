@@ -123,7 +123,7 @@ struct ClipboardView: View {
 
     private func chipLabel(_ title: String, symbol: String?, selected: Bool) -> some View {
         HStack(spacing: 3) {
-            if let symbol { Image(systemName: symbol).font(.system(size: 8, weight: .bold)) }
+            if let symbol { Image(systemName: symbol).font(.system(size: 9, weight: .bold)) }
             Text(title).lineLimit(1)
         }
         .font(.system(size: 11, weight: .semibold))
@@ -159,8 +159,8 @@ struct ClipboardView: View {
 
     private var grid: some View {
         ScrollView(.vertical, showsIndicators: true) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 8)], spacing: 8) {
-                ForEach(visible) { item in card(item) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 156), spacing: 8)], spacing: 8) {
+                ForEach(visible) { item in card(item, height: 112) }
             }
             .padding(.vertical, 2)
             if visible.isEmpty {
@@ -169,19 +169,29 @@ struct ClipboardView: View {
         }
     }
 
-    private func card(_ item: ClipItem) -> some View {
+    private func card(_ item: ClipItem, height: CGFloat? = nil) -> some View {
         ClipCard(item: item, accent: accent, copied: store.justCopied == item.id, tags: prefs.clipboardTags,
                  onCopy: { store.copy(item) },
                  onPin: { withAnimation(islandSpring) { store.togglePin(item) } },
                  onFlag: { withAnimation(islandSpring) { store.toggleFlag(item) } },
                  onTag: { tag, on in store.setTag(tag, on: item, enabled: on) },
-                 onDelete: { withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { store.remove(item) } })
+                 onDelete: { withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { store.remove(item) } },
+                 height: height)
             .transition(.asymmetric(insertion: .dropIn, removal: .poof))
     }
 
     private func emptyState(_ text: String) -> some View {
         EmptyHint(symbol: showSnippets ? "text.quote" : "doc.on.clipboard", text: text)
-            .frame(height: 112)
+            .frame(maxHeight: .infinity)
+    }
+}
+
+/// Cards sink a little when clicked.
+private struct CardPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.24, dampingFraction: 0.62), value: configuration.isPressed)
     }
 }
 
@@ -195,25 +205,28 @@ struct ClipCard: View {
     var onFlag: (() -> Void)? = nil
     var onTag: ((String, Bool) -> Void)? = nil
     var onDelete: (() -> Void)? = nil
+    /// Nil fills the height it's given (the strip in the island).
+    var height: CGFloat? = nil
     @State private var hovering = false
 
     var body: some View {
         Button(action: onCopy) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) {
-                    if item.kind == .color, let color = Color(hex: item.text) {
-                        Circle().fill(color).frame(width: 12, height: 12)
+                    // Whose text it is, at a glance.
+                    if let id = item.sourceID {
+                        AppIcon(bundleID: id).frame(width: 15, height: 15)
                     } else {
-                        Image(systemName: item.symbol).font(.system(size: 10))
+                        Image(systemName: item.symbol).font(.system(size: 11, weight: .semibold))
                     }
                     Text(item.sourceApp ?? item.kindTitle)
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .lineLimit(1)
                     Spacer(minLength: 0)
-                    if item.isFlagged { Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(.yellow) }
-                    if item.pinned { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(accent) }
+                    if item.isFlagged { Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(.yellow) }
+                    if item.pinned { Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(accent) }
                 }
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(.white.opacity(0.6))
 
                 content
                 Spacer(minLength: 0)
@@ -221,22 +234,24 @@ struct ClipCard: View {
                     HStack(spacing: 3) {
                         ForEach(item.tags, id: \.self) { tag in
                             Text("#" + tag)
-                                .font(.system(size: 8, weight: .bold))
-                                .padding(.horizontal, 4).padding(.vertical, 1)
+                                .font(.system(size: 10, weight: .semibold))
+                                .padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(Capsule().fill(accent.opacity(0.25)))
                         }
                     }
                     .lineLimit(1)
                 }
             }
-            .padding(9)
-            .frame(width: 148, height: 112)
+            .padding(10)
+            .frame(width: 156, height: height)
+            .frame(maxHeight: height == nil ? .infinity : nil)
             .islandCard(cornerRadius: 14)
             .overlay {
                 if copied {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(.black.opacity(0.6))
-                        .overlay(Label("Copied", systemImage: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(accent))
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(.black.opacity(0.62))
+                        .overlay(Label("Copied", systemImage: "checkmark.circle.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(accent)
+                            .transition(.scale(scale: 0.7).combined(with: .opacity)))
                         .transition(.opacity)
                 }
             }
@@ -261,10 +276,10 @@ struct ClipCard: View {
                 }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPress())
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hovering = h } }
         .parallaxTilt()
-        .animation(.easeOut(duration: 0.15), value: copied)
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: copied)
         .onDrag { dragProvider }
         .contextMenu {
             Button("Copy") { onCopy() }
@@ -304,9 +319,38 @@ struct ClipCard: View {
                 Text((item.text as NSString).lastPathComponent)
                     .font(.system(size: 11)).lineLimit(3)
             }
+        case .color:
+            // The colour itself, big enough to judge.
+            if let color = Color(hex: item.text) {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(color.gradient)
+                    .overlay(alignment: .bottomLeading) {
+                        Text(item.text.uppercased())
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .shadow(color: .black.opacity(0.5), radius: 2)
+                            .padding(7)
+                    }
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.75))
+            } else {
+                Text(item.preview).font(.system(size: 12, design: .monospaced))
+            }
+        case .link:
+            let link = URL(string: item.text)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(link?.host?.replacingOccurrences(of: "www.", with: "") ?? item.preview)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.cyan)
+                    .lineLimit(1)
+                Text(item.preview)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(2)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         default:
             Text(item.preview)
-                .font(.system(size: 11, design: item.kind == .text ? .default : .monospaced))
+                .font(.system(size: 12, design: item.kind == .text ? .default : .monospaced))
                 .lineLimit(4)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
