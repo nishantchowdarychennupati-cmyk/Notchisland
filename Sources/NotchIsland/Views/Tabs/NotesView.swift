@@ -17,9 +17,7 @@ struct NotesView: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Label("Scratchpad", systemImage: "note.text")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.yellow)
+                    CardTitle("Scratchpad", symbol: "note.text", color: .yellow)
                     Spacer()
                     Button { model.openNotes() } label: { Image(systemName: "square.and.pencil") }
                         .buttonStyle(IconButtonStyle(size: 20))
@@ -27,28 +25,30 @@ struct NotesView: View {
                 }
                 ScrollView(.vertical, showsIndicators: false) {
                     Text(notes.scratchpad.isEmpty ? "Jot things down in the Notes window." : notes.scratchpad)
-                        .font(.system(size: 11))
-                        .foregroundStyle(notes.scratchpad.isEmpty ? Color.white.opacity(0.4) : Color.white.opacity(0.85))
+                        .font(.system(size: 13))
+                        .lineSpacing(2)
+                        .foregroundStyle(notes.scratchpad.isEmpty ? Color.white.opacity(0.5) : Color.white.opacity(0.9))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
                 }
             }
-            .padding(10)
+            .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Label("To-Do", systemImage: "checklist")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(accent)
+                    CardTitle("To-Do", symbol: "checklist", color: accent)
                     Spacer()
-                    Text("\(notes.openTodos.count) left")
-                        .font(.system(size: 9))
-                        .foregroundStyle(.white.opacity(0.45))
+                    if !notes.todos.isEmpty {
+                        Text("\(notes.openTodos.count) left")
+                            .font(.system(size: 11, weight: .medium)).monospacedDigit()
+                            .foregroundStyle(.white.opacity(0.55))
+                            .contentTransition(.numericText())
+                    }
                 }
                 if notes.todos.isEmpty {
-                    Text("Add to-dos in the Notes window.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.4))
+                    Text("Add to-dos in the Notes window.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
                 }
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 1) {
@@ -56,10 +56,11 @@ struct NotesView: View {
                             Button { withAnimation(islandSpring) { notes.toggle(item) } } label: {
                                 HStack(spacing: 7) {
                                     Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 14))
                                         .foregroundStyle(item.done ? accent : Color.white.opacity(0.6))
                                         .contentTransition(.symbolEffect(.replace))
                                     Text(item.text)
-                                        .font(.system(size: 11, weight: .medium))
+                                        .font(.system(size: 12, weight: .medium))
                                         .strikethrough(item.done)
                                         .foregroundStyle(item.done ? Color.white.opacity(0.4) : Color.white)
                                         .lineLimit(1)
@@ -70,7 +71,7 @@ struct NotesView: View {
                     }
                 }
             }
-            .padding(10)
+            .padding(12)
             .frame(width: 240)
             .frame(maxHeight: .infinity, alignment: .topLeading)
             .islandCard()

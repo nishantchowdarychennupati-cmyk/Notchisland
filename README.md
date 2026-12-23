@@ -1,4 +1,4 @@
-# NotchIsland 7.0
+# NotchIsland 9.0
 
 A refined Dynamic Island–style app for notched MacBooks, built for the **MacBook Air M4 15"**. It sits over the notch and blends into it. It expands with spring animations, shows live activities, and uses **Liquid Glass** on macOS 26 and later.
 
@@ -33,10 +33,10 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 | Tab | What it does |
 |---|---|
 | 🎵 Now Playing | Music only: large artwork, title/artist/album, **synced lyrics** (from LRCLIB), seeking, play controls with **shuffle and repeat**, and a volume slider (Apple Music, Spotify) |
-| 🌍 World | Weather (now + hourly, Open-Meteo), world clocks, live sports scores (ESPN) and flight tracking (adsb.lol) |
+| 🌍 World | Weather (now + hourly, Open-Meteo), world clocks with real clock faces, live sports scores (ESPN) and flight tracking (adsb.lol) |
 | 📝 Notes | Scratchpad and to-dos at a glance; tick to-dos off in the notch, write in the Notes window |
-| ⏱ Timer | Quick timers with 3 presets, **Focus/Pomodoro** sessions with a large progress ring and round tracker, and a **stopwatch** with laps |
-| 📅 Agenda | Upcoming events and today's reminders; tick reminders off from the notch |
+| ⏱ Timer | A timer dial you can turn, 3 presets, **Focus/Pomodoro** sessions with a large progress ring and round tracker, and a **stopwatch** with laps |
+| 📅 Agenda | A month view, upcoming events with a Join button, and today's reminders; tick reminders off from the notch |
 | 🗂 File Shelf | Drop files on the notch, drag them out later, AirDrop them all |
 | 📋 Clipboard | History of copied text, links, colours and files; pin items; reusable snippets; optional direct paste |
 | 🖥 System | Volume and brightness sliders, output device, live CPU (with graph), GPU, memory, **CPU/GPU temperatures**, network, battery time left, thermal state, and **Top Apps** by CPU, GPU and memory |

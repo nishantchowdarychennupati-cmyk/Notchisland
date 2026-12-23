@@ -1035,7 +1035,7 @@ struct MediaPane: View {
                     Button("Open Automation Settings") { SystemSettingsLink.open("Privacy_Automation") }
                 }
             } footer: {
-                Text("NotchIsland asks Music and Spotify for the current track. If nothing shows up, make sure NotchIsland is allowed under Privacy & Security → Automation. Apple doesn't let third-party apps read other apps' now-playing info (such as browsers) on recent macOS versions.")
+                Text("NotchIsland asks Music and Spotify for the current track, and reads other apps through the system’s Now Playing. If Music or Spotify don’t show up, make sure NotchIsland is allowed under Privacy & Security → Automation.")
             }
         }
     }
@@ -1230,7 +1230,7 @@ struct PerformancePane: View {
             } header: {
                 Text("Animations")
             } footer: {
-                Text("The visualizer, rainbow glow and spinning art are the only things that redraw continuously, so these settings have the biggest effect on battery.")
+                Text("NotchIsland is idle whenever nothing on it changes. The visualizer, rainbow glow and spinning art are what keep moving, so these settings have the biggest effect on battery.")
             }
 
             Section("System stats") {

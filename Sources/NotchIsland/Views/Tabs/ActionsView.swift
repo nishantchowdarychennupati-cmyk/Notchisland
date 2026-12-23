@@ -33,19 +33,19 @@ struct ActionsView: View {
         HStack(spacing: 10) {
             shortcutsPanel
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(10)
+                .padding(12)
                 .islandCard()
                 .staggerIn(0)
             dictationPanel
                 .frame(width: 200)
                 .frame(maxHeight: .infinity)
-                .padding(10)
+                .padding(12)
                 .islandCard()
                 .staggerIn(1)
             quickPanel
-                .frame(width: 150)
+                .frame(width: 176)
                 .frame(maxHeight: .infinity, alignment: .top)
-                .padding(8)
+                .padding(12)
                 .islandCard()
                 .staggerIn(2)
         }
@@ -54,11 +54,9 @@ struct ActionsView: View {
     // MARK: Quick actions
 
     private var quickPanel: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Label("Quick", systemImage: "bolt.fill")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.yellow)
-            HStack(spacing: 1) {
+        VStack(alignment: .leading, spacing: 9) {
+            CardTitle("Controls", symbol: "switch.2", color: .yellow)
+            HStack(spacing: 4) {
                 quickButton("rectangle.dashed", help: "Screenshot of a selection") { shoot(.selection) }
                 quickButton("macwindow", help: "Screenshot of a window") { shoot(.window) }
                 quickButton("display", help: "Screenshot of the whole screen") { shoot(.screen) }
@@ -77,7 +75,7 @@ struct ActionsView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { capture.copyTextFromScreen() }
                 }
             }
-            HStack(spacing: 1) {
+            HStack(spacing: 4) {
                 quickButton("eyedropper", help: "Pick a colour") {
                     model.close()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { capture.pickColor() }
@@ -102,12 +100,18 @@ struct ActionsView: View {
 
     private func quickButton(_ symbol: String, tint: Color = .white, help: String,
                              action: @escaping () -> Void) -> some View {
+        // Round switches as in Control Centre: grey when off, filled with their colour when on.
         Button(action: action) {
             Image(systemName: symbol)
-                .foregroundStyle(tint)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
                 .contentTransition(.symbolEffect(.replace))
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(tint == .white ? Color.white.opacity(0.14) : tint))
+                .contentShape(Circle())
         }
-        .buttonStyle(IconButtonStyle(size: 29))
+        .buttonStyle(PressableStyle())
+        .animation(.easeOut(duration: 0.2), value: tint)
         .help(help)
     }
 
@@ -140,9 +144,7 @@ struct ActionsView: View {
     private var shortcutsPanel: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Label("Shortcuts", systemImage: "square.2.layers.3d.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.pink)
+                CardTitle("Shortcuts", symbol: "square.2.layers.3d.fill", color: .pink)
                 Spacer()
                 Button { shortcuts.openApp() } label: { Image(systemName: "plus") }
                     .buttonStyle(IconButtonStyle(size: 18))
@@ -171,7 +173,7 @@ struct ActionsView: View {
                             .padding(.horizontal, 8)
                             .padding(.vertical, 6)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.pink.opacity(0.22)))
+                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.pink.opacity(0.24)))
                         }
                         .buttonStyle(PressableStyle())
                         .disabled(shortcuts.running != nil)
@@ -207,20 +209,20 @@ struct ActionsView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(dictation.isRecording ? "Listening…" : "Dictation")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(dictation.isRecording ? Color.red : Color.white.opacity(0.6))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(dictation.isRecording ? Color.red : Color.white)
                 if let error = dictation.errorMessage {
                     Text(error).font(.system(size: 11)).foregroundStyle(.orange)
                 } else if dictation.transcript.isEmpty {
                     Text(prefs.dictationAutoCopy ? "Speak, then stop. The text is copied for you." : "Speak, then stop.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white.opacity(0.6))
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView(.vertical, showsIndicators: false) {
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(dictation.transcript)
-                                    .font(.system(size: 11))
+                                    .font(.system(size: 12))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .textSelection(.enabled)
                                 Color.clear.frame(height: 1).id("end")
