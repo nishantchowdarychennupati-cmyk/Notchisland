@@ -9,7 +9,7 @@ struct AgendaView: View {
         HStack(spacing: 10) {
             MonthGrid(calendar: calendar)
                 .padding(.horizontal, 12)
-                .padding(.vertical, 9)
+                .padding(.vertical, 8)
                 .frame(width: 184)
                 .frame(maxHeight: .infinity)
                 .islandCard()
