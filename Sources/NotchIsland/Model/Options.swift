@@ -433,3 +433,23 @@ enum LockBackground: String, CaseIterable, Identifiable {
         }
     }
 }
+
+/// The record's surroundings, wherever Vinyl is shown.
+enum RecordScene: String, CaseIterable, Identifiable {
+    case turntable, day, night
+    var id: Self { self }
+    var title: String { [.turntable: "Turntable", .day: "Morning Room", .night: "Evening Room"][self] ?? "" }
+}
+
+enum SceneFraming: String, CaseIterable, Identifiable {
+    case wide, mid, close
+    var id: Self { self }
+    var title: String { rawValue.capitalized }
+    var zoom: CGFloat { self == .wide ? 1 : (self == .mid ? 1.32 : 1.8) }
+}
+
+enum SceneLyrics: String, CaseIterable, Identifiable {
+    case off, wall, sleeve, subtitles
+    var id: Self { self }
+    var title: String { [.off: "Off", .wall: "On the Wall", .sleeve: "On the Sleeve", .subtitles: "Subtitles"][self] ?? "" }
+}

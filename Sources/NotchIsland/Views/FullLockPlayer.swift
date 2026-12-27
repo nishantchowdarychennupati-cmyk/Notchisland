@@ -172,6 +172,8 @@ struct MusicBackdrop: View {
     var beside = true
     /// Stops turning when windows cover it (only tell the truth about that on the desktop, not the lock screen).
     var restsWhenHidden = false
+    var progress = 0.4
+    var size = 1.0
     @State private var wash: NSImage?
 
     var body: some View {
@@ -187,8 +189,8 @@ struct MusicBackdrop: View {
                 Color.black.opacity(kind == .vinyl ? 0.5 : 0.34)
                 RadialGradient(colors: [.clear, .black.opacity(0.5)], center: .center, startRadius: geo.size.height * 0.3, endRadius: geo.size.width * 0.72)
                 if kind == .vinyl {
-                    Turntable(image: media.artwork, playing: media.isPlaying, diameter: min(geo.size.height * 0.66, geo.size.width * 0.46),
-                              restsWhenHidden: restsWhenHidden)
+                    Turntable(image: media.artwork, playing: media.isPlaying, diameter: min(geo.size.height * 0.66, geo.size.width * 0.46) * size,
+                              restsWhenHidden: restsWhenHidden, progress: progress)
                         .position(x: geo.size.width * (beside ? 0.27 : 0.5), y: geo.size.height * (beside ? 0.47 : 0.5))
                 }
             }
@@ -204,13 +206,16 @@ struct MusicBackdrop: View {
 
 /// The lock screen's background, with a clock of its own because it covers the system's.
 struct LockBackdropView: View {
-    @ObservedObject var media: MediaController
+    @ObservedObject var model: IslandModel
+    @ObservedObject var prefs = Preferences.shared
     let kind: LockBackground
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .top) {
-                MusicBackdrop(media: media, kind: kind)
+                if kind == .vinyl { RecordSceneView(model: model, beside: true) } else { MusicBackdrop(media: model.media, kind: kind) }
+                let isRoom = kind == .vinyl && prefs.recordScene != .turntable
+                if isRoom { LinearGradient(colors: [.black.opacity(0.38), .clear], startPoint: .top, endPoint: .center) }
                 TimelineView(.everyMinute) { context in
                     VStack(spacing: 0) {
                         Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
@@ -221,6 +226,8 @@ struct LockBackdropView: View {
                     .foregroundStyle(.white)
                 }
                 .padding(.top, geo.size.height * 0.045)
+                // In a room the picture hangs in the middle, so the clock moves to the free wall.
+                .offset(x: isRoom ? -geo.size.width * 0.22 : 0)
             }
         }
         // Clears towards the bottom, where macOS keeps the password field.
@@ -238,7 +245,7 @@ struct LockBackdropWindow: View {
     @State private var last: LockBackground = .vinyl
 
     var body: some View {
-        LockBackdropView(media: model.media, kind: stage.backdrop == .wallpaper ? last : stage.backdrop)
+        LockBackdropView(model: model, kind: stage.backdrop == .wallpaper ? last : stage.backdrop)
             .onAppear { if stage.backdrop != .wallpaper { last = stage.backdrop } }
             .onChange(of: stage.backdrop) { _, now in if now != .wallpaper { last = now } }
     }
@@ -254,7 +261,7 @@ struct DesktopBackdrop: View {
     }
 
     var body: some View {
-        MusicBackdrop(media: model.media, kind: prefs.lockBackground, beside: false, restsWhenHidden: true)
+        if prefs.lockBackground == .vinyl { RecordSceneView(model: model, onDesktop: true) } else { MusicBackdrop(media: model.media, kind: prefs.lockBackground, beside: false, restsWhenHidden: true) }
     }
 }
 
@@ -266,6 +273,8 @@ struct Turntable: View {
     let playing: Bool
     let diameter: CGFloat
     var restsWhenHidden = false
+    /// How far into the song it is, from 0 to 1.
+    var progress = 0.4
 
     var body: some View {
         ZStack {
@@ -278,20 +287,21 @@ struct Turntable: View {
     }
 
     private var arm: some View {
-        let metal = LinearGradient(colors: [Color(white: 0.92), Color(white: 0.62), Color(white: 0.84)], startPoint: .leading, endPoint: .trailing)
-        let length = diameter * 0.61, thick = max(diameter * 0.011, 1.5)
+        let metal = LinearGradient(colors: [Color(white: 0.95), Color(white: 0.6), Color(white: 0.86)], startPoint: .leading, endPoint: .trailing)
+        let length = diameter * 0.61, thick = max(diameter * 0.012, 1.5)
         // Drawn hanging straight down from its pivot, then swung over the record.
         return ZStack(alignment: .top) {
-            Capsule().fill(metal).frame(width: thick, height: length)
+            ArmTube().stroke(metal, style: StrokeStyle(lineWidth: thick, lineCap: .round)).frame(width: diameter * 0.08, height: length)
             RoundedRectangle(cornerRadius: thick, style: .continuous).fill(metal)
                 .frame(width: thick * 3, height: diameter * 0.06)
-                .offset(y: length - diameter * 0.05)
-            RoundedRectangle(cornerRadius: thick * 0.8, style: .continuous).fill(Color(white: 0.45))
-                .frame(width: thick * 3.6, height: diameter * 0.05)
+                .rotationEffect(.degrees(16))
+                .offset(x: -diameter * 0.022, y: length - diameter * 0.045)
+            RoundedRectangle(cornerRadius: thick * 0.8, style: .continuous).fill(LinearGradient(colors: [Color(white: 0.6), Color(white: 0.3)], startPoint: .leading, endPoint: .trailing))
+                .frame(width: thick * 3.8, height: diameter * 0.05)
                 .offset(y: -diameter * 0.075)
         }
         .frame(width: diameter * 0.08, height: length, alignment: .top)
-        .rotationEffect(.degrees(playing ? 18 : -4), anchor: .top)
+        .rotationEffect(.degrees(playing ? 11 + 15 * min(max(progress, 0), 1) : -5), anchor: .top)
         .shadow(color: .black.opacity(0.5), radius: diameter * 0.012, x: diameter * 0.008, y: diameter * 0.014)
         .background(alignment: .top) {
             Circle().fill(LinearGradient(colors: [Color(white: 0.34), Color(white: 0.14)], startPoint: .top, endPoint: .bottom))
@@ -301,6 +311,16 @@ struct Turntable: View {
         }
         .offset(x: diameter * 0.52, y: -diameter * 0.38 + length / 2)
         .animation(.spring(response: 0.9, dampingFraction: 0.82), value: playing)
+        .animation(.linear(duration: 1), value: progress)
+    }
+}
+
+private struct ArmTube: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            p.move(to: CGPoint(x: r.midX, y: r.minY))
+            p.addCurve(to: CGPoint(x: r.midX - r.width * 0.25, y: r.maxY - r.height * 0.04), control1: CGPoint(x: r.midX + r.width * 0.05, y: r.height * 0.55), control2: CGPoint(x: r.midX + r.width * 0.3, y: r.height * 0.8))
+        }
     }
 }
 

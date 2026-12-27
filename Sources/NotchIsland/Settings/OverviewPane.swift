@@ -40,7 +40,11 @@ extension SettingsPane {
     var summary: String {
         switch self {
         case .home: return "Your island at a glance"
-        case .lock: return "The player, its background and lyrics while your Mac is locked"
+        case .lock: return "The player, the record scenes, and what’s behind them"
+        case .desk: return "A full-screen display for when you step away"
+        case .studio: return "Fifty cards on three boards"
+        case .breaks: return "Rest for your eyes, back and neck"
+        case .jobs: return "Builds, renders and coding agents, seen from across the room"
         case .general: return "How the island opens, where it shows, and your settings file"
         case .appearance: return "Material, colour and size"
         case .animation: return "How the island moves"
@@ -123,6 +127,8 @@ struct OverviewPane: View {
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     OverviewTile(pane: .lock, value: lockText, open: open)
+                    OverviewTile(pane: .desk, value: DeskStore.shared.s.idleStart ? "Starts when you step away" : "Press ⌃⌥⌘D", open: open)
+                    OverviewTile(pane: .breaks, value: DeskStore.shared.s.breaks ? "Every \(DeskStore.shared.s.eyeMinutes) minutes" : "Off", open: open)
                     OverviewTile(pane: .appearance, value: prefs.islandStyle.title, open: open)
                     OverviewTile(pane: .tabs, value: "\(prefs.enabledTabs.count) in the island", open: open)
                     OverviewTile(pane: .media, value: model.media.current?.title ?? "Nothing playing", open: open)
@@ -216,20 +222,20 @@ struct LockPane: View {
                                 switch kind {
                                 case .wallpaper: SampleWallpaper()
                                 case .artwork: MusicBackdrop(media: model.media, kind: .artwork)
-                                case .vinyl: MusicBackdrop(media: model.media, kind: .vinyl, beside: false, restsWhenHidden: true)
+                                case .vinyl: RecordSceneView(model: model, scene: prefs.recordScene)
                                 }
                             }
                         }
                     }
-                    if prefs.lockBackground != .wallpaper {
-                        Toggle("On the desktop too, behind your icons", isOn: $prefs.desktopBackground)
-                    }
+                    if prefs.lockBackground == .artwork { Toggle("On the desktop too, behind your icons", isOn: $prefs.desktopBackground) }
                 } header: {
                     Text("Background while music plays")
                 } footer: {
                     Text("Your wallpaper comes back when the music stops, or half a minute after you pause. The password field always stays clear, and the arrow on the player puts everything away until next time.")
                 }
             }
+
+            if prefs.lockBackground == .vinyl { RecordOptions(model: model, prefs: prefs) }
 
             Section("Also on the lock screen") {
                 Toggle("Timer, charging and weather", isOn: $prefs.lockScreenStatus)
@@ -246,7 +252,7 @@ struct LockPane: View {
 }
 
 /// A picture to click, ringed when it's the one in use.
-private struct ChoiceTile<Picture: View>: View {
+struct ChoiceTile<Picture: View>: View {
     let title: String
     let isOn: Bool
     let choose: () -> Void
@@ -359,7 +365,7 @@ private struct LockPreview: View {
                     Text(Date(), format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
                         .font(.system(size: 110, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.9)).padding(.top, 60)
                 } else {
-                    LockBackdropView(media: model.media, kind: kind)
+                    LockBackdropView(model: model, kind: kind)
                 }
                 LockScreenContent(model: model, stage: stage)
                     .frame(width: screen.width, height: layout.height)

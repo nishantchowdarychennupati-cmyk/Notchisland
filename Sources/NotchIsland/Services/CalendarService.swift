@@ -30,6 +30,8 @@ final class CalendarService: ObservableObject {
     @Published private(set) var upcoming: [AgendaEvent] = []
     /// Today's all-day events (birthdays, holidays, trips).
     @Published private(set) var allDay: [AgendaEvent] = []
+    /// The coming week, for the desk display.
+    @Published private(set) var week: [AgendaEvent] = []
     @Published private(set) var reminders: [AgendaReminder] = []
     @Published private(set) var eventStatus: EKAuthorizationStatus = EKEventStore.authorizationStatus(for: .event)
     @Published private(set) var reminderStatus: EKAuthorizationStatus = EKEventStore.authorizationStatus(for: .reminder)
@@ -90,17 +92,20 @@ final class CalendarService: ObservableObject {
         let now = Date()
         let cal = Calendar.current
         let startOfToday = cal.startOfDay(for: now)
-        let end = cal.date(byAdding: .day, value: 2, to: startOfToday) ?? now.addingTimeInterval(86_400)
+        let end = cal.date(byAdding: .day, value: 7, to: startOfToday) ?? now.addingTimeInterval(86_400)
 
         if hasAccess {
             queue.async { [weak self] in
                 guard let self else { return }
                 let predicate = self.store.predicateForEvents(withStart: startOfToday, end: end, calendars: nil)
                 let found = self.store.events(matching: predicate).sorted { $0.startDate < $1.startDate }
-                let timed = found.filter { !$0.isAllDay && $0.endDate > now }.prefix(8).map(Self.copy)
+                let soon = cal.date(byAdding: .day, value: 2, to: startOfToday) ?? end
+                let timed = found.filter { !$0.isAllDay && $0.endDate > now && $0.startDate < soon }.prefix(8).map(Self.copy)
+                let week = found.filter { !$0.isAllDay && $0.endDate > now }.prefix(40).map(Self.copy)
                 let whole = found.filter { $0.isAllDay && $0.startDate <= now && $0.endDate > now }.prefix(4).map(Self.copy)
                 DispatchQueue.main.async {
                     if self.upcoming != timed { self.upcoming = timed }
+                    if self.week != week { self.week = week }
                     if self.allDay != whole { self.allDay = whole }
                     self.checkAlerts()
                     if let month = self.shownMonth { self.show(month: month) }
@@ -112,7 +117,7 @@ final class CalendarService: ObservableObject {
         }
 
         if hasReminderAccess && prefs.showReminders {
-            let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: end, calendars: nil)
+            let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: cal.date(byAdding: .day, value: 2, to: startOfToday) ?? end, calendars: nil)
             store.fetchReminders(matching: predicate) { [weak self] result in
                 let sorted = (result ?? []).sorted {
                     ($0.dueDateComponents?.date ?? .distantFuture) < ($1.dueDateComponents?.date ?? .distantFuture)

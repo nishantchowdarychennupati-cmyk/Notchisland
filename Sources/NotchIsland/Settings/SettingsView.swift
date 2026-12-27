@@ -3,13 +3,17 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case home, lock, general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, dropSnap, code, integrations, performance, about
+    case home, lock, desk, studio, breaks, jobs, general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, dropSnap, code, integrations, performance, about
     var id: Self { self }
 
     var title: String {
         switch self {
         case .home: return "Overview"
-        case .lock: return "Lock Screen"
+        case .lock: return "Lock Screen & Record"
+        case .desk: return "Desk Display"
+        case .studio: return "Widget Studio"
+        case .breaks: return "Breaks"
+        case .jobs: return "Jobs & Agents"
         case .general: return "General"
         case .appearance: return "Appearance"
         case .animation: return "Animation"
@@ -36,7 +40,11 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .home: return "sparkles.rectangle.stack.fill"
-        case .lock: return "lock.fill"
+        case .lock: return "opticaldisc.fill"
+        case .desk: return "display"
+        case .studio: return "square.grid.3x3.square"
+        case .breaks: return "eye.fill"
+        case .jobs: return "hammer.fill"
         case .general: return "gearshape.fill"
         case .appearance: return "paintbrush.fill"
         case .animation: return "sparkles"
@@ -64,7 +72,11 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var keywords: String {
         switch self {
         case .home: return "home start overview summary permissions"
-        case .lock: return "lock screen player full size vinyl record turntable album art background wallpaper lyrics desktop widgets unlock"
+        case .lock: return "lock screen player full size vinyl record turntable album art background wallpaper lyrics desktop widgets unlock snow holiday morning evening room scene framing"
+        case .desk: return "standby clock flip digital analog world map faces palette backdrop aurora rain night mode lid tilt idle second display theme photos burn-in lock"
+        case .studio: return "widgets board glass cards countdown moon weather batteries note quote"
+        case .breaks: return "eye 20-20-20 stretch posture blink slouch office hours streak rest strict"
+        case .jobs: return "claude code codex gemini cursor antigravity builds xcode terminal command chime render docker agents hooks"
         case .general: return "login menu bar hover click delay haptics display full screen standby reset backup export import settings pill floating every display"
         case .appearance: return "theme style glass black color accent width corner shadow font visualizer preset export import"
         case .animation: return "speed fast slow spring bouncy glow rainbow wobble stretch rubber band transition indicator breathing"
@@ -97,6 +109,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .home: return .indigo
         case .lock: return .blue
+        case .desk: return .indigo
+        case .studio: return .purple
+        case .breaks: return .green
+        case .jobs: return .orange
         case .general: return .gray
         case .appearance: return .purple
         case .animation: return .pink
@@ -130,6 +146,7 @@ private struct PaneGroup: Identifiable {
     static let all = [
         PaneGroup(title: "", panes: [.home]),
         PaneGroup(title: "Look & Feel", panes: [.appearance, .animation, .lock, .gestures]),
+        PaneGroup(title: "On the Desk", panes: [.desk, .studio, .breaks, .jobs]),
         PaneGroup(title: "In the Island", panes: [.tabs, .activities, .media, .dashboard, .world, .widgets]),
         PaneGroup(title: "Tools", panes: [.actions, .clipboard, .capture, .dropSnap, .mirror, .teleprompter, .code]),
         PaneGroup(title: "App", panes: [.general, .integrations, .performance, .about])
@@ -190,6 +207,10 @@ struct SettingsView: View {
         switch pane {
         case .home: OverviewPane(model: model, prefs: prefs) { self.pane = $0 }
         case .lock: LockPane(model: model, prefs: prefs)
+        case .desk: DeskPane(model: model)
+        case .studio: StudioPane(model: model)
+        case .breaks: BreaksPane(model: model)
+        case .jobs: JobsPane(model: model)
         case .general: GeneralPane(prefs: prefs)
         case .appearance: AppearancePane(model: model, prefs: prefs)
         case .animation: AnimationPane(model: model, prefs: prefs)
@@ -332,18 +353,6 @@ struct GeneralPane: View {
                 Text(prefs.menuBarFriendly
                      ? "Live activities (music, timers) cover a little of the menu bar beside the notch. With this on, clicks there go to the menu bar, the activity tucks into the notch when your pointer moves next to it, and holding the key makes the island ignore the mouse entirely, so you can click or ⌘-drag menu bar items underneath it."
                      : "Off: the whole island, including live activities beside the notch, responds to the pointer as it did before.")
-            }
-
-            Section {
-                Toggle("Show StandBy when I've been away", isOn: $prefs.standbyEnabled)
-                if prefs.standbyEnabled {
-                    Stepper("After \(prefs.standbyMinutes) minutes", value: $prefs.standbyMinutes, in: 1...60)
-                    Toggle("Only while charging", isOn: $prefs.standbyOnlyCharging)
-                }
-            } header: {
-                Text("StandBy")
-            } footer: {
-                Text("A full-screen clock with the date, weather and what's playing, like StandBy on iPhone. It never appears while a video is playing, and any movement brings your desktop back. (macOS doesn't let apps draw on the lock screen itself.)")
             }
 
             Section("Display") {
@@ -1079,14 +1088,10 @@ struct WidgetsPane: View {
             Section {
                 Toggle("Hide distracting apps while a focus session runs", isOn: $prefs.focusShield)
                 if prefs.focusShield { AppPickerList(apps: $prefs.focusBlocked) }
-                Toggle("Remind me to rest my eyes", isOn: $prefs.breakReminders)
-                if prefs.breakReminders {
-                    Stepper("After \(prefs.breakMinutes) minutes at the screen", value: $prefs.breakMinutes, in: 10...120, step: 5)
-                }
             } header: {
                 Text("Staying focused")
             } footer: {
-                Text("Hidden apps keep running; they’re only put out of sight if you open them during a focus round. Eye breaks never interrupt a call, a film or a presentation.")
+                Text("Hidden apps keep running; they’re only put out of sight if you open them during a focus round. Eye breaks have a page of their own: Breaks.")
             }
         }
     }

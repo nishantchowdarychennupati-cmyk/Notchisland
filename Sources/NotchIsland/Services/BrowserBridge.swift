@@ -22,6 +22,8 @@ final class BrowserBridge {
     var onState: ((State?) -> Void)?
     /// A Claude Code hook event (its JSON payload), for the AI Coding module.
     var onAgentEvent: (([String: Any]) -> Void)?
+    /// A job shown with the `notch` command.
+    var onJob: (([String: Any]) -> Void)?
 
     private var listener: NWListener?
     private var states: [Int: State] = [:]
@@ -148,8 +150,13 @@ final class BrowserBridge {
             if state.title.isEmpty { states[tabID] = nil } else { states[tabID] = state }
             let current = self.current
             DispatchQueue.main.async { self.onState?(current) }
-        case ("POST", "/agent"):
-            DispatchQueue.main.async { self.onAgentEvent?(json) }
+        case ("POST", let path) where path.hasPrefix("/agent"):
+            var event = json
+            if let from = path.components(separatedBy: "from=").dropFirst().first { event["notchisland_from"] = from }
+            // Copilots that don't send the event's name inside the message aren't understood, and ignored.
+            DispatchQueue.main.async { self.onAgentEvent?(event) }
+        case ("POST", "/job"):
+            DispatchQueue.main.async { self.onJob?(json) }
         case ("POST", "/stopped"):
             states[tabID] = nil
             let current = self.current

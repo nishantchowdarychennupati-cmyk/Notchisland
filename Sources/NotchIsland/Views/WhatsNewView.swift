@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Shown once after an update: the handful of things worth knowing about.
 struct WhatsNewView: View {
-    static let version = "10.1"
+    static let version = "10.2"
     let onDone: () -> Void
     @State private var shown = false
     /// macOS withdraws Accessibility with every update of an app that isn't signed by a registered developer.
@@ -21,16 +21,16 @@ struct WhatsNewView: View {
     }
 
     private let items = [
-        Item(symbol: "lock.fill", color: .blue, title: "A full-size player on the lock screen",
-             text: "The whole picture of what’s playing, never cropped, with the song’s progress, controls and volume."),
-        Item(symbol: "opticaldisc.fill", color: .purple, title: "Vinyl",
-             text: "A turning record in place of the wallpaper while music plays. Choose it in Settings → Lock Screen, for the desktop too."),
-        Item(symbol: "quote.bubble.fill", color: .pink, title: "Lyrics while it’s locked",
-             text: "The words follow the song beside the player. Click a line to go there."),
-        Item(symbol: "macwindow", color: .orange, title: "A new Settings window",
-             text: "An overview to start from, grouped pages, and a live preview of your lock screen."),
-        Item(symbol: "photo.fill", color: .green, title: "Covers stay in their place",
-             text: "Wide video pictures no longer spill over the song’s title as the island opens.")
+        Item(symbol: "display", color: .indigo, title: "Desk Display",
+             text: "Step away and your Mac becomes a clock, a record player or a board of widgets. Forty looks; press ⌃⌥⌘D to see it."),
+        Item(symbol: "opticaldisc.fill", color: .blue, title: "A room for your records",
+             text: "A sunlit room or an evening one, on the desktop and the lock screen, with your cover on the stand and lyrics on the wall."),
+        Item(symbol: "square.grid.3x3.square", color: .purple, title: "Fifty widgets",
+             text: "Three boards to fill as you like, in eight kinds of glass, in Settings → Widget Studio."),
+        Item(symbol: "hammer.fill", color: .orange, title: "Jobs you can see from across the room",
+             text: "Builds, renders and coding agents light up the display when they’re done or need you."),
+        Item(symbol: "eye.fill", color: .green, title: "Breaks with manners",
+             text: "Eye and stretch breaks that wait for your calls, and a posture reminder if you want one.")
     ]
 
     var body: some View {

@@ -23,10 +23,11 @@ struct LockScreenContent: View {
         GeometryReader { geo in
             let gap = stage.backdrop == .wallpaper ? geo.size.height * LockLayout.clockGap : 0
             let height = geo.size.height - gap
-            let size = stage.isTucked ? .compact : prefs.lockPlayerSize
+            let room = stage.backdrop == .vinyl && prefs.recordScene != .turntable
+            let size: LockPlayerSize = stage.isTucked ? .compact : (room && prefs.lockPlayerSize == .full ? .large : prefs.lockPlayerSize)
             let full = size == .full && prefs.lockScreenMedia && media.current != nil
             // The record sits on the left, so everything else moves over to the right of it.
-            let beside = stage.backdrop == .vinyl
+            let beside = stage.backdrop == .vinyl && !room
             VStack(spacing: 12) {
                 if prefs.lockScreenStatus { widgets }
                 if prefs.lockScreenMedia, let track = media.current {
@@ -44,9 +45,9 @@ struct LockScreenContent: View {
                 }
             }
             // The smaller players sit just under the clock's part of the screen; the full one fills what there is.
-            .padding(.top, full || beside ? 0 : max(min(height * 0.34, height - 350), 0))
-            .frame(width: beside ? geo.size.width * 0.44 : geo.size.width, height: height, alignment: full || beside ? .center : .top)
-            .frame(maxWidth: .infinity, alignment: beside ? .trailing : .center)
+            .padding(.top, full || beside || room ? 0 : max(min(height * 0.34, height - 350), 0))
+            .frame(width: room ? 420 : beside ? geo.size.width * 0.44 : geo.size.width, height: height, alignment: full || beside ? .center : .top)
+            .frame(maxWidth: .infinity, alignment: beside || room ? .trailing : .center)
             .padding(.top, gap)
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.86), value: media.current == nil)

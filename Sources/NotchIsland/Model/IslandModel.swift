@@ -297,6 +297,13 @@ final class IslandModel: ObservableObject {
     let terminal = QuickTerminal()
     let switches = SystemSwitches()
     let watch = SystemWatch()
+    let posture = PostureWatch()
+    private(set) lazy var breaks = BreakKeeper(mic: mic)
+    private(set) lazy var jobs = JobCenter(agents: agents, downloads: downloads, battery: battery)
+    /// Set while the desk display needs a forecast.
+    var deskNeedsWeather = false
+    var openDesk: (() -> Void)?
+    func updateDeskHelpers() { updateBackgroundServices() }
     let mixer = AppMixer()
     let sounds = FocusSounds()
     let codeUsage = CodeUsageReader()
@@ -461,8 +468,9 @@ final class IslandModel: ObservableObject {
         notifications.onNotification = { [weak self] banner in
             self?.show(banner)
         }
+        browser.onJob = { [weak self] in self?.jobs.handle($0) }
         browser.onAgentEvent = { [weak self] json in
-            guard let self, self.prefs.aiCodingEnabled else { return }
+            guard let self, self.prefs.aiCodingEnabled || AgentTool.anyAdded else { return }
             self.agents.handle(json)
         }
         agents.onEvent = { [weak self] project, state, _ in
@@ -723,7 +731,7 @@ final class IslandModel: ObservableObject {
         mediaKeys.wantsVolume = prefs.hudVolume
         mediaKeys.wantsBrightness = prefs.hudBrightness && brightness.isAvailable
         if prefs.replaceSystemHUD && (prefs.hudVolume || prefs.hudBrightness) { mediaKeys.start() } else { mediaKeys.stop() }
-        if prefs.browserMedia || prefs.aiCodingEnabled { browser.start() } else { browser.stop() }
+        if prefs.browserMedia || prefs.aiCodingEnabled || AgentTool.anyAdded || NotchCommand.isInstalled { browser.start() } else { browser.stop() }
         // Incognito pauses anything that records what you do.
         if prefs.screenTimeEnabled && !prefs.incognito { screenTime.start() } else { screenTime.stop() }
         if prefs.notificationMirror && awake { notifications.start() } else { notifications.stop() }
@@ -733,14 +741,13 @@ final class IslandModel: ObservableObject {
             guard let self, count > 1, !self.isOpen else { return }
             self.showPeek(.desktop(index: index, count: count), for: 1.1)
         } : nil
-        let helpers = "\(prefs.accessoryAlerts && awake)|\(prefs.breakReminders && awake ? prefs.breakMinutes : 0)"
+        let helpers = "\(prefs.accessoryAlerts && awake)"
         if helpers != lastHelpersKey {
             lastHelpersKey = helpers
             watch.watchAccessories(prefs.accessoryAlerts && awake)
-            watch.remindOfBreaks(every: prefs.breakReminders && awake ? prefs.breakMinutes : nil)
         }
 
-        let wantsWeather = prefs.weatherEnabled && (prefs.isEnabled(.world) || prefs.weatherInNotch || prefs.weatherInHeader || prefs.rainAlerts)
+        let wantsWeather = prefs.weatherEnabled && (prefs.isEnabled(.world) || prefs.weatherInNotch || prefs.weatherInHeader || prefs.rainAlerts || deskNeedsWeather)
         weather.setActive(wantsWeather && awake)
         let weatherKey = "\(prefs.weatherEnabled)|\(prefs.weatherUseLocation)|\(prefs.weatherCity)|\(prefs.weatherUnit.rawValue)"
         if weatherKey != lastWeatherKey {
@@ -851,7 +858,7 @@ final class IslandModel: ObservableObject {
 
     /// Lets the album art fly across instead of fading out in one place and in at another.
     private func flyArtwork(for seconds: TimeInterval) {
-        guard tab == .home, prefs.compactArtwork, media.current != nil, peek == nil, primaryActivity == .media,
+        guard tab == .home, !assistant.isBusy, prefs.compactArtwork, media.current != nil, peek == nil, primaryActivity == .media,
               !yieldsToMenuBar, !reduceEffects, !(prefs.artworkSpin && animateVisualizer),
               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         artworkInFlight = true

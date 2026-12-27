@@ -289,6 +289,22 @@ final class Preferences: ObservableObject {
     @Published var lockLyrics: Bool = true { didSet { save(lockLyrics, "lockLyrics") } }
     /// The same background behind the desktop icons while something plays.
     @Published var desktopBackground: Bool = false { didSet { save(desktopBackground, "desktopBackground") } }
+    @Published var recordScene: RecordScene = .turntable { didSet { save(recordScene.rawValue, "recordScene") } }
+    @Published var sceneFraming: SceneFraming = .wide { didSet { save(sceneFraming.rawValue, "sceneFraming") } }
+    /// On the desktop: just the turntable, on your own wallpaper.
+    @Published var sceneSeeThrough: Bool = false { didSet { save(sceneSeeThrough, "sceneSeeThrough") } }
+    @Published var sceneSize: Double = 0.7 { didSet { save(sceneSize, "sceneSize") } }
+    @Published var sceneTitle: Bool = true { didSet { save(sceneTitle, "sceneTitle") } }
+    /// Each scene remembers its own way of showing the words.
+    @Published var sceneLyrics: [String: String] = [:] { didSet { save(sceneLyrics, "sceneLyrics") } }
+    @Published var scenePhoto: String = "" { didSet { save(scenePhoto, "scenePhoto") } }
+    /// Displays that keep their ordinary wallpaper.
+    @Published var sceneHiddenDisplays: [String] = [] { didSet { save(sceneHiddenDisplays, "sceneHiddenDisplays") } }
+    @Published var snow: Bool = false { didSet { save(snow, "snow") } }
+    var lyricsInScene: SceneLyrics {
+        get { sceneLyrics[recordScene.rawValue].flatMap(SceneLyrics.init(rawValue:)) ?? .off }
+        set { sceneLyrics[recordScene.rawValue] = newValue.rawValue }
+    }
     /// Only the time of your next event, never its name.
     @Published var lockScreenEvent: Bool = true { didSet { save(lockScreenEvent, "lockScreenEvent") } }
     /// Recent files on the shelf. Off until asked for: macOS may want permission to look in your folders.
@@ -728,6 +744,15 @@ final class Preferences: ObservableObject {
         lockBackground = e("lockBackground", LockBackground.wallpaper)
         lockLyrics = v("lockLyrics", true)
         desktopBackground = v("desktopBackground", false)
+        recordScene = e("recordScene", RecordScene.turntable)
+        sceneFraming = e("sceneFraming", SceneFraming.wide)
+        sceneSeeThrough = v("sceneSeeThrough", false)
+        sceneSize = v("sceneSize", 0.7)
+        sceneTitle = v("sceneTitle", true)
+        sceneLyrics = v("sceneLyrics", [String: String]())
+        scenePhoto = v("scenePhoto", "")
+        sceneHiddenDisplays = v("sceneHiddenDisplays", [String]())
+        snow = v("snow", false)
         lockScreenEvent = v("lockScreenEvent", true)
 
         islandStyle = e("islandStyle", IslandStyle.clear)

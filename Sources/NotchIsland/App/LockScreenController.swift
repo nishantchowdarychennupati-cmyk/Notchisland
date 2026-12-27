@@ -38,7 +38,9 @@ final class LockScreenController {
     private let stage = LockStage()
     private var window: NSPanel?
     private var backdrop: NSPanel?
-    private var desktop: NSPanel?
+    /// One for each display that shows it.
+    private var desktops: [String: NSPanel] = [:]
+    private lazy var snow = Snowfall(model: model)
     private var isLocked = false
     /// The background stays for a moment after a pause, so pausing to answer someone doesn't flip the screen.
     private var lingering = false
@@ -80,6 +82,8 @@ final class LockScreenController {
             model.prefs.$lockScreenMedia.map { _ in () }.eraseToAnyPublisher(), model.prefs.$lockScreenStatus.map { _ in () }.eraseToAnyPublisher(),
             model.prefs.$lockScreenEvent.map { _ in () }.eraseToAnyPublisher(), model.prefs.$lockPlayerSize.map { _ in () }.eraseToAnyPublisher(),
             model.prefs.$lockBackground.map { _ in () }.eraseToAnyPublisher(), model.prefs.$desktopBackground.map { _ in () }.eraseToAnyPublisher(),
+            model.prefs.$sceneHiddenDisplays.map { _ in () }.eraseToAnyPublisher(), model.prefs.$snow.map { _ in () }.eraseToAnyPublisher(), model.power.$isLowPowerMode.map { _ in () }.eraseToAnyPublisher(),
+            model.power.$isScreenAsleep.map { _ in () }.eraseToAnyPublisher(),
             stage.$isTucked.map { _ in () }.eraseToAnyPublisher())
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in DispatchQueue.main.async { self?.update() } }
@@ -162,16 +166,20 @@ final class LockScreenController {
         }
 
         // Behind the desktop icons, while you work.
-        if prefs.desktopBackground && prefs.lockBackground != .wallpaper && playing && !isLocked {
-            let panel = desktop ?? makeWindow(DesktopBackdrop(model: model), frame: frame, clickable: false)
-            if desktop == nil {
-                desktop = panel
+        let wantsDesktop = prefs.desktopBackground && prefs.lockBackground != .wallpaper && playing && !isLocked
+        var used = Set<String>()
+        for screen in NSScreen.screens where wantsDesktop && !prefs.sceneHiddenDisplays.contains(screen.localizedName) {
+            let name = screen.localizedName
+            used.insert(name)
+            let panel = desktops[name] ?? makeWindow(DesktopBackdrop(model: model), frame: screen.frame, clickable: false)
+            if desktops[name] == nil {
+                desktops[name] = panel
                 panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1)
             }
-            show(panel, at: frame)
-        } else {
-            hide(desktop, slowly: true)
+            show(panel, at: screen.frame)
         }
+        for (name, panel) in desktops where !used.contains(name) { hide(panel, slowly: true) }
+        snow.set(prefs.snow && playing && model.media.isPlaying && !isLocked && !model.power.isLowPowerMode && !model.power.isScreenAsleep && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 
     private func show(_ panel: NSPanel, at frame: NSRect) {

@@ -9,6 +9,8 @@ final class AgentMonitor: ObservableObject {
 
     struct Session: Identifiable, Equatable {
         let id: String
+        /// "Claude Code", "Codex"…
+        var tool = "Claude Code"
         var project: String
         var folder: String
         var state: State
@@ -26,19 +28,20 @@ final class AgentMonitor: ObservableObject {
     /// Called by the local bridge with a Claude Code hook's JSON payload.
     func handle(_ json: [String: Any]) {
         let event = json["hook_event_name"] as? String ?? ""
-        let id = json["session_id"] as? String ?? "default"
-        let folder = json["cwd"] as? String ?? ""
-        let project = folder.isEmpty ? "Claude Code" : URL(fileURLWithPath: folder).lastPathComponent
+        let tool = AgentTool(rawValue: json["notchisland_from"] as? String ?? "")?.title ?? "Claude Code"
+        let id = json["session_id"] as? String ?? json["conversation_id"] as? String ?? json["trajectory_id"] as? String ?? tool
+        let folder = json["cwd"] as? String ?? (json["workspace_roots"] as? [String])?.first ?? ""
+        let project = folder.isEmpty ? tool : URL(fileURLWithPath: folder).lastPathComponent
         let state: State
         var message = json["message"] as? String ?? ""
         switch event {
-        case "UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStop":
+        case "UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStop", "BeforeAgent", "beforeSubmitPrompt", "PreInvocation":
             state = .working
             if message.isEmpty { message = event == "UserPromptSubmit" ? "Working on your prompt…" : "Working…" }
-        case "Notification":
+        case "Notification", "PermissionRequest":
             state = .needsInput
-            if message.isEmpty { message = "Claude needs your input" }
-        case "Stop":
+            if message.isEmpty { message = "\(tool) needs your OK" }
+        case "Stop", "AfterAgent", "stop":
             state = .done
             message = "Finished"
         case "SessionEnd":
@@ -48,7 +51,7 @@ final class AgentMonitor: ObservableObject {
             return
         }
         let previous = sessions.first { $0.id == id }?.state
-        let session = Session(id: id, project: project, folder: folder, state: state, message: message, updated: Date())
+        let session = Session(id: id, tool: tool, project: project, folder: folder, state: state, message: message, updated: Date())
         if let index = sessions.firstIndex(where: { $0.id == id }) {
             sessions[index] = session
         } else {

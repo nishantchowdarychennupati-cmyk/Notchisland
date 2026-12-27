@@ -3,9 +3,11 @@ Already installed? NotchIsland updates itself from here (Settings → About → 
 
 First launch: the app isn't notarized, so go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
-## New in 10.1
+## New in 10.2
 
-- **Full-size player on the lock screen.** The whole picture of what's playing, wide or square, with progress, controls, volume and lyrics beside it.
-- **Vinyl.** A turning record in place of the wallpaper while music plays, or a wash of the cover's colours. Choose it in Settings → Lock Screen; it can go behind your desktop icons too.
-- **A new Settings window.** An overview to start from, grouped pages with headers, and a live preview of your lock screen.
-- **Fixed:** wide covers no longer spill over the song's title while the island opens.
+- **Desk Display.** Step away and your Mac becomes a clock, a record player, a page of lyrics or a board of widgets. Forty looks, sixteen palettes, moving backdrops, dim red at night. It starts when you're away, when you tilt the lid back, or with ⌃⌥⌘D.
+- **Widget Studio.** Fifty widgets in three sizes and eight kinds of glass, on three boards you arrange yourself.
+- **Jobs & Agents.** Claude Code, Codex, Gemini CLI, Cursor, Antigravity, builds, renders, downloads and backups. The display turns amber when one needs you, green when it's done, red when it failed.
+- **Breaks.** Eye and stretch breaks that wait for calls, films and typing, plus an optional posture reminder.
+- **Record scenes.** A sunlit room and an evening one, on the desktop and the lock screen, with your cover on the stand, your last five records on the desk, lyrics on the wall, and snow if you like.
+- **Fixed:** the cover no longer crosses the voice screen as the island opens.

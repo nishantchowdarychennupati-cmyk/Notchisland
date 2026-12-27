@@ -76,6 +76,16 @@ struct NowPlaying: Equatable {
 final class MediaController: ObservableObject {
     @Published private(set) var current: NowPlaying?
     @Published private(set) var artwork: NSImage?
+    /// Covers of the songs before this one, newest first.
+    @Published private(set) var recentCovers: [NSImage] = []
+    private var coverTrack = ""
+    private var coverShown: NSImage?
+    /// Remembers a cover once its song has been left.
+    private func remember(_ image: NSImage?, for track: String) {
+        if track != coverTrack, let coverShown, coverShown !== image { recentCovers = Array(([coverShown] + recentCovers.filter { $0 !== coverShown }).prefix(5)) }
+        coverTrack = track
+        if let image { coverShown = image }
+    }
     @Published private(set) var accentColor: NSColor?
     private(set) var sampledAt = Date()
     /// 1 after skipping forward, -1 after going back, so the new song can slide in from the right side.
@@ -331,6 +341,7 @@ final class MediaController: ObservableObject {
     /// 3000 pixels wide, and decoding one of those on the main thread made the island stutter as a song began.
     private func loadArtwork(for track: NowPlaying, key: String) {
         if let known = covers.object(forKey: key as NSString) {
+            remember(known.image, for: track.title + track.artist)
             artwork = known.image
             accentColor = known.color
             return
@@ -340,6 +351,7 @@ final class MediaController: ObservableObject {
             DispatchQueue.main.async {
                 guard let self, self.artworkKey == key else { return }
                 if let cover { self.covers.setObject(cover, forKey: key as NSString) }
+                self.remember(cover?.image, for: track.title + track.artist)
                 self.artwork = cover?.image
                 self.accentColor = cover?.color
             }

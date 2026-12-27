@@ -13,10 +13,12 @@ struct NotchIslandApp: App {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private lazy var model = IslandModel()
     private var controller: IslandWindowController?
     private var lockScreen: LockScreenController?
+    private(set) var desk: DeskController?
+    private var deskCancellables = Set<AnyCancellable>()
     private var finderServices: FinderServices?
     private var notchMask: NotchMask?
     private var warmer: TabWarmer?
@@ -26,13 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var cameraWindow: NSWindow?
     private var notesWindow: NSWindow?
     private var moduleWindows: [IslandTab: NSWindow] = [:]
-    private var standbyWindow: NSWindow?
-    private var standbyMonitors: [Any] = []
     private let hotKeys = HotKeyManager()
     private var islandMenuItem: NSMenuItem?
-    private let idle = IdleMonitor()
     private var lastHotKeyConfig = ""
-    private var lastStandbyConfig = ""
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -48,6 +46,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         controller.show()
         self.controller = controller
         lockScreen = LockScreenController(model: model)
+        let desk = DeskController(model: model)
+        self.desk = desk
+        model.openDesk = { [weak desk] in desk?.show(tips: true) }
+        DeskStore.shared.$s.map(\.hotKey).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in self?.registerDeskKeys(on) }.store(in: &deskCancellables)
         finderServices = FinderServices(model: model)
         notchMask = NotchMask()
         let warmer = TabWarmer(model: model)
@@ -64,7 +66,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.applySystemSettings() }
             .store(in: &cancellables)
-        idle.onIdle = { [weak self] in self?.showStandBy() }
         model.updater.startAutomaticChecks(Preferences.shared.autoCheckUpdates)
 
         NotificationCenter.default.addObserver(
@@ -103,6 +104,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let tab = wanted.isEmpty ? nil : IslandTab.allCases.first { $0.rawValue.lowercased() == wanted || $0.title.lowercased() == wanted }
             model.open(tab: tab)
         case "close": model.close()
+        case "desk": desk?.toggle()
+        case "break": model.breaks.start(trial: true)
         case "timer":
             guard let minutes = Double(value("minutes")), minutes > 0, minutes <= 24 * 60 else { return }
             model.timer.start(minutes: minutes, name: value("name"))
@@ -119,6 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         model.notes.saveNow()
+        DeskStore.shared.saveNow()
         model.clipboard.saveNow()
     }
 
@@ -137,6 +141,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // MARK: - Menu bar item
 
+    private var pauseItem: NSMenuItem?
+    private var sceneMenu: NSMenu?
+    @objc private func showDesk() { desk?.show() }
+    @objc private func pauseDesk() { desk?.pause(desk?.pausedUntil == nil) }
+    @objc private func breakNow() { model.breaks.start() }
+    @objc private func pickScene(_ item: NSMenuItem) {
+        let prefs = Preferences.shared
+        switch item.tag {
+        case 10: prefs.desktopBackground = false
+        case 11: prefs.snow.toggle()
+        default:
+            prefs.recordScene = RecordScene.allCases[item.tag]
+            prefs.lockBackground = .vinyl
+            prefs.desktopBackground = true
+        }
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let prefs = Preferences.shared, on = prefs.desktopBackground && prefs.lockBackground == .vinyl
+        pauseItem?.title = desk?.pausedUntil == nil ? "Pause It for an Hour" : "Resume (\(desk?.plan ?? ""))"
+        for item in sceneMenu?.items ?? [] { item.state = item.tag == 10 && !item.isSeparatorItem ? (on ? .off : .on) : (item.tag == 11 ? (prefs.snow ? .on : .off) : (on && !item.isSeparatorItem && item.tag < 3 && RecordScene.allCases[item.tag] == prefs.recordScene ? .on : .off)) }
+    }
+
     private func setStatusItemVisible(_ visible: Bool) {
         if visible, statusItem == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -149,6 +176,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             menu.addItem(showIsland)
             menu.addItem(.separator())
             islandMenuItem = showIsland
+            func add(_ title: String, _ action: Selector, _ key: String = "") -> NSMenuItem { let item = NSMenuItem(title: title, action: action, keyEquivalent: key); item.target = self; menu.addItem(item); return item }
+            _ = add("Show Desk Display", #selector(showDesk))
+            pauseItem = add("Pause It for an Hour", #selector(pauseDesk))
+            _ = add("Eye Break Now", #selector(breakNow))
+            let record = NSMenuItem(title: "Record on the Desktop", action: nil, keyEquivalent: ""), scenes = NSMenu()
+            for (i, scene) in RecordScene.allCases.enumerated() { let item = NSMenuItem(title: scene.title, action: #selector(pickScene(_:)), keyEquivalent: ""); (item.target, item.tag) = (self, i); scenes.addItem(item) }
+            scenes.addItem(.separator())
+            for (title, tag) in [("Off", 10), ("Snow", 11)] { let item = NSMenuItem(title: title, action: #selector(pickScene(_:)), keyEquivalent: ""); (item.target, item.tag) = (self, tag); scenes.addItem(item) }
+            record.submenu = scenes
+            menu.addItem(record)
+            sceneMenu = scenes
+            menu.delegate = self
+            menu.addItem(.separator())
             let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
             settings.target = self
             let editor = NSMenuItem(title: "Teleprompter…", action: #selector(openTeleprompterEditor), keyEquivalent: "t")
@@ -291,12 +331,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             lastHotKeyConfig = hotKeyConfig
             registerHotKeys()
         }
-        let standbyConfig = "\(prefs.standbyEnabled)|\(prefs.standbyMinutes)"
-        if standbyConfig != lastStandbyConfig {
-            lastStandbyConfig = standbyConfig
-            idle.threshold = TimeInterval(max(prefs.standbyMinutes, 1) * 60)
-            if prefs.standbyEnabled { idle.start() } else { idle.stop() }
-        }
+    }
+
+    /// ⌃⌥⌘D shows the desk display; ⌃⌥⌘↩ gives the keyboard to a break's notice.
+    private func registerDeskKeys(_ on: Bool) {
+        hotKeys.unregister(group: "desk")
+        let all: UInt32 = 0x1000 | 0x0800 | 0x0100
+        if on { hotKeys.register(keyCode: 2, modifiers: all, group: "desk") { [weak self] in self?.desk?.toggle() } }
+        hotKeys.register(keyCode: 36, modifiers: all, group: "desk") { [weak self] in self?.desk?.focusNotice() }
     }
 
     private func registerHotKeys() {
@@ -355,56 +397,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
             }
         }
-    }
-
-    private func showStandBy() {
-        let prefs = Preferences.shared
-        guard standbyWindow == nil, prefs.standbyEnabled, !model.power.isScreenAsleep,
-              !prefs.standbyOnlyCharging || model.battery.isPluggedIn || !model.battery.hasBattery,
-              let screen = NSScreen.main else { return }
-        let window = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        window.contentView = NSHostingView(rootView: StandByView(model: model))
-        window.level = .screenSaver
-        window.backgroundColor = .black
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        window.isReleasedWhenClosed = false
-        window.setFrame(screen.frame, display: true)
-        window.alphaValue = 0
-        window.orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.8
-            window.animator().alphaValue = 1
-        }
-        standbyWindow = window
-        NSCursor.setHiddenUntilMouseMoves(true)
-
-        // Any movement, click or key press brings the desktop back.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            guard let self, self.standbyWindow != nil else { return }
-            let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .rightMouseDown, .keyDown, .scrollWheel]
-            if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in self?.hideStandBy() }) {
-                self.standbyMonitors.append(global)
-            }
-            if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
-                self?.hideStandBy()
-                return event
-            }) {
-                self.standbyMonitors.append(local)
-            }
-        }
-    }
-
-    private func hideStandBy() {
-        standbyMonitors.forEach { NSEvent.removeMonitor($0) }
-        standbyMonitors.removeAll()
-        guard let window = standbyWindow else { return }
-        standbyWindow = nil
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.25
-            window.animator().alphaValue = 0
-        }, completionHandler: {
-            window.orderOut(nil)
-        })
     }
 
     // MARK: - Module windows

@@ -21,6 +21,16 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
         var temperature: Double
         var code: Int
         var isDay: Bool
+        var wind = 0.0
+        var windFrom = 0.0
+        var id: Date { date }
+    }
+
+    struct Day: Identifiable, Equatable {
+        var date: Date
+        var code: Int
+        var high: Double
+        var low: Double
         var id: Date { date }
     }
 
@@ -30,6 +40,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
 
     @Published private(set) var current: Current?
     @Published private(set) var hours: [Hour] = []
+    @Published private(set) var days: [Day] = []
     @Published private(set) var place = ""
     @Published private(set) var status: Status = .idle
     @Published private(set) var updated: Date?
@@ -52,7 +63,8 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
     private let prefs: Preferences
     private let location = CLLocationManager()
     private var timer: Timer?
-    private var coordinate: CLLocationCoordinate2D?
+    /// Where the forecast is for.
+    private(set) var coordinate: CLLocationCoordinate2D?
     private var isActive = false
 
     init(prefs: Preferences) {
@@ -145,16 +157,17 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
     }
 
     private func fetch(_ coordinate: CLLocationCoordinate2D) {
+        self.coordinate = coordinate
         var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")
         components?.queryItems = [
             URLQueryItem(name: "latitude", value: String(format: "%.3f", coordinate.latitude)),
             URLQueryItem(name: "longitude", value: String(format: "%.3f", coordinate.longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m"),
-            URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,is_day"),
+            URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m"),
             URLQueryItem(name: "minutely_15", value: "precipitation"),
             URLQueryItem(name: "forecast_minutely_15", value: "9"),
-            URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min"),
-            URLQueryItem(name: "forecast_days", value: "2"),
+            URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,weather_code"),
+            URLQueryItem(name: "forecast_days", value: "7"),
             URLQueryItem(name: "timezone", value: "auto"),
             URLQueryItem(name: "temperature_unit", value: prefs.weatherUnit == .fahrenheit ? "fahrenheit" : "celsius"),
             URLQueryItem(name: "wind_speed_unit", value: prefs.weatherUnit == .fahrenheit ? "mph" : "kmh")
@@ -196,8 +209,19 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
                 for i in times.indices where i < temps.count && i < codes.count && i < days.count {
                     guard let date = formatter.date(from: times[i]), date >= now else { continue }
                     hours.append(Hour(date: date, temperature: Self.number(temps[i]), code: Int(Self.number(codes[i])),
-                                      isDay: Self.number(days[i]) == 1))
+                                      isDay: Self.number(days[i]) == 1, wind: Self.number((hourly["wind_speed_10m"] as? [Any])?.dropFirst(i).first),
+                                      windFrom: Self.number((hourly["wind_direction_10m"] as? [Any])?.dropFirst(i).first)))
                     if hours.count >= 8 { break }
+                }
+            }
+            var week: [Day] = []
+            if let daily, let dates = daily["time"] as? [String], let highs = daily["temperature_2m_max"] as? [Any],
+               let lows = daily["temperature_2m_min"] as? [Any], let codes = daily["weather_code"] as? [Any] {
+                let formatter = DateFormatter()
+                formatter.dateFormat = "yyyy-MM-dd"
+                formatter.locale = Locale(identifier: "en_US_POSIX")
+                for i in dates.indices where i < highs.count && i < lows.count && i < codes.count {
+                    if let date = formatter.date(from: dates[i]) { week.append(Day(date: date, code: Int(Self.number(codes[i])), high: Self.number(highs[i]), low: Self.number(lows[i]))) }
                 }
             }
             var rain: [(start: Date, amount: Double)] = []
@@ -219,6 +243,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
                 }
                 self.current = current
                 self.hours = hours
+                self.days = week
                 self.updated = Date()
                 self.status = .ready
             }

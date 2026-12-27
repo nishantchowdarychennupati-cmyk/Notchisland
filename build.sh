@@ -19,6 +19,8 @@ lipo -info "${APP}/Contents/MacOS/NotchIsland"
 cp Info.plist "${APP}/Contents/Info.plist"
 cp Resources/AppIcon.icns "${APP}/Contents/Resources/AppIcon.icns"
 cp -R BrowserExtension "${APP}/Contents/Resources/BrowserExtension"
+# The rooms the record plays in (rendered for NotchIsland).
+cp -R Resources/Scenes "${APP}/Contents/Resources/Scenes"
 
 # System-wide Now Playing helper (ungive/mediaremote-adapter, BSD-3-Clause).
 # Optional: if it can't be built the app falls back to Music/Spotify/browser only.
