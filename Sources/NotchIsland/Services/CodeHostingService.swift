@@ -1,7 +1,7 @@
 import AppKit
 
 /// GitHub pull requests: reviews waiting for you and your own open PRs with their check status.
-/// Uses the GitHub token saved in Settings → About (needs read access to pull requests).
+/// Uses the GitHub token saved in Settings → Code & AI (needs read access to pull requests).
 /// Checks every 5 minutes while switched on, more often only while the module is on screen.
 final class CodeHostingService: ObservableObject {
     struct PullRequest: Identifiable, Equatable {
@@ -39,7 +39,7 @@ final class CodeHostingService: ObservableObject {
 
     func refresh() {
         guard Keychain.token != nil else {
-            status = "Add a GitHub token in Settings → About."
+            status = "Add a GitHub token in Settings → Code & AI."
             return
         }
         search("is:open is:pr review-requested:@me archived:false") { [weak self] prs in

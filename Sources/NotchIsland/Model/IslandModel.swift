@@ -683,7 +683,9 @@ final class IslandModel: ObservableObject {
             updateBackgroundServices()
         case .location: if prefs.weatherEnabled { weather.refresh() }
         case .notifications: notifier.refreshStatus()
-        case .screenRecording: audioTap.resetAvailability()
+        case .screenRecording, .systemAudio:
+            audioTap.resetAvailability()
+            updateAudioTap()
         case .microphone, .speech: dictation.clear()
         case .bluetooth:
             switches.refresh()
@@ -823,7 +825,7 @@ final class IslandModel: ObservableObject {
     private func updateAudioTap() {
         let visualizerShowing = (!isOpen && (compact == .media || card?.key == "track")) || (isOpen && tab == .home)
         let wanted = prefs.visualizerReactive && prefs.visualizer != .off && animateVisualizer
-            && visualizerShowing && !power.isScreenAsleep
+            && visualizerShowing && !power.isScreenAsleep && PermissionCenter.shared.isAllowed(.systemAudio)
         if wanted != audioTap.isActive { audioTap.setRunning(wanted) }
     }
 
@@ -1132,6 +1134,12 @@ final class IslandModel: ObservableObject {
         }
         select(tabs[next])
         return true
+    }
+
+    /// Settings, on the page you need.
+    func openSettings(at page: SettingsPane) {
+        SettingsDoor.shared.pane = page
+        openSettings()
     }
 
     func openSettings() {

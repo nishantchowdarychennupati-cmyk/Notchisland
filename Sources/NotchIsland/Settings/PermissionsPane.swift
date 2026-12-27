@@ -27,7 +27,7 @@ struct PermissionsPane: View {
                 Text("Press Allow, then switch NotchIsland on in the list that opens. This page notices by itself. macOS asks again after an update.")
             }
             Section("When you use them") {
-                ForEach([Permission.calendars, .reminders, .microphone, .speech, .camera, .automation, .location, .bluetooth, .notifications, .fullDisk]) { row($0) }
+                ForEach([Permission.calendars, .reminders, .microphone, .speech, .systemAudio, .camera, .automation, .location, .bluetooth, .notifications, .fullDisk]) { row($0) }
             }
         }
         .onAppear { center.refresh() }

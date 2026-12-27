@@ -20,13 +20,13 @@ struct CaptureView: View {
     var body: some View {
         HStack(spacing: 10) {
             screenshotCard
-                .frame(width: 208)
+                .frame(width: 216)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .padding(12)
                 .islandCard()
                 .staggerIn(0)
             recordCard
-                .frame(width: 208)
+                .frame(width: 244)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .padding(12)
                 .islandCard()
@@ -48,40 +48,23 @@ struct CaptureView: View {
                 Spacer(minLength: 0)
                 shotOptions
             }
-            HStack(spacing: 6) {
-                bigButton("rectangle.dashed", "Area") { afterClosing { capture.screenshot(.selection) } }
-                bigButton("macwindow", "Window") { afterClosing { capture.screenshot(.window) } }
-                bigButton("display", "Screen") { afterClosing { capture.screenshot(.screen) } }
-            }
-            HStack(spacing: 4) {
-                smallButton("pin.fill", "Pin a part of the screen: it stays there, above everything (⌃⌥⇧S)") {
-                    afterClosing { capture.pinArea() }
+            Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                GridRow {
+                    tile("rectangle.dashed", "Area", "A part of the screen (⌃⌥S)") { capture.screenshot(.selection) }
+                    tile("macwindow", "Window", "One window") { capture.screenshot(.window) }
+                    tile("display", "Screen", "The whole screen") { capture.screenshot(.screen) }
                 }
-                smallButton("text.viewfinder", "Copy text from the screen, or read a QR code (drag over it)") {
-                    afterClosing { capture.copyTextFromScreen() }
+                GridRow {
+                    tile("text.viewfinder", "Text", "Copy text from the screen, or read a QR code: drag over it (⌃⌥T)") { capture.copyTextFromScreen() }
+                    tile("eyedropper", "Colour", "Pick a colour from the screen (⌃⌥C)") { capture.pickColor() }
+                    tile("pin.fill", "Pin", "A part of the screen that stays there, above everything (⌃⌥⇧S)") { capture.pinArea() }
                 }
-                smallButton("eyedropper", "Pick a colour from the screen") { afterClosing { capture.pickColor() } }
-                smallButton("square.dashed.inset.filled", "Open the macOS screenshot toolbar (⇧⌘5)") {
-                    afterClosing { capture.openScreenshotToolbar() }
-                }
-                Spacer(minLength: 0)
-                Text(destinationLabel)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
-                    .lineLimit(1)
             }
         }
     }
 
-    private var destinationLabel: String {
-        var parts: [String] = []
-        if prefs.shotDelay > 0 { parts.append("\(prefs.shotDelay)s") }
-        switch prefs.shotDestination {
-        case "clipboard": parts.append("Clipboard")
-        case "both": parts.append("Save + copy")
-        default: parts.append(prefs.shotFormat.uppercased())
-        }
-        return parts.joined(separator: " · ")
+    private func tile(_ symbol: String, _ name: String, _ help: String, _ run: @escaping () -> Void) -> some View {
+        Button { afterClosing(run) } label: { ControlFace(symbol: symbol, name: name, isOn: false, tint: .white, isSmall: true) }.buttonStyle(TileStyle()).help(help)
     }
 
     private var shotOptions: some View {
@@ -106,9 +89,9 @@ struct CaptureView: View {
             Toggle("Shutter Sound", isOn: $prefs.shotSound)
             Toggle("Add to File Shelf", isOn: $prefs.captureToShelf)
             Toggle("Open After Capturing", isOn: $prefs.captureOpenAfter)
-        } label: {
-            Image(systemName: "slider.horizontal.3").font(.system(size: 10, weight: .semibold))
-        }
+            Divider()
+            Button("macOS Screenshot Toolbar") { afterClosing { capture.openScreenshotToolbar() } }
+        } label: { Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).frame(width: 22, height: 18).contentShape(Rectangle()) }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
@@ -122,21 +105,7 @@ struct CaptureView: View {
             HStack(spacing: 4) {
                 CardTitle("Record", symbol: "record.circle", color: .red)
                 Spacer(minLength: 0)
-                if !capture.isRecording {
-                    ForEach(ScreenCaptureService.Source.allCases) { source in
-                        Button { prefs.recSource = source.rawValue } label: {
-                            Image(systemName: source.symbol)
-                                .font(.system(size: 10, weight: .semibold))
-                                .frame(width: 22, height: 18)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .fill(prefs.recSource == source.rawValue ? Color.red.opacity(0.45) : .white.opacity(0.06))
-                                )
-                        }
-                        .buttonStyle(PressableStyle())
-                        .help("Record: \(source.title)")
-                    }
-                }
+                recordOptions
             }
             HStack(spacing: 10) {
                 Button {
@@ -178,37 +147,50 @@ struct CaptureView: View {
                 }
                 Spacer(minLength: 0)
             }
+            Spacer(minLength: 0)
             HStack(spacing: 4) {
-                toggle("speaker.wave.2.fill", "speaker.slash.fill", $prefs.recSystemAudio, "Record the Mac's sound")
-                toggle("mic.fill", "mic.slash.fill", $prefs.screenRecordAudio, "Record the microphone")
-                toggle("cursorarrow.click.2", "cursorarrow.click", $prefs.screenRecordClicks, "Highlight clicks")
-                toggle("cursorarrow", "cursorarrow.slash", $prefs.recCursor, "Show the pointer")
-                Spacer(minLength: 0)
-                Menu {
-                    Picker("Frame Rate", selection: $prefs.recFPS) {
-                        Text("30 fps").tag(30)
-                        Text("60 fps").tag(60)
+                HStack(spacing: 2) {
+                    ForEach(ScreenCaptureService.Source.allCases) { source in
+                        let isOn = prefs.recSource == source.rawValue
+                        Button { withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { prefs.recSource = source.rawValue } } label: {
+                            Text(source.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize()
+                                .foregroundStyle(isOn ? .black : .white.opacity(0.7))
+                                .padding(.horizontal, 8).frame(height: 22)
+                                .background(Capsule().fill(.white.opacity(isOn ? 0.92 : 0)))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(PressableStyle())
                     }
-                    Picker("Format", selection: $prefs.recHEVC) {
-                        Text("HEVC (smaller files)").tag(true)
-                        Text("H.264 (plays everywhere)").tag(false)
-                    }
-                    Divider()
-                    Toggle("3-Second Countdown", isOn: $prefs.recCountdown)
-                    Toggle("Leave NotchIsland Out of the Video", isOn: $prefs.recExcludeIsland)
-                    Toggle("Add to File Shelf", isOn: $prefs.captureToShelf)
-                    Toggle("Open After Recording", isOn: $prefs.captureOpenAfter)
-                } label: {
-                    Image(systemName: "ellipsis.circle").font(.system(size: 11, weight: .semibold))
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .help("Recording options")
+                .padding(2)
+                .background(Capsule().fill(.white.opacity(0.08)))
+                Spacer(minLength: 0)
+                toggle("speaker.wave.2.fill", "speaker.slash.fill", $prefs.recSystemAudio, "The Mac's sound")
+                toggle("mic.fill", "mic.slash.fill", $prefs.screenRecordAudio, "The microphone")
             }
             .disabled(capture.isRecording)
             .opacity(capture.isRecording ? 0.4 : 1)
         }
+    }
+
+    private var recordOptions: some View {
+        Menu {
+            Toggle("Highlight Clicks", isOn: $prefs.screenRecordClicks)
+            Toggle("Show the Pointer", isOn: $prefs.recCursor)
+            Toggle("3-Second Countdown", isOn: $prefs.recCountdown)
+            Toggle("Leave NotchIsland Out of the Video", isOn: $prefs.recExcludeIsland)
+            Divider()
+            Picker("Frame Rate", selection: $prefs.recFPS) { Text("30 fps").tag(30); Text("60 fps").tag(60) }
+            Picker("Format", selection: $prefs.recHEVC) { Text("HEVC (smaller files)").tag(true); Text("H.264 (plays everywhere)").tag(false) }
+            Divider()
+            Toggle("Add to File Shelf", isOn: $prefs.captureToShelf)
+            Toggle("Open After Recording", isOn: $prefs.captureOpenAfter)
+        } label: { Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).frame(width: 22, height: 18).contentShape(Rectangle()) }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .disabled(capture.isRecording)
+            .help("Recording options")
     }
 
     private var sourceHint: String {
@@ -261,26 +243,6 @@ struct CaptureView: View {
     private func afterClosing(_ action: @escaping () -> Void) {
         model.close()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: action)
-    }
-
-    private func bigButton(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .medium))
-                Text(title).font(.system(size: 11, weight: .semibold))
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 52)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(accent.opacity(0.24)))
-        }
-        .buttonStyle(PressableStyle())
-        .help("Screenshot: \(title)")
-    }
-
-    private func smallButton(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol) }
-            .buttonStyle(IconButtonStyle(size: 24))
-            .help(help)
     }
 
     private func toggle(_ on: String, _ off: String, _ value: Binding<Bool>, _ help: String) -> some View {

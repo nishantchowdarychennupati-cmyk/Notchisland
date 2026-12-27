@@ -176,6 +176,27 @@ struct DropSnapPane: View {
 
 // MARK: - Code & AI
 
+/// A read-only GitHub token, kept in the Keychain.
+private struct TokenField: View {
+    @State private var token = ""
+    @State private var hasToken = Keychain.token != nil
+
+    var body: some View {
+        LabeledContent("GitHub token") {
+            HStack {
+                if hasToken {
+                    Label("In your Keychain", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    Button("Remove") { Keychain.setToken(""); hasToken = false }
+                } else {
+                    SecureField("", text: $token, prompt: Text("github_pat_…")).labelsHidden().frame(width: 200)
+                    Button("Save") { Keychain.setToken(token); token = ""; hasToken = Keychain.token != nil }.disabled(token.isEmpty)
+                    Button("Create One…") { if let url = URL(string: "https://github.com/settings/personal-access-tokens/new") { NSWorkspace.shared.open(url) } }
+                }
+            }
+        }
+    }
+}
+
 struct CodePane: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
@@ -216,10 +237,7 @@ struct CodePane: View {
 
             Section {
                 Toggle("Show GitHub pull requests", isOn: $prefs.codeHostingEnabled)
-                LabeledContent("Token") {
-                    Text(Keychain.token == nil ? "Add one in Settings → About" : "Using the token saved in About")
-                        .foregroundStyle(.secondary)
-                }
+                TokenField()
                 Button("Check Now") { model.codeHosting.refresh() }
                     .disabled(!prefs.codeHostingEnabled)
             } header: {

@@ -4,7 +4,7 @@ import Security
 /// Checks GitHub Releases for a newer NotchIsland and installs it in place.
 ///
 /// While the repository is private, GitHub only answers with a token: paste a read-only
-/// fine-grained token in Settings → About (it's stored in your Keychain).
+/// fine-grained token in Settings → Code & AI (it's stored in your Keychain).
 final class Updater: ObservableObject {
     /// The GitHub "owner/repo" to update from. Nothing is built into the app, so downloaded
     /// copies don't carry it; the owner enters it once in Settings → About.
@@ -56,7 +56,7 @@ final class Updater: ObservableObject {
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let tag = json["tag_name"] as? String else {
                 let message = code == 404
-                    ? "No release found. If the repository is private, add a GitHub token below."
+                    ? "No release found. If the repository is private, add a GitHub token in Code & AI."
                     : "Couldn't reach GitHub."
                 DispatchQueue.main.async { self.status = userInitiated ? .failed(message) : .idle }
                 return

@@ -862,6 +862,9 @@ private struct LivePulse: View {
 struct EmptyHint: View {
     let symbol: String
     let text: String
+    /// What to do about it.
+    var button = ""
+    var action: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 7) {
@@ -871,6 +874,8 @@ struct EmptyHint: View {
             Text(text)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.white.opacity(0.6))
+                .multilineTextAlignment(.center)
+            if !button.isEmpty { Button(button, action: action).buttonStyle(PillButtonStyle()) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

@@ -44,10 +44,9 @@ struct WorldView: View {
         case .needsLocation:
             VStack(alignment: .leading, spacing: 6) {
                 CardTitle("Weather", symbol: "cloud.sun.fill", color: .cyan)
-                Text("Allow location, or set a city in Settings → Weather, Clocks & Live.")
-                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
-                Button("Use My Location") { weather.requestLocationAccess() }
-                    .buttonStyle(PillButtonStyle())
+                Text("Where are you?").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                Button("Use My Location") { weather.requestLocationAccess() }.buttonStyle(PillButtonStyle(tint: .white, prominent: true))
+                Button("Choose a City…") { model.openSettings(at: .world) }.buttonStyle(PillButtonStyle())
             }
             .padding(12)
         case .failed(let message) where weather.current == nil:
@@ -114,7 +113,7 @@ struct WorldView: View {
     private var clocksCard: some View {
         TimelineView(.everyMinute) { context in
             if prefs.worldClocks.isEmpty {
-                EmptyHint(symbol: "globe", text: "Add cities in Settings → Weather, Clocks & Live")
+                EmptyHint(symbol: "globe", text: "The time in other cities", button: "Add Cities…") { model.openSettings(at: .world) }
             } else {
                 HStack(spacing: 0) {
                     ForEach(Array(prefs.worldClocks.prefix(prefs.weatherEnabled || prefs.sportsEnabled ? 4 : 6)), id: \.self) { identifier in

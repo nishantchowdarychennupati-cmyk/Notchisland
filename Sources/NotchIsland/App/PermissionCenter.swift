@@ -10,7 +10,7 @@ import UserNotifications
 
 /// Everything macOS asks you about before NotchIsland may use it.
 enum Permission: String, CaseIterable, Identifiable {
-    case accessibility, screenRecording, calendars, reminders, microphone, speech, camera, automation, location, bluetooth, notifications, fullDisk
+    case accessibility, screenRecording, calendars, reminders, microphone, speech, systemAudio, camera, automation, location, bluetooth, notifications, fullDisk
     var id: Self { self }
 
     var title: String {
@@ -21,6 +21,7 @@ enum Permission: String, CaseIterable, Identifiable {
         case .reminders: return "Reminders"
         case .microphone: return "Microphone"
         case .speech: return "Speech Recognition"
+        case .systemAudio: return "System Audio"
         case .camera: return "Camera"
         case .automation: return "Music & Spotify"
         case .location: return "Location"
@@ -33,11 +34,12 @@ enum Permission: String, CaseIterable, Identifiable {
     var purpose: String {
         switch self {
         case .accessibility: return "Volume and brightness in the notch, notifications, window snap, direct paste, cleaning mode"
-        case .screenRecording: return "Screenshots, screen recordings, the live visualizer and per-app volume"
+        case .screenRecording: return "Screenshots and screen recordings"
         case .calendars: return "Upcoming events, with a Join button for calls"
         case .reminders: return "Today’s reminders, to tick off in the island"
         case .microphone: return "Voice, dictation and sound in your videos"
         case .speech: return "Turns what you say into commands and text"
+        case .systemAudio: return "Bars that move with the real music, and a volume for each app"
         case .camera: return "The Camera tab and the posture reminder"
         case .automation: return "Reads and controls these two players directly"
         case .location: return "The weather where you are"
@@ -55,6 +57,7 @@ enum Permission: String, CaseIterable, Identifiable {
         case .reminders: return "checklist"
         case .microphone: return "mic.fill"
         case .speech: return "waveform"
+        case .systemAudio: return "hifispeaker.fill"
         case .camera: return "camera.fill"
         case .automation: return "music.note"
         case .location: return "location.fill"
@@ -73,6 +76,7 @@ enum Permission: String, CaseIterable, Identifiable {
         case .reminders: return "Privacy_Reminders"
         case .microphone: return "Privacy_Microphone"
         case .speech: return "Privacy_SpeechRecognition"
+        case .systemAudio: return "Privacy_ScreenCapture"
         case .camera: return "Privacy_Camera"
         case .automation: return "Privacy_Automation"
         case .location: return "Privacy_LocationServices"
@@ -160,6 +164,8 @@ final class PermissionCenter: ObservableObject {
         default: now[.location] = .allowed
         }
         now[.bluetooth] = Self.bluetooth
+        // (Whoever may record the screen may hear it too.)
+        now[.systemAudio] = now[.screenRecording] == .allowed ? .allowed : Self.systemAudio
         let focus = NSHomeDirectory() + "/Library/DoNotDisturb/DB/Assertions.json"
         now[.fullDisk] = FileManager.default.isReadableFile(atPath: focus) ? .allowed : .notAsked
         take(now)
@@ -193,6 +199,24 @@ final class PermissionCenter: ObservableObject {
             guard let was = before[permission], was != .unknown, (was == .allowed) != (next[permission] == .allowed) else { continue }
             changed.send(permission)
         }
+    }
+
+    // macOS has no public way to look this one up or to ask for it: it asks when an app begins to listen. That
+    // would be in the middle of a song, so the island looks first, and leaves asking to you.
+    private static let tcc = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW)
+    private static var systemAudio: State {
+        typealias Look = @convention(c) (CFString, CFDictionary?) -> Int
+        guard #available(macOS 14.2, *), let tcc, let look = dlsym(tcc, "TCCAccessPreflight") else { return .unknown }
+        switch unsafeBitCast(look, to: Look.self)("kTCCServiceAudioCapture" as CFString, nil) {
+        case 0: return .allowed
+        case 1: return .denied
+        default: return .notAsked
+        }
+    }
+    private static func askForSystemAudio(_ done: @escaping (Bool) -> Void) {
+        typealias Ask = @convention(c) (CFString, CFDictionary?, @escaping @convention(block) (Bool) -> Void) -> Void
+        guard let tcc, let ask = dlsym(tcc, "TCCAccessRequest") else { return done(false) }
+        unsafeBitCast(ask, to: Ask.self)("kTCCServiceAudioCapture" as CFString, nil, done)
     }
 
     /// (Looking at this never puts the question. Reading whether Bluetooth is on does.)
@@ -295,6 +319,8 @@ final class PermissionCenter: ObservableObject {
             question(permission) { done in AVCaptureDevice.requestAccess(for: .video, completionHandler: done) }
         case .speech:
             question(permission) { done in SFSpeechRecognizer.requestAuthorization { done($0 == .authorized) } }
+        case .systemAudio:
+            question(permission) { done in Self.askForSystemAudio(done) }
         case .notifications:
             question(permission) { done in UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in done(granted) } }
         case .location:

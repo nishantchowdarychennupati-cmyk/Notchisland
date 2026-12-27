@@ -163,7 +163,7 @@ private struct RingPiece: View {
                     if let symbol = label.symbol { Image(systemName: Symbol.first(symbol, "circle.dashed")).font(.system(size: 16, weight: .semibold)).frame(height: 19) }
                     Text(label.title)
                         .font(.system(size: label.symbol == nil ? 14 : 11.5, weight: .bold, design: label.symbol == nil ? .rounded : .default))
-                        .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                        .lineLimit(label.title.contains(" ") ? 2 : 1).minimumScaleFactor(0.6).multilineTextAlignment(.center)
                     if !label.sub.isEmpty { Text(label.sub).font(.system(size: 10, weight: .medium)).opacity(0.72).lineLimit(1).minimumScaleFactor(0.75).contentTransition(.numericText()) }
                 }
                 .foregroundStyle(.white.opacity(isPointed ? 1 : isDoor ? 0.7 : 0.92))

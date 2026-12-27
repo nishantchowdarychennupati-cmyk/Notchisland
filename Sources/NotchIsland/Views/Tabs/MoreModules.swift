@@ -494,8 +494,7 @@ struct CodeView: View {
                 }
                 UsageLine(usage: model.codeUsage, color: claudeColor)
                 if !AgentMonitor.isInstalled {
-                    Text("Connect Claude Code in Settings → Code & AI to see your sessions here.")
-                        .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+                    EmptyHint(symbol: "sparkles", text: "See your sessions, and answer them from here", button: "Connect Claude Code…") { model.openSettings(at: .code) }
                 } else if agents.sessions.isEmpty {
                     Text("No sessions yet. Start `claude` in a terminal.")
                         .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
@@ -556,7 +555,7 @@ struct CodeView: View {
                     Button { code.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(IconButtonStyle(size: 20))
                 }
                 if !prefs.codeHostingEnabled {
-                    Text("Turn on GitHub in Settings → Code & AI.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+                    EmptyHint(symbol: "arrow.triangle.pull", text: "Reviews that wait for you, and your own", button: "Connect GitHub…") { model.openSettings(at: .code) }
                 } else if !code.status.isEmpty {
                     Text(code.status).font(.system(size: 11)).foregroundStyle(.orange)
                 }

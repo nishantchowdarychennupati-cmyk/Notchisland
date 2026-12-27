@@ -160,6 +160,8 @@ final class MediaController: ObservableObject {
     private let system = SystemNowPlaying()
     private let page = PageModes()
     private var systemArtwork: Data?
+    /// The cover macOS knows, for when Music doesn't hand over its own.
+    private var spareCover: (title: String, data: Data)?
     /// The app that macOS's own media commands go to at the moment.
     private var systemApp: String?
     private var systemPlays = false
@@ -215,6 +217,7 @@ final class MediaController: ObservableObject {
             systemArtwork = nil
             return publish()
         }
+        if let art = info.artwork { spareCover = (info.title, art) }
         // Music and Spotify are read directly (richer data and controls), so skip them here.
         let direct = NowPlaying.Source.appleScriptSources.contains { $0.bundleID == info.bundleID && states[$0] != nil }
         if direct {
@@ -366,6 +369,11 @@ final class MediaController: ObservableObject {
                     self.store(last, for: source, at: time)
                 } else {
                     self.store(value, for: source, at: time)
+                }
+                // macOS spoke of this player before it answered itself: that was the same one, not a second.
+                if self.states[source] != nil, let twin = self.states[.system], twin.appBundleID == source.bundleID {
+                    self.store(self.parked, for: .system)
+                    self.parked = nil
                 }
                 self.heard(source)
                 self.publish()
@@ -645,10 +653,12 @@ final class MediaController: ObservableObject {
             guard let url = URL(string: track.artworkURL), !track.artworkURL.isEmpty else { return deliver(nil) }
             URLSession.shared.dataTask(with: url) { data, _, _ in deliver(data) }.resume()
         case .music:
+            let spare = spareCover.flatMap { $0.title == track.title ? $0.data : nil }
             queue.async {
                 var error: NSDictionary?
                 let script = NSAppleScript(source: "with timeout of 4 seconds\ntell application \"Music\" to get raw data of artwork 1 of current track\nend timeout")
-                deliver(script?.executeAndReturnError(&error).data)
+                let own = script?.executeAndReturnError(&error).data
+                deliver(own.flatMap { $0.count > 100 ? $0 : nil } ?? spare)
             }
         }
     }

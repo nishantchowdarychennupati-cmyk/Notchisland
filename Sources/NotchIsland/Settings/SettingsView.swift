@@ -536,7 +536,8 @@ struct AppearancePane: View {
                 .pickerStyle(.segmented)
                 Toggle("Bars follow the actual music", isOn: $prefs.visualizerReactive)
                     .onChange(of: prefs.visualizerReactive) { _, on in if on { model.audioTap.resetAvailability() } }
-                    .help("Listens to what your Mac is playing (macOS 14.2 or later asks once for System Audio Recording permission). Nothing is recorded — the sound is only turned into bar heights while music plays and the bars are visible.")
+                    .help("The sound is only turned into bar heights, while music plays and the bars are visible. Nothing is recorded.")
+                if prefs.visualizerReactive, prefs.visualizer != .off { PermissionNote(permission: .systemAudio) }
                 Toggle("Show album art", isOn: $prefs.compactArtwork)
             }
         }
@@ -1501,9 +1502,7 @@ struct PerformancePane: View {
 struct AboutPane: View {
     @ObservedObject var updater: Updater
     @ObservedObject var prefs: Preferences
-    @State private var token = ""
     @State private var updateSource = Updater.repository
-    @State private var hasToken = Keychain.token != nil
 
     var body: some View {
         Form {
@@ -1546,36 +1545,11 @@ struct AboutPane: View {
             }
 
             Section {
-                TextField("owner/repository", text: $updateSource)
-                    .onSubmit { Updater.repository = updateSource }
-                Button("Save Source") { Updater.repository = updateSource }
-                    .disabled(updateSource == Updater.repository)
-            } header: {
-                Text("Update source")
-            } footer: {
-                Text("The GitHub repository whose releases this copy updates from. Leave it empty to turn update checks off.")
-            }
-
-            Section {
-                SecureField(hasToken ? "Token saved in your Keychain" : "github_pat_…", text: $token)
-                HStack {
-                    Button("Save Token") {
-                        Keychain.setToken(token)
-                        token = ""
-                        hasToken = Keychain.token != nil
-                    }
-                    .disabled(token.isEmpty)
-                    if hasToken {
-                        Button("Remove Token", role: .destructive) {
-                            Keychain.setToken("")
-                            hasToken = false
-                        }
-                    }
+                DisclosureGroup("Update source") {
+                    TextField("owner/repository", text: $updateSource).onSubmit { Updater.repository = updateSource }
+                    Button("Save") { Updater.repository = updateSource }.disabled(updateSource == Updater.repository)
+                    Text("The GitHub repository whose releases this copy updates from. Leave it empty to turn update checks off. A private one needs a token: see Code & AI.").font(.callout).foregroundStyle(.secondary)
                 }
-            } header: {
-                Text("GitHub token (only for a private repository)")
-            } footer: {
-                Text("While the repository is private, GitHub needs a read-only token to share releases. Create a fine-grained token with read access to this repository's Contents, and paste it here. If you make the repository public, you don't need one.")
             }
 
             Section("Tips") {

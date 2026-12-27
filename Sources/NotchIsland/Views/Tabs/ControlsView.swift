@@ -184,17 +184,18 @@ struct ControlsView: View {
 }
 
 /// A button with its name, as big as its place.
-private struct ControlFace: View {
+struct ControlFace: View {
     let symbol: String
     let name: String
     let isOn: Bool
     let tint: Color
     var isBright = false
+    var isSmall = false
     @State private var hovering = false
 
     var body: some View {
-        VStack(spacing: 5) {
-            Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).frame(height: 20).contentTransition(.symbolEffect(.replace))
+        VStack(spacing: isSmall ? 2 : 5) {
+            Image(systemName: symbol).font(.system(size: isSmall ? 14 : 16, weight: .semibold)).frame(height: isSmall ? 17 : 20).contentTransition(.symbolEffect(.replace))
             Text(name).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
         }
         .foregroundStyle(isOn && isBright ? .black : .white.opacity(isOn || hovering ? 1 : 0.85))

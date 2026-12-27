@@ -94,7 +94,8 @@ final class ScreenTimeTracker: ObservableObject {
 
     private func switchTo(_ app: NSRunningApplication?) {
         pause()
-        guard let app, let id = app.bundleIdentifier, id != Bundle.main.bundleIdentifier else { return }
+        // (Not macOS's own questions and helpers, which come to the front too.)
+        guard let app, let id = app.bundleIdentifier, id != Bundle.main.bundleIdentifier, app.activationPolicy == .regular else { return }
         names[id] = app.localizedName ?? id
         current = (id, Date())
         checkLimit()

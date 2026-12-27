@@ -209,8 +209,9 @@ struct ClipboardView: View {
         }
         .overlay {
             if nothing {
-                emptyState(showSnippets ? "Add snippets in Settings → Clipboard"
-                           : (store.items.isEmpty ? "Copy something and it shows up here" : "Nothing matches"))
+                if showSnippets, let model {
+                    EmptyHint(symbol: "text.quote", text: "Texts you use again and again", button: "Add Snippets…") { model.openSettings(at: .clipboard) }
+                } else { emptyState(store.items.isEmpty ? "Copy something and it shows up here" : "Nothing matches") }
             }
         }
     }
