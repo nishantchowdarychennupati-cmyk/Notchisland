@@ -131,7 +131,8 @@ enum RoomPainter {
     /// A cover on its own, in the room's light, for its way to the pile.
     static func card(_ job: Job) -> CGImage? {
         guard let cover = job.cover else { return nil }
-        let side = 640, p = RoomPlan.of(job.scene).paper
+        // (The stand is partly in the shade, so the sleeve doesn't light up as it leaves.)
+        let side = 640, dim: CGFloat = job.scene == "day" ? 0.86 : 1, p = RoomPlan.of(job.scene).paper.map { $0 * dim }
         return draw(side, side) { c in
             fill(c, cover, side)
             c.setBlendMode(.multiply)
@@ -877,9 +878,9 @@ private struct SceneTitle: View {
             Text(track.artist).font(.system(size: r.width * 0.0112, weight: .medium, design: isClear ? .default : .serif)).opacity(0.75)
         }
         .modifier(WallPaint(scene: scene, isClear: isClear))
-        .lineLimit(1).minimumScaleFactor(0.7).frame(width: r.width * 0.23)
+        .lineLimit(1).minimumScaleFactor(0.7).truncationMode(.tail).frame(width: r.width * 0.2)
         .id(track.title + track.artist).transition(.opacity)
-        .position(x: r.minX + r.width * (isClear ? 0.49 : at.x), y: r.minY + r.height * (isClear ? 0.965 : at.y))
+        .position(x: r.minX + r.width * (isClear ? 0.49 : at.x + (scene == .day || scene == .night ? 0.012 : 0)), y: r.minY + r.height * (isClear ? 0.965 : at.y))
         .animation(.easeInOut(duration: 0.7), value: track.title)
     }
 }
