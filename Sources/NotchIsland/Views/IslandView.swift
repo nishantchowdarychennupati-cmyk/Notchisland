@@ -667,6 +667,7 @@ struct CompactView: View {
                 Image(systemName: "arrow.down").font(.system(size: 8, weight: .bold))
             }
             .frame(width: 18, height: 18)
+        case .convert: ConvertRingGauge()
         case .sports:
             if let game = model.live.game {
                 Text("\(game.away.abbreviation) \(game.away.score)").monospacedDigit().lineLimit(1)
@@ -814,6 +815,7 @@ struct CompactView: View {
                 }
                 .help(next.title)
             }
+        case .convert: ConvertPercent()
         case .download:
             Text("\(Int(((model.downloads.overallFraction ?? 0) * 100).rounded()))%")
                 .monospacedDigit()
@@ -1099,4 +1101,22 @@ struct ModuleWindowView: View {
 private struct DictationLevelDots: View {
     @ObservedObject var dictation: DictationService
     var body: some View { AudioLevelDots(level: dictation.level) }
+}
+
+/// How far a conversion is, beside the notch. Only these two follow it closely.
+private struct ConvertRingGauge: View {
+    @ObservedObject private var converter = Converter.shared
+
+    var body: some View {
+        ZStack {
+            RingGauge(value: converter.progress?.fraction ?? 1, color: .white, lineWidth: 2.5)
+            Image(systemName: "arrow.2.squarepath").font(.system(size: 7.5, weight: .bold))
+        }
+        .frame(width: 18, height: 18)
+    }
+}
+
+private struct ConvertPercent: View {
+    @ObservedObject private var converter = Converter.shared
+    var body: some View { Text("\(Int((converter.progress?.fraction ?? 1) * 100))%").monospacedDigit().contentTransition(.numericText()).animation(.easeOut(duration: 0.2), value: converter.progress?.fraction) }
 }

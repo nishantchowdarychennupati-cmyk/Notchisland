@@ -21,4 +21,6 @@ struct Notice: Equatable, Identifiable {
     /// Something is allowed by pressing a button, so a click that was already on its way when the card dropped
     /// down doesn't count.
     var isCautious = false
+    /// What was made: shown instead of the icon, to be dragged straight out of the notch.
+    var files: [URL] = []
 }

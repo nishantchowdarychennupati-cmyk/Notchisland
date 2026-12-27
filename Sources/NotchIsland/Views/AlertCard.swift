@@ -313,7 +313,13 @@ struct AlertCardView: View {
         case .drive: badge("externaldrive.fill", .blue)
         case .takeBreak: badge("eye.fill", .green)
         case .rain: badge("cloud.rain.fill", .cyan)
-        case .notice(let notice): badge(notice.symbol, notice.color)
+        case .notice(let notice):
+            if let first = notice.files.first {
+                FileThumbnail(url: first, size: 46)
+                    .overlay(alignment: .topTrailing) { if notice.files.count > 1 { Text("\(notice.files.count)").font(.system(size: 11, weight: .bold)).monospacedDigit().padding(.horizontal, 5).padding(.vertical, 1.5).background(Capsule().fill(notice.color)).offset(x: 6, y: -4) } }
+                    .overlay(DragAllHandle(urls: notice.files))
+                    .help("Drag it anywhere")
+            } else { badge(notice.symbol, notice.color) }
         case .morning:
             if let now = model.weather.current {
                 Image(systemName: WeatherService.symbol(code: now.code, isDay: now.isDay))

@@ -148,55 +148,13 @@ struct DashboardPane: View {
     }
 }
 
-// MARK: - Drop Actions & Window Snap
+// MARK: - Window Snap
 
 struct DropSnapPane: View {
     @ObservedObject var prefs: Preferences
 
     var body: some View {
         Form {
-            Section {
-                let chosen = prefs.dropActions.compactMap(DropAction.init(rawValue:))
-                ForEach(Array(chosen.enumerated()), id: \.element) { index, action in
-                    HStack {
-                        Label(action.title, systemImage: action.symbol)
-                        Spacer()
-                        Button { move(index, by: -1) } label: { Image(systemName: "chevron.up") }.disabled(index == 0)
-                        Button { move(index, by: 1) } label: { Image(systemName: "chevron.down") }.disabled(index == chosen.count - 1)
-                        Button { prefs.dropActions.removeAll { $0 == action.rawValue } } label: {
-                            Image(systemName: "minus.circle.fill").foregroundStyle(.red)
-                        }
-                        .disabled(chosen.count <= 1)
-                    }
-                    .buttonStyle(.borderless)
-                }
-                let available = DropAction.allCases.filter { !chosen.contains($0) }
-                if !available.isEmpty {
-                    Menu("Add Action") {
-                        ForEach(available) { action in
-                            Button { prefs.dropActions.append(action.rawValue) } label: { Label(action.title, systemImage: action.symbol) }
-                        }
-                    }
-                }
-                LabeledContent("Move to") {
-                    HStack {
-                        Text(prefs.moveFolder.isEmpty ? "Desktop" : (prefs.moveFolder as NSString).abbreviatingWithTildeInPath)
-                            .foregroundStyle(.secondary)
-                        Button("Choose…") {
-                            let panel = NSOpenPanel()
-                            panel.canChooseDirectories = true
-                            panel.canChooseFiles = false
-                            panel.canCreateDirectories = true
-                            if panel.runModal() == .OK, let url = panel.url { prefs.moveFolder = url.path }
-                        }
-                    }
-                }
-            } header: {
-                Text("Drop Actions")
-            } footer: {
-                Text("When you drag files onto the island, each action becomes a drop zone. Compress makes a .zip and Convert makes a copy next to the original; the results land on the shelf and are shown in Finder.")
-            }
-
             Section {
                 Toggle("Snap windows by dragging them to the top", isOn: $prefs.snapEnabled)
                 Toggle("Move windows with ⌃⌥ and the arrow keys", isOn: $prefs.windowKeys)
@@ -213,14 +171,6 @@ struct DropSnapPane: View {
                 Text("Drag any window by its title bar to the top of the screen: layouts (halves, thirds, fill) drop down under the notch. Let go over one to snap the window into place.")
             }
         }
-    }
-
-    private func move(_ index: Int, by offset: Int) {
-        var list = prefs.dropActions
-        let target = index + offset
-        guard list.indices.contains(index), list.indices.contains(target) else { return }
-        list.swapAt(index, target)
-        prefs.dropActions = list
     }
 }
 

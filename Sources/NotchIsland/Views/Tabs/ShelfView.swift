@@ -16,7 +16,7 @@ struct ShelfView: View {
     var body: some View {
         HStack(spacing: 12) {
             if fileDragActive {
-                DropZones(shelf: shelf, accent: accent, prefs: model?.prefs ?? Preferences.shared)
+                DropZones(shelf: shelf, accent: accent, prefs: model?.prefs ?? Preferences.shared, model: model)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             } else if shelf.items.isEmpty {
                 dropZone
@@ -257,39 +257,66 @@ struct ShelfItemView: View {
     }
 }
 
-/// Shown while you drag something onto the island: one target per Drop Action (Shelf, AirDrop,
-/// Compress, Convert, Move…). Choose and order them in Settings → Drop Actions.
+/// Shown while you drag something onto the island: the ring of formats around your files, and beside it what else can happen to them.
+/// Choose the other places in Settings → Convert.
 struct DropZones: View {
     @ObservedObject var shelf: ShelfStore
     let accent: Color
     @ObservedObject var prefs: Preferences
+    var model: IslandModel?
     @State private var hovered: DropAction?
 
-    private var actions: [DropAction] {
+    /// With the ring, its middle is the shelf, and the formats are in it.
+    private var places: [DropAction] {
         let list = prefs.dropActions.compactMap(DropAction.init(rawValue:))
-        return list.isEmpty ? [.shelf] : list
+        return prefs.dropRing ? list.filter { ![.shelf, .jpeg, .png, .pdf].contains($0) } : (list.isEmpty ? [.shelf] : list)
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(actions) { action in
-                zone(title: action.title, symbol: action.symbol, tint: tint(action), active: hovered == action)
-                    .onDrop(of: ShelfStore.acceptedTypes, isTargeted: Binding(
-                        get: { hovered == action },
-                        set: { inside in
-                            if inside { hovered = action } else if hovered == action { hovered = nil }
-                        }
-                    )) { providers in
-                        guard ShelfStore.canLoad(providers) else { return false }
-                        let prefs = self.prefs
-                        let shelf = self.shelf
-                        ShelfStore.loadFiles(from: providers) { urls in
-                            DropAction.perform(action, urls: urls, prefs: prefs, shelf: shelf)
-                        }
-                        return true
-                    }
+        if prefs.dropRing, let model {
+            let half = (places.count + 1) / 2
+            HStack(alignment: .top, spacing: 0) {
+                column(Array(places.prefix(half)), .leading)
+                ConvertRing(ring: model.ring, isDrag: true)
+                    .onDrop(of: ShelfStore.acceptedTypes, delegate: RingDrop(ring: model.ring) { drop($0, $1, model) })
+                column(Array(places.dropFirst(half)), .trailing)
+            }
+        } else {
+            HStack(spacing: 8) { ForEach(places) { place($0) } }
+        }
+    }
+
+    private func column(_ places: [DropAction], _ side: HorizontalAlignment) -> some View {
+        VStack(alignment: side, spacing: 8) { ForEach(places) { place($0).frame(maxWidth: 150).frame(height: 74) } }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side == .leading ? .topLeading : .topTrailing)
+    }
+
+    /// Let go on a slice.
+    private func drop(_ providers: [NSItemProvider], _ slice: Ring.Slice?, _ model: IslandModel) -> Bool {
+        guard ShelfStore.canLoad(providers) else { return false }
+        let size = model.ring.size, entry = model.ring.entry
+        ShelfStore.loadFiles(from: providers) { urls in
+            guard !urls.isEmpty else { return }
+            switch slice {
+            case nil, .back?: shelf.add(urls)
+            case .make(let id)?: if let recipe = Recipe.named(id) { model.convert(recipe, urls, size: size) }
+            case .open?:
+                // Let go on a door: it opens, and stays open to be clicked.
+                model.pickFormat(for: urls)
+                if let slice { model.ring.go(slice, at: entry) }
             }
         }
+        return true
+    }
+
+    private func place(_ action: DropAction) -> some View {
+        zone(title: action.title, symbol: action.symbol, tint: tint(action), active: hovered == action)
+            .onDrop(of: ShelfStore.acceptedTypes, isTargeted: Binding(get: { hovered == action }, set: { inside in if inside { hovered = action } else if hovered == action { hovered = nil } })) { providers in
+                guard ShelfStore.canLoad(providers) else { return false }
+                let prefs = self.prefs, shelf = self.shelf
+                ShelfStore.loadFiles(from: providers) { urls in DropAction.perform(action, urls: urls, prefs: prefs, shelf: shelf) }
+                return true
+            }
     }
 
     private func tint(_ action: DropAction) -> Color {
@@ -305,22 +332,33 @@ struct DropZones: View {
     }
 
     private func zone(title: String, symbol: String, tint: Color, active: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .strokeBorder(style: StrokeStyle(lineWidth: active ? 2 : 1.5, dash: active ? [] : [6, 5]))
-            .foregroundStyle(active ? tint : Color.white.opacity(0.3))
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(tint.opacity(active ? 0.18 : 0.05)))
-            .overlay {
-                VStack(spacing: 6) {
-                    Image(systemName: symbol)
-                        .font(.system(size: 24, weight: .medium))
-                        .foregroundStyle(active ? tint : Color.white.opacity(0.7))
-                        .symbolEffect(.bounce, value: active)
-                    Text(title).font(.system(size: 12, weight: .semibold))
-                }
-            }
-            .scaleEffect(active ? 1.03 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: active)
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return VStack(spacing: 6) {
+            Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(active ? .white : .white.opacity(0.8)).symbolEffect(.bounce, value: active)
+            Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(shape.fill(LinearGradient(colors: active ? [tint, tint.opacity(0.75)] : [.white.opacity(0.1), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom)))
+        .overlay(shape.strokeBorder(.white.opacity(active ? 0.35 : 0.1), lineWidth: 0.75))
+        .scaleEffect(active ? 1.04 : 1)
+        .animation(.spring(response: 0.26, dampingFraction: 0.72), value: active)
     }
+}
+
+/// Follows the pointer over the ring while files are being dragged.
+private struct RingDrop: DropDelegate {
+    let ring: RingModel
+    let drop: ([NSItemProvider], Ring.Slice?) -> Bool
+
+    private func follow(_ info: DropInfo) {
+        ring.hold(option: NSEvent.modifierFlags.contains(.option))
+        ring.point(at: RingSpace.place(info.location, width: RingSpace.outer * 2 + 24))
+    }
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: ShelfStore.acceptedTypes) }
+    func dropEntered(info: DropInfo) { follow(info) }
+    func dropUpdated(info: DropInfo) -> DropProposal? { follow(info); return DropProposal(operation: .copy) }
+    func dropExited(info: DropInfo) { ring.point(at: nil) }
+    func performDrop(info: DropInfo) -> Bool { follow(info); return drop(info.itemProviders(for: ShelfStore.acceptedTypes), ring.pointed) }
 }
 
 private struct FolderDrop: ViewModifier {

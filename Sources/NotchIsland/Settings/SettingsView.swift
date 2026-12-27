@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case home, permissions, lock, paper, desk, studio, breaks, jobs, general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, dropSnap, code, integrations, performance, about
+    case home, permissions, lock, paper, desk, studio, breaks, jobs, general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, convert, dropSnap, code, integrations, performance, about
     var id: Self { self }
 
     var title: String {
@@ -23,7 +23,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .tabs: return "Modules"
         case .activities: return "Live Activities & HUDs"
         case .dashboard: return "Dashboard"
-        case .dropSnap: return "Drop Actions & Snap"
+        case .convert: return "Files & Convert"
+        case .dropSnap: return "Window Snap"
         case .code: return "Code & AI"
         case .world: return "Weather, Clocks & Live"
         case .widgets: return "Timer & Calendar"
@@ -56,6 +57,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .tabs: return "square.grid.3x1.below.line.grid.1x2.fill"
         case .activities: return "slider.horizontal.below.rectangle"
         case .dashboard: return "square.grid.2x2.fill"
+        case .convert: return "arrow.2.squarepath"
         case .dropSnap: return "rectangle.split.3x1.fill"
         case .code: return "chevron.left.forwardslash.chevron.right"
         case .world: return "globe"
@@ -89,7 +91,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .gestures: return "mouse wheel drag middle click side buttons keyboard shortcut hotkey swipe trackpad scroll mute"
         case .tabs: return "modules tabs order reorder default remember shelf windows screen time bluetooth translate"
         case .dashboard: return "widgets slots profiles day progress time schedule work screen time app limit"
-        case .dropSnap: return "drop actions compress zip convert jpeg png move airdrop window snap zones layout arrow keys halves thirds pdf combine"
+        case .convert: return "drop actions compress zip convert jpeg png heic webp pdf word excel mp3 mp4 gif move airdrop combine ring workshop formats quality size watermark ffmpeg flipfile"
+        case .dropSnap: return "window snap zones layout arrow keys halves thirds"
         case .code: return "github pull requests reviews claude code ai coding agent terminal allow deny answer permission"
         case .activities: return "hud volume brightness airpods battery charging charged full alert calendar wifi network drive usb desktop rain morning mouse trackpad"
         case .world: return "weather temperature location city clocks time zones sports scores football soccer basketball flight"
@@ -128,6 +131,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .tabs: return .purple
         case .activities: return .orange
         case .dashboard: return .blue
+        case .convert: return .pink
         case .dropSnap: return .orange
         case .code: return .brown
         case .world: return .cyan
@@ -145,70 +149,120 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     }
 }
 
-/// The sidebar's groups, from what you see most to what you need least.
-private struct PaneGroup: Identifiable {
+/// A subject in the sidebar. Its pages are tabs at the top.
+private struct Subject: Identifiable, Hashable {
     let title: String
-    let panes: [SettingsPane]
+    let symbol: String
+    let color: Color
+    let pages: [(name: String, pane: SettingsPane)]
     var id: String { title }
+    static func == (a: Subject, b: Subject) -> Bool { a.id == b.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
-    static let all = [
-        PaneGroup(title: "", panes: [.home, .permissions]),
-        PaneGroup(title: "Look & Feel", panes: [.appearance, .animation, .lock, .paper, .gestures]),
-        PaneGroup(title: "On the Desk", panes: [.desk, .studio, .breaks, .jobs]),
-        PaneGroup(title: "In the Island", panes: [.tabs, .activities, .media, .dashboard, .world, .widgets]),
-        PaneGroup(title: "Tools", panes: [.actions, .clipboard, .capture, .dropSnap, .mirror, .teleprompter, .code]),
-        PaneGroup(title: "App", panes: [.general, .integrations, .performance, .about])
+    private init(_ title: String, _ main: SettingsPane, _ pages: [(String, SettingsPane)] = []) {
+        (self.title, symbol, color) = (title, main.symbol, main.color)
+        self.pages = pages.isEmpty ? [(title, main)] : pages.map { (name: $0.0, pane: $0.1) }
+    }
+
+    /// From what you see most to what you need least.
+    static let groups: [(title: String, subjects: [Subject])] = [
+        ("", [Subject("Overview", .home), Subject("Permissions", .permissions)]),
+        ("The Island", [
+            Subject("Look", .appearance, [("Appearance", .appearance), ("Animation", .animation)]),
+            Subject("Modules", .tabs, [("Row & Order", .tabs), ("Dashboard", .dashboard)]),
+            Subject("Live Activities", .activities),
+            Subject("Mouse & Keys", .gestures)
+        ]),
+        ("What It Does", [
+            Subject("Music", .media),
+            Subject("Files & Convert", .convert),
+            Subject("Clipboard", .clipboard),
+            Subject("Time & Weather", .widgets, [("Timer & Calendar", .widgets), ("Weather & Clocks", .world)]),
+            Subject("Voice & Shortcuts", .actions),
+            Subject("Capture & Camera", .capture, [("Screen", .capture), ("Camera", .mirror), ("Teleprompter", .teleprompter)]),
+            Subject("Window Snap", .dropSnap),
+            Subject("Code & Jobs", .code, [("Code & AI", .code), ("Jobs", .jobs)])
+        ]),
+        ("The Whole Screen", [
+            Subject("Lock Screen", .lock),
+            Subject("Desk Display", .desk, [("Display", .desk), ("Widgets", .studio)]),
+            Subject("Paper & Breaks", .paper, [("Paper", .paper), ("Breaks", .breaks)])
+        ]),
+        ("App", [Subject("General", .general, [("General", .general), ("Integrations", .integrations), ("Battery", .performance), ("About", .about)])])
     ]
+    static let all = groups.flatMap(\.subjects)
+    static func holding(_ pane: SettingsPane) -> Subject { all.first { $0.pages.contains { $0.pane == pane } } ?? all[0] }
+
+    /// The page that has what's searched for.
+    func page(for query: String) -> SettingsPane? {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        if q.isEmpty || title.lowercased().contains(q) { return pages[0].pane }
+        return pages.first { $0.pane.matches(query) }?.pane
+    }
+}
+
+/// Which page to open next, asked for from elsewhere in the app.
+final class SettingsDoor: ObservableObject {
+    static let shared = SettingsDoor()
+    @Published var pane: SettingsPane?
 }
 
 struct SettingsView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
-    @State private var pane: SettingsPane? = .home
+    @ObservedObject private var door = SettingsDoor.shared
+    @State private var pane = SettingsPane.home
     @State private var query = ""
+    /// The page you were on last, for every subject.
+    @State private var last: [String: SettingsPane] = [:]
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $pane) {
-                ForEach(PaneGroup.all) { group in
-                    let found = group.panes.filter { $0.matches(query) }
+            List(selection: Binding(get: { Subject.holding(pane).id }, set: { id in
+                guard let id, let subject = Subject.all.first(where: { $0.id == id }) else { return }
+                pane = query.isEmpty ? last[id] ?? subject.pages[0].pane : subject.page(for: query) ?? subject.pages[0].pane
+            })) {
+                ForEach(Subject.groups, id: \.title) { group in
+                    let found = group.subjects.filter { $0.page(for: query) != nil }
                     if !found.isEmpty {
-                        if group.title.isEmpty {
-                            ForEach(found) { row($0) }
-                        } else {
-                            Section(group.title) { ForEach(found) { row($0) } }
-                        }
+                        if group.title.isEmpty { ForEach(found) { row($0) } } else { Section(group.title) { ForEach(found) { row($0) } } }
                     }
                 }
             }
             .searchable(text: $query, placement: .sidebar, prompt: "Search")
             .onChange(of: query) { _, q in
-                let found = PaneGroup.all.flatMap(\.panes).filter { $0.matches(q) }
-                if let first = found.first, let current = pane, !found.contains(current) { pane = first }
+                guard !q.isEmpty, Subject.holding(pane).page(for: q) == nil || !pane.matches(q), let page = Subject.all.lazy.compactMap({ $0.page(for: q) }).first else { return }
+                pane = page
             }
             // (Last, so nothing around the list can override it: narrower than this and the names are cut off.)
-            .navigationSplitViewColumnWidth(min: 215, ideal: 230, max: 280)
+            .navigationSplitViewColumnWidth(min: 200, ideal: 214, max: 260)
         } detail: {
-            let current = pane ?? .home
+            let subject = Subject.holding(pane)
             VStack(spacing: 0) {
-                if current != .home { PaneHeader(pane: current) }
-                detail(current)
+                if pane != .home { PaneHeader(pane: pane, title: subject.title) }
+                if subject.pages.count > 1 {
+                    Picker("", selection: $pane) { ForEach(subject.pages, id: \.pane) { Text($0.name).tag($0.pane) } }
+                        .pickerStyle(.segmented).labelsHidden().fixedSize().padding(.top, 8).padding(.bottom, 2)
+                }
+                detail(pane)
                     .formStyle(.grouped)
                     .scrollContentBackground(.hidden)
+                    .id(pane)
+                    .transition(.opacity)
             }
-            .background(PaneBackdrop(color: current.color))
-            .id(current)
-            .transition(.opacity)
-            .animation(.easeOut(duration: 0.18), value: current)
+            .background(PaneBackdrop(color: subject.color))
+            .animation(.easeOut(duration: 0.18), value: pane)
         }
         .toggleStyle(.switch)
         .modifier(NoWindowTitle())
         .frame(minWidth: 760, minHeight: 520)
+        .onChange(of: pane) { _, new in last[Subject.holding(new).id] = new }
+        .onReceive(door.$pane) { if let page = $0 { pane = page; DispatchQueue.main.async { door.pane = nil } } }
     }
 
-    private func row(_ item: SettingsPane) -> some View {
-        Label { Text(item.title) } icon: { SettingsIcon(symbol: item.symbol, color: item.color) }
-            .tag(item)
+    private func row(_ subject: Subject) -> some View {
+        Label { Text(subject.title) } icon: { SettingsIcon(symbol: subject.symbol, color: subject.color) }
+            .tag(subject.id)
     }
 
     @ViewBuilder private func detail(_ pane: SettingsPane) -> some View {
@@ -238,6 +292,7 @@ struct SettingsView: View {
         case .world: WorldPane(model: model, prefs: prefs)
         case .integrations: IntegrationsPane(model: model, prefs: prefs)
         case .dashboard: DashboardPane(model: model, prefs: prefs)
+        case .convert: ConvertPane(model: model, prefs: prefs)
         case .dropSnap: DropSnapPane(prefs: prefs)
         case .code: CodePane(model: model, prefs: prefs)
         case .about: AboutPane(updater: model.updater, prefs: prefs)

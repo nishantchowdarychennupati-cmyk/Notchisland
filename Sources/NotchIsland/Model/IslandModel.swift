@@ -119,6 +119,7 @@ enum CompactContent: Equatable {
     case timer
     case stopwatch
     case download
+    case convert
     case media
     case sports
     /// A second player going on beside the one in front: the film while a song plays.
@@ -139,6 +140,7 @@ enum CompactContent: Equatable {
         case .timer: return "timer"
         case .stopwatch: return "stopwatch"
         case .download: return "download"
+        case .convert: return "convert"
         case .media: return "media"
         case .sports: return "sports"
         case .otherMedia: return "othermedia"
@@ -149,7 +151,7 @@ enum CompactContent: Equatable {
 
     /// The live activities you can rank, in the default order.
     static let rankable: [CompactContent] = [.cameraRecording, .screenRecording, .recording, .micLive, .agent,
-                                             .eventSoon, .timer, .stopwatch, .download, .media, .sports]
+                                             .eventSoon, .timer, .stopwatch, .convert, .download, .media, .sports]
 
     var title: String {
         switch self {
@@ -162,6 +164,7 @@ enum CompactContent: Equatable {
         case .timer: return "Timer & Focus"
         case .stopwatch: return "Stopwatch"
         case .download: return "Downloads"
+        case .convert: return "Converting"
         case .media: return "Music"
         case .sports: return "Live Score"
         case .otherMedia: return "Other Player"
@@ -183,6 +186,7 @@ enum CompactContent: Equatable {
         case .timer: return "timer"
         case .stopwatch: return "stopwatch"
         case .download: return "arrow.down.circle"
+        case .convert: return "arrow.2.squarepath"
         case .media: return "music.note"
         case .sports: return "sportscourt"
         case .otherMedia: return "play.rectangle.on.rectangle"
@@ -241,7 +245,23 @@ final class IslandModel: ObservableObject {
     /// The live activity you chose to keep in front (by key), when several are running.
     @Published var chosenActivity: String?
     /// True while files are being dragged over the island from another app (shows the drop zones).
-    @Published var isFileDragActive = false
+    @Published var isFileDragActive = false {
+        didSet {
+            guard isFileDragActive != oldValue else { return }
+            if isFileDragActive {
+                let now = Self.dragged()
+                ring.hold(now.urls, kind: now.kind, count: now.count)
+            } else if !ring.isPicking { ring.letGo() }
+        }
+    }
+    /// The page with every module, over the tab you're on.
+    @Published var showsAllModules = false
+    /// The row at the top. A module that isn't in it stands at its end while it's open, like an app in the Dock.
+    var rowTabs: [IslandTab] { let row = prefs.enabledTabs; return row.contains(tab) ? row : row + [tab] }
+    /// The formats around the notch while you hold files.
+    let ring = RingModel()
+    /// The island is as tall as the ring while that's shown.
+    var showsRing: Bool { (tab == .shelf && isFileDragActive && prefs.dropRing) || (tab == .convert && ring.isPicking) }
     @Published var timerMode: TimerMode = .timer
     @Published var isDropTargeted = false
     @Published var isHovering = false {
@@ -346,7 +366,7 @@ final class IslandModel: ObservableObject {
 
     private var peekWork: DispatchWorkItem?
     private var lowBatteryShown = false
-    private var cancellables = Set<AnyCancellable>()
+    var cancellables = Set<AnyCancellable>()
     private var lastLiveKey = ""
     private var lastWeatherKey = ""
     private var lastHelpersKey = ""
@@ -373,6 +393,7 @@ final class IslandModel: ObservableObject {
         wireEvents()
         wireServices()
         wireHelpers()
+        wireConverter()
 
         // Calendar access is asked for from the Agenda module's own button, not with a prompt at launch.
     }
@@ -658,6 +679,14 @@ final class IslandModel: ObservableObject {
         if PermissionCenter.shared.isAllowed(permission), PermissionCenter.shared.asked.contains(permission) {
             showPeek(.info(symbol: "checkmark.circle.fill", text: "\(permission.title) allowed"), for: 2.2)
         }
+    }
+
+    /// Runs the "Focus on" or "Focus off" shortcut you've picked; without one, opens Focus settings.
+    func toggleFocus() {
+        let name = focus.isOn == true ? prefs.focusOffShortcut : prefs.focusOnShortcut
+        guard !name.isEmpty else { return SystemSettingsLink.openPane("com.apple.Focus-Settings.extension") }
+        shortcuts.run(name)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.focus.read(announce: false) }
     }
 
     private func wireHelpers() {
@@ -991,8 +1020,10 @@ final class IslandModel: ObservableObject {
         }
         // Closing it is also how you say "never mind".
         if assistant.isBusy { assistant.dismiss() }
+        if ring.isPicking { ring.letGo() }
         guard isOpen else { return }
         isOpen = false
+        if showsAllModules { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if self?.isOpen == false { self?.showsAllModules = false } } }
         pull = 0
         scheduleUnprime()
         // Whatever the open island was showing has been seen; don't replay it as a card on the way out.
@@ -1054,6 +1085,7 @@ final class IslandModel: ObservableObject {
 
     /// Selects a tab, remembering the direction for the transition.
     func select(_ newTab: IslandTab) {
+        if showsAllModules { showsAllModules = false }
         guard newTab != tab else { return }
         if assistant.isBusy { assistant.dismiss() }
         // Direction follows the order you see in the tab bar (which you can rearrange).
@@ -1071,7 +1103,7 @@ final class IslandModel: ObservableObject {
     /// Moves to the next/previous enabled tab (used by trackpad swipes). Returns false at the ends.
     @discardableResult
     func switchTab(by offset: Int) -> Bool {
-        let tabs = prefs.enabledTabs
+        let tabs = rowTabs
         guard tabs.count > 1, let index = tabs.firstIndex(of: tab) else { return false }
         var next = index + offset
         if prefs.wrapTabs {
@@ -1437,6 +1469,7 @@ final class IslandModel: ObservableObject {
         if timer.isRunning && prefs.timerActivity { list.append(.timer) }
         if stopwatch.isRunning && prefs.timerActivity { list.append(.stopwatch) }
         if prefs.downloadActivity && !downloads.items.isEmpty { list.append(.download) }
+        if Converter.shared.progress != nil { list.append(.convert) }
         if prefs.mediaActivity, let track = media.current, track.isPlaying || prefs.showPausedMedia {
             list.append(.media)
             if media.other != nil && !hiddenActivities.contains(CompactContent.media.key) { list.append(.otherMedia) }
@@ -1539,7 +1572,7 @@ final class IslandModel: ObservableObject {
         case .eventSoon: return 80
         case .timer: return timer.remaining >= 3600 ? 84 : 70
         case .stopwatch: return 70
-        case .download: return 62
+        case .download, .convert: return 62
         case .media: return closedLyricLines == nil ? 44 : 72
         case .sports: return 86
         case .otherMedia: return 44
@@ -1553,7 +1586,7 @@ final class IslandModel: ObservableObject {
     var openSize: CGSize {
         var width = max(CGFloat(prefs.expandedWidth), notchSize.width + 300)
         // Widen just enough for every tab to fit beside the notch.
-        let tabBar = TabSwitcher.idealWidth(tabs: prefs.enabledTabs.count) + TabSwitcher.sidePadding
+        let tabBar = TabSwitcher.idealWidth(tabs: rowTabs.count) + TabSwitcher.sidePadding
         width = max(width, min(notchSize.width + 2 * tabBar, maxOpenWidth))
         // The Camera tab widens to fit the preview plus its controls (up to the screen's width).
         if tab == .mirror { width = min(max(width, cameraContentWidth), maxOpenWidth) }
@@ -1586,6 +1619,7 @@ final class IslandModel: ObservableObject {
 
     /// Height of the tab content area; the Mirror and Teleprompter tabs can be taller.
     var contentHeight: CGFloat {
+        if showsRing { return RingSpace.height }
         switch tab {
         case .mirror: return max(cameraHeight, CGFloat(prefs.contentHeight))
         case .teleprompter: return CGFloat(max(prefs.tpHeight, prefs.contentHeight))

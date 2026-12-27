@@ -8,6 +8,8 @@ final class Work {
         var longSide: Int?
         /// For a watermark.
         var words = ""
+        /// To translate into ("de").
+        var language = Locale.current.language.languageCode?.identifier ?? "en"
         /// Asks for a password; nil when you'd rather not.
         var password: () -> String? = { nil }
     }

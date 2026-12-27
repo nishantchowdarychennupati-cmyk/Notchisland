@@ -19,16 +19,21 @@ struct ExpandedView: View {
                     .id(model.tab)
                     .transition(prefs.tabTransition.transition(forward: model.tabForward))
                     // Steps back while the island is listening to you or answering.
-                    .opacity(model.assistant.isBusy ? 0 : 1)
-                    .blur(radius: model.assistant.isBusy ? 12 : 0)
-                    .scaleEffect(model.assistant.isBusy ? 0.96 : 1)
-                    .allowsHitTesting(!model.assistant.isBusy)
+                    .opacity(model.assistant.isBusy || model.showsAllModules ? 0 : 1)
+                    .blur(radius: model.assistant.isBusy || model.showsAllModules ? 12 : 0)
+                    .scaleEffect(model.assistant.isBusy || model.showsAllModules ? 0.96 : 1)
+                    .allowsHitTesting(!model.assistant.isBusy && !model.showsAllModules)
+                if model.showsAllModules, !model.assistant.isBusy {
+                    AllModules(model: model, prefs: prefs)
+                        .transition(.blurReplace.combined(with: .scale(1.03)))
+                }
                 if model.assistant.isBusy {
                     AssistantView(model: model)
                         .transition(.blurReplace.combined(with: .scale(1.03)))
                 }
             }
             .animation(.spring(response: 0.42, dampingFraction: 0.86), value: model.assistant.isBusy)
+            .animation(.spring(response: 0.36, dampingFraction: 0.86), value: model.showsAllModules)
             // Top-anchored: if a tab is ever taller than this, only its bottom can be clipped, never the top.
             .frame(height: model.contentHeight, alignment: .top)
             .padding(.horizontal, 18)
@@ -59,10 +64,11 @@ struct ExpandedView: View {
     private var header: some View {
         let side = max((model.openSize.width - model.notchSize.width) / 2, 60)
         return HStack(spacing: 0) {
-            HStack(spacing: 6) {
-                TabSwitcher(model: model, swipe: model.tabSwipe, hover: hover, tabs: prefs.enabledTabs, style: prefs.tabIndicator,
+            HStack(spacing: 2) {
+                TabSwitcher(model: model, swipe: model.tabSwipe, hover: hover, tabs: model.rowTabs, style: prefs.tabIndicator,
                             shelfCount: model.shelf.items.count, accent: model.accent,
-                            maxWidth: side - TabSwitcher.sidePadding)
+                            maxWidth: side - TabSwitcher.sidePadding - 27)
+                headerButton("ellipsis", "All modules", active: model.showsAllModules) { model.showsAllModules.toggle() }
                 Spacer(minLength: 0)
             }
             .padding(.leading, 16)
@@ -210,7 +216,7 @@ private struct HeaderTitle: View {
 
     var body: some View {
         let tab = hover.tab ?? model.tab
-        let title = model.assistant.isBusy && hover.tab == nil ? "Voice" : tab.title
+        let title = model.assistant.isBusy && hover.tab == nil ? "Voice" : model.showsAllModules && hover.tab == nil ? "All Modules" : tab.title
         ZStack(alignment: .leading) {
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
@@ -249,7 +255,7 @@ struct TabSwitcher: View {
     /// Space the header keeps free around the bar on its side of the notch.
     static let sidePadding: CGFloat = 26
     /// Room the bar needs to show this many tabs at a comfortable size.
-    static func idealWidth(tabs: Int) -> CGFloat { CGFloat(tabs) * 20 + 4 }
+    static func idealWidth(tabs: Int) -> CGFloat { CGFloat(tabs) * 26 + 4 + 27 }
 
     /// On a screen too narrow for them all, the bar scrolls instead of shrinking icons too small to hit.
     private var needsScroll: Bool { CGFloat(tabs.count) * 17 + 4 > maxWidth }
@@ -259,7 +265,7 @@ struct TabSwitcher: View {
         let fit = (maxWidth - 4) / CGFloat(max(tabs.count, 1))
         return floor(min(28, max(17, fit)))
     }
-    private var iconSize: CGFloat { min(12, segment * 0.46) }
+    private var iconSize: CGFloat { min(13, segment * 0.47) }
     private let height: CGFloat = 22
 
     var body: some View {
@@ -497,6 +503,7 @@ struct ModuleContent: View {
         case .capture: CaptureView(model: model, prefs: prefs)
         case .terminal: TerminalView(terminal: model.terminal, prefs: prefs, model: model)
         case .controls: ControlsView(model: model)
+        case .convert: ConvertView(model: model, prefs: prefs)
         }
     }
 }
@@ -546,6 +553,55 @@ struct OpenHUD: View {
         .onChange(of: bump) { _, _ in
             withAnimation(.easeOut(duration: 0.07)) { nudge = level > 0.5 ? 6 : -6 }
             withAnimation(.spring(response: 0.34, dampingFraction: 0.42).delay(0.07)) { nudge = 0 }
+        }
+    }
+}
+
+/// Every module with its name. What isn't in the row above is one click away here.
+private struct AllModules: View {
+    @ObservedObject var model: IslandModel
+    @ObservedObject var prefs: Preferences
+
+    var body: some View {
+        // Those in the row first, in their order.
+        let all = prefs.enabledTabs + prefs.orderedTabs.filter { !prefs.isEnabled($0) }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 10), spacing: 4) {
+            ForEach(Array(all.enumerated()), id: \.element) { index, tab in
+                ModuleTile(tab: tab, isInRow: prefs.isEnabled(tab), tint: model.accent) {
+                    model.showsAllModules = false
+                    model.select(tab)
+                }
+                .contextMenu {
+                    if tab != .home { Button(prefs.isEnabled(tab) ? "Take Out of the Row" : "Keep in the Row") { withAnimation(islandSpring) { prefs.setEnabled(tab, !prefs.isEnabled(tab)) } } }
+                    Button("Open in Window") { model.openModuleWindow(tab) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private struct ModuleTile: View {
+        let tab: IslandTab
+        let isInRow: Bool
+        let tint: Color
+        let action: () -> Void
+        @State private var hovering = false
+
+        var body: some View {
+            Button(action: action) {
+                VStack(spacing: 6) {
+                    Image(systemName: tab.symbol).font(.system(size: 17, weight: .semibold)).frame(height: 21)
+                    Text(tab.shortTitle).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .foregroundStyle(.white.opacity(hovering ? 1 : isInRow ? 0.92 : 0.66))
+                .frame(maxWidth: .infinity)
+                .frame(height: 66)
+                .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(.white.opacity(hovering ? 0.16 : isInRow ? 0.08 : 0)))
+                .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+            }
+            .buttonStyle(TileStyle())
+            .onHover { inside in withAnimation(.easeOut(duration: 0.14)) { hovering = inside } }
+            .help(isInRow ? tab.title : tab.title + ". Right-click to keep it in the row")
         }
     }
 }

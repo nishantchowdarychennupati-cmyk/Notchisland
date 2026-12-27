@@ -151,6 +151,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             // Stays until the pointer has been on it, or a click elsewhere.
             model.keyboardHold = true
         case "close": model.close()
+        case "settings":
+            let wanted = value("page").lowercased()
+            SettingsDoor.shared.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == wanted || $0.title.lowercased() == wanted }
+            openSettings()
+        case "modules": model.open(); model.showsAllModules = true; model.keyboardHold = true
         case "desk": desk?.toggle()
         case "paper": PaperScreen.shared.toggle()
         case "break": model.breaks.start(trial: true)

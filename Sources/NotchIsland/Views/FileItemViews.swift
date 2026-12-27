@@ -132,78 +132,28 @@ struct FileActionsMenu: View {
         Button("Rename…") {
             if let renamed = FileTools.rename(url) { shelf.replace(url, with: renamed) }
         }
-        if FileTools.isImage(url) {
-            Button("Pin to the Screen") { PinBoard.shared.pin(url) }
-            Divider()
-            Button("Copy Text in Image") {
-                FileTools.copyText(from: url) { count in
-                    model?.showPeek(.info(symbol: count > 0 ? "text.viewfinder" : "exclamationmark.magnifyingglass",
-                                          text: count > 0 ? "Copied \(count) characters" : "No text found"), for: 2)
-                }
-            }
-            Button("Remove Background") {
-                model?.showPeek(.info(symbol: "wand.and.stars", text: "Lifting the subject…"), for: 2)
-                FileTools.removeBackground(url, shelf: shelf) { ok in
-                    model?.showPeek(.info(symbol: ok ? "checkmark.circle.fill" : "xmark.circle.fill",
-                                          text: ok ? "Cutout added to the shelf" : "No subject found"), for: 2.5)
-                }
-            }
-            Menu("Convert To") {
-                ForEach(FileTools.ImageFormat.allCases) { format in
-                    Button(format.title) { FileTools.convert([url], to: format, shelf: shelf) }
-                }
-            }
-            Menu("Resize") {
-                ForEach([2048, 1280, 800, 512], id: \.self) { px in
-                    Button("\(px) px") { FileTools.resize([url], maxPixels: px, shelf: shelf) }
-                }
-            }
+        if FileTools.isImage(url) { Button("Pin to the Screen") { PinBoard.shared.pin(url) } }
+        Divider()
+        if let model {
+            Button("Convert…") { model.pickFormat(for: [url]) }
+            if FileKind(url) == .photo { Button("Edit Photo…") { PhotoEditor.open(url) } }
+            if FileKind(url) == .pdf { Button("Arrange Pages…") { PageArranger.open(url) } }
         }
         if FileTools.isVideo(url) {
-            Divider()
-            Menu("Compress to Size") {
-                ForEach([(8.0, "8 MB · Discord"), (10, "10 MB"), (16, "16 MB · WhatsApp"), (25, "25 MB · Email"), (50, "50 MB"), (100, "100 MB")], id: \.0) { mb, title in
+            Menu("Fit to Size") {
+                ForEach([(10.0, "10 MB · Discord"), (16, "16 MB · WhatsApp"), (25, "25 MB · Email"), (50, "50 MB"), (100, "100 MB")], id: \.0) { mb, title in
                     Button(title) {
                         model?.showPeek(.info(symbol: "film.stack", text: "Fitting to \(Int(mb)) MB…"), for: 3)
                         FileTools.compressVideo(url, toMegabytes: mb, shelf: shelf) { result in
-                            model?.showPeek(.info(symbol: result == nil ? "xmark.circle.fill" : "checkmark.circle.fill",
-                                                  text: result == nil ? "Couldn't compress" : "\(Int(mb)) MB copy added"), for: 2.5)
+                            model?.showPeek(.info(symbol: result == nil ? "xmark.circle.fill" : "checkmark.circle.fill", text: result == nil ? "Couldn't compress" : "\(Int(mb)) MB copy added"), for: 2.5)
                         }
                     }
-                }
-            }
-            Menu("Compress Video") {
-                ForEach(FileTools.VideoQuality.allCases) { quality in
-                    Button(quality.title) {
-                        model?.showPeek(.info(symbol: "film", text: "Compressing video…"), for: 2)
-                        FileTools.compressVideo(url, quality: quality, shelf: shelf) { result in
-                            model?.showPeek(.info(symbol: result == nil ? "xmark.circle.fill" : "checkmark.circle.fill",
-                                                  text: result == nil ? "Couldn't compress" : "Smaller copy added"), for: 2.5)
-                        }
-                    }
-                }
-            }
-        }
-        if FileTools.isAudio(url) || FileTools.isVideo(url) {
-            Button("Transcribe Speech") {
-                model?.showPeek(.info(symbol: "waveform", text: "Transcribing…"), for: 3)
-                FileTools.transcribe(url, shelf: shelf) { count in
-                    model?.showPeek(.info(symbol: count == nil ? "xmark.circle.fill" : "text.quote",
-                                          text: count == nil ? "Couldn't transcribe" : "Transcript copied & saved"), for: 2.5)
                 }
             }
         }
         Divider()
-        if FileTools.isArchive(url) {
-            Button("Unzip") { FileTools.unzip(url, shelf: shelf) }
-        } else {
-            if DropAction.canBePage(url), url.pathExtension.lowercased() != "pdf" {
-                Button("Make a PDF") { DropAction.perform(.pdf, urls: [url], prefs: Preferences.shared, shelf: shelf) }
-            }
-            Button("Compress (Zip)") { DropAction.perform(.zip, urls: [url], prefs: Preferences.shared, shelf: shelf) }
-        }
         Button("AirDrop") { shelf.airDrop([url]) }
-        Button("Upload & Copy Link (Quickshare)…") {
+        Button("Upload & Copy Link…") {
             guard FileTools.confirmQuickshare(url) else { return }
             model?.showPeek(.info(symbol: "icloud.and.arrow.up", text: "Uploading…"), for: 30)
             FileTools.quickshare(url) { link in

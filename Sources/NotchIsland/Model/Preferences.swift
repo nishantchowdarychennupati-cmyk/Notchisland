@@ -149,7 +149,7 @@ enum GlowStyle: String, CaseIterable, Identifiable {
 enum IslandTab: String, CaseIterable, Identifiable {
     // `home` keeps its stored name so existing settings carry over; it's shown as "Now Playing".
     case home, dashboard, timer, world, agenda, notes, shelf, clipboard, system, teleprompter, mirror, actions,
-         screenTime, bluetooth, translate, code, capture, terminal, controls
+         screenTime, bluetooth, translate, code, capture, terminal, controls, convert
     var id: Self { self }
 
     var title: String {
@@ -157,6 +157,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .home: return "Now Playing"
         case .dashboard: return "Dashboard"
         case .controls: return "Controls"
+        case .convert: return "Convert"
         case .screenTime: return "Screen Time"
         case .bluetooth: return "Bluetooth"
         case .translate: return "Translate"
@@ -167,7 +168,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .world: return "World"
         case .notes: return "Notes"
         case .agenda: return "Agenda"
-        case .shelf: return "File Shelf"
+        case .shelf: return "Files"
         case .clipboard: return "Clipboard"
         case .system: return "System"
         case .teleprompter: return "Teleprompter"
@@ -181,6 +182,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .home: return "music.note"
         case .dashboard: return "square.grid.2x2.fill"
         case .controls: return "switch.2"
+        case .convert: return "arrow.2.squarepath"
         case .screenTime: return "hourglass"
         case .bluetooth: return "dot.radiowaves.left.and.right"
         case .translate: return "character.bubble.fill"
@@ -200,13 +202,26 @@ enum IslandTab: String, CaseIterable, Identifiable {
         }
     }
 
+    /// For small places.
+    var shortTitle: String {
+        switch self {
+        case .home: return "Music"
+        case .teleprompter: return "Prompter"
+        case .actions: return "Shortcuts"
+        case .code: return "Code"
+        default: return title
+        }
+    }
+
     /// Order until you arrange them yourself: the everyday modules first.
-    static let standardOrder: [IslandTab] = [.home, .controls, .shelf, .clipboard, .agenda, .timer, .system, .dashboard, .notes, .world,
-                                             .mirror, .teleprompter, .capture, .actions, .screenTime, .bluetooth, .translate,
+    static let standardOrder: [IslandTab] = [.home, .controls, .shelf, .convert, .clipboard, .agenda, .timer, .notes, .capture, .system, .dashboard, .world,
+                                             .mirror, .teleprompter, .actions, .screenTime, .bluetooth, .translate,
                                              .code, .terminal]
 
-    /// Modules switched on for a fresh install (the rest need setup or a permission, so you opt in).
-    static let defaultOn: [IslandTab] = allCases.filter { ![.bluetooth, .translate, .code, .terminal].contains($0) }
+    /// In the row of a fresh install: what's used every day. Everything else is behind the ⋯ at its end.
+    static let defaultOn: [IslandTab] = [.home, .controls, .shelf, .convert, .clipboard, .agenda, .timer, .notes, .capture, .system]
+    /// Before version 11 the row had all of these, which was a lot of tiny icons.
+    static let oldDefault: Set<IslandTab> = Set(allCases).subtracting([.bluetooth, .translate, .code, .terminal, .convert])
 }
 
 // MARK: - Preferences store
@@ -526,6 +541,15 @@ final class Preferences: ObservableObject {
     @Published var typeKey: Bool = true { didSet { save(typeKey, "typeKey") } }
     @Published var codeHostingEnabled: Bool = false { didSet { save(codeHostingEnabled, "codeHostingEnabled") } }
     @Published var dropActions: [String] = ["shelf", "airdrop", "zip", "jpeg"] { didSet { save(dropActions, "dropActions") } }
+    /// The ring of formats while files are dragged to the notch.
+    @Published var dropRing: Bool = true { didSet { save(dropRing, "dropRing") } }
+    /// Your own first rings, by kind of file. A kind that isn't in here has the usual one.
+    @Published var ringLayout: [String: [String]] = [:] { didSet { save(ringLayout, "ringLayout") } }
+    @Published var convertQuality: Double = 0.9 { didSet { save(convertQuality, "convertQuality") } }
+    /// 0: pictures keep their size.
+    @Published var convertLongSide: Int = 0 { didSet { save(convertLongSide, "convertLongSide") } }
+    @Published var convertToShelf: Bool = false { didSet { save(convertToShelf, "convertToShelf") } }
+    @Published var watermark: String = "CONFIDENTIAL" { didSet { save(watermark, "watermark") } }
     @Published var moveFolder: String = "" { didSet { save(moveFolder, "moveFolder") } }
     @Published var snapEnabled: Bool = false { didSet { save(snapEnabled, "snapEnabled") } }
     @Published var eventCountdown: Bool = true { didSet { save(eventCountdown, "eventCountdown") } }
@@ -706,7 +730,7 @@ final class Preferences: ObservableObject {
 
     /// Personal data and bookkeeping that doesn't belong in a settings file.
     private static let personalKeys: Set<String> = ["shelfItems", "shelfPinned", "focusLog", "screenTimeLog", "lastTab", "whatsNewSeen", "hasLaunchedBefore",
-                                                 "teleprompterScripts", "snippets", "recentColors", "morningShown", "lyricShifts", "permissionsBuild", "lastPlayer"]
+                                                 "teleprompterScripts", "snippets", "recentColors", "morningShown", "lyricShifts", "permissionsBuild", "lastPlayer", "convertRecent"]
 
     /// Restores every setting to its default value.
     func reset() {
@@ -831,12 +855,15 @@ final class Preferences: ObservableObject {
             }
         }
         d.set(IslandTab.allCases.map(\.rawValue), forKey: "knownTabs")
-        if !d.bool(forKey: "migratedTeleprompterTab") {
-            if !enabledTabsRaw.contains(IslandTab.teleprompter.rawValue) {
-                enabledTabsRaw.append(IslandTab.teleprompter.rawValue)
+        // New in 11: a shorter row. Only for those who never chose theirs, and what they'd added themselves stays.
+        if !d.bool(forKey: "tidyRow") {
+            let now = Set(enabledTabsRaw.compactMap(IslandTab.init(rawValue:)))
+            if now.isSuperset(of: IslandTab.oldDefault) {
+                let added = IslandTab.allCases.filter { now.contains($0) && !IslandTab.oldDefault.contains($0) && !IslandTab.defaultOn.contains($0) }
+                enabledTabsRaw = (IslandTab.defaultOn + added).map(\.rawValue)
                 d.set(enabledTabsRaw, forKey: "enabledTabs")
             }
-            d.set(true, forKey: "migratedTeleprompterTab")
+            d.set(true, forKey: "tidyRow")
         }
         defaultTab = e("defaultTab", IslandTab.home)
         shelfOpenOnDrag = v("shelfOpenOnDrag", true)
@@ -932,6 +959,12 @@ final class Preferences: ObservableObject {
         typeKey = v("typeKey", true)
         codeHostingEnabled = v("codeHostingEnabled", false)
         dropActions = v("dropActions", ["shelf", "airdrop", "zip", "jpeg"])
+        dropRing = v("dropRing", true)
+        ringLayout = v("ringLayout", [String: [String]]())
+        convertQuality = v("convertQuality", 0.9)
+        convertLongSide = v("convertLongSide", 0)
+        convertToShelf = v("convertToShelf", false)
+        watermark = v("watermark", "CONFIDENTIAL")
         moveFolder = v("moveFolder", "")
         snapEnabled = v("snapEnabled", false)
         eventCountdown = v("eventCountdown", true)

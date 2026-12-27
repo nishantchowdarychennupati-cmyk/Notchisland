@@ -218,7 +218,7 @@ enum Cook {
     static func one(_ id: String, _ file: URL, _ work: Work) throws -> [URL] {
         guard FileManager.default.fileExists(atPath: file.path) else { throw ConvertTrouble("The file isn't there any more") }
         let kind = FileKind(file), base = file.deletingPathExtension().lastPathComponent
-        func make(_ note: String? = nil, _ ending: String, _ write: (URL) throws -> Void) throws -> [URL] { [try finished(work.place(for: file, name: note.map { "\(base) (\($0))" }, ending: ending), write)] }
+        func make(_ note: String? = nil, _ ending: String, _ write: @escaping (URL) throws -> Void) throws -> [URL] { [try finished(work.place(for: file, name: note.map { "\(base) (\($0))" }, ending: ending), write)] }
         /// A folder beside the file for everything that comes out of it.
         func folder(_ note: String, _ fill: (URL) throws -> Void) throws -> [URL] { try finished(work.place(for: file, name: "\(base) \(note)", ending: "")) { place in try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true); try fill(place) }.asList }
         if id.hasPrefix("squeeze.") { return try squeeze(id, file, kind, work) }
@@ -242,6 +242,7 @@ enum Cook {
             case "pdf.stamp":
                 let words = work.options.words.trimmingCharacters(in: .whitespacesAndNewlines)
                 return try make("watermark", "pdf") { try PDFTools.stamp(file, words: words.isEmpty ? "CONFIDENTIAL" : words, to: $0) }
+            case "pdf.translate": return try make(Locale(identifier: "en").localizedString(forLanguageCode: work.options.language) ?? work.options.language, "pdf") { try PDFTranslator.translate(file, to: work.options.language, result: $0, work: work) }
             default: throw ConvertTrouble("PDFs can't become \(id.uppercased())")
             }
         case .document:
@@ -285,9 +286,9 @@ enum Cook {
         }
     }
 
-    private typealias Make = (String?, String, (URL) throws -> Void) throws -> [URL]
+    private typealias Make = (String?, String, @escaping (URL) throws -> Void) throws -> [URL]
 
-    private static func pages(_ pdf: PDFDocument, _ ending: String, _ work: Work, folder: (String, (URL) throws -> Void) throws -> [URL], single: ((URL) throws -> Void) throws -> [URL]) throws -> [URL] {
+    private static func pages(_ pdf: PDFDocument, _ ending: String, _ work: Work, folder: (String, (URL) throws -> Void) throws -> [URL], single: (@escaping (URL) throws -> Void) throws -> [URL]) throws -> [URL] {
         func write(_ index: Int, to place: URL) throws {
             guard let page = pdf.page(at: index), let image = PDFTools.picture(of: page, longSide: work.options.longSide) else { throw ConvertTrouble("Page \(index + 1) can't be drawn") }
             try PictureTools.data(image, as: ending, quality: work.options.quality).write(to: place)

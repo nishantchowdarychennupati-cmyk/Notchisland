@@ -104,8 +104,11 @@ struct Recipe: Identifiable, Hashable {
     static func == (a: Recipe, b: Recipe) -> Bool { a.id == b.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
+    /// Whether this Mac can do it: some of it came with macOS 26.
+    static var isAvailable: (Recipe) -> Bool = { _ in true }
+
     func fits(_ kind: FileKind, count: Int) -> Bool {
-        kinds.contains(kind) && (amount == .any || (amount == .one) == (count == 1))
+        Self.isAvailable(self) && kinds.contains(kind) && (amount == .any || (amount == .one) == (count == 1))
     }
 
     static func named(_ id: String) -> Recipe? { table[id] }

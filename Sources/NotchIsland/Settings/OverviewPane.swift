@@ -3,13 +3,14 @@ import SwiftUI
 /// The top of every page: what it is and what it's for.
 struct PaneHeader: View {
     let pane: SettingsPane
+    let title: String
 
     var body: some View {
         HStack(spacing: 14) {
             SettingsIcon(symbol: pane.symbol, color: pane.color, size: 46)
                 .shadow(color: pane.color.opacity(0.35), radius: 10, y: 4)
             VStack(alignment: .leading, spacing: 2) {
-                Text(pane.title).font(.system(size: 22, weight: .bold))
+                Text(title).font(.system(size: 22, weight: .bold))
                 Text(pane.summary).font(.system(size: 12.5)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -62,7 +63,8 @@ extension SettingsPane {
         case .capture: return "Screenshots, recordings and text from the screen"
         case .clipboard: return "What you’ve copied, and snippets"
         case .actions: return "Speaking to the island, and Apple’s Shortcuts"
-        case .dropSnap: return "Dropping files, and arranging windows"
+        case .convert: return "The ring around the notch, and what comes out of it"
+        case .dropSnap: return "Halves and thirds, by dragging or with the arrow keys"
         case .code: return "Claude Code and pull requests"
         case .integrations: return "Notifications, Focus and your browser"
         case .performance: return "What the island may use, and when"

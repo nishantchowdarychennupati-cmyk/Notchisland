@@ -1,15 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// Pinned Siri Shortcuts, voice-to-text dictation, and quick actions (screenshots, screen recording,
-/// Focus and microphone mute).
+/// Pinned Siri Shortcuts, and speech that becomes text.
 struct ActionsView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var shortcuts: ShortcutsService
     @ObservedObject var dictation: DictationService
-    @ObservedObject var capture: ScreenCaptureService
-    @ObservedObject var focus: FocusMonitor
-    @ObservedObject var mic: MicMonitor
     @ObservedObject var prefs: Preferences
     let accent: Color
 
@@ -17,9 +13,6 @@ struct ActionsView: View {
         self.model = model
         shortcuts = model.shortcuts
         dictation = model.dictation
-        capture = model.screenCapture
-        focus = model.focus
-        mic = model.mic
         self.prefs = prefs
         self.accent = accent
     }
@@ -37,107 +30,11 @@ struct ActionsView: View {
                 .islandCard()
                 .staggerIn(0)
             dictationPanel
-                .frame(width: 200)
+                .frame(width: 290)
                 .frame(maxHeight: .infinity)
                 .padding(12)
                 .islandCard()
                 .staggerIn(1)
-            quickPanel
-                .frame(width: 176)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .padding(12)
-                .islandCard()
-                .staggerIn(2)
-        }
-    }
-
-    // MARK: Quick actions
-
-    private var quickPanel: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            CardTitle("Controls", symbol: "switch.2", color: .yellow)
-            HStack(spacing: 4) {
-                quickButton("rectangle.dashed", help: "Screenshot of a selection") { shoot(.selection) }
-                quickButton("macwindow", help: "Screenshot of a window") { shoot(.window) }
-                quickButton("display", help: "Screenshot of the whole screen") { shoot(.screen) }
-                quickButton(capture.isRecording ? "stop.circle.fill" : "record.circle",
-                            tint: capture.isRecording ? .red : .white,
-                            help: capture.isRecording ? "Stop screen recording" : "Record the screen") {
-                    if capture.isRecording {
-                        capture.stopRecording()
-                    } else {
-                        model.close()
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { capture.toggleRecording() }
-                    }
-                }
-                quickButton("text.viewfinder", help: "Copy text from the screen") {
-                    model.close()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { capture.copyTextFromScreen() }
-                }
-            }
-            HStack(spacing: 4) {
-                quickButton("eyedropper", help: "Pick a colour") {
-                    model.close()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { capture.pickColor() }
-                }
-                quickButton(focus.isOn == true ? "moon.fill" : "moon",
-                            tint: focus.isOn == true ? .indigo : .white,
-                            help: focusHelp) { toggleFocus() }
-                quickButton(model.keepAwake.isOn ? "cup.and.saucer.fill" : "cup.and.saucer",
-                            tint: model.keepAwake.isOn ? .orange : .white,
-                            help: model.keepAwake.isOn ? "Keep Awake is on — click to let the Mac sleep" : "Keep the Mac awake") {
-                    model.keepAwake.toggle()
-                }
-                quickButton(mic.isMuted ? "mic.slash.fill" : "mic.fill",
-                            tint: mic.isMuted ? .red : .white,
-                            help: mic.isMuted ? "Unmute the microphone (⌃⌥M)" : "Mute the microphone for every app (⌃⌥M)") {
-                    mic.toggleMute()
-                }
-            }
-            Spacer(minLength: 0)
-        }
-    }
-
-    private func quickButton(_ symbol: String, tint: Color = .white, help: String,
-                             action: @escaping () -> Void) -> some View {
-        // Round switches as in Control Centre: grey when off, filled with their colour when on.
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(tint == .white ? Color.white.opacity(0.14) : tint))
-                .contentShape(Circle())
-        }
-        .buttonStyle(PressableStyle())
-        .animation(.easeOut(duration: 0.2), value: tint)
-        .help(help)
-    }
-
-    private func shoot(_ shot: ScreenCaptureService.Shot) {
-        model.close()
-        // Let the island close before capturing.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { capture.screenshot(shot) }
-    }
-
-    private var focusHelp: String {
-        let state = focus.isOn == true ? "Focus is on (\(focus.modeName ?? "Focus")). " : ""
-        if prefs.focusOnShortcut.isEmpty { return state + "Choose Focus shortcuts in Settings → Shortcuts & Dictation; until then this opens Focus settings." }
-        return state + "Turn Focus on or off"
-    }
-
-    /// Runs the "Focus on/off" shortcuts you picked; without them, opens Focus settings.
-    private func toggleFocus() {
-        let turningOn = focus.isOn != true
-        let name = turningOn ? prefs.focusOnShortcut : prefs.focusOffShortcut
-        if name.isEmpty {
-            if let url = URL(string: "x-apple.systempreferences:com.apple.Focus-Settings.extension") {
-                NSWorkspace.shared.open(url)
-            }
-        } else {
-            shortcuts.run(name)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { focus.read(announce: false) }
         }
     }
 

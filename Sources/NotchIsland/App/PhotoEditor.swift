@@ -1,0 +1,497 @@
+import AppKit
+import CoreImage
+import SwiftUI
+
+/// A small darkroom: adjust, crop, turn and resize a photo, then save it as a new one beside the original.
+final class PhotoEditor: ObservableObject {
+    private static var open: [URL: NSWindow] = [:]
+
+    static func open(_ url: URL) {
+        if let window = open[url] { NSApp.activate(ignoringOtherApps: true); return window.makeKeyAndOrderFront(nil) }
+        let editor = PhotoEditor(url), window = EditorWindow(contentRect: NSRect(x: 0, y: 0, width: 1020, height: 680), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.title = url.lastPathComponent
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.isMovableByWindowBackground = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = NSColor(white: 0.09, alpha: 1)
+        window.isReleasedWhenClosed = false
+        window.minSize = NSSize(width: 820, height: 540)
+        window.contentView = NSHostingView(rootView: PhotoEditorView(editor: editor))
+        window.onClose = { [weak editor] in editor?.mayClose() ?? true }
+        window.onEnd = { open[url] = nil }
+        window.center()
+        open[url] = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    let url: URL
+    /// What's on screen: the photo, small enough to change sixty times a second.
+    @Published private(set) var picture: CGImage?
+    @Published private(set) var looks: [String: CGImage] = [:]
+    @Published private(set) var isBroken = false
+    @Published var edits = PhotoEdits() { didSet { if edits != oldValue { draw() } } }
+    @Published var isComparing = false { didSet { if isComparing != oldValue { draw() } } }
+    @Published private(set) var saved: URL?
+    @Published private(set) var isSaving = false
+    @Published private(set) var past: [PhotoEdits] = []
+    @Published private(set) var future: [PhotoEdits] = []
+    private(set) var size = CGSize(width: 1, height: 1)
+    private var small: CGImage?
+    private var kept = PhotoEdits()
+    private var lastSaved = PhotoEdits()
+    private let queue = DispatchQueue(label: "notchisland.editor", qos: .userInteractive)
+    private var wanted = 0
+    /// Colours as they're stored, without any conversion: that's what the sliders are made for.
+    static let context = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull(), .cacheIntermediates: false])
+
+    init(_ url: URL) {
+        self.url = url
+        queue.async { [weak self] in
+            let full = PictureTools.size(of: url), image = try? PictureTools.load(url, longSide: 1800)
+            // (In sRGB, like the one that's saved.)
+            let plain = image.flatMap { image in PictureTools.draw(width: image.width, height: image.height, alpha: PictureTools.hasAlpha(image)) { $0.draw(image, in: $1) } }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                guard let plain else { self.isBroken = true; return }
+                self.small = plain
+                self.size = full ?? CGSize(width: plain.width, height: plain.height)
+                self.draw()
+                self.preview(plain)
+            }
+        }
+    }
+
+    // MARK: Drawing
+
+    /// Turned, mirrored and toned. (Cropping is only shown while you're at it, and done when saving.)
+    static func render(_ image: CGImage, _ edits: PhotoEdits, tone: Bool = true) -> CGImage? {
+        var result = CIImage(cgImage: image, options: [.colorSpace: NSNull()])
+        if edits.turns != 0 { result = result.oriented([.up, .right, .down, .left][edits.turns]) }
+        if edits.flipsAcross { result = result.oriented(.upMirrored) }
+        if edits.flipsDown { result = result.oriented(.downMirrored) }
+        if tone, !edits.tone.isPlain {
+            let m = edits.matrix
+            func vector(_ v: [Double]) -> CIVector { CIVector(x: v[0], y: v[1], z: v[2], w: 0) }
+            // (With see-through parts, only the colours themselves change, not their edges.)
+            let hasAlpha = PictureTools.hasAlpha(image)
+            if hasAlpha { result = result.unpremultiplyingAlpha() }
+            result = result.applyingFilter("CIColorMatrix", parameters: ["inputRVector": vector(m.red), "inputGVector": vector(m.green), "inputBVector": vector(m.blue), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1), "inputBiasVector": CIVector(x: m.plus[0], y: m.plus[1], z: m.plus[2], w: 0)]).applyingFilter("CIColorClamp")
+            if hasAlpha { result = result.premultiplyingAlpha() }
+        }
+        guard let made = context.createCGImage(result, from: result.extent, format: .RGBA8, colorSpace: nil) else { return nil }
+        return made.copy(colorSpace: PictureTools.sRGB) ?? made
+    }
+
+    private func draw() {
+        guard let small else { return }
+        wanted += 1
+        let this = wanted, edits = edits, compares = isComparing
+        queue.async { [weak self] in
+            // Only the newest is worth drawing while a slider moves.
+            guard let self, DispatchQueue.main.sync(execute: { self.wanted == this }), let image = Self.render(small, edits, tone: !compares) else { return }
+            DispatchQueue.main.async { if this >= self.wanted - 1 { self.picture = image } }
+        }
+    }
+
+    private func preview(_ image: CGImage) {
+        queue.async { [weak self] in
+            let tiny = PictureTools.fitted(image, longSide: 150)
+            var made: [String: CGImage] = [:]
+            for look in PhotoEdits.looks { made[look.name] = Self.render(tiny, PhotoEdits(tone: look.tone)) }
+            DispatchQueue.main.async { self?.looks = made }
+        }
+    }
+
+    // MARK: Steps back and forth
+
+    /// Remembers how it was before the change that's now complete.
+    func commit() {
+        guard edits != kept else { return }
+        past.append(kept)
+        if past.count > 100 { past.removeFirst() }
+        (future, kept) = ([], edits)
+    }
+
+    func change(_ work: (inout PhotoEdits) -> Void) { var new = edits; work(&new); edits = new; commit() }
+    func undo() { guard let last = past.popLast() else { return }; future.append(kept); (edits, kept) = (last, last) }
+    func redo() { guard let next = future.popLast() else { return }; past.append(kept); (edits, kept) = (next, next) }
+    var isChanged: Bool { edits != lastSaved }
+
+    // MARK: Saving
+
+    func save(then: (() -> Void)? = nil) {
+        guard !isSaving, edits != PhotoEdits() else { return }
+        isSaving = true
+        let edits = edits, url = url
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let made = try? Self.write(url, edits)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isSaving = false
+                guard let made else { NSSound.beep(); return }
+                self.lastSaved = edits
+                self.saved = made
+                then?()
+            }
+        }
+    }
+
+    /// The whole photo, at its full size, in its own format where that can be written.
+    static func write(_ url: URL, _ edits: PhotoEdits) throws -> URL {
+        let raw = try PictureTools.load(url)
+        guard let plain = PictureTools.draw(width: raw.width, height: raw.height, alpha: PictureTools.hasAlpha(raw), { $0.draw(raw, in: $1) }), var image = render(plain, edits) else { throw ConvertTrouble("The photo is too big") }
+        if let crop = edits.crop {
+            let p = PhotoEdits.pixels(crop, image.width, image.height)
+            image = image.cropping(to: CGRect(x: p.x, y: p.y, width: p.width, height: p.height)) ?? image
+        }
+        if edits.scale < 1 { image = PictureTools.scaled(image, by: max(edits.scale, 0.01)) }
+        let own = ["jpeg": "jpg", "heif": "heic", "tif": "tiff"][url.pathExtension.lowercased()] ?? url.pathExtension.lowercased(), keeps = ["jpg", "png", "heic", "webp", "tiff", "avif"].contains(own) && PictureTools.canWrite(own)
+        let ending = keeps ? own : PictureTools.isSeeThrough(image) ? "png" : "jpg", place = Work().place(for: url, name: url.deletingPathExtension().lastPathComponent + " (edited)", ending: ending)
+        try PictureTools.data(image, as: ending, quality: 0.94, details: PictureTools.details(of: url)).write(to: place)
+        return place
+    }
+
+    fileprivate func mayClose() -> Bool {
+        guard isChanged, edits != PhotoEdits() else { return true }
+        let alert = NSAlert()
+        alert.messageText = "Save your changes?"
+        alert.informativeText = "They go into a new photo beside “\(url.lastPathComponent)”. The original stays as it is."
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Don’t Save")
+        alert.addButton(withTitle: "Cancel")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            guard let made = try? Self.write(url, edits) else { return false }
+            NSWorkspace.shared.activateFileViewerSelecting([made])
+            return true
+        case .alertSecondButtonReturn: return true
+        default: return false
+        }
+    }
+}
+
+/// A window that asks before it goes, and tells when it's gone.
+final class EditorWindow: NSWindow, NSWindowDelegate {
+    var onClose: () -> Bool = { true }
+    var onEnd: () -> Void = {}
+    override init(contentRect: NSRect, styleMask: NSWindow.StyleMask, backing: NSWindow.BackingStoreType, defer flag: Bool) {
+        super.init(contentRect: contentRect, styleMask: styleMask, backing: backing, defer: flag)
+        delegate = self
+    }
+    func windowShouldClose(_ sender: NSWindow) -> Bool { onClose() }
+    func windowWillClose(_ notification: Notification) { onEnd(); contentView = nil }
+}
+
+private struct PhotoEditorView: View {
+    @ObservedObject var editor: PhotoEditor
+    private enum Side: String, CaseIterable { case tone = "Adjust", crop = "Crop", size = "Size" }
+    @State private var side = Side.tone
+    @State private var ratio: Double?
+    @State private var shape = "Free"
+
+    var body: some View {
+        HStack(spacing: 0) {
+            canvas
+            panel.frame(width: 268)
+        }
+        .foregroundStyle(.white)
+        .background(Color(white: 0.09).ignoresSafeArea())
+    }
+
+    // MARK: The photo
+
+    private var canvas: some View {
+        VStack(spacing: 0) {
+            GeometryReader { geo in
+                ZStack {
+                    if let picture = editor.picture {
+                        let whole = CGSize(width: picture.width, height: picture.height), isCropping = side == .crop, crop = isCropping ? PhotoEdits.whole : editor.edits.crop ?? PhotoEdits.whole
+                        // While cropping you see all of it; otherwise only what's kept.
+                        let shown = CGSize(width: whole.width * crop.width, height: whole.height * crop.height), room = CGSize(width: max(geo.size.width - 64, 10), height: max(geo.size.height - 48, 10)), fit = min(room.width / shown.width, room.height / shown.height) * (side == .size ? max(CGFloat(editor.edits.scale).squareRoot(), 0.3) : 1)
+                        let box = CGSize(width: shown.width * fit, height: shown.height * fit)
+                        Image(decorative: picture, scale: 1).resizable().interpolation(.high)
+                            .frame(width: whole.width * fit, height: whole.height * fit)
+                            .offset(x: -crop.minX * whole.width * fit, y: -crop.minY * whole.height * fit)
+                            .frame(width: box.width, height: box.height, alignment: .topLeading)
+                            .background(Checkers())
+                            .clipShape(RoundedRectangle(cornerRadius: isCropping ? 0 : 6, style: .continuous))
+                            .shadow(color: .black.opacity(0.5), radius: 24, y: 10)
+                            .overlay { if isCropping { CropFrame(editor: editor, ratio: ratio.map { $0 * Double(whole.height / whole.width) }) } }
+                            .animation(.spring(response: 0.36, dampingFraction: 0.86), value: side)
+                            .animation(.spring(response: 0.36, dampingFraction: 0.86), value: editor.edits.scale)
+                    } else if editor.isBroken { Label("This photo can’t be read", systemImage: "exclamationmark.triangle.fill").font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.7)) } else { ProgressView().controlSize(.large) }
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+            }
+            HStack(spacing: 6) {
+                Button { editor.undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(editor.past.isEmpty).keyboardShortcut("z", modifiers: .command).help("Undo (⌘Z)")
+                Button { editor.redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(editor.future.isEmpty).keyboardShortcut("z", modifiers: [.command, .shift]).help("Redo (⇧⌘Z)")
+                Spacer()
+                let size = editor.edits.size(of: editor.size)
+                Text("\(Int(size.width)) × \(Int(size.height))").font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.55)).contentTransition(.numericText())
+                Spacer()
+                Image(systemName: editor.isComparing ? "circle.lefthalf.filled" : "circle.righthalf.filled").font(.system(size: 14, weight: .semibold)).frame(width: 30, height: 30).contentShape(Rectangle())
+                    .onLongPressGesture(minimumDuration: 60, perform: {}, onPressingChanged: { editor.isComparing = $0 })
+                    .opacity(editor.edits.tone.isPlain ? 0.35 : 1)
+                    .help("Hold to see it without the adjustments")
+            }
+            .buttonStyle(IconButtonStyle(size: 30))
+            .padding(.horizontal, 20)
+            .padding(.bottom, 14)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.top, 28)
+    }
+
+    // MARK: The tools
+
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 2) {
+                ForEach(Side.allCases, id: \.self) { item in
+                    Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { side = item } } label: {
+                        Text(item.rawValue).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(side == item ? .black : .white.opacity(0.75)).frame(maxWidth: .infinity).frame(height: 28)
+                            .background(Capsule().fill(.white.opacity(side == item ? 0.95 : 0))).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(3)
+            .background(Capsule().fill(.white.opacity(0.08)))
+            Group {
+                switch side {
+                case .tone: tone
+                case .crop: crop
+                case .size: sizes
+                }
+            }
+            .transition(.opacity)
+            Spacer(minLength: 0)
+            if let saved = editor.saved, !editor.isChanged {
+                Button { NSWorkspace.shared.activateFileViewerSelecting([saved]) } label: { Label("Saved. Show in Finder", systemImage: "checkmark.circle.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(.green) }.buttonStyle(.plain).transition(.opacity)
+            }
+            HStack(spacing: 10) {
+                Button("Close") { NSApp.keyWindow?.performClose(nil) }.buttonStyle(EditorButton(isMain: false)).keyboardShortcut(.cancelAction)
+                Button(editor.isSaving ? "Saving…" : "Save a Copy") { editor.save() }.buttonStyle(EditorButton(isMain: true)).keyboardShortcut("s", modifiers: .command).disabled(!editor.isChanged || editor.edits == PhotoEdits() || editor.isSaving)
+            }
+        }
+        .padding(18)
+        .padding(.top, 22)
+        .frame(maxHeight: .infinity)
+        .background(Color(white: 0.125).ignoresSafeArea())
+    }
+
+    private var tone: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 10) {
+                ForEach(PhotoEdits.looks) { look in
+                    let isOn = editor.edits.look == look
+                    Button { editor.change { $0.tone = look.tone } } label: {
+                        VStack(spacing: 4) {
+                            ZStack { if let image = editor.looks[look.name] { Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fill) } else { Color.white.opacity(0.06) } }
+                                .frame(height: 50).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.white.opacity(isOn ? 0.95 : 0.1), lineWidth: isOn ? 2 : 0.75))
+                            Text(look.name).font(.system(size: 10.5, weight: isOn ? .semibold : .medium)).foregroundStyle(.white.opacity(isOn ? 1 : 0.6))
+                        }
+                    }
+                    .buttonStyle(PressableStyle())
+                }
+            }
+            VStack(spacing: 13) {
+                slider("Brightness", "sun.max", \.brightness, [.black, .white])
+                slider("Contrast", "circle.lefthalf.filled", \.contrast, [Color(white: 0.45), .white])
+                slider("Saturation", "drop.fill", \.saturation, [.gray, .pink])
+                slider("Warmth", "thermometer.medium", \.warmth, [.blue, .orange])
+            }
+        }
+    }
+
+    private func slider(_ name: String, _ symbol: String, _ path: WritableKeyPath<PhotoEdits.Tone, Double>, _ colours: [Color]) -> some View {
+        let value = editor.edits.tone[keyPath: path]
+        return VStack(spacing: 5) {
+            HStack { Label(name, systemImage: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85)); Spacer(); Text(value == 0 ? "0" : String(format: "%+.0f", value)).font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(.white.opacity(value == 0 ? 0.4 : 0.9)) }
+            EditorSlider(value: value, colours: colours) { editor.edits.tone[keyPath: path] = $0 } onEnd: { editor.commit() }
+        }
+    }
+
+    private static let shapes: [(String, Double?)] = [("Free", nil), ("Original", 0), ("1:1", 1), ("4:5", 4.0 / 5), ("3:4", 3.0 / 4), ("2:3", 2.0 / 3), ("9:16", 9.0 / 16), ("4:3", 4.0 / 3), ("16:9", 16.0 / 9)]
+
+    private var crop: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(Self.shapes, id: \.0) { name, value in
+                    Button(name) {
+                        let frame = PhotoEdits.turned(editor.size, editor.edits.turns)
+                        shape = name
+                        ratio = value == 0 ? Double(frame.width / frame.height) : value
+                        if value != nil { withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) { editor.change { $0.crop = PhotoEdits.fitting(ratio, in: frame) } } }
+                    }
+                    .buttonStyle(EditorChip(isOn: shape == name))
+                }
+            }
+            HStack(spacing: 8) {
+                tool("rotate.left", "Turn left") { editor.change { $0.turn(right: false) }; ratio = ratio.map { 1 / $0 } }
+                tool("rotate.right", "Turn right") { editor.change { $0.turn(right: true) }; ratio = ratio.map { 1 / $0 } }
+                tool("arrow.left.and.right.righttriangle.left.righttriangle.right", "Mirror") { editor.change { $0.flip(across: true) } }
+                tool("arrow.up.and.down.righttriangle.up.righttriangle.down", "Mirror top to bottom") { editor.change { $0.flip(across: false) } }
+            }
+            if editor.edits.crop != nil { Button("Show All of It") { withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) { editor.change { $0.crop = nil } }; ratio = nil; shape = "Free" }.buttonStyle(EditorButton(isMain: false)) }
+        }
+    }
+
+    private func tool(_ symbol: String, _ help: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(maxWidth: .infinity).frame(height: 38) }.buttonStyle(EditorChip(isOn: false)).help(help).accessibilityLabel(help)
+    }
+
+    private var sizes: some View {
+        let whole = PhotoEdits(turns: editor.edits.turns, crop: editor.edits.crop).size(of: editor.size), long = max(whole.width, whole.height), now = editor.edits.size(of: editor.size)
+        return VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 8) {
+                SizeField(name: "Width", value: Int(now.width)) { v in editor.change { $0.scale = min(max(Double(v) / Double(whole.width), 0.01), 1) } }
+                Image(systemName: "link").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.35)).padding(.top, 16)
+                SizeField(name: "Height", value: Int(now.height)) { v in editor.change { $0.scale = min(max(Double(v) / Double(whole.height), 0.01), 1) } }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach([100, 75, 50, 25], id: \.self) { percent in Button("\(percent)%") { editor.change { $0.scale = Double(percent) / 100 } }.buttonStyle(EditorChip(isOn: abs(editor.edits.scale - Double(percent) / 100) < 0.001)) }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Longest side").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                    ForEach([3840, 2560, 1920, 1280, 1080, 640], id: \.self) { side in Button("\(side)") { editor.change { $0.scale = min(Double(side) / Double(long), 1) } }.buttonStyle(EditorChip(isOn: Int(max(now.width, now.height)) == side)).disabled(CGFloat(side) > long) }
+                }
+            }
+        }
+    }
+}
+
+/// The part that's kept, with handles to pull.
+private struct CropFrame: View {
+    @ObservedObject var editor: PhotoEditor
+    /// Width by height, in fractions of the photo.
+    let ratio: Double?
+    @State private var start: CGRect?
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height, crop = editor.edits.crop ?? PhotoEdits.whole, box = CGRect(x: crop.minX * w, y: crop.minY * h, width: crop.width * w, height: crop.height * h)
+            ZStack(alignment: .topLeading) {
+                Path { p in p.addRect(CGRect(x: 0, y: 0, width: w, height: h)); p.addRect(box) }.fill(.black.opacity(0.58), style: FillStyle(eoFill: true))
+                Path { p in
+                    for i in 1..<3 { let x = box.minX + box.width * CGFloat(i) / 3, y = box.minY + box.height * CGFloat(i) / 3; p.move(to: CGPoint(x: x, y: box.minY)); p.addLine(to: CGPoint(x: x, y: box.maxY)); p.move(to: CGPoint(x: box.minX, y: y)); p.addLine(to: CGPoint(x: box.maxX, y: y)) }
+                }
+                .stroke(.white.opacity(start == nil ? 0.18 : 0.5), lineWidth: 0.75)
+                Rectangle().strokeBorder(.white, lineWidth: 1.25).frame(width: box.width, height: box.height).offset(x: box.minX, y: box.minY)
+                Color.clear.contentShape(Rectangle()).frame(width: max(box.width - 24, 1), height: max(box.height - 24, 1)).offset(x: box.minX + 12, y: box.minY + 12)
+                    .gesture(pull(.init(x: 0, y: 0), w, h))
+                    .onHover { $0 ? NSCursor.openHand.push() : NSCursor.pop() }
+                ForEach(PhotoEdits.handles, id: \.self) { handle in
+                    let x = box.midX + box.width / 2 * CGFloat(handle.x), y = box.midY + box.height / 2 * CGFloat(handle.y), isCorner = handle.x != 0 && handle.y != 0
+                    Capsule().fill(.white).shadow(color: .black.opacity(0.4), radius: 2)
+                        .frame(width: isCorner ? 13 : handle.x == 0 ? 30 : 5, height: isCorner ? 13 : handle.y == 0 ? 30 : 5)
+                        .frame(width: 34, height: 34).contentShape(Rectangle())
+                        .position(x: x, y: y)
+                        .gesture(pull(handle, w, h))
+                }
+            }
+        }
+    }
+
+    private func pull(_ handle: PhotoEdits.Handle, _ w: CGFloat, _ h: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 1)
+            .onChanged { move in
+                let from = start ?? editor.edits.crop ?? PhotoEdits.whole
+                if start == nil { start = from }
+                editor.edits.crop = PhotoEdits.pulled(from, handle, dx: Double(move.translation.width / w), dy: Double(move.translation.height / h), ratio: ratio)
+            }
+            .onEnded { _ in
+                start = nil
+                if let crop = editor.edits.crop, crop.width > 0.999, crop.height > 0.999 { editor.edits.crop = nil }
+                editor.commit()
+            }
+    }
+}
+
+/// A track that shows what it does, with a mark in the middle. A double click puts it back.
+private struct EditorSlider: View {
+    let value: Double
+    let colours: [Color]
+    let onChange: (Double) -> Void
+    let onEnd: () -> Void
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width - 16, x = 8 + w * CGFloat((value + 100) / 200)
+            ZStack(alignment: .leading) {
+                Capsule().fill(LinearGradient(colors: colours, startPoint: .leading, endPoint: .trailing)).opacity(0.55).frame(height: 5)
+                Rectangle().fill(.white.opacity(0.5)).frame(width: 1, height: 9).offset(x: geo.size.width / 2 - 0.5)
+                Circle().fill(.white).shadow(color: .black.opacity(0.45), radius: 2, y: 1).frame(width: 16, height: 16).offset(x: x - 8)
+            }
+            .frame(height: 18)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { move in
+                let raw = Double((move.location.x - 8) / max(w, 1)) * 200 - 100
+                // (The middle holds on a little, so that 0 is easy to find again.)
+                onChange(abs(raw) < 4 ? 0 : min(max(raw.rounded(), -100), 100))
+            }.onEnded { _ in onEnd() })
+            .simultaneousGesture(TapGesture(count: 2).onEnded { onChange(0); onEnd() })
+        }
+        .frame(height: 18)
+        .accessibilityElement()
+        .accessibilityValue("\(Int(value))")
+        .accessibilityAdjustableAction { onChange(min(max(value + ($0 == .increment ? 5 : -5), -100), 100)); onEnd() }
+    }
+}
+
+private struct SizeField: View {
+    let name: String
+    let value: Int
+    let onSet: (Int) -> Void
+    @State private var words = ""
+    @FocusState private var isEditing: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(name).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+            TextField("", text: $words).textFieldStyle(.plain).font(.system(size: 14, weight: .semibold)).monospacedDigit().focused($isEditing)
+                .padding(.horizontal, 10).frame(height: 32).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(isEditing ? 0.14 : 0.08)))
+                .onSubmit { if let v = Int(words.filter(\.isNumber)), v > 0 { onSet(v) }; words = "\(value)" }
+                .onAppear { words = "\(value)" }
+                .onChange(of: value) { _, new in if !isEditing { words = "\(new)" } }
+                .onChange(of: isEditing) { _, on in if !on { if let v = Int(words.filter(\.isNumber)), v > 0, v != value { onSet(v) } else { words = "\(value)" } } }
+        }
+    }
+}
+
+struct EditorChip: ButtonStyle {
+    let isOn: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.system(size: 12, weight: .semibold)).foregroundStyle(isOn ? .black : .white.opacity(isEnabled ? 0.85 : 0.25)).frame(maxWidth: .infinity).frame(minHeight: 30)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(isOn ? 0.95 : configuration.isPressed ? 0.2 : 0.09)))
+            .contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed ? 0.95 : 1).animation(.spring(response: 0.22, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
+struct EditorButton: ButtonStyle {
+    let isMain: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.system(size: 13, weight: .semibold)).foregroundStyle(isMain ? .black.opacity(isEnabled ? 1 : 0.5) : .white.opacity(0.9)).frame(maxWidth: .infinity).frame(height: 34)
+            .background(Capsule().fill(.white.opacity(isMain ? (isEnabled ? (configuration.isPressed ? 0.8 : 0.95) : 0.3) : configuration.isPressed ? 0.2 : 0.1)))
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.96 : 1).animation(.spring(response: 0.22, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
+/// What see-through parts lie on.
+private struct Checkers: View {
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(white: 0.22)))
+            for y in 0...Int(size.height / 10) { for x in 0...Int(size.width / 10) where (x + y) % 2 == 0 { context.fill(Path(CGRect(x: x * 10, y: y * 10, width: 10, height: 10)), with: .color(Color(white: 0.28))) } }
+        }
+    }
+}

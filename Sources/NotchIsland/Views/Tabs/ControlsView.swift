@@ -11,6 +11,7 @@ struct ControlsView: View {
     @ObservedObject var watch: SystemWatch
     @ObservedObject private var paper = PaperScreen.shared
     @ObservedObject private var permissions = PermissionCenter.shared
+    @ObservedObject private var prefs = Preferences.shared
 
     init(model: IslandModel) {
         self.model = model
@@ -83,22 +84,22 @@ struct ControlsView: View {
             .islandCard()
             .staggerIn(1)
 
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(isTight ? 34 : 38), spacing: 5), count: 4), spacing: 6) {
-                paperButton
-                action("display.2", "Desk Display") { model.openDesk?() }
-                action("eye.fill", "Rest your eyes for a moment") { model.breaks.start(trial: true) }
-                action("lock.fill", "Lock the screen") { SystemSwitches.lockScreen() }
-                action("display", "Turn the display off") { SystemSwitches.sleepDisplay() }
-                action("sparkles.tv", "Start the screen saver") { SystemSwitches.startScreenSaver() }
-                action("rectangle.3.group", "Mission Control") { SystemSwitches.missionControl() }
-                action("menubar.dock.rectangle", "Show the desktop") { SystemSwitches.showDesktop() }
-                action("camera.viewfinder", "Screenshot of an area") { model.screenCapture.screenshot(.selection) }
-                action("sparkles", "Cleaning mode: switches the keyboard off while you wipe it") { model.startCleaning() }
-                action("eyedropper", "Pick a colour") { model.screenCapture.pickColor() }
-                action("text.viewfinder", "Copy text from the screen") { model.screenCapture.copyTextFromScreen() }
+            Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                GridRow {
+                    action("lock.fill", "Lock", "Lock the screen") { SystemSwitches.lockScreen() }
+                    action("display", "Display Off", "Turn the display off") { SystemSwitches.sleepDisplay() }
+                    Button { model.toggleFocus() } label: { ControlFace(symbol: model.focus.isOn == true ? "moon.fill" : "moon", name: "Focus", isOn: model.focus.isOn == true, tint: .indigo) }
+                        .buttonStyle(TileStyle())
+                        .help(model.focus.isOn == true ? "\(model.focus.modeName ?? "Focus") is on" : prefs.focusOnShortcut.isEmpty ? "Opens Focus settings. To switch it from here, pick a shortcut in Settings → Shortcuts" : "Turn Focus on")
+                }
+                GridRow {
+                    action("display.2", "Desk", "Desk Display: clocks, music and widgets on the whole screen") { model.openDesk?() }
+                    paperButton
+                    more
+                }
             }
-            .padding(.vertical, 6)
-            .frame(width: isTight ? 162 : 182)
+            .padding(7)
+            .frame(width: isTight ? 186 : 214)
             .frame(maxHeight: .infinity)
             .islandCard()
             .staggerIn(2)
@@ -149,34 +150,59 @@ struct ControlsView: View {
 
     /// Paper over the screen, with the starred papers behind a right click.
     private var paperButton: some View {
-        Button { paper.toggle() } label: {
-            Image(systemName: "doc.plaintext.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(paper.showing == nil ? .white : .black)
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(.white.opacity(paper.showing == nil ? 0.14 : 0.92)))
-                .contentShape(Circle())
-        }
-        .buttonStyle(PressableStyle())
-        .animation(.easeOut(duration: 0.2), value: paper.showing)
-        .contextMenu { ForEach(paper.s.favourites) { kind in Button(kind.title) { paper.choose(kind); paper.s.on = true } } }
-        .help(paper.showing.map { "\($0.title) paper is on. Click to put it away" } ?? "Paper over the screen: grain instead of glare")
+        Button { paper.toggle() } label: { ControlFace(symbol: "doc.plaintext.fill", name: "Paper", isOn: paper.showing != nil, tint: Color(red: 0.93, green: 0.85, blue: 0.7), isBright: true) }
+            .buttonStyle(TileStyle())
+            .contextMenu { ForEach(paper.s.favourites) { kind in Button(kind.title) { paper.choose(kind); paper.s.on = true } } }
+            .help(paper.showing.map { "\($0.title) paper is on. Click to put it away" } ?? "Paper over the screen: grain instead of glare")
+    }
+
+    /// What's needed less often, with its name.
+    private var more: some View {
+        Menu {
+            Button { away { model.breaks.start(trial: true) } } label: { Label("Rest Your Eyes", systemImage: "eye") }
+            Button { away { model.startCleaning() } } label: { Label("Clean the Keyboard", systemImage: "sparkles") }
+            Button { away { SystemSwitches.startScreenSaver() } } label: { Label("Screen Saver", systemImage: "sparkles.tv") }
+            Divider()
+            Button { away { SystemSwitches.missionControl() } } label: { Label("Mission Control", systemImage: "rectangle.3.group") }
+            Button { away { SystemSwitches.showDesktop() } } label: { Label("Show Desktop", systemImage: "menubar.dock.rectangle") }
+        } label: { ControlFace(symbol: "ellipsis", name: "More", isOn: false, tint: .white) }
+            .menuStyle(.button)
+            .buttonStyle(TileStyle())
+            .menuIndicator(.hidden)
+            .help("Rest your eyes, clean the keyboard and more")
     }
 
     /// Closes the island first, so it isn't in the way.
-    private func action(_ symbol: String, _ help: String, _ run: @escaping () -> Void) -> some View {
-        Button {
-            model.close()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: run)
-        } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(.white.opacity(0.14)))
-                .contentShape(Circle())
+    private func away(_ run: @escaping () -> Void) {
+        model.close()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: run)
+    }
+
+    private func action(_ symbol: String, _ name: String, _ help: String, _ run: @escaping () -> Void) -> some View {
+        Button { away(run) } label: { ControlFace(symbol: symbol, name: name, isOn: false, tint: .white) }.buttonStyle(TileStyle()).help(help)
+    }
+}
+
+/// A button with its name, as big as its place.
+private struct ControlFace: View {
+    let symbol: String
+    let name: String
+    let isOn: Bool
+    let tint: Color
+    var isBright = false
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(spacing: 5) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).frame(height: 20).contentTransition(.symbolEffect(.replace))
+            Text(name).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .buttonStyle(PressableStyle())
-        .help(help)
+        .foregroundStyle(isOn && isBright ? .black : .white.opacity(isOn || hovering ? 1 : 0.85))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(isOn ? tint : .white.opacity(hovering ? 0.17 : 0.09)))
+        .contentShape(Rectangle())
+        .onHover { inside in withAnimation(.easeOut(duration: 0.14)) { hovering = inside } }
+        .animation(.easeOut(duration: 0.2), value: isOn)
     }
 }
 
