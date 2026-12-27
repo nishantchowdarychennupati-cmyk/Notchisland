@@ -1,4 +1,4 @@
-# NotchIsland 10.0
+# NotchIsland 10.1
 
 A refined Dynamic Island–style app for notched MacBooks, built for the **MacBook Air M4 15"**. It sits over the notch and blends into it. It expands with spring animations, shows live activities, and uses **Liquid Glass** on macOS 26 and later.
 
@@ -44,6 +44,12 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 | 📝 Teleprompter | Write and paste speeches in the app's **Teleprompter editor window** (Paste, Paste & Play, Play in Notch); the notch shows the script scrolling just under the camera: play/pause with countdown, speed, text size, two-finger scrolling, mirrored text, reading line, multiple scripts; stays open while playing |
 | 📷 Camera | Live preview in 6 shapes and 4 sizes (up to 340 pt) or a **floating camera window**; **photos** (self-timer, screen flash, saved with filter/zoom/brightness) and **video recording** with sound (keeps recording when the island closes, timer in the notch); choose built-in, iPhone (Continuity Camera) or USB cameras; grid, brightness, filters, ring light, macOS Video Effects; recent captures strip |
 | ✨ Shortcuts & Dictation | Run pinned Siri Shortcuts; on-device voice-to-text that copies the result for you |
+
+## New in 10.1
+- **Full-size lock screen player:** the whole picture of what's playing (never cropped), progress, controls, volume and lyrics
+- **Backgrounds while music plays:** a turning record or the cover's colours in place of the wallpaper, on the lock screen and optionally the desktop
+- **New Settings window:** an overview, grouped pages and a live preview of the lock screen
+- **Fixed:** wide covers (videos) spilling over the song's title while the island opens
 
 ## New in 10.0
 - **Made for the mouse:** the wheel works on whatever is under the pointer (tabs, volume, the song, the timer dial, the calendar) and opens the closed island; drag the notch down to open it or sideways to skip; middle click pauses, side buttons go back and forth; a pin keeps it open

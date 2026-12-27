@@ -284,7 +284,11 @@ final class Preferences: ObservableObject {
     /// 1 = as designed; higher is quicker.
     @Published var animationSpeed: Double = 1 { didSet { save(animationSpeed, "animationSpeed") } }
     @Published var tpFollowVoice: Bool = false { didSet { save(tpFollowVoice, "tpFollowVoice") } }
-    @Published var lockScreenLarge: Bool = true { didSet { save(lockScreenLarge, "lockScreenLarge") } }
+    @Published var lockPlayerSize: LockPlayerSize = .full { didSet { save(lockPlayerSize.rawValue, "lockPlayerSize") } }
+    @Published var lockBackground: LockBackground = .wallpaper { didSet { save(lockBackground.rawValue, "lockBackground") } }
+    @Published var lockLyrics: Bool = true { didSet { save(lockLyrics, "lockLyrics") } }
+    /// The same background behind the desktop icons while something plays.
+    @Published var desktopBackground: Bool = false { didSet { save(desktopBackground, "desktopBackground") } }
     /// Only the time of your next event, never its name.
     @Published var lockScreenEvent: Bool = true { didSet { save(lockScreenEvent, "lockScreenEvent") } }
     /// Recent files on the shelf. Off until asked for: macOS may want permission to look in your folders.
@@ -720,7 +724,10 @@ final class Preferences: ObservableObject {
         tpFollowVoice = v("tpFollowVoice", false)
         lyricsSweep = v("lyricsSweep", true)
         shelfRecents = v("shelfRecents", false)
-        lockScreenLarge = v("lockScreenLarge", true)
+        lockPlayerSize = e("lockPlayerSize", v("lockScreenLarge", true) ? LockPlayerSize.full : .compact)
+        lockBackground = e("lockBackground", LockBackground.wallpaper)
+        lockLyrics = v("lockLyrics", true)
+        desktopBackground = v("desktopBackground", false)
         lockScreenEvent = v("lockScreenEvent", true)
 
         islandStyle = e("islandStyle", IslandStyle.clear)

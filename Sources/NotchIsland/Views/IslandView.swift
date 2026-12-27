@@ -365,6 +365,22 @@ private struct FlyingArtwork: View, Animatable {
     }
 }
 
+/// Keeps what's beside the cover out of sight until the travelling cover has gone past it. It follows the cover's
+/// own progress rather than a clock, so the two can't overlap however slowly the island opens.
+struct ClearOfArtwork: ViewModifier, Animatable {
+    var progress: CGFloat
+    let active: Bool
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.opacity(active ? Double(min(max((progress - 0.93) / 0.06, 0), 1)) : 1)
+    }
+}
+
 // MARK: - Droplet
 
 /// The second activity's bubble leaving the island: joined to it by a neck that thins and snaps, like a

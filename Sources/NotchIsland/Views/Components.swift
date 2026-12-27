@@ -252,9 +252,11 @@ struct ArtworkView: View {
     var body: some View {
         ZStack {
             if let image {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
+                // The picture fills the box without ever being larger than it: a wide video thumbnail used to
+                // stretch this view to its own width and cover the text beside it.
+                Color.clear
+                    .overlay { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
+                    .clipped()
                     // A new cover dissolves over the old one (or slides in) instead of popping in.
                     .id(ObjectIdentifier(image))
                     .transition(change)

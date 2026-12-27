@@ -3,11 +3,13 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, dropSnap, code, integrations, performance, about
+    case home, lock, general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, dropSnap, code, integrations, performance, about
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .home: return "Overview"
+        case .lock: return "Lock Screen"
         case .general: return "General"
         case .appearance: return "Appearance"
         case .animation: return "Animation"
@@ -33,6 +35,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .home: return "sparkles.rectangle.stack.fill"
+        case .lock: return "lock.fill"
         case .general: return "gearshape.fill"
         case .appearance: return "paintbrush.fill"
         case .animation: return "sparkles"
@@ -59,6 +63,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     /// Extra words that find this pane in Settings search.
     var keywords: String {
         switch self {
+        case .home: return "home start overview summary permissions"
+        case .lock: return "lock screen player full size vinyl record turntable album art background wallpaper lyrics desktop widgets unlock"
         case .general: return "login menu bar hover click delay haptics display full screen standby reset backup export import settings pill floating every display"
         case .appearance: return "theme style glass black color accent width corner shadow font visualizer preset export import"
         case .animation: return "speed fast slow spring bouncy glow rainbow wobble stretch rubber band transition indicator breathing"
@@ -70,7 +76,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .activities: return "hud volume brightness airpods battery charging alert calendar wifi network drive usb desktop rain morning mouse trackpad"
         case .world: return "weather temperature location city clocks time zones sports scores football soccer basketball flight"
         case .widgets: return "timer pomodoro focus reminders presets sound distraction block apps eye break rest"
-        case .media: return "music spotify lyrics browser youtube player lock screen"
+        case .media: return "music spotify lyrics browser youtube player"
         case .teleprompter: return "script speech speed"
         case .mirror: return "camera photo video record filter shape"
         case .capture: return "screenshot screen recording record capture ocr text colour color picker"
@@ -89,9 +95,11 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
+        case .home: return .indigo
+        case .lock: return .blue
         case .general: return .gray
-        case .appearance: return .blue
-        case .animation: return .indigo
+        case .appearance: return .purple
+        case .animation: return .pink
         case .gestures: return .cyan
         case .tabs: return .purple
         case .activities: return .orange
@@ -113,39 +121,75 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     }
 }
 
+/// The sidebar's groups, from what you see most to what you need least.
+private struct PaneGroup: Identifiable {
+    let title: String
+    let panes: [SettingsPane]
+    var id: String { title }
+
+    static let all = [
+        PaneGroup(title: "", panes: [.home]),
+        PaneGroup(title: "Look & Feel", panes: [.appearance, .animation, .lock, .gestures]),
+        PaneGroup(title: "In the Island", panes: [.tabs, .activities, .media, .dashboard, .world, .widgets]),
+        PaneGroup(title: "Tools", panes: [.actions, .clipboard, .capture, .dropSnap, .mirror, .teleprompter, .code]),
+        PaneGroup(title: "App", panes: [.general, .integrations, .performance, .about])
+    ]
+}
+
 struct SettingsView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
-    @State private var pane: SettingsPane? = .general
+    @State private var pane: SettingsPane? = .home
     @State private var query = ""
 
     var body: some View {
         NavigationSplitView {
-            List(SettingsPane.allCases.filter { $0.matches(query) }, selection: $pane) { item in
-                Label {
-                    Text(item.title)
-                } icon: {
-                    SettingsIcon(symbol: item.symbol, color: item.color)
+            List(selection: $pane) {
+                ForEach(PaneGroup.all) { group in
+                    let found = group.panes.filter { $0.matches(query) }
+                    if !found.isEmpty {
+                        if group.title.isEmpty {
+                            ForEach(found) { row($0) }
+                        } else {
+                            Section(group.title) { ForEach(found) { row($0) } }
+                        }
+                    }
                 }
-                .tag(item)
             }
-            .searchable(text: $query, placement: .sidebar, prompt: "Search settings")
+            .searchable(text: $query, placement: .sidebar, prompt: "Search")
             .onChange(of: query) { _, q in
-                let found = SettingsPane.allCases.filter { $0.matches(q) }
+                let found = PaneGroup.all.flatMap(\.panes).filter { $0.matches(q) }
                 if let first = found.first, let current = pane, !found.contains(current) { pane = first }
             }
             // (Last, so nothing around the list can override it: narrower than this and the names are cut off.)
             .navigationSplitViewColumnWidth(min: 215, ideal: 230, max: 280)
         } detail: {
-            detail(pane ?? .general)
-                .formStyle(.grouped)
-                .navigationTitle((pane ?? .general).title)
+            let current = pane ?? .home
+            VStack(spacing: 0) {
+                if current != .home { PaneHeader(pane: current) }
+                detail(current)
+                    .formStyle(.grouped)
+                    .scrollContentBackground(.hidden)
+            }
+            .background(PaneBackdrop(color: current.color))
+            .id(current)
+            .transition(.opacity)
+            .animation(.easeOut(duration: 0.18), value: current)
         }
-        .frame(minWidth: 720, minHeight: 500)
+        .toggleStyle(.switch)
+        .modifier(NoWindowTitle())
+        .frame(minWidth: 760, minHeight: 520)
+    }
+
+    private func row(_ item: SettingsPane) -> some View {
+        Label { Text(item.title) } icon: { SettingsIcon(symbol: item.symbol, color: item.color) }
+            .tag(item)
     }
 
     @ViewBuilder private func detail(_ pane: SettingsPane) -> some View {
         switch pane {
+        case .home: OverviewPane(model: model, prefs: prefs) { self.pane = $0 }
+        case .lock: LockPane(model: model, prefs: prefs)
         case .general: GeneralPane(prefs: prefs)
         case .appearance: AppearancePane(model: model, prefs: prefs)
         case .animation: AnimationPane(model: model, prefs: prefs)
@@ -170,16 +214,28 @@ struct SettingsView: View {
     }
 }
 
+/// Each page has its own header, so the bar above it stays empty.
+private struct NoWindowTitle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) { content.toolbar(removing: .title) } else { content }
+    }
+}
+
+/// A rounded tile with a little depth, like an app icon.
 struct SettingsIcon: View {
     let symbol: String
     let color: Color
+    var size: CGFloat = 22
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
         Image(systemName: symbol)
-            .font(.system(size: 10, weight: .semibold))
+            .font(.system(size: size * 0.47, weight: .semibold))
             .foregroundStyle(.white)
-            .frame(width: 22, height: 22)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(color.gradient))
+            .shadow(color: .black.opacity(0.18), radius: size * 0.03, y: size * 0.02)
+            .frame(width: size, height: size)
+            .background(shape.fill(color.gradient))
+            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: max(size * 0.02, 0.5)))
     }
 }
 
@@ -1059,18 +1115,10 @@ struct MediaPane: View {
                     ForEach(PreferredPlayer.allCases) { Text($0.title).tag($0) }
                 }
                 Toggle("Any app (Safari, Chrome, Podcasts, TV, VLC…)", isOn: $prefs.systemMedia)
-                Toggle("Media controls on the lock screen", isOn: $prefs.lockScreenMedia)
-                if prefs.lockScreenMedia { Toggle("Large player with volume", isOn: $prefs.lockScreenLarge) }
-                Toggle("Timer, charging and weather on the lock screen", isOn: $prefs.lockScreenStatus)
-                if prefs.lockScreenStatus {
-                    Toggle("Time of your next event on the lock screen", isOn: $prefs.lockScreenEvent)
-                        .help("Only the time is shown, never the event’s name")
-                }
-                Toggle("Unlock animation in the notch", isOn: $prefs.unlockAnimation)
             } footer: {
                 Text(SystemNowPlaying.isBundled
-                     ? "Automatic shows whatever is playing. “Any app” reads the system’s Now Playing through MediaRemote, so websites and other players show up with artwork and controls. The lock-screen card appears below the clock while something plays."
-                     : "Automatic shows whichever of Music or Spotify is playing. (This build doesn't include the system-wide Now Playing helper.) The lock-screen card appears below the clock while something plays.")
+                     ? "Automatic shows whatever is playing. “Any app” reads the system’s Now Playing through MediaRemote, so websites and other players show up with artwork and controls."
+                     : "Automatic shows whichever of Music or Spotify is playing. (This build doesn't include the system-wide Now Playing helper.)")
             }
 
             Section("Now Playing") {

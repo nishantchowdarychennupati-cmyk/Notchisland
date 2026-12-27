@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Shown once after an update: the handful of things worth knowing about.
 struct WhatsNewView: View {
-    static let version = "10.0"
+    static let version = "10.1"
     let onDone: () -> Void
     @State private var shown = false
     /// macOS withdraws Accessibility with every update of an app that isn't signed by a registered developer.
@@ -21,16 +21,16 @@ struct WhatsNewView: View {
     }
 
     private let items = [
-        Item(symbol: "computermouse.fill", color: .blue, title: "Made for the mouse",
-             text: "Roll the wheel over tabs, volume, the song or the timer. Drag the notch down to open it, or sideways to skip. Pin it open."),
-        Item(symbol: "waveform", color: .purple, title: "Speak to it",
-             text: "Hold the notch and talk: timers, reminders, apps, windows, sums, or a question for Apple Intelligence."),
-        Item(symbol: "quote.bubble.fill", color: .pink, title: "Lyrics that sing along",
-             text: "Every line fills as it’s sung. Open the whole song and click a line to jump there."),
-        Item(symbol: "switch.2", color: .orange, title: "Controls and app volume",
-             text: "Wi-Fi, Bluetooth, Dark Mode and more in one tab, and a volume for each app in System."),
-        Item(symbol: "bell.badge.fill", color: .red, title: "More worth knowing",
-             text: "Calls with Answer and Decline, drives with Eject, a mouse running low, rain on the way, and a good-morning card.")
+        Item(symbol: "lock.fill", color: .blue, title: "A full-size player on the lock screen",
+             text: "The whole picture of what’s playing, never cropped, with the song’s progress, controls and volume."),
+        Item(symbol: "opticaldisc.fill", color: .purple, title: "Vinyl",
+             text: "A turning record in place of the wallpaper while music plays. Choose it in Settings → Lock Screen, for the desktop too."),
+        Item(symbol: "quote.bubble.fill", color: .pink, title: "Lyrics while it’s locked",
+             text: "The words follow the song beside the player. Click a line to go there."),
+        Item(symbol: "macwindow", color: .orange, title: "A new Settings window",
+             text: "An overview to start from, grouped pages, and a live preview of your lock screen."),
+        Item(symbol: "photo.fill", color: .green, title: "Covers stay in their place",
+             text: "Wide video pictures no longer spill over the song’s title as the island opens.")
     ]
 
     var body: some View {

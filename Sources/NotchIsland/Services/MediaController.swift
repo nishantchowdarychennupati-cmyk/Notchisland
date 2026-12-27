@@ -323,7 +323,7 @@ final class MediaController: ObservableObject {
     /// Covers already prepared, so going back to a song shows its art at once.
     private let covers: NSCache<NSString, Cover> = {
         let cache = NSCache<NSString, Cover>()
-        cache.countLimit = 40
+        cache.countLimit = 16
         return cache
     }()
 
@@ -365,7 +365,7 @@ final class MediaController: ObservableObject {
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: 640
+            kCGImageSourceThumbnailMaxPixelSize: 900
         ]
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }

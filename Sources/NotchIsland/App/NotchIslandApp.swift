@@ -183,13 +183,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func openSettings() {
         if settingsWindow == nil {
             let hosting = NSHostingController(rootView: SettingsView(model: model, prefs: Preferences.shared))
-            hosting.sceneBridgingOptions = [.title, .toolbars]
+            hosting.sceneBridgingOptions = [.toolbars]
             let window = NSWindow(contentViewController: hosting)
             window.title = "NotchIsland Settings"
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.toolbarStyle = .unified
-            window.setContentSize(NSSize(width: 840, height: 600))
-            window.contentMinSize = NSSize(width: 720, height: 460)
+            // Each page says what it is in its own header.
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.setContentSize(NSSize(width: 940, height: 680))
+            window.contentMinSize = NSSize(width: 760, height: 520)
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.center()

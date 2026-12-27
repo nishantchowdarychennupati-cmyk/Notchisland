@@ -47,6 +47,8 @@ struct NowPlayingView: View {
                 }
             }
             .animation(.spring(response: 0.42, dampingFraction: 0.88), value: allLines == nil)
+            .modifier(ClearOfArtwork(progress: model.isOpen ? 1 : 0, active: model.artworkInFlight))
+            .animation(model.isOpen ? islandSpring : islandCloseSpring, value: model.isOpen)
         }
         .padding(.horizontal, 4)
         // Rolling the wheel anywhere over the player turns the volume, as in most players.
@@ -69,6 +71,7 @@ struct NowPlayingView: View {
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .frame(width: 102, height: 102)
+                    .clipped()
                     .blur(radius: 8)
                     .opacity(model.artworkInFlight ? 0 : (media.isPlaying ? 0.55 : 0.22))
             }

@@ -3,12 +3,9 @@ Already installed? NotchIsland updates itself from here (Settings → About → 
 
 First launch: the app isn't notarized, so go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
-## New in 10.0
+## New in 10.1
 
-- **Made for the mouse.** Roll the wheel over tabs, volume, the song, the timer dial or the calendar. Drag the notch down to open it, sideways to skip. Middle click pauses. A pin keeps it open.
-- **Speak to it.** Hold the notch and talk: named timers, reminders, events, notes, music, apps, windows, switches, screenshots, sums, units, world times. Questions, summaries and rewrites use Apple Intelligence on your Mac.
-- **Lyrics that sing along.** Each line fills as it's sung; open the whole song and click a line to jump there.
-- **Controls tab.** Wi-Fi, Bluetooth, Dark Mode, Night Shift, Keep Awake, microphone, brightness, sound, keyboard light, lock, screen saver, cleaning mode.
-- **A volume for every app**, a sleep timer for music, and focus sounds.
-- **More worth knowing.** Calls with Answer and Decline, notification buttons and spoken replies, one-press copy for sign-in codes, drives with Eject, a mouse or keyboard running low, connection lost, rain on the way, a good-morning card, eye breaks.
-- **And** a teleprompter that follows your voice, a distraction blocker, Claude Code usage and cost, QR codes, recent files, battery health, a bigger lock screen player with widgets, an island on every display, a floating pill on screens without a notch, animation speed, settings backup, and links for the Shortcuts app.
+- **Full-size player on the lock screen.** The whole picture of what's playing, wide or square, with progress, controls, volume and lyrics beside it.
+- **Vinyl.** A turning record in place of the wallpaper while music plays, or a wash of the cover's colours. Choose it in Settings → Lock Screen; it can go behind your desktop icons too.
+- **A new Settings window.** An overview to start from, grouped pages with headers, and a live preview of your lock screen.
+- **Fixed:** wide covers no longer spill over the song's title while the island opens.

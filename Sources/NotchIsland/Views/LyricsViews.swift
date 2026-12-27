@@ -130,16 +130,19 @@ struct FullLyrics: View {
     @ObservedObject var media: MediaController
     let lines: [LyricLine]
     let sweep: Bool
+    var size: CGFloat = 18
+    /// Longer lines wrap instead of filling, which only works on a single line.
+    var sweepLimit = 58
     @State private var scroller = LyricScroller()
 
     var body: some View {
         TimelineView(.explicit(LyricsPanel.lineChanges(lines, media: media))) { context in
             let index = LyricsPanel.index(in: lines, at: media.position(at: context.date) + LyricsPanel.lead)
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: size / 2) {
                     Color.clear.frame(height: 52)
                     ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
-                        LyricRow(line: line, next: i + 1 < lines.count ? lines[i + 1] : nil, distance: i - index, media: media, sweep: sweep)
+                        LyricRow(line: line, next: i + 1 < lines.count ? lines[i + 1] : nil, distance: i - index, media: media, sweep: sweep, size: size, sweepLimit: sweepLimit)
                             .background(GeometryReader { row in
                                 let middle = row.frame(in: .named("words")).midY
                                 Color.clear
@@ -248,6 +251,8 @@ private struct LyricRow: View {
     let distance: Int
     @ObservedObject var media: MediaController
     let sweep: Bool
+    let size: CGFloat
+    let sweepLimit: Int
     @State private var hovering = false
 
     var body: some View {
@@ -255,14 +260,14 @@ private struct LyricRow: View {
             Group {
                 // The line just sung stays the same view while it dims. Swapping it for plain text at that moment
                 // would show both for an instant, one slightly bigger than the other.
-                if distance == 0 || distance == -1, sweep, !line.text.isEmpty, line.text.count < 58 {
-                    SweepLine(text: line.text, size: 18, start: line.time, duration: SweepLine.length(of: line, until: next), media: media,
+                if distance == 0 || distance == -1, sweep, !line.text.isEmpty, line.text.count < sweepLimit {
+                    SweepLine(text: line.text, size: size, start: line.time, duration: SweepLine.length(of: line, until: next), media: media,
                               stamp: media.sampledAt, playing: media.isPlaying)
                         .opacity(distance == 0 ? 1 : (hovering ? 0.85 : 0.4))
                         .transition(.identity)
                 } else {
                     Text(line.text.isEmpty ? "♪" : line.text)
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.system(size: size, weight: .bold))
                         .multilineTextAlignment(.leading)
                         .foregroundStyle(.white.opacity(distance == 0 ? 1 : (hovering ? 0.85 : max(0.45 - 0.05 * Double(abs(distance)), 0.2))))
                         .transition(.identity)

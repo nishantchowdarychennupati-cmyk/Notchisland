@@ -407,3 +407,29 @@ struct DepthModifier: ViewModifier {
             .opacity(1 - Double(amount))
     }
 }
+
+/// How much of the lock screen the player takes.
+enum LockPlayerSize: String, CaseIterable, Identifiable {
+    case compact, large, full
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .compact: return "Compact"
+        case .large: return "Player"
+        case .full: return "Full Size"
+        }
+    }
+}
+
+/// What's behind the player on the lock screen while something plays.
+enum LockBackground: String, CaseIterable, Identifiable {
+    case wallpaper, artwork, vinyl
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .wallpaper: return "Wallpaper"
+        case .artwork: return "Album Art"
+        case .vinyl: return "Vinyl"
+        }
+    }
+}
