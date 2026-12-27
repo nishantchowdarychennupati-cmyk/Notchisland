@@ -292,7 +292,7 @@ struct RecordRoom: NSViewRepresentable {
         private let rests: Bool, still: Bool, spindle = Spindle()
         private var want: RecordRoom?, scene = "", key = "", coverKey = "", hasPainted = false, wasNight = false
         private var step = 0, goal = 0, mover: Timer?, parkLater: DispatchWorkItem?
-        private var frames: [Int: CGImage] = [:]
+        private var frames: [Int: CGImage] = [:], loading: Set<Int> = []
         private var watching: NSObjectProtocol?
         private static let queue = DispatchQueue(label: "notchisland.room", qos: .userInitiated)
         private static var count = 0
@@ -311,8 +311,8 @@ struct RecordRoom: NSViewRepresentable {
             disc.addSublayer(sheen)
             labelBox.addSublayer(label)
             spindle.add(label); spindle.add(sheen)
-            let still = ["contents", "position", "bounds", "transform", "opacity", "frame", "hidden"].reduce(into: [String: CAAction]()) { $0[$1] = NSNull() }
-            for part in [plate, shade, leaves, arm, disc, sheen, labelBox, label, glass, glow] as [CALayer] { part.actions = still }
+            let nothing = ["contents", "position", "bounds", "transform", "opacity", "frame", "hidden"].reduce(into: [String: CAAction]()) { $0[$1] = NSNull() }
+            for part in [plate, shade, leaves, arm, disc, sheen, labelBox, label, glass, glow] as [CALayer] { part.actions = nothing }
         }
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -370,14 +370,16 @@ struct RecordRoom: NSViewRepresentable {
 
         private func paint(_ new: RecordRoom, _ now: String, old: RecordRoom?) {
             func picture(_ image: NSImage?) -> CGImage? { image?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
-            var job = RoomPainter.Job()
-            (job.scene, job.cover, job.recent, job.worn) = (scene, picture(new.cover), new.recent.compactMap(picture), new.worn)
+            var base = RoomPainter.Job()
+            (base.scene, base.cover, base.recent, base.worn) = (scene, picture(new.cover), new.recent.compactMap(picture), new.worn)
             let photo = new.photo, small = still, hasShade = scene == "day" && !calm, pile = old.map { $0.recent.compactMap(picture) }, leaving = old.flatMap { picture($0.cover) }
+            let wanted = base
             Self.queue.async { [weak self] in
+                var job = wanted
                 if !photo.isEmpty { job.photo = CGImageSourceCreateWithURL(URL(fileURLWithPath: photo) as CFURL, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1000] as CFDictionary) } }
                 let sticker = job.cover.flatMap { RoomPainter.label($0, job.scene) }
                 // While a sleeve is on its way, the new one already stands there and the pile is still as it was.
-                var between: (CGImage?, CGImage?), flying: CGImage?
+                var between: (CGImage?, CGImage?) = (nil, nil), flying: CGImage?
                 if let pile, let leaving {
                     var half = job, gone = job
                     half.recent = pile
@@ -387,17 +389,18 @@ struct RecordRoom: NSViewRepresentable {
                 }
                 var done = (RoomPainter.paint(job), hasShade ? RoomPainter.paint(job, shade: true) : nil)
                 if small, let big = done.0 { done.0 = RoomPainter.draw(960, 600) { $0.interpolationQuality = .high; $0.draw(big, in: CGRect(x: 0, y: 0, width: 960, height: 600)) } }
+                let (final, middle, card) = (done, between, flying)
                 DispatchQueue.main.async {
                     guard let self, self.key == now else { return }
                     let first = !self.hasPainted
                     self.hasPainted = true
-                    if let flying, between.0 != nil {
-                        self.fly(flying)
-                        self.put(between, fade: 0)
+                    if let card, middle.0 != nil {
+                        self.fly(card)
+                        self.put(middle, fade: 0)
                         self.change(self.label, to: sticker, over: 0.6)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.92) { [weak self] in if self?.key == now { self?.put(done, fade: 0.18) } }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.92) { [weak self] in if self?.key == now { self?.put(final, fade: 0.18) } }
                     } else {
-                        self.put(done, fade: first ? 0 : 0.6)
+                        self.put(final, fade: first ? 0 : 0.6)
                         self.change(self.label, to: sticker, over: first ? 0 : 0.6)
                     }
                 }
@@ -416,7 +419,8 @@ struct RecordRoom: NSViewRepresentable {
 
         /// The sleeve that has been played lifts off the stand and lands on the pile.
         private func fly(_ image: CGImage) {
-            guard let from = Optional(plan.sleeve), let to = plan.stack.last else { return }
+            let from = plan.sleeve
+            guard let to = plan.stack.last else { return }
             card?.removeFromSuperlayer()
             let flight = CALayer(), side: CGFloat = 512
             (flight.contents, flight.contentsGravity, flight.anchorPoint) = (image, .resize, .zero)
@@ -452,10 +456,13 @@ struct RecordRoom: NSViewRepresentable {
 
         private func loadFrame(_ index: Int, then done: (() -> Void)? = nil) {
             if frames[index] != nil { done?(); return }
+            // Already on its way: only the arm's own steps ask twice, and they ask again.
+            if done == nil, !loading.insert(index).inserted { return }
             let name = scene
             Self.queue.async { [weak self] in
                 let image = RoomPainter.image(String(format: "%@-%02d", name, index))
                 DispatchQueue.main.async {
+                    self?.loading.remove(index)
                     guard let self, self.scene == name, let image else { return }
                     self.frames[index] = image
                     done?()
@@ -535,7 +542,7 @@ struct RecordRoom: NSViewRepresentable {
                     let lean = [0.42, -0.30, 0.10][i], reach = [0.036, 0.046, 0.030][i]
                     (sway.fromValue, sway.toValue, sway.duration) = (lean - reach, lean + reach, [6.4, 4.9, 7.8][i])
                     (drift.fromValue, drift.toValue, drift.duration) = (-9, 9, [9.1, 7.3, 11.3][i])
-                    for move in [sway, drift] { (move.autoreverses, move.repeatCount, move.isRemovedOnCompletion, move.timingFunction) = (true, .infinity, false, CAMediaTimingFunction(name: .easeInEaseOut)); move.timeOffset = Double(i) * 1.7; if #available(macOS 12, *) { move.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 60, preferred: 30) } }
+                    for move in [sway, drift] { (move.autoreverses, move.repeatCount, move.isRemovedOnCompletion, move.timingFunction) = (true, .infinity, false, CAMediaTimingFunction(name: .easeInEaseOut)); move.timeOffset = Double(i) * 1.7; move.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 60, preferred: 30) }
                     twig.add(sway, forKey: "sway"); twig.add(drift, forKey: "drift")
                 }
                 addMotes()
@@ -656,7 +663,8 @@ struct RecordRoom: NSViewRepresentable {
                 light.position = CGPoint(x: at * all.width, y: (1 - down) * all.height)
                 guard light.name == "car" else { continue }
                 let drive = CABasicAnimation(keyPath: "position.x"), left = at > 0.5
-                (drive.fromValue, drive.toValue) = left ? (all.width * 1.05, all.width * 0.15) : (all.width * 0.15, all.width * 1.05)
+                drive.fromValue = all.width * (left ? 1.05 : 0.15)
+                drive.toValue = all.width * (left ? 0.15 : 1.05)
                 (drive.duration, drive.repeatCount, drive.isRemovedOnCompletion, drive.timeOffset) = (26 + at * 21, .infinity, false, at * 40)
                 drive.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 60, preferred: 30)
                 light.add(drive, forKey: "drive")
@@ -700,7 +708,8 @@ struct RecordRoom: NSViewRepresentable {
             let hidden = isHiddenNow, go = want.playing && !hidden && !calm
             if go { spindle.start() } else { spindle.stop(gently: !hidden && !calm) }
             let speed: Float = hidden || calm || !want.playing && rests && scene == "over" ? 0 : 1
-            for part in twigs + lights + [glow, motes, falling?.layer].compactMap({ $0 }) where (part.speed == 0) != (speed == 0) { hold(part, speed == 0) }
+            let air: [CALayer?] = [glow, motes, falling?.layer]
+            for part in twigs + lights + air.compactMap({ $0 }) where (part.speed == 0) != (speed == 0) { hold(part, speed == 0) }
         }
 
         private func hold(_ part: CALayer, _ stop: Bool) {

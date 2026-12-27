@@ -464,7 +464,11 @@ final class MediaController: ObservableObject {
             return [script] + remote + [script]
         case .browser:
             // (The extension only knows how to switch over, so it's asked only when that is right.)
-            return [{ [weak self] done in if let self, self.reported[.browser] != on { self.browser?.send("playpause") }; done(true) }] + remote
+            let extensionWay: (@escaping (Bool) -> Void) -> Void = { [weak self] done in
+                if let self, self.reported[.browser] != on { self.browser?.send("playpause") }
+                done(true)
+            }
+            return [extensionWay] + remote
         case .system: return remote
         }
     }

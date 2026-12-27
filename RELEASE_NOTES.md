@@ -3,7 +3,15 @@ Already installed? NotchIsland updates itself from here (Settings → About → 
 
 First launch: the app isn't notarized, so go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
-## New in 10.2
+## New in 10.3
+
+- **Play means play.** The island stays with what you heard last instead of jumping to another open app when you pause. A song that has ended can be played again. Every press on play or pause is checked with the player itself; if one way has no effect, the next is tried, and if macOS is in the way the island says so, with a button to allow it.
+- **Play from nothing.** With nothing on, Play starts what you had on last, opening its app quietly if need be.
+- **Ten seconds on or back** for films and videos that have no next one.
+- **Record rooms, made anew.** Four scenes modelled and rendered from scratch: a morning room, an evening one, a rainy window over a city, and the turntable from above. Leaf shadows drift, dust floats in the sun, the arm glides, the record runs up and slows down, and the sleeve you've just heard flies over to the pile. The room can follow the time of day and the weather. Double-click the turntable to play or pause.
+- **Paper Screen.** Twelve papers over your whole screen that take the glare off, with strength, grain, warmth and contrast, another paper at night, per-app rules, snooze, favourites, and ⌃⌥P.
+
+## Earlier, in 10.2
 
 - **Desk Display.** Step away and your Mac becomes a clock, a record player, a page of lyrics or a board of widgets. Forty looks, sixteen palettes, moving backdrops, dim red at night. It starts when you're away, when you tilt the lid back, or with ⌃⌥⌘D.
 - **Widget Studio.** Fifty widgets in three sizes and eight kinds of glass, on three boards you arrange yourself.

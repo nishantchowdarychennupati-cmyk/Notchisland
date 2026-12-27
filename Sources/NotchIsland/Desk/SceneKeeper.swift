@@ -142,7 +142,7 @@ private final class Crackle {
         }
         func click(_ at: Int, _ size: Double, _ ring: Double) {
             let pan = random.next(in: 0.3...0.7), long = Int(rate * random.next(in: 0.0008...0.004))
-            for i in 0..<long * 4 { let e = exp(-Double(i) / Double(long)), v = Float(size * e * sin(Double(i) * ring)); let at = (at + i) % count; channels[0][at] += v * Float(1 - pan); channels[1][at] += v * Float(pan) }
+            for i in 0..<long * 4 { let e = exp(-Double(i) / Double(long)), v = Float(size * e * sin(Double(i) * ring)), here = (at + i) % count; channels[0][here] += v * Float(1 - pan); channels[1][here] += v * Float(pan) }
         }
         for _ in 0..<170 { click(Int(random.next(in: 0...1) * Double(count - 1)), pow(random.next(in: 0...1), 3) * 0.5 + 0.03, random.next(in: 0.25...0.9)) }
         // One scratch that comes round with every turn.

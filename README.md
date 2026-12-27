@@ -1,4 +1,4 @@
-# NotchIsland 10.2
+# NotchIsland 10.3
 
 A refined Dynamic Island–style app for notched MacBooks, built for the **MacBook Air M4 15"**. It sits over the notch and blends into it. It expands with spring animations, shows live activities, and uses **Liquid Glass** on macOS 26 and later.
 
@@ -45,12 +45,17 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 | 📷 Camera | Live preview in 6 shapes and 4 sizes (up to 340 pt) or a **floating camera window**; **photos** (self-timer, screen flash, saved with filter/zoom/brightness) and **video recording** with sound (keeps recording when the island closes, timer in the notch); choose built-in, iPhone (Continuity Camera) or USB cameras; grid, brightness, filters, ring light, macOS Video Effects; recent captures strip |
 | ✨ Shortcuts & Dictation | Run pinned Siri Shortcuts; on-device voice-to-text that copies the result for you |
 
+## New in 10.3
+- **Players:** the island sticks with what you heard last, checks that play and pause really worked, tries other ways if they didn't, and says when macOS is in the way; Play works with nothing on; ten-second jumps for videos
+- **Record rooms:** Morning Room, Evening Room, Rainy Window and From Above, rendered from scratch, with drifting light, a gliding arm, sleeves that fly to the pile, wear on the covers, a needle's crackle, double-click to play, and a choice to follow the time of day and the weather
+- **Paper Screen:** twelve papers over the screen, each with its own strength in light and dark mode, grain size, warmth, softer contrast, day and night papers, per-app rules, displays, snooze, favourites, ⌃⌥P and ⌃⌥⇧P
+
 ## New in 10.2
 - **Desk Display:** a full-screen display for when you step away (idle, lid tilt, ⌃⌥⌘D or a second screen): 40 looks from flip clocks to word-by-word lyrics, 16 palettes, moving backdrops, photo or video, 7 typefaces, night mode, screen care, themes to share
 - **Widget Studio:** 50 widgets in three sizes and eight kinds of glass on three boards
 - **Jobs & Agents:** Claude Code, Codex, Gemini CLI, Cursor, Antigravity, terminal commands, Xcode, renders, downloads and backups, with colours, chimes and a summary when you're back; a `notch` command for scripts
 - **Breaks:** eye and stretch breaks that wait for calls and films, working hours, a streak, and an optional posture watch
-- **Record scenes:** Turntable, Morning Room and Evening Room on the desktop and lock screen, with recent covers, your photo on the wall, lyrics in the scene, framing, your own wallpaper, a choice of displays, and snow
+- **Record scenes:** rooms on the desktop and lock screen, with recent covers, your photo on the wall, lyrics in the scene, framing, your own wallpaper, a choice of displays, and snow
 
 ## New in 10.1
 - **Full-size lock screen player:** the whole picture of what's playing (never cropped), progress, controls, volume and lyrics
