@@ -199,6 +199,10 @@ struct NowPlayingView: View {
                         color: .white
                     ) { audio.setVolume(Float($0)) }
                     .frame(maxWidth: 108)
+                    // Many monitors have no volume a Mac can change: better to say so than to slide for nothing.
+                    .disabled(!audio.canSetVolume)
+                    .opacity(audio.canSetVolume ? 1 : 0.35)
+                    .help(audio.canSetVolume ? "Volume" : "This output has no volume of its own to change")
                     SleepMenu(sleep: model.sleepTimer, media: media, accent: accent)
                     OutputPicker(audio: audio, accent: accent)
                 }

@@ -384,7 +384,7 @@ final class MediaController: ObservableObject {
 
     /// Decodes and shrinks the art and picks its colour in the background. Players hand over covers up to
     /// 3000 pixels wide, and decoding one of those on the main thread made the island stutter as a song began.
-    private func loadArtwork(for track: NowPlaying, key: String) {
+    private func loadArtwork(for track: NowPlaying, key: String, tries: Int = 3) {
         if let known = covers.object(forKey: key as NSString) {
             remember(known.image, for: track.title + track.artist)
             artwork = known.image
@@ -395,6 +395,15 @@ final class MediaController: ObservableObject {
             let cover = data.flatMap(Self.prepare)
             DispatchQueue.main.async {
                 guard let self, self.artworkKey == key else { return }
+                // A slow connection, or a player that hasn't fetched the cover itself yet: ask again in a moment.
+                if cover == nil, tries > 1, track.source != .system, track.source == .music || !track.artworkURL.isEmpty {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + (tries == 3 ? 1.5 : 4)) { [weak self] in
+                        guard let self, self.artworkKey == key else { return }
+                        self.loadArtwork(for: track, key: key, tries: tries - 1)
+                    }
+                    if tries == 3 { self.artwork = nil; self.accentColor = nil }
+                    return
+                }
                 if let cover { self.covers.setObject(cover, forKey: key as NSString) }
                 self.remember(cover?.image, for: track.title + track.artist)
                 self.artwork = cover?.image
@@ -411,7 +420,7 @@ final class MediaController: ObservableObject {
         case .music:
             queue.async {
                 var error: NSDictionary?
-                let script = NSAppleScript(source: "tell application \"Music\" to get raw data of artwork 1 of current track")
+                let script = NSAppleScript(source: "with timeout of 4 seconds\ntell application \"Music\" to get raw data of artwork 1 of current track\nend timeout")
                 deliver(script?.executeAndReturnError(&error).data)
             }
         }

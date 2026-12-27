@@ -50,7 +50,7 @@ struct ControlsView: View {
             VStack(spacing: 8) {
                 slider("Display", brightness.brightness < 0.5 ? "sun.min.fill" : "sun.max.fill", Double(brightness.brightness), available: brightness.isAvailable,
                        target: .brightness) { brightness.set(Float($0)) }
-                slider("Sound", CompactView.volumeSymbol(audio.volume, muted: audio.isMuted), audio.isMuted ? 0 : Double(audio.volume), available: true,
+                slider("Sound", CompactView.volumeSymbol(audio.volume, muted: audio.isMuted), audio.isMuted ? 0 : Double(audio.volume), available: audio.canSetVolume,
                        target: .volume) { audio.setVolume(Float($0)) }
                 if !watch.accessories.isEmpty {
                     HStack(spacing: 12) {
