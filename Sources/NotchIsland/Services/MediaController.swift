@@ -246,17 +246,24 @@ final class MediaController: ObservableObject {
         }
         queue.async { [weak self] in
             guard let self else { return }
-            let value = self.queryAppleScript(source)
+            let (value, hasStopped) = self.queryAppleScript(source)
             let time = Date()
             DispatchQueue.main.async {
-                self.store(value, for: source, at: time)
+                // The song or list has come to its end. It stays, paused at the start, so play has something to play.
+                if hasStopped, var last = self.states[source] {
+                    (last.isPlaying, last.position) = (false, 0)
+                    self.store(last, for: source, at: time)
+                } else {
+                    self.store(value, for: source, at: time)
+                }
                 self.heard(source)
                 self.publish()
             }
         }
     }
 
-    private func queryAppleScript(_ source: NowPlaying.Source) -> NowPlaying? {
+    /// What the player says, and whether it's there but has nothing on any more.
+    private func queryAppleScript(_ source: NowPlaying.Source) -> (NowPlaying?, hasStopped: Bool) {
         let artExpr = source == .spotify ? "(artwork url of current track)" : "\"\""
         let durExpr = source == .spotify ? "((duration of current track) / 1000)" : "(duration of current track)"
         // Shuffle/repeat live under different names in each app; wrapped in `try` so older versions still work.
@@ -290,10 +297,10 @@ final class MediaController: ObservableObject {
         var error: NSDictionary?
         let output = NSAppleScript(source: script)?.executeAndReturnError(&error).stringValue
         note(error, from: source)
-        guard let output, output != "stopped" else { return nil }
+        guard let output, output != "stopped" else { return (nil, output != nil) }
 
         let parts = output.components(separatedBy: "||")
-        guard parts.count >= 7 else { return nil }
+        guard parts.count >= 7 else { return (nil, false) }
         func number(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
 
         let shuffle = parts.count > 7 && parts[7] == "true"
@@ -311,7 +318,7 @@ final class MediaController: ObservableObject {
             artworkURL: parts[3], shuffle: shuffle, repeatMode: repeatMode
         )
         track.loved = parts.count > 9 && parts[9] == "true"
-        return track
+        return (track, false)
     }
 
     // MARK: - Publishing

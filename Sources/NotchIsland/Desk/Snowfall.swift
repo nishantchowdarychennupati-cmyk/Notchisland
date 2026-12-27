@@ -72,8 +72,8 @@ final class Snowfall {
         if let dock = dockFrame(top) { list.append(("dock", dock)) }
         // The sleeve and the turntable in the room.
         let prefs = model.prefs
-        if prefs.desktopBackground, prefs.lockBackground == .vinyl, prefs.recordScene != .turntable, let screen = NSScreen.screens.first {
-            let r = RecordRoom.place(screen.frame.size, zoom: prefs.sceneSeeThrough ? 1.5 * prefs.sceneSize : prefs.sceneFraming.zoom, fits: prefs.sceneSeeThrough), q = RoomPlan.room.sleeve
+        if prefs.desktopBackground, prefs.lockBackground == .vinyl, (prefs.recordScene != .turntable || prefs.sceneSeeThrough), let screen = NSScreen.screens.first {
+            let r = RecordRoom.place(screen.frame.size, zoom: prefs.sceneSeeThrough ? 1.5 * prefs.sceneSize : prefs.sceneFraming.zoom, fits: prefs.sceneSeeThrough, scene: prefs.sceneSeeThrough ? "cut" : prefs.recordScene.file), q = RoomPlan.of(prefs.sceneSeeThrough ? "cut" : prefs.recordScene.file).sleeve
             func y(_ v: CGFloat) -> CGFloat { screen.frame.maxY - (r.minY + v * r.height) }
             list.append(("sleeve", CGRect(x: screen.frame.minX + r.minX + q[0].x * r.width, y: y(q[3].y), width: (q[1].x - q[0].x) * r.width, height: (q[3].y - (q[0].y + q[1].y) / 2) * r.height)))
         }

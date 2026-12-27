@@ -436,9 +436,12 @@ enum LockBackground: String, CaseIterable, Identifiable {
 
 /// The record's surroundings, wherever Vinyl is shown.
 enum RecordScene: String, CaseIterable, Identifiable {
-    case turntable, day, night
+    case day, night, rain, turntable
     var id: Self { self }
-    var title: String { [.turntable: "Turntable", .day: "Morning Room", .night: "Evening Room"][self] ?? "" }
+    var title: String { [.turntable: "From Above", .day: "Morning Room", .night: "Evening Room", .rain: "Rainy Window"][self] ?? "" }
+    /// The name of its pictures.
+    var file: String { self == .turntable ? "over" : rawValue }
+    var isDark: Bool { self != .day }
 }
 
 enum SceneFraming: String, CaseIterable, Identifiable {

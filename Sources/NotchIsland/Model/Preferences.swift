@@ -289,7 +289,16 @@ final class Preferences: ObservableObject {
     @Published var lockLyrics: Bool = true { didSet { save(lockLyrics, "lockLyrics") } }
     /// The same background behind the desktop icons while something plays.
     @Published var desktopBackground: Bool = false { didSet { save(desktopBackground, "desktopBackground") } }
-    @Published var recordScene: RecordScene = .turntable { didSet { save(recordScene.rawValue, "recordScene") } }
+    @Published var recordScene: RecordScene = .day { didSet { save(recordScene.rawValue, "recordScene") } }
+    /// Morning light by day, the lamp in the evening, and rain when it rains.
+    @Published var sceneFollows: Bool = false { didSet { save(sceneFollows, "sceneFollows") } }
+    /// Covers look like card that has been handled.
+    @Published var sceneWorn: Bool = true { didSet { save(sceneWorn, "sceneWorn") } }
+    /// 33 turns a minute, like the real thing, or slower.
+    @Published var sceneCalm: Bool = false { didSet { save(sceneCalm, "sceneCalm") } }
+    /// Double-click the turntable on the desktop to play or pause.
+    @Published var sceneClicks: Bool = true { didSet { save(sceneClicks, "sceneClicks") } }
+    @Published var sceneCrackle: Double = 0 { didSet { save(sceneCrackle, "sceneCrackle") } }
     @Published var sceneFraming: SceneFraming = .wide { didSet { save(sceneFraming.rawValue, "sceneFraming") } }
     /// On the desktop: just the turntable, on your own wallpaper.
     @Published var sceneSeeThrough: Bool = false { didSet { save(sceneSeeThrough, "sceneSeeThrough") } }
@@ -744,7 +753,12 @@ final class Preferences: ObservableObject {
         lockBackground = e("lockBackground", LockBackground.wallpaper)
         lockLyrics = v("lockLyrics", true)
         desktopBackground = v("desktopBackground", false)
-        recordScene = e("recordScene", RecordScene.turntable)
+        recordScene = e("recordScene", RecordScene.day)
+        sceneFollows = v("sceneFollows", false)
+        sceneWorn = v("sceneWorn", true)
+        sceneCalm = v("sceneCalm", false)
+        sceneClicks = v("sceneClicks", true)
+        sceneCrackle = v("sceneCrackle", 0.0)
         sceneFraming = e("sceneFraming", SceneFraming.wide)
         sceneSeeThrough = v("sceneSeeThrough", false)
         sceneSize = v("sceneSize", 0.7)

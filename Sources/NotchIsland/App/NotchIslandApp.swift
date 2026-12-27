@@ -153,6 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case 11: prefs.snow.toggle()
         default:
             prefs.recordScene = RecordScene.allCases[item.tag]
+            prefs.sceneFollows = false
             prefs.lockBackground = .vinyl
             prefs.desktopBackground = true
         }
@@ -161,7 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func menuNeedsUpdate(_ menu: NSMenu) {
         let prefs = Preferences.shared, on = prefs.desktopBackground && prefs.lockBackground == .vinyl
         pauseItem?.title = desk?.pausedUntil == nil ? "Pause It for an Hour" : "Resume (\(desk?.plan ?? ""))"
-        for item in sceneMenu?.items ?? [] { item.state = item.tag == 10 && !item.isSeparatorItem ? (on ? .off : .on) : (item.tag == 11 ? (prefs.snow ? .on : .off) : (on && !item.isSeparatorItem && item.tag < 3 && RecordScene.allCases[item.tag] == prefs.recordScene ? .on : .off)) }
+        for item in sceneMenu?.items ?? [] { item.state = item.tag == 10 && !item.isSeparatorItem ? (on ? .off : .on) : (item.tag == 11 ? (prefs.snow ? .on : .off) : (on && !item.isSeparatorItem && item.tag < RecordScene.allCases.count && RecordScene.allCases[item.tag] == prefs.recordScene ? .on : .off)) }
     }
 
     private func setStatusItemVisible(_ visible: Bool) {
