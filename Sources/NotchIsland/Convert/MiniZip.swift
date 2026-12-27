@@ -65,7 +65,7 @@ enum MiniZip {
         func put(_ value: Int, _ size: Int, to data: inout Data) { for i in 0..<size { data.append(UInt8(truncatingIfNeeded: value >> (8 * i))) } }
         let (time, day) = dosTime(Date())
         for entry in entries {
-            let name = Data(entry.name.utf8), crc = Int(CRC32.of(entry.data)), packed = entry.isStored ? nil : Deflate.pack(entry.data)
+            let name = Data(entry.name.utf8), crc = Int(CRC32.of(entry.data)), packed = entry.isStored || Self.isPacked(entry.name) ? nil : Deflate.pack(entry.data)
             let isPacked = packed.map { $0.count < entry.data.count } ?? false, body = isPacked ? packed! : entry.data, start = out.count
             func fields(to data: inout Data) {
                 for (value, size) in [(20, 2), (0x0800, 2), (isPacked ? 8 : 0, 2), (time, 2), (day, 2), (crc, 4), (body.count, 4), (entry.data.count, 4), (name.count, 2), (0, 2)] { put(value, size, to: &data) }
@@ -86,6 +86,9 @@ enum MiniZip {
         return out
     }
 
+    /// Pictures and films don't get any smaller.
+    private static func isPacked(_ name: String) -> Bool { ["jpg", "jpeg", "png", "gif", "mp4", "m4a", "mp3", "webp", "heic", "zip", "woff2"].contains((name as NSString).pathExtension.lowercased()) }
+
     private static func dosTime(_ date: Date) -> (Int, Int) {
         let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
         return ((c.hour ?? 0) << 11 | (c.minute ?? 0) << 5 | (c.second ?? 0) / 2, max((c.year ?? 1980) - 1980, 0) << 9 | (c.month ?? 1) << 5 | (c.day ?? 1))
@@ -94,6 +97,8 @@ enum MiniZip {
 
 enum CRC32 {
     private static let table: [UInt32] = (0..<256).map { i in (0..<8).reduce(UInt32(i)) { c, _ in c & 1 == 1 ? 0xEDB8_8320 ^ (c >> 1) : c >> 1 } }
+
+    static func step(_ c: UInt32, _ byte: UInt8) -> UInt32 { table[Int((c ^ UInt32(byte)) & 0xFF)] ^ (c >> 8) }
 
     static func of(_ data: Data) -> UInt32 {
         var c: UInt32 = 0xFFFF_FFFF

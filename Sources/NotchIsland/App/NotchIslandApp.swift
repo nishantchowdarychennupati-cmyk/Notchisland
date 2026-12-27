@@ -10,6 +10,8 @@ enum NotchIslandApp {
     private static let delegate = AppDelegate()
 
     static func main() {
+        // "NotchIsland convert jpg photo.heic": no island, only the work.
+        if ConvertCommand.runs(CommandLine.arguments) { return }
         let app = NSApplication.shared
         app.delegate = delegate
         app.mainMenu = menu()
