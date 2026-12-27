@@ -1,0 +1,33 @@
+name: Compile only
+on:
+  push:
+    branches: [visual-shots-probe]
+concurrency:
+  group: quick
+  cancel-in-progress: true
+jobs:
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/cache/restore@v4
+        with:
+          path: .build
+          key: macos-15-debug-${{ github.sha }}
+          restore-keys: macos-15-debug-
+      - run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1); sudo xcode-select -s "$XC"; swift --version 2>&1 | head -2
+          git ls-files Sources Package.swift | while read -r f; do touch -t "$(git log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S -- "$f")" "$f"; done
+          swift ci/symbols.swift ci/symbols.txt
+          swift build -c debug -Xswiftc -continue-building-after-errors > build.log 2>&1; code=$?
+          grep -E "error:|warning: .*(unused|never|will never|deprecated)|Build complete|Compiling" build.log | sort -u | tail -150
+          exit $code
+        shell: bash {0}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .build
+          key: macos-15-debug-${{ github.sha }}
