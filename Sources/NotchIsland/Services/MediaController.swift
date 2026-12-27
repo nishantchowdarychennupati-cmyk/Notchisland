@@ -59,7 +59,12 @@ struct NowPlaying: Equatable {
     }
     /// The app to bring forward when the source badge is clicked.
     var appID: String? { source.bundleID ?? (appBundleID.isEmpty ? nil : appBundleID) }
-    var supportsModes: Bool { source != .browser }
+    /// What the player says it can do (nil when it doesn't say).
+    var abilities: Set<Int>?
+    private func can(_ command: SystemNowPlaying.Command) -> Bool { abilities.map { $0.isEmpty || $0.contains(command.rawValue) } ?? true }
+    var supportsModes: Bool { source == .music || source == .spotify || (source == .system && abilities.map { $0.contains(SystemNowPlaying.Command.shuffle.rawValue) } ?? false) }
+    /// A film or a single video has no next one: its buttons jump ten seconds instead.
+    var jumps: Bool { source == .system && !can(.next) && duration > 0 && can(.seek) }
 
     enum RepeatMode: String {
         case off, all, one
@@ -95,6 +100,21 @@ final class MediaController: ObservableObject {
     var onTrackChange: ((String, String) -> Void)?
 
     var isPlaying: Bool { current?.isPlaying ?? false }
+
+    /// Why the last press did nothing, until something works.
+    enum Trouble: Equatable {
+        /// macOS doesn't let NotchIsland control this app.
+        case refused(NowPlaying.Source)
+        case silent(String, bundleID: String?)
+    }
+    @Published private(set) var trouble: Trouble?
+    /// Called when a press on play or pause had no effect, whatever was tried.
+    var onTrouble: ((Trouble) -> Void)?
+    /// What each player last said itself, untouched by what a press has already put on screen.
+    private var reported: [NowPlaying.Source: Bool] = [:]
+    /// When each player was last playing, so a pause doesn't hand the island to another app.
+    private var lastPlayed: [NowPlaying.Source: Date] = [:]
+    private var attempt = 0
 
     private let prefs: Preferences
     private let queue = DispatchQueue(label: "notchisland.media", qos: .utility)
@@ -164,13 +184,30 @@ final class MediaController: ObservableObject {
             source: .system, title: info.title, artist: info.artist, album: info.album,
             isPlaying: info.isPlaying, duration: info.duration, position: info.position,
             artworkURL: "", shuffle: info.shuffle, repeatMode: info.repeatMode,
-            site: info.appName, appBundleID: info.bundleID
+            site: info.appName, appBundleID: info.bundleID, abilities: info.abilities
         ), for: .system)
+        heard(.system)
         publish()
+    }
+
+    /// The player itself has said how it's doing.
+    private func heard(_ source: NowPlaying.Source) {
+        reported[source] = states[source]?.isPlaying
+        if states[source]?.isPlaying == true {
+            lastPlayed[source] = Date()
+            if trouble != nil { trouble = nil }
+            if let id = states[source]?.appID, id != Self.lastPlayer { Self.lastPlayer = id }
+        }
+    }
+
+    /// The app that played last, to start again from nothing.
+    private static var lastPlayer = UserDefaults.standard.string(forKey: "lastPlayer") ?? "" {
+        didSet { UserDefaults.standard.set(lastPlayer, forKey: "lastPlayer") }
     }
 
     private func store(_ track: NowPlaying?, for source: NowPlaying.Source, at time: Date = Date()) {
         states[source] = track
+        if track == nil { reported[source] = nil }
         sampleTimes[source] = track == nil ? nil : time
     }
 
@@ -213,6 +250,7 @@ final class MediaController: ObservableObject {
             let time = Date()
             DispatchQueue.main.async {
                 self.store(value, for: source, at: time)
+                self.heard(source)
                 self.publish()
             }
         }
@@ -230,6 +268,7 @@ final class MediaController: ObservableObject {
             ? "try\n        set lv to (favorited of current track) as string\n    on error\n        try\n            set lv to (loved of current track) as string\n        end try\n    end try"
             : ""
         let script = """
+        with timeout of 4 seconds
         tell application "\(source.appName)"
             if player state is stopped then return "stopped"
             set t to name of current track
@@ -246,11 +285,12 @@ final class MediaController: ObservableObject {
             \(loveExpr)
             return (player state as string) & "||" & t & "||" & a & "||" & \(artExpr) & "||" & d & "||" & p & "||" & al & "||" & sh & "||" & rp & "||" & lv
         end tell
+        end timeout
         """
         var error: NSDictionary?
-        guard let output = NSAppleScript(source: script)?.executeAndReturnError(&error).stringValue,
-              output != "stopped"
-        else { return nil }
+        let output = NSAppleScript(source: script)?.executeAndReturnError(&error).stringValue
+        note(error, from: source)
+        guard let output, output != "stopped" else { return nil }
 
         let parts = output.components(separatedBy: "||")
         guard parts.count >= 7 else { return nil }
@@ -297,9 +337,12 @@ final class MediaController: ObservableObject {
         }
         let order: [NowPlaying.Source] = [.music, .spotify, .browser, .system]
         let sorted = candidates.sorted { (order.firstIndex(of: $0.source) ?? 0) < (order.firstIndex(of: $1.source) ?? 0) }
-        // Keep showing the current source while it plays, so two players don't flip-flop.
+        // Keep showing the current source while it plays, so two players don't flip-flop. With everything paused,
+        // it's still the one you heard last: another app that happens to be open has no business here, and the
+        // play button would start the wrong one.
         let pick = sorted.first { $0.isPlaying && $0.source == current?.source }
             ?? sorted.first(where: \.isPlaying)
+            ?? sorted.max { (lastPlayed[$0.source] ?? .distantPast) < (lastPlayed[$1.source] ?? .distantPast) }.flatMap { lastPlayed[$0.source] == nil ? nil : $0 }
             ?? sorted.first
 
         sampledAt = pick.flatMap { sampleTimes[$0.source] } ?? Date()
@@ -387,22 +430,178 @@ final class MediaController: ObservableObject {
     // MARK: - Controls
 
     func playPause() {
-        if var track = current {
-            track.position = position(at: Date())
-            track.isPlaying.toggle()
-            sampledAt = Date()
-            current = track
-            store(track, for: track.source, at: sampledAt)
+        guard let track = current else { return startAgain() }
+        setPlaying(!track.isPlaying)
+    }
+
+    /// Plays or pauses, and makes sure that it happened. Players differ in what they listen to, so when one way
+    /// has no effect the next is tried; only when none has does the island say so.
+    func setPlaying(_ on: Bool) {
+        guard var track = current else { if on { startAgain() }; return }
+        track.position = position(at: Date())
+        track.isPlaying = on
+        sampledAt = Date()
+        current = track
+        store(track, for: track.source, at: sampledAt)
+        attempt += 1
+        press(on, track.source, ways(on, track.source), id: attempt)
+    }
+
+    /// Ways to play or pause, the best first.
+    private func ways(_ on: Bool, _ source: NowPlaying.Source) -> [(@escaping (Bool) -> Void) -> Void] {
+        let plain: SystemNowPlaying.Command = on ? .play : .pause
+        let remote: [(@escaping (Bool) -> Void) -> Void] = [
+            { [system] done in system.send(plain, then: done) },
+            { [system] done in system.send(.toggle, then: done) },
+            { [system] done in system.send(.toggle, force: true, then: done) }
+        ]
+        switch source {
+        case .music, .spotify:
+            let script: (@escaping (Bool) -> Void) -> Void = { [weak self] done in self?.tell(source, on ? "play" : "pause", then: done) }
+            // Without permission to control it directly, the system's own route still works for the app playing now.
+            return [script] + remote + [script]
+        case .browser:
+            // (The extension only knows how to switch over, so it's asked only when that is right.)
+            return [{ [weak self] done in if let self, self.reported[.browser] != on { self.browser?.send("playpause") }; done(true) }] + remote
+        case .system: return remote
         }
-        send("playpause")
+    }
+
+    private func press(_ on: Bool, _ source: NowPlaying.Source, _ ways: [(@escaping (Bool) -> Void) -> Void], id: Int) {
+        guard let way = ways.first else {
+            // Nothing helped. Show how things really are, and say why.
+            holdUntil = .distantPast
+            if source == .system || source == .browser { states[source]?.isPlaying = reported[source] ?? !on } else { refresh(source) }
+            publish()
+            let name = source == .system ? current?.site ?? "" : source.appName
+            let why: Trouble = refusals.contains(source) ? .refused(source) : .silent(name, bundleID: current?.appID)
+            trouble = why
+            onTrouble?(why)
+            return
+        }
+        let patience = source == .browser ? 2.4 : 0.85
+        holdUntil = Date().addingTimeInterval(patience + 0.3)
+        way { [weak self] sent in
+            DispatchQueue.main.async {
+                guard let self, self.attempt == id else { return }
+                guard sent else { return self.press(on, source, Array(ways.dropFirst()), id: id) }
+                self.watch(on, source, until: Date().addingTimeInterval(patience)) { worked in
+                    guard self.attempt == id else { return }
+                    if worked { self.holdUntil = .distantPast; self.publish() } else { self.press(on, source, Array(ways.dropFirst()), id: id) }
+                }
+            }
+        }
+    }
+
+    /// Waits for the player to say that it's playing (or not).
+    private func watch(_ on: Bool, _ source: NowPlaying.Source, until end: Date, _ done: @escaping (Bool) -> Void) {
+        if NowPlaying.Source.appleScriptSources.contains(source) { refresh(source) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
+            guard let self else { return }
+            if self.reported[source] == on { return done(true) }
+            guard Date() < end else { return done(false) }
+            self.watch(on, source, until: end, done)
+        }
+    }
+
+    func dismissTrouble() { trouble = nil }
+
+    // MARK: Permission
+
+    private var refusals: Set<NowPlaying.Source> = []
+
+    /// Remembers when macOS won't let us talk to an app (called on the media queue).
+    private func note(_ error: NSDictionary?, from source: NowPlaying.Source) {
+        let refused = (error?[NSAppleScript.errorNumber] as? Int) == -1743
+        DispatchQueue.main.async { [weak self] in
+            guard let self, refused != self.refusals.contains(source) else { return }
+            if refused { self.refusals.insert(source) } else if error == nil { self.refusals.remove(source) }
+        }
+    }
+
+    /// Asks macOS to ask you again: an old answer, or one from before an update, is cleared first.
+    func askForPermission() {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        trouble = nil
+        queue.async { [weak self] in
+            let tool = Process()
+            tool.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+            tool.arguments = ["reset", "AppleEvents", id]
+            tool.standardOutput = FileHandle.nullDevice
+            tool.standardError = FileHandle.nullDevice
+            if (try? tool.run()) != nil { tool.waitUntilExit() }
+            DispatchQueue.main.async { self?.refusals = []; self?.refreshAll() }
+        }
+    }
+
+    // MARK: From nothing
+
+    /// Play with nothing on: whatever played last starts again, opening its app if it was closed.
+    func startAgain() {
+        let known = NowPlaying.Source.appleScriptSources.filter { isInstalled($0) }
+        if let last = known.first(where: { $0.bundleID == Self.lastPlayer }) ?? known.first(where: { $0.isRunning() }) { return start(last) }
+        if !Self.lastPlayer.isEmpty {
+            // A browser or another app: the system still knows what it had on.
+            return system.send(.play) { [weak self] sent in
+                DispatchQueue.main.async { if !sent, let first = known.first { self?.start(first) } }
+            }
+        }
+        if let first = known.first(where: { $0 == .music }) ?? known.first { start(first) }
+    }
+
+    /// Opens Music or Spotify if need be, and plays.
+    func start(_ source: NowPlaying.Source) {
+        guard !source.isRunning() else { return startWhenReady(source, tries: 3) }
+        guard let id = source.bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
+        let quietly = NSWorkspace.OpenConfiguration()
+        quietly.activates = false
+        NSWorkspace.shared.openApplication(at: url, configuration: quietly) { [weak self] _, _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { self?.startWhenReady(source, tries: 9) }
+        }
+    }
+
+    private func startWhenReady(_ source: NowPlaying.Source, tries: Int) {
+        tell(source, "play") { [weak self] _ in
+            DispatchQueue.main.async { self?.refresh(source) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                guard let self, self.reported[source] != true else { return }
+                if tries > 1 && !self.refusals.contains(source) { return self.startWhenReady(source, tries: tries - 1) }
+                let why: Trouble = self.refusals.contains(source) ? .refused(source) : .silent(source.appName, bundleID: source.bundleID)
+                self.trouble = why
+                self.onTrouble?(why)
+            }
+        }
+    }
+
+    /// One command for Music or Spotify. Never waits long: an app showing a question would hold up everything else.
+    private func tell(_ source: NowPlaying.Source, _ command: String, then done: ((Bool) -> Void)? = nil) {
+        queue.async { [weak self] in
+            var error: NSDictionary?
+            NSAppleScript(source: "with timeout of 4 seconds\ntell application \"\(source.appName)\" to \(command)\nend timeout")?.executeAndReturnError(&error)
+            self?.note(error, from: source)
+            done?(error == nil)
+        }
+    }
+
+    /// Arrows for songs, ten seconds for films and videos.
+    func skipSymbol(_ forward: Bool) -> String {
+        current?.jumps == true ? (forward ? "goforward.10" : "gobackward.10") : (forward ? "forward.fill" : "backward.fill")
+    }
+
+    /// Ten seconds on or back, for films and videos.
+    func jump(_ seconds: Double) {
+        guard let track = current else { return }
+        seek(to: min(max(position(at: Date()) + seconds, 0), max(track.duration - 1, 0)))
     }
 
     func nextTrack() {
+        if current?.jumps == true { return jump(10) }
         skipDirection = 1
         send("next track")
     }
 
     func previousTrack() {
+        if current?.jumps == true { return jump(-10) }
         skipDirection = -1
         send("previous track")
     }
@@ -499,6 +698,7 @@ final class MediaController: ObservableObject {
                 isPlaying: state.isPlaying, duration: state.duration, position: state.position,
                 artworkURL: state.artwork, site: state.site
             ), for: .browser, at: state.updated)
+            heard(.browser)
         } else {
             store(nil, for: .browser)
         }
@@ -512,9 +712,8 @@ final class MediaController: ObservableObject {
         let skipping = command == "next track" || command == "previous track"
         holdUntil = skipping ? .distantPast : Date().addingTimeInterval(0.6)
         if source == .system {
-            if command == "playpause" { system.send(.toggle) }
-            else if command == "next track" { system.send(.next) }
-            else if command == "previous track" { system.send(.previous) }
+            if command == "next track" { system.send(.next, elseForced: true) }
+            else if command == "previous track" { system.send(.previous, elseForced: true) }
             else if command.hasPrefix("set player position to "),
                     let seconds = Double(command.replacingOccurrences(of: "set player position to ", with: "")) {
                 system.seek(to: seconds)
@@ -522,8 +721,7 @@ final class MediaController: ObservableObject {
             return
         }
         if source == .browser {
-            if command == "playpause" { browser?.send("playpause") }
-            else if command == "next track" { browser?.send("next") }
+            if command == "next track" { browser?.send("next") }
             else if command == "previous track" { browser?.send("previous") }
             else if command.hasPrefix("set player position to "),
                     let seconds = Double(command.replacingOccurrences(of: "set player position to ", with: "")) {
@@ -531,9 +729,9 @@ final class MediaController: ObservableObject {
             }
             return
         }
-        queue.async { [weak self] in
-            var error: NSDictionary?
-            NSAppleScript(source: "tell application \"\(source.appName)\" to \(command)")?.executeAndReturnError(&error)
+        tell(source, command) { [weak self] worked in
+            // Not allowed to talk to it directly: the system's route may still get through.
+            if !worked && skipping { self?.system.send(command == "next track" ? .next : .previous) }
             DispatchQueue.main.asyncAfter(deadline: .now() + (skipping ? 0.15 : 0.65)) { self?.refresh(source) }
         }
     }

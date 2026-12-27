@@ -19,6 +19,8 @@ final class SystemNowPlaying {
         var artwork: Data?
         var shuffle: Bool
         var repeatMode: NowPlaying.RepeatMode
+        /// The commands the player takes, by number.
+        var abilities: Set<Int>?
     }
 
     /// Called on the main queue with the latest state (nil when nothing is playing).
@@ -147,7 +149,8 @@ final class SystemNowPlaying {
             bundleID: bundleID, appName: appName(for: bundleID), title: title,
             artist: string("artist"), album: string("album"), isPlaying: playing,
             duration: duration, position: position, artwork: artwork,
-            shuffle: shuffle, repeatMode: repeatMode
+            shuffle: shuffle, repeatMode: repeatMode,
+            abilities: (p["supportedCommands"] as? [[String: Any]]).map { Set($0.filter { ($0["enabled"] as? Bool) ?? true }.compactMap { ($0["id"] as? NSNumber)?.intValue }) }
         )
     }
 
@@ -166,10 +169,17 @@ final class SystemNowPlaying {
     // MARK: - Commands
 
     enum Command: Int {
-        case play = 0, pause = 1, toggle = 2, next = 4, previous = 5, like = 0x6A
+        case play = 0, pause = 1, toggle = 2, next = 4, previous = 5, seek = 24, shuffle = 26, like = 0x6A
     }
 
-    func send(_ command: Command) { run(["send", String(command.rawValue)]) }
+    /// Tells the app that is playing now. The helper checks first whether it takes this command; `force` doesn't ask.
+    func send(_ command: Command, force: Bool = false, then done: ((Bool) -> Void)? = nil) {
+        run(["send", String(command.rawValue)] + (force ? ["--force"] : []), then: done)
+    }
+
+    func send(_ command: Command, elseForced: Bool) {
+        send(command) { [weak self] worked in if !worked && elseForced { self?.send(command, force: true) } }
+    }
 
     func seek(to seconds: Double) { run(["seek", String(Int64(max(0, seconds) * 1_000_000))]) }
 
@@ -179,15 +189,24 @@ final class SystemNowPlaying {
         run(["repeat", mode == .off ? "1" : mode == .one ? "2" : "3"])
     }
 
-    private func run(_ args: [String]) {
-        guard let framework = Self.frameworkPath, let script = Self.scriptPath else { return }
-        queue.async {
+    /// Commands go one after another on a queue of their own: a big cover being read must not hold up a press.
+    private let commands = DispatchQueue(label: "notchisland.mediaremote.send", qos: .userInitiated)
+
+    private func run(_ args: [String], then done: ((Bool) -> Void)? = nil) {
+        guard let framework = Self.frameworkPath, let script = Self.scriptPath else { done?(false); return }
+        commands.async {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
             p.arguments = [script, framework] + args
             p.standardOutput = FileHandle.nullDevice
             p.standardError = FileHandle.nullDevice
-            try? p.run()
+            guard (try? p.run()) != nil else { done?(false); return }
+            // (It waits up to two seconds for a player that doesn't answer.)
+            let late = DispatchWorkItem { if p.isRunning { p.terminate() } }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3, execute: late)
+            p.waitUntilExit()
+            late.cancel()
+            done?(p.terminationStatus == 0)
         }
     }
 }

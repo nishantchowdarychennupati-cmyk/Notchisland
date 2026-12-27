@@ -148,7 +148,9 @@ struct NowPlayingView: View {
                 .padding(.top, 2)
             }
 
-            if prefs.showProgress && track.duration > 0 {
+            if let trouble = media.trouble {
+                TroubleNote(media: media, trouble: trouble)
+            } else if prefs.showProgress && track.duration > 0 {
                 TimelineView(.periodic(from: .now, by: 0.5)) { context in
                     ScrubBar(
                         position: media.position(at: context.date),
@@ -180,7 +182,7 @@ struct NowPlayingView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 14) {
-                    SkipButton(forward: false, action: media.previousTrack)
+                    SkipButton(forward: false, symbol: media.skipSymbol(false), action: media.previousTrack)
                     Button(action: media.playPause) {
                         Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
                             .font(.system(size: 31, weight: .semibold))
@@ -188,7 +190,7 @@ struct NowPlayingView: View {
                             .contentTransition(.symbolEffect(.replace))
                     }
                     .buttonStyle(PressableStyle())
-                    SkipButton(forward: true, action: media.nextTrack)
+                    SkipButton(forward: true, symbol: media.skipSymbol(true), action: media.nextTrack)
                 }
                 HStack(spacing: 6) {
                     IslandSlider(
@@ -210,15 +212,19 @@ struct NowPlayingView: View {
         VStack(alignment: .leading, spacing: 7) {
             Text("Nothing Playing")
                 .font(.system(size: 17, weight: .bold))
-            Text("Play something in any app and it appears here.")
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.55))
+            if let trouble = media.trouble { TroubleNote(media: media, trouble: trouble) } else {
+                Text("Play something in any app and it appears here.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.55))
+            }
             HStack(spacing: 6) {
+                // Whatever you had on last, without looking for its app.
+                Button { media.startAgain() } label: { Label("Play", systemImage: "play.fill") }.help("Carry on with what played last")
                 if media.isInstalled(.music) {
-                    Button { media.launch(.music) } label: { Label("Music", systemImage: "music.note") }
+                    Button { media.start(.music) } label: { Label("Music", systemImage: "music.note") }
                 }
                 if media.isInstalled(.spotify) {
-                    Button { media.launch(.spotify) } label: { Label("Spotify", systemImage: "music.note.list") }
+                    Button { media.start(.spotify) } label: { Label("Spotify", systemImage: "music.note.list") }
                 }
             }
             .buttonStyle(PillButtonStyle())
@@ -236,9 +242,45 @@ struct NowPlayingView: View {
 
 }
 
+/// Why pressing play did nothing, and the way out of it.
+struct TroubleNote: View {
+    @ObservedObject var media: MediaController
+    let trouble: MediaController.Trouble
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Text(words).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(.white.opacity(0.8))
+            Spacer(minLength: 0)
+            Button(action: act) { Text(refused ? "Allow…" : "Open It") }.buttonStyle(PillButtonStyle(tint: .orange))
+        }
+        .font(.system(size: 12, weight: .medium))
+        .frame(height: 24)
+        .transition(.opacity)
+    }
+
+    private var refused: Bool { if case .refused = trouble { return true }; return false }
+    private var words: String {
+        switch trouble {
+        case .refused(let source): return "macOS doesn’t let NotchIsland control \(source.appName) yet"
+        case .silent(let name, _): return "\(name.isEmpty ? "The player" : name) didn’t answer"
+        }
+    }
+
+    private func act() {
+        switch trouble {
+        case .refused: media.askForPermission()
+        case .silent(_, let id):
+            media.dismissTrouble()
+            if let id, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil) }
+        }
+    }
+}
+
 /// Next / previous. The arrows nudge in their direction when pressed, as in Apple Music.
 private struct SkipButton: View {
     let forward: Bool
+    let symbol: String
     let action: () -> Void
     @State private var nudge: CGFloat = 0
 
@@ -249,13 +291,13 @@ private struct SkipButton: View {
             withAnimation(.easeOut(duration: 0.09)) { nudge = forward ? 6 : -6 }
             withAnimation(.spring(response: 0.36, dampingFraction: 0.5).delay(0.09)) { nudge = 0 }
         } label: {
-            Image(systemName: forward ? "forward.fill" : "backward.fill")
+            Image(systemName: symbol)
                 .font(.system(size: 21, weight: .semibold))
                 .offset(x: nudge)
                 .frame(width: 36, height: 34)
         }
         .buttonStyle(PressableStyle())
-        .help(forward ? "Next" : "Previous")
+        .help(symbol.hasSuffix("10") ? (forward ? "Ten seconds on" : "Ten seconds back") : (forward ? "Next" : "Previous"))
     }
 }
 

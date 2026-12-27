@@ -295,9 +295,9 @@ struct AlertCardView: View {
         case .track:
             if model.isHovering {
                 HStack(spacing: 2) {
-                    transport("backward.fill", model.media.previousTrack)
+                    transport(model.media.skipSymbol(false), model.media.previousTrack)
                     transport(model.media.isPlaying ? "pause.fill" : "play.fill", model.media.playPause)
-                    transport("forward.fill", model.media.nextTrack)
+                    transport(model.media.skipSymbol(true), model.media.nextTrack)
                 }
                 .transition(.blurReplace)
             } else {

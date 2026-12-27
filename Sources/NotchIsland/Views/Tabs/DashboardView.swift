@@ -197,12 +197,12 @@ struct DashboardWidgetView: View {
                     }
                 }
                 HStack(spacing: 18) {
-                    Button(action: model.media.previousTrack) { Image(systemName: "backward.fill") }
+                    Button(action: model.media.previousTrack) { Image(systemName: model.media.skipSymbol(false)) }
                     Button(action: model.media.playPause) {
                         Image(systemName: track.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 20, weight: .semibold))
                             .contentTransition(.symbolEffect(.replace))
                     }
-                    Button(action: model.media.nextTrack) { Image(systemName: "forward.fill") }
+                    Button(action: model.media.nextTrack) { Image(systemName: model.media.skipSymbol(true)) }
                 }
                 .buttonStyle(PressableStyle())
                 .font(.system(size: 14, weight: .semibold))

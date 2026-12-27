@@ -452,7 +452,7 @@ struct WidgetBody: View {
         @ObservedObject var media: MediaController
         @ObservedObject private var photos = PhotoShow.shared
         private func button(_ symbol: String, _ s: CGFloat, _ act: @escaping () -> Void) -> some View { Button(action: act) { Image(systemName: symbol).font(.system(size: s * p.k, weight: .semibold)).foregroundStyle(p.ink).frame(width: s * 1.6 * p.k, height: s * 1.5 * p.k).contentShape(Rectangle()) }.buttonStyle(PressableStyle()) }
-        private func buttons(_ s: CGFloat) -> some View { HStack(spacing: s * 0.7 * p.k) { button("backward.fill", s * 0.8) { media.previousTrack() }; button(media.isPlaying ? "pause.fill" : "play.fill", s) { media.playPause() }; button("forward.fill", s * 0.8) { media.nextTrack() } } }
+        private func buttons(_ s: CGFloat) -> some View { HStack(spacing: s * 0.7 * p.k) { button(media.skipSymbol(false), s * 0.8) { media.previousTrack() }; button(media.isPlaying ? "pause.fill" : "play.fill", s) { media.playPause() }; button(media.skipSymbol(true), s * 0.8) { media.nextTrack() } } }
         private func words(_ s: CGFloat, centred: Bool = false) -> some View {
             VStack(alignment: centred ? .center : .leading, spacing: 1) { Text(media.current?.title ?? "Nothing playing").font(p.f(s, .bold)).foregroundStyle(p.ink).lineLimit(1); Text(media.current?.artist ?? "").font(p.f(s * 0.76, .medium)).foregroundStyle(p.dim).lineLimit(1) }
         }

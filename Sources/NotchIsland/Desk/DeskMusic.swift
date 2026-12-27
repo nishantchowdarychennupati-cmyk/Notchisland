@@ -79,9 +79,9 @@ struct MusicLook: View {
                 }
             }
             HStack(spacing: 6 * u) {
-                control("backward.fill", 5) { media.previousTrack() }
+                control(media.skipSymbol(false), 5) { media.previousTrack() }
                 control(track.isPlaying ? "pause.fill" : "play.fill", 7.4) { media.playPause() }
-                control("forward.fill", 5) { media.nextTrack() }
+                control(media.skipSymbol(true), 5) { media.nextTrack() }
             }
         }
         .foregroundStyle(white)

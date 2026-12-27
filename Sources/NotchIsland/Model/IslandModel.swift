@@ -424,6 +424,13 @@ final class IslandModel: ObservableObject {
             guard let self, self.prefs.hudBrightness else { return }
             self.showPeek(.brightness(value), for: 1.6)
         }
+        media.onTrouble = { [weak self] trouble in
+            guard let self, !self.isOpen else { return }
+            switch trouble {
+            case .refused(let source): self.showPeek(.info(symbol: "hand.raised.fill", text: "Allow control of \(source.appName)"), for: 4)
+            case .silent(let name, _): self.showPeek(.info(symbol: "exclamationmark.triangle.fill", text: "\(name.isEmpty ? "Player" : name) didn’t answer"), for: 3)
+            }
+        }
         media.onTrackChange = { [weak self] title, artist in
             guard let self, self.prefs.trackChangeAlert, self.prefs.mediaActivity, !self.isOpen, !self.prefs.incognito else { return }
             if let peek = self.peek, peek.key != "track" { return }

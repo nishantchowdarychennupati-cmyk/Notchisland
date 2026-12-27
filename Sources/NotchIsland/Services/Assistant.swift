@@ -177,9 +177,11 @@ final class Assistant: ObservableObject {
 
         case .play, .pause:
             guard media.current != nil else {
-                return answer(Reply(symbol: "music.note", color: .pink, title: "Nothing is playing", action: "Open Music")) { media.launch(.music) }
+                guard intent == .play else { return answer(Reply(symbol: "music.note", color: .pink, title: "Nothing is playing")) }
+                media.startAgain()
+                return answer(Reply(symbol: "play.fill", color: .pink, title: "Playing what you had on last"), for: 2.5)
             }
-            if media.isPlaying != (intent == .play) { media.playPause() }
+            if media.isPlaying != (intent == .play) { media.setPlaying(intent == .play) }
             answer(Reply(symbol: intent == .play ? "play.fill" : "pause.fill", color: .pink, title: intent == .play ? "Playing" : "Paused",
                          text: media.current?.title ?? ""), for: 2.5)
         case .next:

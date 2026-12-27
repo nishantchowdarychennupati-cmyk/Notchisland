@@ -165,9 +165,9 @@ struct LockTransport: View {
                 }
             }
             HStack(spacing: 44) {
-                LockButton(symbol: "backward.fill", size: 22) { media.previousTrack() }
+                LockButton(symbol: media.skipSymbol(false), size: 22) { media.previousTrack() }
                 LockButton(symbol: track.isPlaying ? "pause.fill" : "play.fill", size: 32) { media.playPause() }
-                LockButton(symbol: "forward.fill", size: 22) { media.nextTrack() }
+                LockButton(symbol: media.skipSymbol(true), size: 22) { media.nextTrack() }
             }
             if audio.canSetVolume {
                 HStack(spacing: 10) {
@@ -271,9 +271,9 @@ private struct LockScreenMediaCard: View {
                         }
                     }
                     HStack(spacing: 14) {
-                        LockButton(symbol: "backward.fill", size: 15) { media.previousTrack() }
+                        LockButton(symbol: media.skipSymbol(false), size: 15) { media.previousTrack() }
                         LockButton(symbol: track.isPlaying ? "pause.fill" : "play.fill", size: 20) { media.playPause() }
-                        LockButton(symbol: "forward.fill", size: 15) { media.nextTrack() }
+                        LockButton(symbol: media.skipSymbol(true), size: 15) { media.nextTrack() }
                     }
                     .frame(maxWidth: .infinity)
                 }

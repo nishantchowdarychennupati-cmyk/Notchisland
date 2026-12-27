@@ -13,6 +13,13 @@ enum PermissionRepair {
         var stale: [String] = []
         if !AXIsProcessTrusted() { stale.append("Accessibility") }
         if !CGPreflightScreenCaptureAccess() { stale.append("ScreenCapture") }
+        // Music and Spotify are asked for again only if the old answer no longer counts.
+        for app in ["com.apple.Music", "com.spotify.client"] where !NSRunningApplication.runningApplications(withBundleIdentifier: app).isEmpty {
+            let target = NSAppleEventDescriptor(bundleIdentifier: app)
+            guard let address = target.aeDesc, AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, false) == OSStatus(errAEEventNotPermitted) else { continue }
+            stale.append("AppleEvents")
+            break
+        }
         guard !stale.isEmpty else { return }
         DispatchQueue.global(qos: .utility).async {
             for service in stale {

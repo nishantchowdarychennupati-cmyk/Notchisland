@@ -34,7 +34,7 @@ final class SleepTimer: ObservableObject {
         endsAt = nil
         guard media.isPlaying else { return }
         let level = audio.volume
-        guard level > 0.02, audio.canSetVolume else { return media.playPause() }
+        guard level > 0.02, audio.canSetVolume else { return media.setPlaying(false) }
         var step = 0
         let steps = 40
         let t = Timer(timeInterval: 0.2, repeats: true) { [weak self] timer in
@@ -44,7 +44,7 @@ final class SleepTimer: ObservableObject {
             guard step >= steps else { return }
             timer.invalidate()
             self.fade = nil
-            if self.media.isPlaying { self.media.playPause() }
+            if self.media.isPlaying { self.media.setPlaying(false) }
             self.restore(level, tries: 5)
         }
         RunLoop.main.add(t, forMode: .common)
@@ -59,7 +59,7 @@ private extension SleepTimer {
             guard let self else { return }
             if !self.media.isPlaying { return self.audio.setVolume(level) }
             guard tries > 0 else { return }
-            if tries == 3 { self.media.playPause() }
+            if tries == 3 { self.media.setPlaying(false) }
             self.restore(level, tries: tries - 1)
         }
     }
