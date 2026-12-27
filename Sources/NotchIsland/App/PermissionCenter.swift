@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import AVFoundation
 import Combine
+import CoreBluetooth
 import CoreLocation
 import EventKit
 import Speech
@@ -9,7 +10,7 @@ import UserNotifications
 
 /// Everything macOS asks you about before NotchIsland may use it.
 enum Permission: String, CaseIterable, Identifiable {
-    case accessibility, screenRecording, calendars, reminders, microphone, speech, camera, automation, location, notifications, fullDisk
+    case accessibility, screenRecording, calendars, reminders, microphone, speech, camera, automation, location, bluetooth, notifications, fullDisk
     var id: Self { self }
 
     var title: String {
@@ -23,6 +24,7 @@ enum Permission: String, CaseIterable, Identifiable {
         case .camera: return "Camera"
         case .automation: return "Music & Spotify"
         case .location: return "Location"
+        case .bluetooth: return "Bluetooth"
         case .notifications: return "Notifications"
         case .fullDisk: return "Full Disk Access"
         }
@@ -39,6 +41,7 @@ enum Permission: String, CaseIterable, Identifiable {
         case .camera: return "The Camera tab and the posture reminder"
         case .automation: return "Reads and controls these two players directly"
         case .location: return "The weather where you are"
+        case .bluetooth: return "The Bluetooth switch, and connecting your devices"
         case .notifications: return "Sends alerts to Notification Center too"
         case .fullDisk: return "Shows which Focus is on"
         }
@@ -55,6 +58,7 @@ enum Permission: String, CaseIterable, Identifiable {
         case .camera: return "camera.fill"
         case .automation: return "music.note"
         case .location: return "location.fill"
+        case .bluetooth: return "dot.radiowaves.left.and.right"
         case .notifications: return "bell.badge.fill"
         case .fullDisk: return "internaldrive.fill"
         }
@@ -72,6 +76,7 @@ enum Permission: String, CaseIterable, Identifiable {
         case .camera: return "Privacy_Camera"
         case .automation: return "Privacy_Automation"
         case .location: return "Privacy_LocationServices"
+        case .bluetooth: return "Privacy_Bluetooth"
         case .notifications: return ""
         case .fullDisk: return "Privacy_AllFiles"
         }
@@ -99,6 +104,8 @@ final class PermissionCenter: ObservableObject {
     let changed = PassthroughSubject<Permission, Never>()
 
     private let location = CLLocationManager()
+    /// Making one is how the question about Bluetooth is put.
+    private var radio: CBCentralManager?
     /// (Kept: a store that's let go while macOS is asking takes the question with it.)
     private let events = EKEventStore()
     private var watcher: Timer?
@@ -152,6 +159,7 @@ final class PermissionCenter: ObservableObject {
         case .denied, .restricted: now[.location] = .denied
         default: now[.location] = .allowed
         }
+        now[.bluetooth] = Self.bluetooth
         let focus = NSHomeDirectory() + "/Library/DoNotDisturb/DB/Assertions.json"
         now[.fullDisk] = FileManager.default.isReadableFile(atPath: focus) ? .allowed : .notAsked
         take(now)
@@ -184,6 +192,15 @@ final class PermissionCenter: ObservableObject {
             // (Learning how things are for the first time isn't a change.)
             guard let was = before[permission], was != .unknown, (was == .allowed) != (next[permission] == .allowed) else { continue }
             changed.send(permission)
+        }
+    }
+
+    /// (Looking at this never puts the question. Reading whether Bluetooth is on does.)
+    static var bluetooth: State {
+        switch CBManager.authorization {
+        case .allowedAlways: return .allowed
+        case .notDetermined: return .notAsked
+        default: return .denied
         }
     }
 
@@ -282,6 +299,9 @@ final class PermissionCenter: ObservableObject {
             question(permission) { done in UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in done(granted) } }
         case .location:
             if state(.location) == .notAsked && !again { location.requestWhenInUseAuthorization() } else { permission.openSettings() }
+        case .bluetooth:
+            guard state(.bluetooth) == .notAsked, !again else { return permission.openSettings() }
+            radio = CBCentralManager(delegate: nil, queue: nil, options: [CBCentralManagerOptionShowPowerAlertKey: false])
         case .automation:
             Self.queue.async { [weak self] in
                 // An old "no", or an answer given to an earlier build, is cleared so that macOS asks again.

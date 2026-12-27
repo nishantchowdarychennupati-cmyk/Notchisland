@@ -11,8 +11,17 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "NotchIsland",
-            dependencies: [.product(name: "SkyLightWindow", package: "SkyLightWindow")],
+            dependencies: [.product(name: "SkyLightWindow", package: "SkyLightWindow"), "CWebP"],
             path: "Sources/NotchIsland"
+        ),
+        // Google's WebP encoder (BSD): macOS can read WebP pictures, but not write them.
+        .target(
+            name: "CWebP",
+            path: "ThirdParty/libwebp",
+            exclude: ["LICENSE", "PATENTS", "README.md"],
+            sources: ["src/enc", "src/dsp", "src/utils", "sharpyuv"],
+            publicHeadersPath: "include",
+            cSettings: [.headerSearchPath("."), .headerSearchPath("src"), .define("NDEBUG")]
         )
     ]
 )

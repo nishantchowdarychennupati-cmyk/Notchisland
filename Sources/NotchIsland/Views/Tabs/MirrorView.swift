@@ -20,10 +20,11 @@ struct MirrorView: View {
 
     var body: some View {
         Group {
-            if camera.status == .denied || camera.status == .restricted {
-                PermissionPrompt(symbol: "camera.fill", title: "Camera access is off",
-                                 message: "Allow NotchIsland to use the camera in System Settings.",
-                                 buttonTitle: "Open Settings") {
+            if camera.status != .authorized {
+                PermissionPrompt(symbol: "camera.fill", title: "A mirror in your notch",
+                                 message: camera.status == .notDetermined ? "Check yourself before a call, and take photos and videos. The camera only runs while you look."
+                                     : "The camera is switched off for NotchIsland in System Settings.",
+                                 buttonTitle: camera.status == .notDetermined ? "Allow Access" : "Open Settings") {
                     PermissionCenter.shared.ask(.camera)
                 }
             } else if !camera.hasCamera {

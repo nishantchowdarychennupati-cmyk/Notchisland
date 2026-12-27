@@ -112,6 +112,7 @@ private struct GrowingBar: View {
 
 struct BluetoothView: View {
     @ObservedObject var bluetooth: BluetoothService
+    @ObservedObject private var permissions = PermissionCenter.shared
     let accent: Color
 
     /// Connected devices first, then the rest alphabetically.
@@ -139,9 +140,13 @@ struct BluetoothView: View {
                     .buttonStyle(IconButtonStyle(size: 20))
                     .help("Bluetooth settings")
             }
-            if bluetooth.devices.isEmpty {
-                Text("No paired devices yet (or NotchIsland needs Bluetooth permission).")
-                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+            if !permissions.isAllowed(.bluetooth) {
+                HStack(spacing: 10) {
+                    Text("Connect your headphones, mouse and speakers with one click.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                    Button("Allow Access") { permissions.ask(.bluetooth) }.buttonStyle(PillButtonStyle())
+                }
+            } else if bluetooth.devices.isEmpty {
+                Text("No paired devices yet.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.55))
             }
             // Scrolls up and down — with a mouse wheel, trackpad or the scroll bar.
             ScrollView(.vertical, showsIndicators: true) {

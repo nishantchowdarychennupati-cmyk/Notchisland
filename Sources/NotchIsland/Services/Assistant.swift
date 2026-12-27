@@ -455,6 +455,8 @@ final class Assistant: ObservableObject {
             let state = on ?? !(switches.wifiOn ?? false)
             switches.setWiFi(state)
             say(state ? "wifi" : "wifi.slash", .blue, "Wi-Fi", state)
+        case .bluetooth where !PermissionCenter.shared.isAllowed(.bluetooth):
+            PermissionCenter.shared.ask(.bluetooth)
         case .bluetooth:
             let state = on ?? !(switches.bluetoothOn ?? false)
             switches.setBluetooth(state)

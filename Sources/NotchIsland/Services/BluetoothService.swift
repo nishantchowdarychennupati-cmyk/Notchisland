@@ -33,6 +33,7 @@ final class BluetoothService: ObservableObject {
     }
 
     func refresh() {
+        guard PermissionCenter.bluetooth == .allowed else { return }
         let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
         let list = paired.map { device in
             let name = device.nameOrAddress ?? "Device"

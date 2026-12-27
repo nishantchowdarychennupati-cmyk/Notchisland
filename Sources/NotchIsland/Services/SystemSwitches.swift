@@ -88,7 +88,9 @@ final class SystemSwitches: ObservableObject {
         }
     }
 
+    /// Nil until Bluetooth is allowed: just looking would make macOS ask, out of nowhere and right after every start.
     private static func readBluetooth() -> Bool? {
+        guard PermissionCenter.bluetooth == .allowed else { return nil }
         guard let get: @convention(c) () -> Int32 = function("IOBluetoothPreferenceGetControllerPowerState", in: bluetooth) else { return nil }
         return get() != 0
     }

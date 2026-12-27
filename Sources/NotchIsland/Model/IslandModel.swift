@@ -651,6 +651,9 @@ final class IslandModel: ObservableObject {
         case .notifications: notifier.refreshStatus()
         case .screenRecording: audioTap.resetAvailability()
         case .microphone, .speech: dictation.clear()
+        case .bluetooth:
+            switches.refresh()
+            bluetooth.refresh()
         }
         if PermissionCenter.shared.isAllowed(permission), PermissionCenter.shared.asked.contains(permission) {
             showPeek(.info(symbol: "checkmark.circle.fill", text: "\(permission.title) allowed"), for: 2.2)
@@ -918,7 +921,8 @@ final class IslandModel: ObservableObject {
         } else if !isOpen, !prefs.rememberTab {
             target = prefs.defaultTab
         }
-        if !prefs.isEnabled(target) { target = .home }
+        // (Asked for by name, a tab opens even when it's not in the row.)
+        if tab == nil, !prefs.isEnabled(target) { target = .home }
         if isOpen {
             select(target)
             return

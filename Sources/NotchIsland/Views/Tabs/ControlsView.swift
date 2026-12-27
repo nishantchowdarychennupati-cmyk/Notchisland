@@ -10,6 +10,7 @@ struct ControlsView: View {
     @ObservedObject var mic: MicMonitor
     @ObservedObject var watch: SystemWatch
     @ObservedObject private var paper = PaperScreen.shared
+    @ObservedObject private var permissions = PermissionCenter.shared
 
     init(model: IslandModel) {
         self.model = model
@@ -26,15 +27,19 @@ struct ControlsView: View {
 
     var body: some View {
         HStack(spacing: isTight ? 8 : 10) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow {
                 tile("Wi-Fi", switches.wifiOn == false ? "wifi.slash" : "wifi", .blue, on: switches.wifiOn ?? false,
                      detail: switches.isRead ? (switches.wifiOn == true ? (switches.wifiName ?? "On") : "Off") : "…", available: switches.wifiOn != nil) {
                     switches.setWiFi(!(switches.wifiOn ?? false))
                 }
-                tile("Bluetooth", "dot.radiowaves.left.and.right", .blue, on: switches.bluetoothOn ?? false, detail: switches.isRead ? nil : "…", available: switches.bluetoothOn != nil) {
-                    switches.setBluetooth(!(switches.bluetoothOn ?? false))
+                let mayUse = permissions.isAllowed(.bluetooth)
+                tile("Bluetooth", "dot.radiowaves.left.and.right", .blue, on: switches.bluetoothOn ?? false, detail: mayUse ? (switches.isRead ? nil : "…") : "Allow…", available: switches.bluetoothOn != nil || !mayUse) {
+                    if mayUse { switches.setBluetooth(!(switches.bluetoothOn ?? false)) } else { permissions.ask(.bluetooth) }
                 }
                 tile("Dark Mode", switches.isDark ? "moon.fill" : "sun.max.fill", .indigo, on: switches.isDark, detail: switches.isRead ? nil : "…") { switches.setDark(!switches.isDark) }
+                }
+                GridRow {
                 tile("Night Shift", "sun.horizon.fill", .orange, on: switches.nightShiftOn ?? false, detail: switches.isRead ? nil : "…", available: switches.nightShiftOn != nil) {
                     switches.setNightShift(!(switches.nightShiftOn ?? false))
                 }
@@ -42,6 +47,7 @@ struct ControlsView: View {
                      detail: keepAwake.until.map { "Until \($0.formatted(date: .omitted, time: .shortened))" }) { keepAwake.toggle() }
                 tile("Microphone", mic.isMuted ? "mic.slash.fill" : "mic.fill", .red, on: mic.isMuted, detail: mic.isMuted ? "Muted" : (mic.isInUse ? "In use" : "On")) {
                     mic.toggleMute()
+                }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -117,8 +123,7 @@ struct ControlsView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity)
-            .frame(height: 61)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .islandCard(cornerRadius: 16)
         }
         .buttonStyle(TileStyle())

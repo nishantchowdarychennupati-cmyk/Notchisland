@@ -62,22 +62,10 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
+    /// (Never asks by itself: swiping past the Camera tab would make macOS put its question. The button there does.)
     private func startIfAllowed() {
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .notDetermined:
-            AVCaptureDevice.requestAccess(for: .video) { [weak self] _ in
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    self.status = AVCaptureDevice.authorizationStatus(for: .video)
-                    if !self.demands.isEmpty && self.status == .authorized { self.run() }
-                }
-            }
-        case .authorized:
-            status = .authorized
-            run()
-        default:
-            status = AVCaptureDevice.authorizationStatus(for: .video)
-        }
+        status = AVCaptureDevice.authorizationStatus(for: .video)
+        if status == .authorized { run() }
     }
 
     /// "Try Again", when no camera was found.

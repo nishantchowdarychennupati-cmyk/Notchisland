@@ -258,7 +258,7 @@ struct DayProgressBars: View {
         HStack(spacing: 5) {
             Text(label).font(.system(size: 11, weight: .semibold)).frame(width: 32, alignment: .leading)
             LevelBar(value: value, color: .mint)
-            Text("\(Int(value * 100))%").font(.system(size: 11)).monospacedDigit().frame(width: 30, alignment: .trailing)
+            Text("\(Int(value * 100))%").font(.system(size: 11)).monospacedDigit().lineLimit(1).fixedSize().frame(width: 32, alignment: .trailing)
         }
         .foregroundStyle(.white.opacity(0.75))
     }

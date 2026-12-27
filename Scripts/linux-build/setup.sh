@@ -28,7 +28,9 @@ for p in 2525f8irl75n5f3i3cmbq0xbjvbynd29-libiconv-115.100.1-dev 274cwwwc25zalhl
 ( [ -x tools/rc/rcodesign ] || { say "rcodesign"; U=https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
   curl -sSfL --retry 3 $U -o rc.tgz; [ "$(curl -sSfL $U.sha256 | cut -c1-64)" = "$(sha256sum rc.tgz | cut -c1-64)" ]; mkdir -p tools/rc; tar xzf rc.tgz -C tools/rc --strip-components=1; rm rc.tgz; } ) & jobs+=($!)
 ( [ -x tools/dmgb/dmg/dmg ] || { say "tools for disk images"; mkdir -p tools/dmgsrc tools/dmgb; curl -sSfL --retry 3 https://codeload.github.com/mozilla/libdmg-hfsplus/tar.gz/master | tar xz -C tools/dmgsrc --strip-components=1
-  cd tools/dmgb; cmake ../dmgsrc -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 >/dev/null 2>&1; make -j2 dmg-bin hfsplus >/dev/null 2>&1 || make -k -j2 >/dev/null 2>&1 || true; [ -x dmg/dmg ] && [ -x hfs/hfsplus ]; } ) & jobs+=($!)
+  # (Without support for encrypted images: it needs an OpenSSL that no longer exists.)
+  sed -i -E 's/.*HAVE_CRYPT.*//; s/if *\( *OPENSSL_FOUND *\)/if(FALSE)/I' tools/dmgsrc/dmg/CMakeLists.txt
+  cd tools/dmgb; rm -rf ./*; cmake ../dmgsrc -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 >/dev/null 2>&1; make -j2 dmg-bin hfsplus >/dev/null 2>&1; [ -x dmg/dmg ] && [ -x hfs/hfsplus ]; } ) & jobs+=($!)
 ( [ -d pyds/ds_store ] || python3 -m pip install -q --no-deps --target pyds ds_store==1.3.1 mac_alias==2.2.4 2>/dev/null; [ -d pyds/ds_store ] ) & jobs+=($!)
 ( ls $M/dep/SkyLightWindow-* >/dev/null 2>&1 || curl -sSfL --retry 3 https://codeload.github.com/Lakr233/SkyLightWindow/tar.gz/a28588bc5222b8daf6c4b46afb462a5d31495685 | tar xz -C $M/dep ) & jobs+=($!)
 ( [ -f $M/rt/os_version_check.c ] || curl -sSfL --retry 3 -o $M/rt/os_version_check.c https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-21.1.0/compiler-rt/lib/builtins/os_version_check.c ) & jobs+=($!)
