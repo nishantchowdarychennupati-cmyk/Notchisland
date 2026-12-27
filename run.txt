@@ -1,0 +1,29 @@
+screen ['1600', '1200', 'trusted']
+welcome ['800', '647', '202x30', 'Start Listening']
+music True  ({'bundleIdentifier': 'com.apple.Music', 'parentApplicationBundleIdentifier': None, 'playing': True, 'playbackRate': 1, 'title': 'song'}, {})
+tcc 2 NULL 
+music-allowed click 1 was True now False OK
+music-allowed click 2 was False now True OK
+music-allowed click 3 was True now False OK
+music-allowed click 4 was False now True OK
+  left in the list: 2|
+tcc 0 NULL 
+music-refused click 1 was True now False OK
+music-refused click 2 was False now True OK
+music-refused click 3 was True now False OK
+music-refused click 4 was False now True OK
+  left in the list: 0|
+tcc 2 X'fade0c0000 
+music-updated click 1 was True now False OK
+music-updated click 2 was False now True OK
+music-updated click 3 was True now False OK
+music-updated click 4 was False now True OK
+  left in the list: 2|40
+  no play button! []
+  left in the list: 
+  direct send 2 exit 0  was False now False
+  direct send 1 exit 0  was False now False
+  direct send 0 exit 0  was False now False
+stopped: buttons []
+closed: buttons []
+done

@@ -1,0 +1,201 @@
+577	713	28x28	do not shuffle
+605	713	28x28	Previous
+637	713	36x36	Play
+669	713	28x28	Next
+697	713	28x28	do not repeat
+923	713	406x34	Show Now Playing
+1153	713	36x36	Lyrics
+1190	713	36x36	playing next
+1227	713	36x36	Volume
+336	185	16x16	
+382	185	16x16	
+359	185	16x16	
+800	558	452x80	Personal Data Use, Your searches, browsing, purchases, and device trust score help improve the service and prevent fraud. If you subscribe, we also use your music library and what you play to personalize your experience and send you notifications. Your device serial number may be used to check eligibility for offers. See how your data is managed…
+800	647	202x30	Start Listening
+
+---
+1142	15	27x31	waveform | Speak to the island: timers, reminders, apps, questions…
+1169	15	27x31	Pin | Keep the island open
+1196	15	27x31	gearshape.fill | NotchIsland Settings
+472	107	126x126	Song | Open Music
+1164	54	24x24	Bubble | Show all the lyrics
+565	146	26x30	Shuffle | Shuffle
+601	146	26x30	Repeat 1 | Repeat: Off
+821	146	36x34	Back | Previous
+875	146	44x40	Pause
+929	146	36x34	Forward | Next
+1157	146	21x17	Snooze | Sleep timer
+1186	146	29x14	laptopcomputer | Sound output: Apple Virtual Sound Device
+
+---
+1142	15	27x31	waveform | Speak to the island: timers, reminders, apps, questions…
+1169	15	27x31	Pin | Keep the island open
+1196	15	27x31	gearshape.fill | NotchIsland Settings
+471	106	113x113	Song | Open Music
+1164	54	24x24	Bubble | Show all the lyrics
+565	146	26x30	Shuffle | Shuffle
+601	146	26x30	Repeat 1 | Repeat: Off
+637	146	26x30	Love | Favourite this song
+821	146	36x34	Back | Previous
+875	146	44x40	Play
+929	146	36x34	Forward | Next
+1157	146	21x17	Snooze | Sleep timer
+1186	146	29x14	laptopcomputer | Sound output: Apple Virtual Sound Device
+
+---
+1142	15	27x31	waveform | Speak to the island: timers, reminders, apps, questions…
+1169	15	27x31	Pin | Keep the island open
+1196	15	27x31	gearshape.fill | NotchIsland Settings
+472	107	126x126	Song | Open Music
+1164	54	24x24	Bubble | Show all the lyrics
+565	146	26x30	Shuffle | Shuffle
+601	146	26x30	Repeat 1 | Repeat: Off
+637	146	26x30	Love | Favourite this song
+821	146	36x34	Back | Previous
+875	146	44x40	Pause
+929	146	36x34	Forward | Next
+1157	146	21x17	Snooze | Sleep timer
+1186	146	29x14	laptopcomputer | Sound output: Apple Virtual Sound Device
+
+---
+1142	15	27x31	waveform | Speak to the island: timers, reminders, apps, questions…
+1169	15	27x31	Pin | Keep the island open
+1196	15	27x31	gearshape.fill | NotchIsland Settings
+471	106	113x113	Song | Open Music
+1164	54	24x24	Bubble | Show all the lyrics
+565	146	26x30	Shuffle | Shuffle
+601	146	26x30	Repeat 1 | Repeat: Off
+637	146	26x30	Love | Favourite this song
+821	146	36x34	Back | Previous
+875	146	44x40	Play
+929	146	36x34	Forward | Next
+1157	146	21x17	Snooze | Sleep timer
+1186	146	29x14	laptopcomputer | Sound output: Apple Virtual Sound Device
+
+---
+1142	15	27x31	waveform | Speak to the island: timers, reminders, apps, questions…
+1169	15	27x31	Pin | Keep the island open
+1196	15	27x31	gearshape.fill | NotchIsland Settings
+472	107	126x126	Song | Open Music
+1164	54	24x24	Bubble | Show all the lyrics
+565	146	26x30	Shuffle | Shuffle
+601	146	26x30	Repeat 1 | Repeat: Off
+821	146	36x34	Back | Previous
+875	146	44x40	Pause
+929	146	36x34	Forward | Next
+1157	146	21x17	Snooze | Sleep timer
+1186	146	29x14	laptopcomputer | Sound output: Apple Virtual Sound Device
+
+---
+1142	15	27x31	waveform | Speak to the island: timers, reminders, apps, questions…
+1169	15	27x31	Pin | Keep the island open
+1196	15	27x31	gearshape.fill | NotchIsland Settings
+471	106	113x113	Song | Open Music
+1164	54	24x24	Bubble | Show all the lyrics
+565	146	26x30	Shuffle | Shuffle
+601	146	26x30	Repeat 1 | Repeat: Off
+637	146	26x30	Love | Favourite this song
+821	146	36x34	Back | Previous
+875	146	44x40	Play
+929	146	36x34	Forward | Next
+1157	146	21x17	Snooze | Sleep timer
+1186	146	29x14	laptopcomputer | Sound output: Apple Virtual Sound Device
+
+---
+1142	15	27x31	waveform | Speak to the island: timers, reminders, apps, questions…
+1169	15	27x31	Pin | Keep the island open
+1196	15	27x31	gearshape.fill | NotchIsland Settings
+472	107	126x126	Song | Open Music
+1164	54	24x24	Bubble | Show all the lyrics
+565	146	26x30	Shuffle | Shuffle
+601	146	26x30	Repeat 1 | Repeat: Off
+637	146	26x30	Love | Favourite this song
+821	146	36x34	Back | Previous
+875	146	44x40	Pause
+929	146	36x34	Forward | Next
+1157	146	21x17	Snooze | Sleep timer
+1186	146	29x14	laptopcomputer | Sound output: Apple Virtual Sound Device
+
+---
+1142	15	27x31	waveform | Speak to the island: timers, reminders, apps, questions…
+1169	15	27x31	Pin | Keep the island open
+1196	15	27x31	gearshape.fill | NotchIsland Settings
+471	106	113x113	Song | Open Music
+1164	54	24x24	Bubble | Show all the lyrics
+565	146	26x30	Shuffle | Shuffle
+601	146	26x30	Repeat 1 | Repeat: Off
+637	146	26x30	Love | Favourite this song
+821	146	36x34	Back | Previous
+875	146	44x40	Play
+929	146	36x34	Forward | Next
+1157	146	21x17	Snooze | Sleep timer
+1186	146	29x14	laptopcomputer | Sound output: Apple Virtual Sound Device
+
+---
+1142	15	27x31	waveform | Speak to the island: timers, reminders, apps, questions…
+1169	15	27x31	Pin | Keep the island open
+1196	15	27x31	gearshape.fill | NotchIsland Settings
+472	107	126x126	Song | Open Music
+1164	54	24x24	Bubble | Show all the lyrics
+565	146	26x30	Shuffle | Shuffle
+601	146	26x30	Repeat 1 | Repeat: Off
+821	146	36x34	Back | Previous
+875	146	44x40	Pause
+929	146	36x34	Forward | Next
+1157	146	21x17	Snooze | Sleep timer
+1186	146	29x14	laptopcomputer | Sound output: Apple Virtual Sound Device
+
+---
+1142	15	27x31	waveform | Speak to the island: timers, reminders, apps, questions…
+1169	15	27x31	Pin | Keep the island open
+1196	15	27x31	gearshape.fill | NotchIsland Settings
+471	106	113x113	Song | Open Music
+1164	54	24x24	Bubble | Show all the lyrics
+565	146	26x30	Shuffle | Shuffle
+601	146	26x30	Repeat 1 | Repeat: Off
+637	146	26x30	Love | Favourite this song
+821	146	36x34	Back | Previous
+875	146	44x40	Play
+929	146	36x34	Forward | Next
+1157	146	21x17	Snooze | Sleep timer
+1186	146	29x14	laptopcomputer | Sound output: Apple Virtual Sound Device
+
+---
+1142	15	27x31	waveform | Speak to the island: timers, reminders, apps, questions…
+1169	15	27x31	Pin | Keep the island open
+1196	15	27x31	gearshape.fill | NotchIsland Settings
+472	107	126x126	Song | Open Music
+1164	54	24x24	Bubble | Show all the lyrics
+565	146	26x30	Shuffle | Shuffle
+601	146	26x30	Repeat 1 | Repeat: Off
+637	146	26x30	Love | Favourite this song
+821	146	36x34	Back | Previous
+875	146	44x40	Pause
+929	146	36x34	Forward | Next
+1157	146	21x17	Snooze | Sleep timer
+1186	146	29x14	laptopcomputer | Sound output: Apple Virtual Sound Device
+
+---
+1142	15	27x31	waveform | Speak to the island: timers, reminders, apps, questions…
+1169	15	27x31	Pin | Keep the island open
+1196	15	27x31	gearshape.fill | NotchIsland Settings
+471	106	113x113	Song | Open Music
+1164	54	24x24	Bubble | Show all the lyrics
+565	146	26x30	Shuffle | Shuffle
+601	146	26x30	Repeat 1 | Repeat: Off
+637	146	26x30	Love | Favourite this song
+821	146	36x34	Back | Previous
+875	146	44x40	Play
+929	146	36x34	Forward | Next
+1157	146	21x17	Snooze | Sleep timer
+1186	146	29x14	laptopcomputer | Sound output: Apple Virtual Sound Device
+
+---
+
+---
+
+---
+
+---
+
+---

@@ -1,0 +1,115 @@
+1798374304.280305 NOW system com.apple.Music playing=true song
+1798374304.345811 NOW system com.apple.Music playing=true song
+1798374304.474567 QUERY music error=0 playing||song||||||90.0||0.028000000864||||false||off||false
+1798374304.592879 NOW music  playing=true song
+1798374304.64077 QUERY music error=0 playing||song||||||90.0||0.199000000954||||false||off||false
+1798374304.6410651 NOW music  playing=true song
+1798374304.8080292 QUERY music error=0 playing||song||||||90.0||0.363000005484||||false||off||false
+1798374304.808394 NOW music  playing=true song
+---- allowed
+1798374313.449422 NOW system com.apple.Music playing=true song
+1798374313.547346 QUERY music error=0 playing||song||||||90.0||9.10000038147||||false||off||false
+1798374321.667039 QUERY music error=0 playing||song||||||90.0||17.221000671387||||false||off||false
+1798374324.403873 SEND playpause source=system app=com.apple.Music
+1798374324.449884 HELPER ["send", "2"] exit=0 
+1798374324.734936 QUERY music error=0 paused||song||||||90.0||20.061000823975||||false||off||false
+1798374325.12517 NOW music  playing=false song
+1798374330.5078459 SEND playpause source=music app=
+1798374330.5196009 SCRIPT playpause error=0 
+1798374330.703981 QUERY music error=0 playing||song||||||90.0||20.247999191284||||false||off||false
+1798374330.8710508 QUERY music error=0 playing||song||||||90.0||20.415000915527||||false||off||false
+1798374331.2281818 NOW music  playing=true song
+1798374331.372007 QUERY music error=0 playing||song||||||90.0||20.915000915527||||false||off||false
+1798374331.3722029 NOW music  playing=true song
+1798374331.6889582 QUERY music error=0 playing||song||||||90.0||21.232000350952||||false||off||false
+1798374331.6893559 NOW music  playing=true song
+1798374335.5251079 QUERY music error=0 playing||song||||||90.0||25.065000534058||||false||off||false
+1798374335.530014 NOW music  playing=true song
+1798374338.541249 SEND playpause source=music app=
+1798374338.544619 SCRIPT playpause error=0 
+1798374338.724743 QUERY music error=0 paused||song||||||90.0||28.14999961853||||false||off||false
+1798374338.891069 QUERY music error=0 paused||song||||||90.0||28.14999961853||||false||off||false
+1798374339.267517 NOW music  playing=false song
+1798374339.4087338 QUERY music error=0 paused||song||||||90.0||28.14999961853||||false||off||false
+1798374357.170965 SEND playpause source=music app=
+1798374357.179912 SCRIPT playpause error=0 
+1798374357.366988 QUERY music error=0 playing||song||||||90.0||28.236000061035||||false||off||false
+1798374357.5344071 QUERY music error=0 playing||song||||||90.0||28.400999069214||||false||off||false
+1798374357.891605 NOW music  playing=true song
+1798374358.035657 QUERY music error=0 playing||song||||||90.0||28.900999069214||||false||off||false
+1798374358.035888 NOW music  playing=true song
+---- refused
+1798374363.7070642 NOW system com.apple.Music playing=true song
+1798374363.804871 QUERY music error=0 playing||song||||||90.0||34.671001434326||||false||off||false
+1798374371.693297 QUERY music error=0 playing||song||||||90.0||42.557998657227||||false||off||false
+1798374374.7946758 SEND playpause source=system app=com.apple.Music
+1798374374.831373 HELPER ["send", "2"] exit=0 
+1798374375.0437322 QUERY music error=0 paused||song||||||90.0||45.859001159668||||false||off||false
+1798374375.517112 NOW music  playing=false song
+1798374380.91344 SEND playpause source=music app=
+1798374380.920744 SCRIPT playpause error=0 
+1798374381.1127682 QUERY music error=0 playing||song||||||90.0||45.965999603271||||false||off||false
+1798374381.279387 QUERY music error=0 playing||song||||||90.0||46.132999420166||||false||off||false
+1798374381.5810518 NOW music  playing=true song
+1798374381.697628 QUERY music error=0 playing||song||||||90.0||46.549999237061||||false||off||false
+1798374381.700068 NOW music  playing=true song
+1798374381.866245 QUERY music error=0 playing||song||||||90.0||46.715999603271||||false||off||false
+1798374381.8665109 NOW music  playing=true song
+1798374385.798795 QUERY music error=0 playing||song||||||90.0||50.653999328613||||false||off||false
+1798374385.8030849 NOW music  playing=true song
+1798374388.6863298 SEND playpause source=music app=
+1798374388.691263 SCRIPT playpause error=0 
+1798374388.867955 QUERY music error=0 paused||song||||||90.0||53.611000061035||||false||off||false
+1798374389.034055 QUERY music error=0 paused||song||||||90.0||53.705001831055||||false||off||false
+1798374389.341548 NOW music  playing=false song
+1798374389.499973 QUERY music error=0 paused||song||||||90.0||53.705001831055||||false||off||false
+1798374407.162969 SEND playpause source=music app=
+1798374407.175936 SCRIPT playpause error=0 
+1798374407.35925 QUERY music error=0 playing||song||||||90.0||53.879001617432||||false||off||false
+1798374407.5255752 QUERY music error=0 playing||song||||||90.0||54.04700088501||||false||off||false
+1798374407.817481 NOW music  playing=true song
+1798374407.97597 QUERY music error=0 playing||song||||||90.0||54.495998382568||||false||off||false
+1798374407.9771209 NOW music  playing=true song
+---- updated
+1798374414.149259 NOW system com.apple.Music playing=true song
+1798374414.229368 QUERY music error=0 playing||song||||||90.0||60.749000549316||||false||off||false
+1798374422.333916 QUERY music error=0 playing||song||||||90.0||68.853996276855||||false||off||false
+1798374425.3036299 SEND playpause source=system app=com.apple.Music
+1798374425.349858 HELPER ["send", "2"] exit=0 
+1798374425.570123 QUERY music error=0 paused||song||||||90.0||71.93399810791||||false||off||false
+1798374426.02564 NOW music  playing=false song
+1798374431.1070561 SEND playpause source=music app=
+1798374431.114299 SCRIPT playpause error=0 
+1798374431.288841 QUERY music error=0 playing||song||||||90.0||72.028999328613||||false||off||false
+1798374431.4540138 QUERY music error=0 playing||song||||||90.0||72.194999694824||||false||off||false
+1798374431.829774 NOW music  playing=true song
+1798374431.9722009 QUERY music error=0 playing||song||||||90.0||72.712997436523||||false||off||false
+1798374431.972415 NOW music  playing=true song
+1798374432.3893862 QUERY music error=0 playing||song||||||90.0||73.13200378418||||false||off||false
+1798374432.389978 NOW music  playing=true song
+1798374436.174721 QUERY music error=0 playing||song||||||90.0||76.914001464844||||false||off||false
+1798374436.1795669 NOW music  playing=true song
+1798374438.974996 SEND playpause source=music app=
+1798374438.978787 SCRIPT playpause error=0 
+1798374439.1579409 QUERY music error=0 paused||song||||||90.0||79.879997253418||||false||off||false
+1798374439.324586 QUERY music error=0 paused||song||||||90.0||79.879997253418||||false||off||false
+1798374439.69908 NOW music  playing=false song
+1798374439.841613 QUERY music error=0 paused||song||||||90.0||79.879997253418||||false||off||false
+1798374457.1209311 SEND playpause source=music app=
+1798374457.127382 SCRIPT playpause error=0 
+1798374457.317971 QUERY music error=0 playing||song||||||90.0||80.059997558594||||false||off||false
+1798374457.484037 QUERY music error=0 playing||song||||||90.0||80.227996826172||||false||off||false
+1798374457.825063 NOW music  playing=true song
+1798374457.9678311 QUERY music error=0 playing||song||||||90.0||80.709999084473||||false||off||false
+1798374457.969346 NOW music  playing=true song
+---- unasked
+1798374463.789321 NOW system com.apple.Music playing=true song
+1798374463.889894 QUERY music error=0 playing||song||||||90.0||86.628997802734||||false||off||false
+1798374467.274513 NOW music  playing=true song
+1798374467.2905831 QUERY music error=0 stopped
+1798374467.290845 NOW nil  playing=false 
+1798374467.32255 QUERY music error=0 stopped
+1798374467.36345 NOW system com.apple.Music playing=false song
+1798374467.372179 QUERY music error=0 stopped
+1798374467.5592809 NOW nil  playing=false 
+1798374480.195413 QUERY music error=0 stopped
