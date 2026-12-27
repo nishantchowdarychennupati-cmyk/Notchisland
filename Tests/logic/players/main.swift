@@ -1,0 +1,57 @@
+import Foundation
+var bad = 0, n = 0
+func eq<T: Equatable>(_ a: T, _ b: T, _ w: String) { n += 1; if a != b { bad += 1; print("FAIL \(w): got \(a) want \(b)") } }
+func spin(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+typealias P = PlayerChoice.Player
+let now = Date()
+eq(PlayerChoice.pick([P(id: "a", isPlaying: true), P(id: "b", isPlaying: false)], showing: "a", picked: "b"), "b", "your pick wins")
+eq(PlayerChoice.pick([P(id: "a", isPlaying: true)], showing: "a", picked: "b"), "a", "pick gone")
+eq(PlayerChoice.pick([P(id: "a", isPlaying: false, heard: now, isAside: true), P(id: "b", isPlaying: false)], showing: "a"), "b", "aside not chosen")
+eq(PlayerChoice.pick([P(id: "a", isPlaying: false, isAside: true)], showing: nil), "a", "only aside")
+eq(PlayerChoice.holds("b", since: now.addingTimeInterval(-400), among: [P(id: "a", isPlaying: true), P(id: "b", isPlaying: false, heard: now.addingTimeInterval(-400))]), false, "let go")
+eq(PlayerChoice.holds("b", since: now.addingTimeInterval(-400), among: [P(id: "a", isPlaying: false), P(id: "b", isPlaying: false)]), true, "nobody else")
+// A film in Safari…
+func film(_ on: Bool) -> SystemNowPlaying.Info { .init(bundleID: "com.apple.Safari", appName: "Safari", title: "Film", artist: "", isPlaying: on, duration: 7000, position: 100, abilities: [0,1,2,24]) }
+let m = MediaController(prefs: Preferences()); let sys = SystemNowPlaying.me!
+var cards: [String] = []; m.onTrackChange = { t, _ in cards.append(t) }; var troubles = 0; m.onTrouble = { _ in troubles += 1 }
+sys.tell(film(true)); spin(0.1)
+eq(m.current?.title, "Film", "film"); eq(m.players.count, 0, "alone: no switcher"); eq(m.thumbnail != nil, true, "cover")
+// …then a song in Spotify. macOS now only talks about Spotify.
+running = ["com.spotify.client"]; world["Spotify"] = (true, "Song", 10); m.refreshAll(); spin(0.2)
+sys.tell(.init(bundleID: "com.spotify.client", appName: "Spotify", title: "Song", artist: "Artist", isPlaying: true, duration: 200, position: 10)); spin(0.2)
+eq(m.current?.title, "Song", "song in front"); eq(m.players.map(\.title), ["Song", "Film"], "both listed"); eq(m.other?.title, "Film", "film in bubble")
+m.show(.system); eq(m.current?.title, "Film", "switches at once"); eq(m.thumbnail != nil, true, "its cover at once"); eq(cards.contains("Film"), false, "no card for own choice")
+m.refreshAll(); spin(0.3); eq(m.current?.title, "Film", "stays though song plays"); eq(m.other?.title, "Song", "song in bubble")
+m.show(.spotify); eq(m.current?.title, "Song", "and back")
+// steady playback doesn't redraw
+world["Spotify"]!.pos = m.position(at: Date()); m.refreshAll(); spin(0.2); let before = publishes
+world["Spotify"]!.pos = m.position(at: Date()) + 0.1; m.refreshAll(); spin(0.2); eq(publishes - before, 0, "nothing new, nothing drawn")
+world["Spotify"]!.pos = 90; m.refreshAll(); spin(0.2); eq(Int(m.position(at: Date())), 90, "a real jump is taken")
+// Only the film: the song pauses, macOS turns to Safari, which is still playing.
+log = []; m.playOnly(.system); spin(0.2); eq(log.contains("Spotify pause"), true, "song paused"); sys.tell(film(true)); spin(1.2)
+eq(m.current?.title, "Film", "film alone"); eq(m.current?.isPlaying, true, "film plays"); eq(log.contains { $0.hasPrefix("system") }, false, "left alone, it was playing"); eq(m.other == nil, true, "no bubble")
+// Pause works on the chosen one, and only there.
+log = []; m.playPause(); spin(0.6); eq(log, ["system pause"], "pause goes to film"); eq(m.current?.isPlaying, false, "paused"); eq(troubles, 0, "no trouble")
+// Only the song
+log = []; m.playPause(); spin(0.5); m.playOnly(.spotify); spin(1.6); eq(log, ["system play", "system pause", "Spotify play"], "film paused, song plays"); eq(m.current?.title, "Song", "song"); eq(m.current?.isPlaying, true, "on"); eq(troubles, 0, "still none")
+log = []; m.seek(to: 12.84); spin(0.2); eq(log, ["tell application \"Spotify\" to set player position to 12.84"], "exact seek")
+// The other order: macOS tells about Spotify before Spotify has answered.
+do { running = []; world = [:]; let k = MediaController(prefs: Preferences()); let y = SystemNowPlaying.me!
+  y.tell(film(true)); spin(0.1); running = ["com.spotify.client"]; world["Spotify"] = (true, "Early", 1)
+  let song = SystemNowPlaying.Info(bundleID: "com.spotify.client", appName: "Spotify", title: "Early", artist: "Artist", isPlaying: true, duration: 200, position: 1)
+  y.tell(song); spin(0.05); eq(k.current?.title, "Early", "heard through the system"); k.refreshAll(); spin(0.2); y.tell(song); spin(0.1)
+  eq(k.players.map(\.title), ["Early", "Film"], "film kept"); k.show(.system); eq(k.current?.title, "Film", "film chosen")
+  y.tell(film(true)); spin(0.1); eq(k.current?.isPlaying, true, "comes back to life"); eq(k.other?.title, "Early", "song beside it") }
+running = ["com.spotify.client"]
+// Safari quits while aside
+sys.tell(.init(bundleID: "com.spotify.client", appName: "Spotify", title: "Song", artist: "Artist", isPlaying: true, duration: 200, position: 10)); spin(0.1); eq(m.players.count, 2, "aside again")
+NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didTerminateApplicationNotification, object: nil, userInfo: ["app": NSRunningApplication("com.apple.Safari")]); spin(0.2)
+eq(m.players.count, 0, "film gone with Safari"); eq(m.current?.title, "Early", "song remains")
+// Headphones unplugged with a film and a song both on: both stop, whichever is in front.
+for front in [NowPlaying.Source.system, .spotify] {
+  running = ["com.spotify.client"]; world = ["Spotify": (true, "Duo", 5)]; let k = MediaController(prefs: Preferences()); let y = SystemNowPlaying.me!
+  k.refreshAll(); spin(0.2); y.tell(film(true)); spin(0.2); k.show(front); spin(0.1)
+  eq(Set(k.players.filter(\.isPlaying).map(\.title)), ["Film", "Duo"], "both on"); log = []; k.pauseAll(); spin(0.7)
+  eq(log.contains("Spotify pause"), true, "song told to stop (\(front))"); eq(log.contains("system pause"), true, "film told to stop (\(front))"); eq(k.current?.isPlaying, false, "shown as paused (\(front))")
+  eq(log.contains { $0.hasSuffix(" play") }, false, "nothing starts instead") }
+print(bad == 0 ? "ALL \(n) PASS" : "\(bad) of \(n) failed")
