@@ -37,6 +37,8 @@ final class BreakKeeper: ObservableObject {
     private let mic: MicMonitor
     private var timer: Timer?
     private var sinceEyes = 0.0, sinceStretch = 0.0, session = 0.0
+    /// Seconds not written down yet.
+    private var unwritten = 0.0, unsaved = 0.0
     private var lastTick = Date()
     private var heldAt = Date.distantPast
     private var isTrial = false
@@ -120,10 +122,15 @@ final class BreakKeeper: ObservableObject {
         sinceEyes += step
         sinceStretch += step
         session += step
-        // (Written down now and then; the counters themselves cost nothing.)
-        if Int(session) % 20 == 0 {
-            change { $0.seconds += 20; $0.longest = max($0.longest, session) }
-            if Int(session) % 120 == 0 { save() }
+        // (Written down now and then; the counters themselves cost nothing. Added up rather than "every twentieth
+        // second": the clock doesn't tick in whole ones, so some were counted twice and others not at all.)
+        unwritten += step
+        if unwritten >= 20 {
+            let more = unwritten
+            unwritten = 0
+            unsaved += more
+            change { $0.seconds += more; $0.longest = max($0.longest, session) }
+            if unsaved >= 120 { unsaved = 0; save() }
         }
         guard s.breaks else { return }
         let due = now.addingTimeInterval(Double(s.eyeMinutes * 60) - sinceEyes)

@@ -496,6 +496,92 @@ final class BarsView: NSView {
     }
 }
 
+// MARK: - Progress that glides
+
+/// The filled part of a song's progress bar.
+///
+/// It moves by about a point a second, which showed as small ticks. Here Core Animation moves it, outside the app and
+/// between the pixels, so it glides and costs next to nothing. The app only speaks up when the song is paused, skipped
+/// or changed.
+struct GlidingBar: NSViewRepresentable {
+    /// Seconds into the song, and how long it is.
+    let position: Double
+    let duration: Double
+    let isMoving: Bool
+    let color: Color
+
+    func makeNSView(context: Context) -> BarView { BarView() }
+    func updateNSView(_ view: BarView, context: Context) {
+        view.show(position, of: duration, isMoving: isMoving, color: NSColor(color).cgColor)
+    }
+
+    final class BarView: NSView {
+        private let fill = CALayer()
+        private var start = 0.0, duration = 0.0, isMoving = false, since = CACurrentMediaTime(), drawnWidth: CGFloat = -1
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            fill.anchorPoint = CGPoint(x: 0, y: 0.5)
+            fill.cornerCurve = .continuous
+            fill.actions = ["bounds": NSNull(), "position": NSNull(), "cornerRadius": NSNull()]
+            layer?.addSublayer(fill)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        /// Where it is by now, going by what was said last.
+        private var now: Double { min(start + (isMoving ? CACurrentMediaTime() - since : 0), duration) }
+
+        func show(_ position: Double, of duration: Double, isMoving: Bool, color: CGColor) {
+            if fill.backgroundColor != color { fill.backgroundColor = color }
+            let isSame = duration == self.duration && isMoving == self.isMoving
+            // On its way already, and in the right place.
+            if isSame, isMoving, abs(now - position) < 0.4 { return }
+            if isSame, !isMoving, abs(start - position) < 0.001 { return }
+            // Skipping ahead or back slides there; following your finger, or another song, doesn't.
+            let slides = isMoving && self.isMoving && duration == self.duration
+            (start, self.duration, self.isMoving, since) = (min(max(position, 0), max(duration, 0)), duration, isMoving, CACurrentMediaTime())
+            draw(sliding: slides)
+        }
+
+        override func layout() {
+            super.layout()
+            fill.position = CGPoint(x: 0, y: bounds.midY)
+            fill.bounds.size.height = bounds.height
+            fill.cornerRadius = bounds.height / 2
+            if bounds.width != drawnWidth { draw(sliding: false) }
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            // Animations are dropped while a view is out of its window.
+            if window != nil { draw(sliding: false) }
+        }
+
+        private func draw(sliding: Bool) {
+            let full = bounds.width
+            drawnWidth = full
+            guard full > 0, duration > 0 else { return fill.bounds.size.width = 0 }
+            let at = now, from = full * CGFloat(at / duration), left = duration - at
+            let before = fill.presentation()?.bounds.width ?? from
+            fill.removeAnimation(forKey: "glide")
+            fill.bounds.size.width = isMoving ? full : from
+            guard isMoving, left > 0.05 else { return }
+            let glide = CAKeyframeAnimation(keyPath: "bounds.size.width")
+            let slide = sliding && left > 1 ? 0.28 : 0
+            glide.values = slide > 0 ? [before, full * CGFloat((at + slide) / duration), full] : [from, full]
+            glide.keyTimes = slide > 0 ? [0, NSNumber(value: slide / left), 1] : [0, 1]
+            glide.timingFunctions = slide > 0 ? [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .linear)] : [CAMediaTimingFunction(name: .linear)]
+            glide.duration = left
+            // It moves a few pixels a second: this is plenty, and lets the graphics chip rest.
+            glide.preferredFrameRateRange = slide > 0 ? CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60) : CAFrameRateRange(minimum: 10, maximum: 30, preferred: 20)
+            fill.add(glide, forKey: "glide")
+        }
+    }
+}
+
 // MARK: - HUD bar and meters
 
 /// iOS-style level bar used by the volume and brightness HUDs.
@@ -792,24 +878,33 @@ struct EmptyHint: View {
 
 // MARK: - Staggered entrance
 
-/// Cards cascade in one after another (a few hundredths of a second apart) when a module appears.
+/// Cards cascade in one after another (a few hundredths of a second apart) when the island opens and when you
+/// change tabs.
+///
+/// The open island is built out of sight while the pointer is still on its way, so appearing isn't the moment to
+/// start: the cascade would be over before there was anything to see. It waits for the island to really open.
 struct StaggerIn: ViewModifier {
     let index: Int
-    @State private var shown = false
+    @Environment(\.islandIsOpen) private var isOpen
+    /// Warming up a tab only helps when it's really drawn.
+    @Environment(\.isRehearsal) private var isRehearsal
+    @State private var isPlaced = false
 
     func body(content: Content) -> some View {
+        let shown = isPlaced && isOpen || isRehearsal
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let delay = still ? 0 : Double(index) * 0.036
         content
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown ? 0 : 8)
-            .scaleEffect(shown ? 1 : 0.97, anchor: .top)
-            .onAppear {
-                if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                    shown = true
-                } else {
-                    withAnimation(.spring(response: 0.42, dampingFraction: 0.8).delay(0.03 + Double(index) * 0.045)) { shown = true }
-                }
+            .animation(shown ? .spring(response: 0.44, dampingFraction: 0.76).delay(delay) : Self.reset) { view in
+                view.offset(y: shown || still ? 0 : 12).scaleEffect(shown || still ? 1 : 0.965, anchor: .top)
             }
+            .animation(shown ? .easeOut(duration: 0.18).delay(delay) : Self.reset) { $0.opacity(shown ? 1 : 0) }
+            .onAppear { isPlaced = true }
     }
+
+    /// While the island closes the cards leave together with everything else. They're only put back afterwards,
+    /// where nobody sees it, ready for the next time.
+    private static let reset = Animation.linear(duration: 0.01).delay(0.3)
 }
 
 extension View {
@@ -832,6 +927,18 @@ extension EnvironmentValues {
 
 private struct InModuleWindowKey: EnvironmentKey {
     static let defaultValue = false
+}
+
+private struct IslandIsOpenKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    /// False while the open island is only being built, out of sight. (Always true in windows.)
+    var islandIsOpen: Bool {
+        get { self[IslandIsOpenKey.self] }
+        set { self[IslandIsOpenKey.self] = newValue }
+    }
 }
 
 extension EnvironmentValues {

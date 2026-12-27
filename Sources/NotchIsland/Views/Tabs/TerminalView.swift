@@ -53,15 +53,22 @@ final class QuickTerminal: ObservableObject {
         p.standardOutput = pipe
         p.standardError = pipe
         p.standardInput = FileHandle.nullDevice
+        // A letter can arrive in two halves: the end of a piece waits for the rest of it.
+        var rest = Data()
         pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
             guard !data.isEmpty else { handle.readabilityHandler = nil; return }
-            let text = String(decoding: data, as: UTF8.self)
-            DispatchQueue.main.async { self?.appendOutput(text, to: id) }
+            rest.append(data)
+            let whole = Self.wholeLetters(in: rest)
+            guard whole > 0 else { return }
+            let text = String(decoding: rest.prefix(whole), as: UTF8.self)
+            rest = Data(rest.dropFirst(whole))
+            DispatchQueue.main.async { self?.gather(text, for: id) }
         }
         p.terminationHandler = { [weak self] proc in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 guard let self else { return }
+                self.showGathered()
                 if let i = self.entries.firstIndex(where: { $0.id == id }) { self.entries[i].status = proc.terminationStatus }
                 self.running = nil
             }
@@ -84,6 +91,39 @@ final class QuickTerminal: ObservableObject {
     private func append(_ entry: Entry) {
         entries.append(entry)
         if entries.count > 30 { entries.removeFirst(entries.count - 30) }
+    }
+
+    /// How many bytes from the start make up complete letters.
+    static func wholeLetters(in data: Data) -> Int {
+        let bytes = [UInt8](data.suffix(4))
+        for back in 0..<bytes.count {
+            let byte = bytes[bytes.count - 1 - back]
+            if byte & 0b1100_0000 == 0b1000_0000 { continue }   // the middle of one
+            let needs = byte < 0x80 ? 1 : (byte >= 0xF0 ? 4 : (byte >= 0xE0 ? 3 : 2))
+            return needs > back + 1 ? data.count - back - 1 : data.count
+        }
+        return data.count
+    }
+
+    private var gathered = "", gatheredFor: UUID?, isWaiting = false
+
+    /// Talkative commands send hundreds of scraps a second; the screen gets them ten times a second.
+    private func gather(_ text: String, for id: UUID) {
+        if gatheredFor != id { showGathered(); gatheredFor = id }
+        gathered += text
+        guard !isWaiting else { return }
+        isWaiting = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            self?.isWaiting = false
+            self?.showGathered()
+        }
+    }
+
+    private func showGathered() {
+        guard !gathered.isEmpty, let id = gatheredFor else { return }
+        let text = gathered
+        gathered = ""
+        appendOutput(text, to: id)
     }
 
     private func appendOutput(_ text: String, to id: UUID) {

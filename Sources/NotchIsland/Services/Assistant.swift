@@ -23,6 +23,8 @@ final class Assistant: ObservableObject {
     @Published private(set) var reply: Reply?
     /// What it's working on: your words, or the job you picked.
     @Published private(set) var subject = ""
+    /// What it says while it's busy.
+    private(set) var waiting = "Thinking…"
     /// Its own ear, apart from dictation, so what you say to it isn't copied anywhere.
     let ear: DictationService
     private(set) var act: (() -> Void)?
@@ -105,9 +107,109 @@ final class Assistant: ObservableObject {
         handler = nil
     }
 
+    // MARK: Typing
+
+    /// The same as saying it, for when you'd rather not talk.
+    func type(_ text: String, as intent: VoiceIntent) {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return }
+        dismiss()
+        subject = words
+        waiting = "Thinking…"
+        phase = .thinking
+        model.open()
+        perform(intent)
+    }
+
+    /// Typed words are shorter than spoken ones. "Lunch with Sam tomorrow 1pm" is an event, though nobody said "schedule".
+    static func understand(typed text: String) -> VoiceIntent {
+        let intent = VoiceIntent.understand(text)
+        guard case .ask(let words) = intent, !VoiceIntent.isQuestion(words), let found = date(in: words), !removing(found.range, from: words).isEmpty else { return intent }
+        return .event(words)
+    }
+
+    /// What would happen with these words, in a title and a detail.
+    static func preview(of intent: VoiceIntent, typed text: String) -> Reply {
+        func line(_ symbol: String, _ color: Color, _ title: String, _ detail: String = "") -> Reply { Reply(symbol: symbol, color: color, title: title, text: detail) }
+        func when(_ date: Date) -> String {
+            let day = Calendar.current
+            let time = date.formatted(date: .omitted, time: .shortened)
+            if day.isDateInToday(date) { return "today at \(time)" }
+            if day.isDateInTomorrow(date) { return "tomorrow at \(time)" }
+            return "\(date.formatted(.dateTime.weekday(.wide).day().month(.wide))) at \(time)"
+        }
+        switch intent {
+        case .timer(let seconds, let name): return line("timer", .orange, name.isEmpty ? "Start a timer" : "Timer: \(name)", QuickTime.describe(seconds))
+        case .alarm(let words):
+            let time = date(in: words)?.date ?? date(in: "at \(words)")?.date
+            return line("alarm.fill", .orange, "Set an alarm", time.map(when) ?? "At what time?")
+        case .focus: return line("brain.head.profile", .orange, "Start a focus session")
+        case .stopTimer: return line("timer", .orange, "Stop the timer")
+        case .pauseTimer: return line("pause.circle.fill", .orange, "Pause the timer")
+        case .resumeTimer: return line("timer", .orange, "Carry on with the timer")
+        case .timeLeft: return line("timer", .orange, "How long is left")
+        case .reminder(let words):
+            let found = date(in: words)
+            return line("checklist", .orange, "Remind me: \(sentence(found.map { removing($0.range, from: words) } ?? words))", found.map { when($0.date) } ?? "")
+        case .event(let words):
+            guard let found = date(in: words) else { return line("calendar", .red, "New event: \(sentence(words))", "When is it?") }
+            let title = sentence(removing(found.range, from: words))
+            return line("calendar.badge.plus", .red, title.isEmpty ? "New event" : "New event: \(title)", when(found.date))
+        case .todo(let words): return line("checklist", .orange, "Add to your to-dos", sentence(words))
+        case .note(let words): return line("note.text", .yellow, "Add to your scratchpad", sentence(words))
+        case .play: return line("play.fill", .pink, "Play")
+        case .pause: return line("pause.fill", .pink, "Pause")
+        case .next: return line("forward.fill", .pink, "Next song")
+        case .previous: return line("backward.fill", .pink, "Previous song")
+        case .shuffle: return line("shuffle", .pink, "Shuffle")
+        case .stopMusic(let seconds): return line("moon.zzz.fill", .indigo, "Stop the music", "in \(QuickTime.describe(seconds))")
+        case .volume: return line("speaker.wave.2.fill", .white, "Change the volume")
+        case .brightness: return line("sun.max.fill", .yellow, "Change the brightness")
+        case .open(let name): return line("arrow.up.forward.app.fill", .blue, "Open \(name)")
+        case .quit(let name): return line("xmark.app.fill", .red, "Quit \(name)")
+        case .set(let item, let on):
+            let names: [VoiceIntent.Switch: String] = [.darkMode: "Dark Mode", .wifi: "Wi-Fi", .bluetooth: "Bluetooth", .nightShift: "Night Shift", .keepAwake: "Keep Awake", .microphone: "the microphone", .sound: "the sound"]
+            return line("switch.2", .blue, "\(on == nil ? "Switch" : "Turn") \(names[item] ?? "it")", on.map { $0 ? "on" : "off" } ?? "")
+        case .window(let name): return line(SnapLayout(rawValue: name)?.symbol ?? "macwindow", .cyan, "Move this window", SnapLayout(rawValue: name)?.title ?? "")
+        case .capture(let what):
+            switch what {
+            case .area: return line("camera.viewfinder", .cyan, "Screenshot of an area")
+            case .window: return line("macwindow", .cyan, "Screenshot of a window")
+            case .screen: return line("display", .cyan, "Screenshot of the whole screen")
+            case .record: return line("record.circle", .red, "Record the screen")
+            case .stopRecording: return line("stop.circle.fill", .red, "Stop recording")
+            case .text: return line("text.viewfinder", .cyan, "Copy text from the screen")
+            case .color: return line("eyedropper", .cyan, "Pick a colour")
+            case .pin: return line("pin.fill", .cyan, "Pin a part of the screen")
+            }
+        case .weather: return line("cloud.sun.fill", .cyan, "The weather now")
+        case .battery: return line("battery.75", .green, "How the battery is doing")
+        case .nextEvent: return line("calendar", .red, "What’s next in your calendar")
+        case .date: return line("calendar", .red, Date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
+        case .time(let place):
+            guard !place.isEmpty else { return line("clock.fill", .cyan, Date().formatted(date: .omitted, time: .shortened)) }
+            guard let zone = zone(named: place) else { return line("clock.fill", .cyan, "The time in \(place)") }
+            return line("clock.fill", .cyan, Date().formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: zone)), ClockRow.city(zone))
+        case .compute(let sum):
+            if let unit = QuickUnits.convert(sum) { return line("ruler.fill", .cyan, unit.text, unit.question) }
+            return line("equal.circle.fill", .orange, QuickMath.evaluate(sum).map(QuickMath.format) ?? "", sum)
+        case .clipboard(let action): return line("sparkles", .purple, action.title, "What you copied last")
+        case .search(let words): return line("magnifyingglass", .blue, "Search the web", words)
+        case .runShortcut(let name): return line("square.2.layers.3d.fill", .pink, "Run a shortcut", name)
+        case .speedTest: return line("gauge.with.dots.needle.67percent", .green, "Test the internet speed", "Takes about 15 seconds")
+        case .lock: return line("lock.fill", .white, "Lock the screen")
+        case .sleepDisplay: return line("display", .white, "Turn the display off")
+        case .screenSaver: return line("sparkles.tv", .white, "Start the screen saver")
+        case .clean: return line("sparkles", .white, "Cleaning mode")
+        case .close: return line("xmark.circle.fill", .white, "Never mind")
+        case .ask: return line("sparkles", .purple, "Ask", text)
+        }
+    }
+
     private func hear(_ text: String) {
         guard phase == .listening else { return }
         subject = text
+        waiting = "Thinking…"
         phase = .thinking
         if let handler {
             self.handler = nil
@@ -287,6 +389,12 @@ final class Assistant: ObservableObject {
             }
             model.shortcuts.run(best.0)
             answer(Reply(symbol: "square.2.layers.3d.fill", color: .pink, title: best.0, text: "Running"), for: 2.5)
+        case .speedTest:
+            if !model.isOpen { model.open() }
+            think("Testing your connection", waiting: "Takes about 15 seconds") { try await SpeedTest.run().report } show: { [model] report in
+                let parts = report.components(separatedBy: "\n")
+                return (Reply(symbol: "gauge.with.dots.needle.67percent", color: .green, title: parts[0], text: parts.last ?? "", action: "Copy"), { model.clipboard.copyText(parts[0]) })
+            }
         case .lock: finish { SystemSwitches.lockScreen() }
         case .sleepDisplay: finish { SystemSwitches.sleepDisplay() }
         case .screenSaver: finish { SystemSwitches.startScreenSaver() }
@@ -381,6 +489,7 @@ final class Assistant: ObservableObject {
             case .stopRecording: if service.isRecording { service.stopRecording() }
             case .text: service.copyTextFromScreen()
             case .color: service.pickColor()
+            case .pin: service.pinArea()
             }
         }
     }
@@ -486,12 +595,13 @@ final class Assistant: ObservableObject {
     }
 
     /// `orSearch`: what to offer looking up on the web if Apple Intelligence can't help.
-    private func think(_ title: String, orSearch words: String? = nil, _ job: @escaping () async throws -> String,
+    private func think(_ title: String, orSearch words: String? = nil, waiting: String = "Thinking…", _ job: @escaping () async throws -> String,
                        show: @escaping (String) -> (Reply, () -> Void)) {
         dismissWork?.cancel()
         run += 1
         let mine = run
         reply = nil
+        self.waiting = waiting
         subject = title
         phase = .thinking
         Task { @MainActor [weak self] in
@@ -526,13 +636,31 @@ final class AppCatalogue {
     private var readAt = Date.distantPast
     private let queue = DispatchQueue(label: "notchisland.apps", qos: .userInitiated)
 
+    /// While typing: the app whose name starts this way, or has a word that does.
+    func find(typed text: String, done: @escaping (App?) -> Void) {
+        let wanted = text.lowercased()
+        guard (2...30).contains(wanted.count) else { return done(nil) }
+        queue.async {
+            self.readIfNeeded()
+            let found = self.apps.filter { $0.name.lowercased().hasPrefix(wanted) || $0.name.lowercased().contains(" " + wanted) }
+            let best = found.min { a, b in
+                let first = a.name.lowercased().hasPrefix(wanted), second = b.name.lowercased().hasPrefix(wanted)
+                return first != second ? first : a.name.count < b.name.count
+            }
+            DispatchQueue.main.async { done(best) }
+        }
+    }
+
+    private func readIfNeeded() {
+        guard Date().timeIntervalSince(readAt) > 600 else { return }
+        apps = Self.read()
+        readAt = Date()
+    }
+
     /// The app, and whether its name is plainly the one that was said.
     func find(_ name: String, done: @escaping (App?, Bool) -> Void) {
         queue.async {
-            if Date().timeIntervalSince(self.readAt) > 600 {
-                self.apps = Self.read()
-                self.readAt = Date()
-            }
+            self.readIfNeeded()
             let best = SpokenName.best(name, in: self.apps.map(\.name)), app = best.map { self.apps[$0.index] }
             DispatchQueue.main.async { done(app, best?.exact ?? false) }
         }

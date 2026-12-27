@@ -29,7 +29,7 @@ struct MirrorView: View {
             } else if !camera.hasCamera {
                 PermissionPrompt(symbol: "video.slash.fill", title: "No camera found",
                                  message: "Connect a camera, use your iPhone with Continuity Camera, or open your MacBook's lid.",
-                                 buttonTitle: "Try Again") { camera.refreshDevices() }
+                                 buttonTitle: "Try Again") { camera.reconnect() }
             } else {
                 GeometryReader { geo in
                     HStack(spacing: 14) {

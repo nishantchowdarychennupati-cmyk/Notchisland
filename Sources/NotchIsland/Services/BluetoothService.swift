@@ -22,7 +22,9 @@ final class BluetoothService: ObservableObject {
         timer?.invalidate()
         timer = nil
         guard visible else { return }
-        refresh()
+        // Asking for the paired devices holds up the main thread for a moment, so it waits until the tab is in place.
+        // (It opens on what was known last time.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (devices.isEmpty ? 0.05 : 0.4)) { [weak self] in if self?.timer != nil { self?.refresh() } }
         readBatteries()
         let t = Timer(timeInterval: 8, repeats: true) { [weak self] _ in self?.refresh() }
         t.tolerance = 3
@@ -32,12 +34,13 @@ final class BluetoothService: ObservableObject {
 
     func refresh() {
         let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
-        devices = paired.map { device in
+        let list = paired.map { device in
             let name = device.nameOrAddress ?? "Device"
             return Device(id: device.addressString ?? name, name: name, connected: device.isConnected(),
                           symbol: Self.symbol(for: device, name: name), battery: batteries[name])
         }
         .sorted { ($0.connected ? 0 : 1, $0.name) < ($1.connected ? 0 : 1, $1.name) }
+        if devices != list { devices = list }
     }
 
     func toggle(_ device: Device) {

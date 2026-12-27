@@ -133,6 +133,7 @@ struct FileActionsMenu: View {
             if let renamed = FileTools.rename(url) { shelf.replace(url, with: renamed) }
         }
         if FileTools.isImage(url) {
+            Button("Pin to the Screen") { PinBoard.shared.pin(url) }
             Divider()
             Button("Copy Text in Image") {
                 FileTools.copyText(from: url) { count in
@@ -196,6 +197,9 @@ struct FileActionsMenu: View {
         if FileTools.isArchive(url) {
             Button("Unzip") { FileTools.unzip(url, shelf: shelf) }
         } else {
+            if DropAction.canBePage(url), url.pathExtension.lowercased() != "pdf" {
+                Button("Make a PDF") { DropAction.perform(.pdf, urls: [url], prefs: Preferences.shared, shelf: shelf) }
+            }
             Button("Compress (Zip)") { DropAction.perform(.zip, urls: [url], prefs: Preferences.shared, shelf: shelf) }
         }
         Button("AirDrop") { shelf.airDrop([url]) }

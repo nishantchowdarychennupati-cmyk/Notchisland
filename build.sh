@@ -19,6 +19,12 @@ rm -rf build
 mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
 cp "$BIN" "${APP}/Contents/MacOS/NotchIsland"
 lipo -info "${APP}/Contents/MacOS/NotchIsland"
+# Some versions of Xcode mark the app as made with the oldest macOS it runs on instead of the one it was made with.
+# macOS then gives it the looks and the behaviour of that time, without Liquid Glass. (Seen in 10.3.)
+SDK="$(xcrun --sdk macosx --show-sdk-version)"
+if ! xcrun vtool -show-build "${APP}/Contents/MacOS/NotchIsland" | grep -q "sdk ${SDK}"; then
+  xcrun vtool -set-build-version macos 14.0 "$SDK" -replace -output "${APP}/Contents/MacOS/NotchIsland" "${APP}/Contents/MacOS/NotchIsland"
+fi
 cp Info.plist "${APP}/Contents/Info.plist"
 cp Resources/AppIcon.icns "${APP}/Contents/Resources/AppIcon.icns"
 cp -R BrowserExtension "${APP}/Contents/Resources/BrowserExtension"

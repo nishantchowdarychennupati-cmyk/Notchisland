@@ -42,6 +42,8 @@ final class ScreenCaptureService: NSObject, ObservableObject {
     var onCaptured: ((URL, Bool) -> Void)?
     /// (SF Symbol, short text) shown briefly in the island.
     var onMessage: ((String, String) -> Void)?
+    /// A QR code was in the part you dragged over.
+    var onCode: ((ScannedCode) -> Void)?
 
     private let prefs: Preferences
     private var legacyRecorder: Process?
@@ -60,7 +62,23 @@ final class ScreenCaptureService: NSObject, ObservableObject {
 
     // MARK: - Screenshots
 
+    /// Without permission macOS hands over an empty desktop, or nothing at all. Better to say so and lead the way.
+    private func isAllowed() -> Bool {
+        if CGPreflightScreenCaptureAccess() { return true }
+        // Allowed a moment ago? Until it's opened again macOS goes on telling the app "no", but the tool that takes the
+        // picture is asked afresh. So the second time, just try.
+        if PermissionCenter.shared.asked.contains(.screenRecording) { return true }
+        permissionProblem(nil)
+        return false
+    }
+
+    /// No picture: you pressed Esc, or macOS didn't allow it after all.
+    private func nothingCame() {
+        if !CGPreflightScreenCaptureAccess() { onMessage?("arrow.clockwise", "Reopen NotchIsland first") }
+    }
+
     func screenshot(_ shot: Shot) {
+        guard isAllowed() else { return }
         let clipboardOnly = prefs.shotDestination == "clipboard"
         let ext = Self.formats.contains(prefs.shotFormat) ? prefs.shotFormat : "png"
         let url: URL
@@ -86,7 +104,8 @@ final class ScreenCaptureService: NSObject, ObservableObject {
         }
         if prefs.shotDelay > 0 { onMessage?("timer", "Screenshot in \(prefs.shotDelay)s") }
         run(args + [url.path]) { [weak self] in
-            guard let self, FileManager.default.fileExists(atPath: url.path) else { return }
+            guard let self else { return }
+            guard FileManager.default.fileExists(atPath: url.path) else { return self.nothingCame() }
             self.finishScreenshot(url, clipboardOnly: clipboardOnly)
         }
     }
@@ -131,18 +150,44 @@ final class ScreenCaptureService: NSObject, ObservableObject {
         NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
     }
 
+    // MARK: - Pinning
+
+    /// Drag over a part of the screen, and that part stays where it is above everything else.
+    func pinArea() {
+        guard isAllowed() else { return }
+        areaSelector.begin { [weak self] rect, _ in
+            guard let self, let rect, rect.width > 8, rect.height > 8 else { return }
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("NotchIsland-Pin-\(UUID().uuidString).png")
+            let place = rect.integral, top = (NSScreen.screens.first?.frame.maxY ?? place.maxY) - place.maxY
+            // Once the selection itself is off the screen.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                self.run(["-x", "-R\(Int(place.minX)),\(Int(top)),\(Int(place.width)),\(Int(place.height))", url.path]) {
+                    guard FileManager.default.fileExists(atPath: url.path) else { return self.nothingCame() }
+                    PinBoard.shared.pin(url, at: place, isTemporary: true)
+                }
+            }
+        }
+    }
+
     // MARK: - Text from the screen (Live Text)
 
     /// Drag over anything on screen (an image, a video, a PDF…) and its text is copied.
     func copyTextFromScreen() {
+        guard isAllowed() else { return }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("NotchIsland-OCR-\(UUID().uuidString).png")
         run(["-i", "-s", "-x", url.path]) { [weak self] in
-            guard let self, FileManager.default.fileExists(atPath: url.path) else { return }
+            guard let self else { return }
+            guard FileManager.default.fileExists(atPath: url.path) else { return self.nothingCame() }
             DispatchQueue.global(qos: .userInitiated).async {
-                let text = Self.recognizeText(at: url)
+                let code = Self.readCode(at: url).map(ScannedCode.init)
+                let text = code == nil ? Self.recognizeText(at: url) : ""
                 try? FileManager.default.removeItem(at: url)
                 DispatchQueue.main.async {
-                    if text.isEmpty {
+                    if let code {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(code.copy, forType: .string)
+                        self.onCode?(code)
+                    } else if text.isEmpty {
                         self.onMessage?("text.viewfinder", "No text found")
                     } else {
                         NSPasteboard.general.clearContents()
@@ -153,6 +198,15 @@ final class ScreenCaptureService: NSObject, ObservableObject {
                 }
             }
         }
+    }
+
+    /// What a QR code or barcode in the picture says.
+    static func readCode(at url: URL) -> String? {
+        let request = VNDetectBarcodesRequest()
+        try? VNImageRequestHandler(url: url, options: [:]).perform([request])
+        // With more than one in the picture, the biggest.
+        let found = (request.results ?? []).filter { !($0.payloadStringValue ?? "").isEmpty }
+        return found.max { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height }?.payloadStringValue
     }
 
     private static func recognizeText(at url: URL) -> String {
@@ -208,7 +262,7 @@ final class ScreenCaptureService: NSObject, ObservableObject {
     }
 
     func startRecording(source: Source) {
-        guard !isRecording, !isPreparing else { return }
+        guard !isRecording, !isPreparing, isAllowed() else { return }
         isPreparing = true
         if #available(macOS 15.0, *) {
             chooseTarget(source) { [weak self] filter, rect in
@@ -499,6 +553,7 @@ final class ScreenCaptureService: NSObject, ObservableObject {
 
     private static func uniqueURL(in folder: URL, prefix: String, ext: String) -> URL {
         let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
         let base = "\(prefix) \(formatter.string(from: Date()))"
         var url = folder.appendingPathComponent(base).appendingPathExtension(ext)

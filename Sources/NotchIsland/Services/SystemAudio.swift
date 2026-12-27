@@ -20,6 +20,9 @@ final class SystemAudio: ObservableObject {
 
     var onVolumeChange: ((Float, Bool) -> Void)?
     var onOutputChange: ((String, String) -> Void)?
+    /// The headphones that were playing are gone (their name), and sound now comes out of something everyone can hear.
+    /// Returns whether that has been dealt with, so that the new output needn't be announced as well.
+    var onHeadphonesGone: ((String) -> Bool)?
 
     private var deviceID = AudioObjectID(kAudioObjectUnknown)
     private var volumeListener: AudioObjectPropertyListenerBlock?
@@ -128,6 +131,7 @@ final class SystemAudio: ObservableObject {
               id != kAudioObjectUnknown
         else { return }
         let changed = id != deviceID
+        let before = (id: deviceID, name: outputName, isPrivate: Self.isPrivate(outputSymbol))
         deviceID = id
 
         let volumeBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.readLevels(announce: true) }
@@ -141,7 +145,21 @@ final class SystemAudio: ObservableObject {
         let name = deviceName(id)
         outputName = name
         outputSymbol = symbol(for: name, transport: transportType(id))
-        if announce && changed && ready { onOutputChange?(name, outputSymbol) }
+        guard announce && changed && ready else { return }
+        let tell = { [weak self] in
+            guard let self, self.deviceID == id else { return }
+            if !self.exists(before.id), self.onHeadphonesGone?(before.name) == true { return }
+            self.onOutputChange?(name, self.outputSymbol)
+        }
+        // Picking the speakers yourself is a choice, and then the headphones are still there. But ones that have just
+        // gone can stay on the list for a moment.
+        if before.isPrivate, !Self.isPrivate(outputSymbol), exists(before.id) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: tell)
+        } else if before.isPrivate, !Self.isPrivate(outputSymbol) {
+            tell()
+        } else {
+            onOutputChange?(name, outputSymbol)
+        }
     }
 
     private func readLevels(announce: Bool) {
@@ -159,6 +177,18 @@ final class SystemAudio: ObservableObject {
             if isMuted != (m != 0) { isMuted = m != 0 }
         }
         if announce && ready { onVolumeChange?(volume, isMuted) }
+    }
+
+    private static func isPrivate(_ symbol: String) -> Bool {
+        symbol.contains("headphones") || symbol.contains("airpods") || symbol.contains("beats")
+    }
+
+    private func exists(_ id: AudioObjectID) -> Bool {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceIsAlive, mScope: kAudioObjectPropertyScopeGlobal,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        var alive: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(id, &address, 0, nil, &size, &alive) == noErr && alive != 0
     }
 
     private func deviceName(_ id: AudioObjectID) -> String {

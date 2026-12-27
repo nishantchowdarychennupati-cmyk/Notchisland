@@ -19,6 +19,9 @@ struct NotesView: View {
                 HStack {
                     CardTitle("Scratchpad", symbol: "note.text", color: .yellow)
                     Spacer()
+                    Button { model.typeBar.show(for: .note) } label: { Image(systemName: "plus") }
+                        .buttonStyle(IconButtonStyle(size: 20))
+                        .help("Add a line")
                     Button { model.openNotes() } label: { Image(systemName: "square.and.pencil") }
                         .buttonStyle(IconButtonStyle(size: 20))
                         .help("Open the Notes window")
@@ -35,6 +38,7 @@ struct NotesView: View {
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
+            .staggerIn(0)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
@@ -46,9 +50,12 @@ struct NotesView: View {
                             .foregroundStyle(.white.opacity(0.55))
                             .contentTransition(.numericText())
                     }
+                    Button { model.typeBar.show(for: .todo) } label: { Image(systemName: "plus") }
+                        .buttonStyle(IconButtonStyle(size: 20))
+                        .help("Add a to-do")
                 }
                 if notes.todos.isEmpty {
-                    Text("Add to-dos in the Notes window.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+                    Text("Press ＋ to add the first one.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
                 }
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 1) {
@@ -75,6 +82,7 @@ struct NotesView: View {
             .frame(width: 240)
             .frame(maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
+            .staggerIn(1)
         }
     }
 }

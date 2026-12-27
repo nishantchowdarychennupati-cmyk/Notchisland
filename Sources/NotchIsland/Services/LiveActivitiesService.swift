@@ -40,7 +40,7 @@ final class LiveActivitiesService: ObservableObject {
 
     private let prefs: Preferences
     private var timer: Timer?
-    private var lastScore = ""
+    private var lastScore = "", lastGame = ""
 
     init(prefs: Preferences) {
         self.prefs = prefs
@@ -60,9 +60,18 @@ final class LiveActivitiesService: ObservableObject {
         schedule()
     }
 
+    private var scheduledBusy = false
+    private var isBusy: Bool { (game?.isLive ?? false) || flight != nil }
+
+    /// The answer arrives after the next look was planned. If a match turns out to be on (or over), plan again.
+    private func pace() {
+        if timer != nil, isBusy != scheduledBusy { schedule() }
+    }
+
     private func schedule() {
         timer?.invalidate()
-        let busy = (game?.isLive ?? false) || flight != nil
+        let busy = isBusy
+        scheduledBusy = busy
         let t = Timer(timeInterval: busy ? 60 : 900, repeats: false) { [weak self] _ in
             self?.refresh()
             self?.schedule()
@@ -114,11 +123,13 @@ final class LiveActivitiesService: ObservableObject {
             }
             let pick = mine.first(where: \.isLive) ?? mine.first(where: { $0.state == "pre" }) ?? mine.first
             DispatchQueue.main.async {
-                self.game = pick
+                guard self.prefs.sportsEnabled else { return }
+                if self.game != pick { self.game = pick }
+                self.pace()
                 if let pick, pick.isLive {
                     let summary = "\(pick.away.abbreviation) \(pick.away.score) – \(pick.home.score) \(pick.home.abbreviation)"
-                    if !self.lastScore.isEmpty && summary != self.lastScore { self.onScoreChange?(summary) }
-                    self.lastScore = summary
+                    if self.lastGame == pick.id, summary != self.lastScore { self.onScoreChange?(summary) }
+                    (self.lastScore, self.lastGame) = (summary, pick.id)
                 }
             }
         }.resume()
@@ -153,9 +164,12 @@ final class LiveActivitiesService: ObservableObject {
                   let lat = (aircraft["lat"] as? NSNumber)?.doubleValue,
                   let lon = (aircraft["lon"] as? NSNumber)?.doubleValue
             else {
+                // (Without an answer at all, what was known still stands.)
+                guard data != nil else { return }
                 DispatchQueue.main.async {
-                    self.flight = nil
+                    if self.flight != nil { self.flight = nil }
                     self.flightStatus = "\(callsign) isn't in the air right now."
+                    self.pace()
                 }
                 return
             }
@@ -164,11 +178,15 @@ final class LiveActivitiesService: ObservableObject {
                 callsign: callsign,
                 altitudeFeet: (aircraft["alt_baro"] as? NSNumber)?.intValue,
                 speedKnots: (aircraft["gs"] as? NSNumber).map { Int($0.doubleValue.rounded()) },
-                onGround: onGround, route: self.flight?.route, latitude: lat, longitude: lon
+                onGround: onGround, route: nil, latitude: lat, longitude: lon
             )
             DispatchQueue.main.async {
+                // The route of this flight, not of the one followed before it.
+                var flight = flight
+                if self.flight?.callsign == callsign { flight.route = self.flight?.route }
                 self.flight = flight
                 self.flightStatus = ""
+                self.pace()
                 if flight.route == nil { self.fetchRoute(callsign: callsign, lat: lat, lon: lon) }
             }
         }.resume()

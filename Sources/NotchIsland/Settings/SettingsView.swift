@@ -88,18 +88,18 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .animation: return "speed fast slow spring bouncy glow rainbow wobble stretch rubber band transition indicator breathing"
         case .gestures: return "mouse wheel drag middle click side buttons keyboard shortcut hotkey swipe trackpad scroll mute"
         case .tabs: return "modules tabs order reorder default remember shelf windows screen time bluetooth translate"
-        case .dashboard: return "widgets slots profiles day progress time schedule work"
-        case .dropSnap: return "drop actions compress zip convert jpeg png move airdrop window snap zones layout"
-        case .code: return "github pull requests reviews claude code ai coding agent terminal"
-        case .activities: return "hud volume brightness airpods battery charging alert calendar wifi network drive usb desktop rain morning mouse trackpad"
+        case .dashboard: return "widgets slots profiles day progress time schedule work screen time app limit"
+        case .dropSnap: return "drop actions compress zip convert jpeg png move airdrop window snap zones layout arrow keys halves thirds pdf combine"
+        case .code: return "github pull requests reviews claude code ai coding agent terminal allow deny answer permission"
+        case .activities: return "hud volume brightness airpods battery charging charged full alert calendar wifi network drive usb desktop rain morning mouse trackpad"
         case .world: return "weather temperature location city clocks time zones sports scores football soccer basketball flight"
         case .widgets: return "timer pomodoro focus reminders presets sound distraction block apps eye break rest"
-        case .media: return "music spotify lyrics browser youtube player"
+        case .media: return "music spotify lyrics browser youtube player headphones pause unplug disconnect"
         case .teleprompter: return "script speech speed"
         case .mirror: return "camera photo video record filter shape"
-        case .capture: return "screenshot screen recording record capture ocr text colour color picker"
+        case .capture: return "screenshot screen recording record capture ocr text colour color picker pin qr code barcode"
         case .clipboard: return "history snippets paste"
-        case .actions: return "shortcuts dictation voice assistant commands apple intelligence siri ask focus"
+        case .actions: return "shortcuts dictation voice assistant commands apple intelligence siri ask focus type typing launcher calculator speed test"
         case .integrations: return "notifications focus do not disturb browser extension microphone mute downloads screenshot screen recording"
         case .performance: return "battery power low power stats"
         case .about: return "version update check token github"
@@ -1019,6 +1019,10 @@ struct ActivitiesPane: View {
                 if prefs.lowBatteryAlert {
                     Stepper("Alert at \(prefs.lowBatteryThreshold)%", value: $prefs.lowBatteryThreshold, in: 5...50, step: 5)
                 }
+                Picker("Tell me when it’s charged", selection: $prefs.chargeAlert) {
+                    Text("Never").tag(0)
+                    ForEach([80, 85, 90, 95, 100], id: \.self) { Text($0 == 100 ? "When it’s full" : "At \($0)%").tag($0) }
+                }
             }
 
             Section("Calendar") {
@@ -1105,6 +1109,7 @@ struct MediaPane: View {
                     ForEach(PreferredPlayer.allCases) { Text($0.title).tag($0) }
                 }
                 Toggle("Any app (Safari, Chrome, Podcasts, TV, VLC…)", isOn: $prefs.systemMedia)
+                Toggle("Pause when headphones disconnect", isOn: $prefs.pauseOnUnplug)
             } footer: {
                 Text(SystemNowPlaying.isBundled
                      ? "Automatic shows whatever is playing. “Any app” reads the system’s Now Playing through MediaRemote, so websites and other players show up with artwork and controls."
@@ -1222,7 +1227,7 @@ struct ClipboardPane: View {
                         Text(snippet).lineLimit(2)
                         Spacer()
                         Button(role: .destructive) {
-                            prefs.snippets.remove(at: index)
+                            if prefs.snippets.indices.contains(index) { prefs.snippets.remove(at: index) }
                         } label: {
                             Image(systemName: "minus.circle.fill").foregroundStyle(.red)
                         }
@@ -1261,6 +1266,14 @@ struct ActionsPane: View {
 
     var body: some View {
         Form {
+            Section {
+                Toggle("Type to the island (⌃⌥K)", isOn: $prefs.typeKey)
+            } header: {
+                Text("Typing")
+            } footer: {
+                Text("Opens a line under the notch and shows what Return will do while you type: “tea 4 min timer”, “lunch with Sam tomorrow 1pm”, “18% of 250”, “safari”, “speed test”, or anything you can say. ↑ brings back what you typed before.")
+            }
+
             Section {
                 Toggle("Speak to the island", isOn: $prefs.assistantEnabled)
                 if prefs.assistantEnabled {

@@ -243,6 +243,7 @@ struct CaptureStrip: View {
                         Button("Open") { NSWorkspace.shared.open(item.url) }
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
                         Button("Copy") { FileDrag.copy([item.url]) }
+                        if FileTools.isImage(item.url) { Button("Pin to the Screen") { PinBoard.shared.pin(item.url) } }
                         Divider()
                         Button("Move to Trash") { store.moveToTrash(item) }
                     }

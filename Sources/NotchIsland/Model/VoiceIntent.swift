@@ -6,7 +6,7 @@ enum VoiceIntent: Equatable {
     enum Amount: Equatable { case up, down, set(Double) }
     enum Switch: String, CaseIterable { case darkMode, wifi, bluetooth, nightShift, keepAwake, microphone, sound }
     enum ClipAction: String { case summarise, rewrite, fix, reply }
-    enum Capture { case area, window, screen, record, stopRecording, text, color }
+    enum Capture { case area, window, screen, record, stopRecording, text, color, pin }
 
     case timer(seconds: Double, name: String)
     case alarm(String)
@@ -23,7 +23,7 @@ enum VoiceIntent: Equatable {
     case set(Switch, Bool?)
     case window(String)
     case capture(Capture)
-    case weather, battery, nextEvent, date
+    case weather, battery, nextEvent, date, speedTest
     case time(String)
     case compute(String)
     case clipboard(ClipAction)
@@ -145,16 +145,21 @@ enum VoiceIntent: Equatable {
         if has("clean my keyboard", "clean the keyboard", "cleaning mode", "clean my screen", "clean the screen", "clean my mac") { return .clean }
         if has("stop recording", "end recording", "finish recording") { return .capture(.stopRecording) }
         if has("record the screen", "record my screen", "screen recording", "start recording") { return .capture(.record) }
+        if starts("pin ") && has("screen", "area", "screenshot", "this") { return .capture(.pin) }
         if has("screenshot", "screen shot", "capture the screen") {
             return .capture(has("window") ? .window : (has("whole", "full", "entire", "everything") ? .screen : .area))
         }
-        if has("copy text from", "copy the text on", "read the text", "grab text", "grab the text") { return .capture(.text) }
+        if has("copy text from", "copy the text on", "read the text", "grab text", "grab the text", "qr code", "scan the code", "scan this code") { return .capture(.text) }
+        if has("speed test", "speedtest", "internet speed", "connection speed", "how fast is my internet", "how fast is my wifi", "how fast is my wi-fi",
+               "how fast is my connection", "how fast is the internet", "test my internet", "test my connection") { return .speedTest }
         if has("pick a colour", "pick a color", "pick colour", "pick color", "eyedropper", "eye dropper") { return .capture(.color) }
-        for (name, phrases) in [("leftHalf", ["left half", "to the left", "on the left", "left side"]), ("rightHalf", ["right half", "to the right", "on the right", "right side"]),
+        for (name, phrases) in [("leftTwoThirds", ["left two thirds", "left two-thirds"]), ("rightTwoThirds", ["right two thirds", "right two-thirds"]),
+                                ("topLeft", ["top left"]), ("topRight", ["top right"]), ("bottomLeft", ["bottom left"]), ("bottomRight", ["bottom right"]),
+                                ("leftHalf", ["left half", "to the left", "on the left", "left side"]), ("rightHalf", ["right half", "to the right", "on the right", "right side"]),
                                 ("maximize", ["full screen window", "fill the screen", "maximize", "maximise", "make it bigger", "fill screen"]),
                                 ("topHalf", ["top half"]), ("bottomHalf", ["bottom half"]), ("leftThird", ["left third"]), ("rightThird", ["right third"]),
                                 ("centerThird", ["center third", "centre third", "middle third"])] {
-            if phrases.contains(where: { t.contains($0) }), has("window", "half", "third", "put", "move", "snap", "maxim", "fill") { return .window(name) }
+            if phrases.contains(where: { t.contains($0) }), has("window", "half", "third", "put", "move", "snap", "maxim", "fill", "corner") { return .window(name) }
         }
 
         // Questions the Mac can answer by itself
@@ -184,6 +189,14 @@ enum VoiceIntent: Equatable {
         if QuickMath.evaluate(sum) != nil || QuickUnits.convert(sum) != nil { return .compute(sum) }
 
         return .ask(original)
+    }
+
+    /// Asked rather than told.
+    static func isQuestion(_ text: String) -> Bool {
+        if text.contains("?") { return true }
+        let first = text.lowercased().split(separator: " ").first.map(String.init) ?? ""
+        return ["what", "what's", "whats", "when", "when's", "who", "who's", "whose", "where", "where's", "why", "how", "how's", "which", "is", "are", "was", "were", "does", "do",
+                "did", "can", "could", "should", "will", "would", "has", "have", "tell", "explain", "write", "summarise", "summarize", "translate", "define", "compare", "give", "list"].contains(first)
     }
 
     // MARK: Words

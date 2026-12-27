@@ -153,7 +153,7 @@ final class AppMixer: ObservableObject {
         // Another output (headphones plugged in) needs the taps set up again on it.
         var output = Self.property(kAudioHardwarePropertyDefaultOutputDevice)
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &output, .main) { [weak self] _, _ in
-            guard let self, #available(macOS 14.2, *) else { return }
+            guard let self else { return }
             let taps = self.taps.values.compactMap { $0 as? VolumeTap }
             self.queue.asyncAfter(deadline: .now() + 0.4) {
                 for tap in taps {

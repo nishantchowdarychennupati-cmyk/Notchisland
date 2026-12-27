@@ -61,6 +61,34 @@ final class AgentMonitor: ObservableObject {
         }
         sessions = Array(sessions.sorted { $0.updated > $1.updated }.prefix(8))
         if state != .working || previous == nil { onEvent?(project, state, message) }
+        expireLater()
+    }
+
+    private var expiry: DispatchWorkItem?
+
+    /// Lets go of a session that has said nothing for too long, at that moment rather than at the next change.
+    private func expireLater() {
+        expiry?.cancel()
+        guard let oldest = sessions.filter({ $0.state == .working }).map(\.updated).min() else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            for i in self.sessions.indices where self.sessions[i].state == .working && Date().timeIntervalSince(self.sessions[i].updated) >= Self.longest {
+                self.sessions[i].state = .done
+                self.sessions[i].message = "No news for a while"
+            }
+            self.expireLater()
+        }
+        expiry = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(oldest.addingTimeInterval(Self.longest).timeIntervalSinceNow, 1) + 1, execute: work)
+    }
+
+    /// Its question has been answered, so it's working again.
+    func carryOn(_ id: String) {
+        guard let index = sessions.firstIndex(where: { $0.id == id }), sessions[index].state == .needsInput else { return }
+        sessions[index].state = .working
+        sessions[index].message = "Working…"
+        sessions[index].updated = Date()
+        expireLater()
     }
 
     func clearFinished() {
@@ -105,6 +133,35 @@ final class AgentMonitor: ObservableObject {
 
     /// Adds NotchIsland's hooks to ~/.claude/settings.json (keeping a backup and everything already there).
     static func installHooks() -> String? {
+        let entry: [String: Any] = ["hooks": [["type": "command", "command": hookCommand]]]
+        return changeHooks { hooks in
+            for event in hookEvents {
+                var list = hooks[event] as? [[String: Any]] ?? []
+                if !list.contains(where: { runs("/agent", in: $0) }) { list.append(entry) }
+                hooks[event] = list
+            }
+        }
+    }
+
+    /// Waits for your answer and prints it for Claude Code. When this app isn't running it ends at once, without a word.
+    private static let askCommand = "curl -s -m 110 -X POST http://127.0.0.1:\(BrowserBridge.port)/agent/ask -H 'X-NotchIsland: 1' -H 'Content-Type: application/json' --data-binary @- 2>/dev/null || true"
+
+    /// Lets Claude Code's questions ("May I run this?") be answered in the notch, or no longer.
+    static func setAnswers(_ on: Bool) -> String? {
+        changeHooks { hooks in
+            var list = hooks["PermissionRequest"] as? [[String: Any]] ?? []
+            list.removeAll { runs("/agent/ask", in: $0) }
+            if on { list.append(["hooks": [["type": "command", "command": askCommand, "timeout": 120]]]) }
+            hooks["PermissionRequest"] = list.isEmpty ? nil : list
+        }
+    }
+
+    private static func runs(_ part: String, in group: [String: Any]) -> Bool {
+        ((group["hooks"] as? [[String: Any]]) ?? []).contains { ($0["command"] as? String)?.contains(":\(BrowserBridge.port)" + part) == true }
+    }
+
+    /// Reads Claude Code's settings, changes the hooks in them and writes them back. Returns what went wrong, if anything.
+    private static func changeHooks(_ change: (inout [String: Any]) -> Void) -> String? {
         defer { installedCache = nil }
         let fm = FileManager.default
         var settings: [String: Any] = [:]
@@ -117,19 +174,11 @@ final class AgentMonitor: ObservableObject {
             try? fm.copyItem(at: settingsURL, to: settingsURL.appendingPathExtension("notchisland-backup"))
         }
         var hooks = settings["hooks"] as? [String: Any] ?? [:]
-        let entry: [String: Any] = ["hooks": [["type": "command", "command": hookCommand]]]
-        for event in hookEvents {
-            var list = hooks[event] as? [[String: Any]] ?? []
-            let already = list.contains { group in
-                ((group["hooks"] as? [[String: Any]]) ?? []).contains { ($0["command"] as? String)?.contains("/agent") == true }
-            }
-            if !already { list.append(entry) }
-            hooks[event] = list
-        }
-        settings["hooks"] = hooks
+        change(&hooks)
+        settings["hooks"] = hooks.isEmpty ? nil : hooks
         do {
             try fm.createDirectory(at: settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let data = try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys])
+            let data = try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
             try data.write(to: settingsURL, options: .atomic)
             return nil
         } catch {

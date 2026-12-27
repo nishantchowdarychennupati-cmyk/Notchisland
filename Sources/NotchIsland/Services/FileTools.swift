@@ -258,11 +258,15 @@ enum FileTools {
     /// Re-encodes a video so the result lands just under `megabytes` (for Discord, email, WhatsApp…).
     /// Picks the bitrate from the length, and a smaller frame size when the bitrate gets low.
     static func compressVideo(_ url: URL, toMegabytes megabytes: Double, shelf: ShelfStore, done: @escaping (URL?) -> Void) {
-        DispatchQueue.global(qos: .userInitiated).async {
-            let result = TargetSizeEncoder(source: url, megabytes: megabytes).run()
-            DispatchQueue.main.async {
-                if let result { DropAction.finish([result], shelf: shelf) }
-                done(result)
+        Task.detached(priority: .userInitiated) {
+            let video = await VideoFacts(url)
+            // (On a thread of its own: it waits for the encoder.)
+            DispatchQueue.global(qos: .userInitiated).async {
+                let result = video.flatMap { TargetSizeEncoder(source: url, megabytes: megabytes, video: $0).run() }
+                DispatchQueue.main.async {
+                    if let result { DropAction.finish([result], shelf: shelf) }
+                    done(result)
+                }
             }
         }
     }
@@ -324,28 +328,50 @@ enum FileTools {
     }
 }
 
+/// What has to be known about a video before it can be made smaller.
+private struct VideoFacts {
+    let asset: AVURLAsset
+    let seconds: Double
+    let track: AVAssetTrack
+    let sound: AVAssetTrack?
+    let size: CGSize
+    let transform: CGAffineTransform
+
+    init?(_ url: URL) async {
+        let asset = AVURLAsset(url: url)
+        guard let length = try? await asset.load(.duration), length.seconds > 0,
+              let track = try? await asset.loadTracks(withMediaType: .video).first,
+              let (size, transform) = try? await track.load(.naturalSize, .preferredTransform) else { return nil }
+        self.asset = asset
+        seconds = length.seconds
+        self.track = track
+        sound = try? await asset.loadTracks(withMediaType: .audio).first
+        self.size = size
+        self.transform = transform
+    }
+}
+
 /// Reads a video and writes an H.264/AAC MP4 at a computed average bitrate.
 private final class TargetSizeEncoder {
     let source: URL
     let megabytes: Double
+    let video: VideoFacts
 
-    init(source: URL, megabytes: Double) {
+    init(source: URL, megabytes: Double, video: VideoFacts) {
         self.source = source
         self.megabytes = megabytes
+        self.video = video
     }
 
     func run() -> URL? {
-        let asset = AVURLAsset(url: source)
-        let duration = CMTimeGetSeconds(asset.duration)
-        guard duration > 0, let videoTrack = asset.tracks(withMediaType: .video).first else { return nil }
-        let audioTrack = asset.tracks(withMediaType: .audio).first
+        let asset = video.asset, duration = video.seconds, videoTrack = video.track, audioTrack = video.sound
 
         let audioBitrate: Double = audioTrack == nil ? 0 : 96_000
         let totalBits = megabytes * 8 * 1_000_000 * 0.94   // leave room for the container
         let videoBitrate = max(120_000, totalBits / duration - audioBitrate)
 
         // Smaller frames keep low bitrates looking clean.
-        let natural = videoTrack.naturalSize
+        let natural = video.size
         let longSide = max(natural.width, natural.height)
         let cap: CGFloat = videoBitrate < 500_000 ? 640 : videoBitrate < 1_200_000 ? 960 : videoBitrate < 3_000_000 ? 1280 : 1920
         let scale = min(1, cap / max(longSide, 1))
@@ -375,7 +401,7 @@ private final class TargetSizeEncoder {
                 AVVideoMaxKeyFrameIntervalKey: 90
             ]
         ])
-        videoIn.transform = videoTrack.preferredTransform
+        videoIn.transform = video.transform
         videoIn.expectsMediaDataInRealTime = false
         guard reader.canAdd(videoOut), writer.canAdd(videoIn) else { return nil }
         reader.add(videoOut)

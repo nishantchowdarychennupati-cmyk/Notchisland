@@ -253,6 +253,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             menu.addItem(.separator())
             islandMenuItem = showIsland
             func add(_ title: String, _ action: Selector, _ key: String = "") -> NSMenuItem { let item = NSMenuItem(title: title, action: action, keyEquivalent: key); item.target = self; menu.addItem(item); return item }
+            _ = add("Type to the Island…", #selector(typeToIsland))
             _ = add("Show Desk Display", #selector(showDesk))
             pauseItem = add("Pause It for an Hour", #selector(pauseDesk))
             _ = add("Eye Break Now", #selector(breakNow))
@@ -406,12 +407,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func applySystemSettings() {
         let prefs = Preferences.shared
         islandMenuItem?.state = prefs.islandEnabled ? .on : .off
-        let hotKeyConfig = "\(prefs.hotKey.rawValue)|\(prefs.tabHotKeys)|\(prefs.muteHotKey)|\(prefs.enabledTabsRaw)|\(prefs.captureHotKeys)|\(prefs.droppyHotKeys)"
+        let hotKeyConfig = "\(prefs.hotKey.rawValue)|\(prefs.tabHotKeys)|\(prefs.muteHotKey)|\(prefs.enabledTabsRaw)|\(prefs.captureHotKeys)|\(prefs.droppyHotKeys)|\(prefs.windowKeys)|\(prefs.typeKey)"
         if hotKeyConfig != lastHotKeyConfig {
             lastHotKeyConfig = hotKeyConfig
             registerHotKeys()
         }
     }
+
+    @objc private func typeToIsland() { model.typeBar.show() }
 
     /// ⌃⌥⌘D shows the desk display; ⌃⌥⌘↩ gives the keyboard to a break's notice.
     private func registerDeskKeys(_ on: Bool) {
@@ -448,15 +451,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             }
         }
         if prefs.captureHotKeys {
-            // ⌃⌥S screenshot of an area, ⌃⌥R start/stop recording, ⌃⌥T copy text, ⌃⌥C colour picker.
-            let actions: [(UInt32, (ScreenCaptureService) -> Void)] = [
-                (HotKeyManager.sKey, { $0.screenshot(.selection) }),
-                (HotKeyManager.rKey, { $0.toggleRecording() }),
-                (HotKeyManager.tKey, { $0.copyTextFromScreen() }),
-                (HotKeyManager.cKey, { $0.pickColor() })
+            // ⌃⌥S screenshot of an area, ⌃⌥⇧S pin an area, ⌃⌥R start/stop recording, ⌃⌥T copy text, ⌃⌥C colour picker.
+            let actions: [(UInt32, UInt32, (ScreenCaptureService) -> Void)] = [
+                (HotKeyManager.sKey, 0, { $0.screenshot(.selection) }),
+                (HotKeyManager.sKey, 0x0200, { $0.pinArea() }),
+                (HotKeyManager.rKey, 0, { $0.toggleRecording() }),
+                (HotKeyManager.tKey, 0, { $0.copyTextFromScreen() }),
+                (HotKeyManager.cKey, 0, { $0.pickColor() })
             ]
-            for (key, action) in actions {
-                hotKeys.register(keyCode: key, modifiers: controlOption) { [weak self] in
+            for (key, shift, action) in actions {
+                hotKeys.register(keyCode: key, modifiers: controlOption | shift) { [weak self] in
                     guard let self else { return }
                     let wasOpen = self.model.isOpen
                     self.model.close()
@@ -464,6 +468,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                     DispatchQueue.main.asyncAfter(deadline: .now() + (wasOpen ? 0.35 : 0)) { action(capture) }
                 }
             }
+        }
+        if prefs.windowKeys, WindowSnapper.otherManager == nil {
+            for (key, arrow) in [(123, WindowSnapper.Arrow.left), (124, .right), (126, .up), (125, .down)] {
+                hotKeys.register(keyCode: UInt32(key), modifiers: controlOption) { [weak self] in
+                    guard let self else { return }
+                    guard WindowSnapper.hasPermission else {
+                        self.model.showPeek(.info(symbol: "macwindow", text: "Allow moving windows"), for: 4)
+                        return PermissionCenter.shared.ask(.accessibility)
+                    }
+                    if let said = self.model.snapper.press(arrow) { self.model.showPeek(.info(symbol: said.symbol, text: said.text), for: 1.2) }
+                }
+            }
+        }
+        if prefs.typeKey {
+            hotKeys.register(keyCode: 40, modifiers: controlOption) { [weak self] in self?.model.typeBar.toggle() }
         }
         if prefs.droppyHotKeys {
             // ⌃⌥V clipboard history (window, so you can search), ⌃⌥B baskets, ⌃⌥F file shelf.

@@ -21,15 +21,18 @@ struct WorldView: View {
                     .frame(width: 232)
                     .frame(maxHeight: .infinity)
                     .islandCard()
+                    .staggerIn(0)
             }
             clocksCard
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .islandCard()
+                .staggerIn(1)
             if prefs.sportsEnabled || !prefs.flightNumber.isEmpty {
                 liveCard
                     .frame(width: 170)
                     .frame(maxHeight: .infinity, alignment: .topLeading)
                     .islandCard()
+                    .staggerIn(2)
             }
         }
     }

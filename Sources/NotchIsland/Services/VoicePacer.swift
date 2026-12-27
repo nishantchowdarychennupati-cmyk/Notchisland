@@ -18,9 +18,12 @@ final class VoicePacer: ObservableObject {
     private var task: SFSpeechRecognitionTask?
     private var follower = ScriptFollower(script: "")
     private var session = 0
+    /// Recognitions in a row that failed as soon as they began.
+    private var failures = 0
 
     func start(script: String, from location: Int) {
         problem = nil
+        failures = 0
         follower = ScriptFollower(script: script)
         follower.jump(toLocation: location)
         session += 1
@@ -61,7 +64,7 @@ final class VoicePacer: ObservableObject {
             return
         }
         let input = engine.inputNode, format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0 else {
+        guard format.sampleRate > 0, format.channelCount > 0 else {
             problem = "No microphone found."
             return
         }
@@ -81,7 +84,7 @@ final class VoicePacer: ObservableObject {
     private func listen() {
         guard let recognizer, isListening else { return }
         session += 1
-        let mine = session
+        let mine = session, began = Date()
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
@@ -95,6 +98,13 @@ final class VoicePacer: ObservableObject {
                 }
                 if error != nil || result?.isFinal == true {
                     self.request?.endAudio()
+                    // Refused again and again (the language isn't on this Mac, for one): say so instead of trying for ever.
+                    self.failures = error != nil && Date().timeIntervalSince(began) < 1 ? self.failures + 1 : 0
+                    guard self.failures < 6 else {
+                        self.stop()
+                        self.problem = "Speech recognition isn’t working right now."
+                        return
+                    }
                     // A pause in speaking ends a recognition too; start the next one after a breath.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                         if self.session == mine { self.listen() }

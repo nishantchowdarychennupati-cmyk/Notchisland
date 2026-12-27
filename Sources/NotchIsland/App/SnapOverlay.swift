@@ -25,6 +25,7 @@ final class SnapOverlay {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
+        panel.hidesOnDeactivate = false
         panel.ignoresMouseEvents = true
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
@@ -33,16 +34,23 @@ final class SnapOverlay {
         panel.contentView = host
     }
 
+    private var isLeaving = false
+
     func hideIfNeeded() {
-        if panel.isVisible { panel.orderOut(nil) }
+        guard panel.isVisible, !isLeaving else { return }
+        isLeaving = true
+        // Once it has slipped back into the notch.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
+            guard let self, self.isLeaving else { return }
+            self.isLeaving = false
+            self.panel.orderOut(nil)
+        }
     }
 
     /// Shows/hides the strip and updates which layout is under the pointer.
     func update(mouse: NSPoint, screen: NSScreen, notchHeight: CGFloat) {
-        guard snapper.isShowing else {
-            if panel.isVisible { panel.orderOut(nil) }
-            return
-        }
+        guard snapper.isShowing else { return hideIfNeeded() }
+        isLeaving = false
         let size = Self.size
         let origin = NSPoint(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - notchHeight - size.height - 6)
         if !panel.isVisible || panel.frame.origin != origin {
@@ -64,6 +72,7 @@ struct SnapOverlayView: View {
     @ObservedObject var snapper: WindowSnapper
 
     var body: some View {
+        let shown = snapper.isShowing, still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         VStack(spacing: 4) {
             Text(snapper.hovered?.title ?? "Drop on a layout")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
@@ -89,6 +98,10 @@ struct SnapOverlayView: View {
         }
         .padding(SnapOverlay.padding)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.black.opacity(0.85)))
+        .scaleEffect(shown || still ? 1 : 0.86, anchor: .top)
+        .offset(y: shown || still ? 0 : -18)
+        .opacity(shown ? 1 : 0)
+        .animation(shown ? .spring(response: 0.34, dampingFraction: 0.74) : .easeOut(duration: 0.16), value: shown)
         .environment(\.colorScheme, .dark)
     }
 }

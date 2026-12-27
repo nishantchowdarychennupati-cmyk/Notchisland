@@ -41,6 +41,7 @@ struct ScreenTimeView: View {
             .frame(width: 172)
             .frame(maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
+            .staggerIn(0)
 
             VStack(alignment: .leading, spacing: 7) {
                 CardTitle("Most Used", symbol: "square.stack.3d.up.fill", color: .cyan)
@@ -51,15 +52,29 @@ struct ScreenTimeView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 6) {
                         ForEach(today.prefix(8)) { usage in
+                            let limit = model.prefs.appLimits[usage.bundleID].map { Double($0 * 60) }
                             HStack(spacing: 8) {
                                 AppIcon(bundleID: usage.bundleID).frame(width: 20, height: 20)
                                 Text(usage.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
                                     .frame(width: 120, alignment: .leading)
-                                LevelBar(value: total > 0 ? usage.seconds / max(today.first?.seconds ?? 1, 1) : 0, color: .cyan)
-                                Text(formatDuration(usage.seconds)).font(.system(size: 11, weight: .medium)).monospacedDigit()
+                                // With a limit, the bar shows how much of it is used up.
+                                LevelBar(value: limit.map { usage.seconds / $0 } ?? (total > 0 ? usage.seconds / max(today.first?.seconds ?? 1, 1) : 0),
+                                         color: limit.map { usage.seconds >= $0 ? .red : (usage.seconds >= $0 * 0.8 ? .orange : .green) } ?? .cyan)
+                                Text(formatDuration(usage.seconds) + (limit.map { " / " + formatDuration($0) } ?? "")).font(.system(size: 11, weight: .medium)).monospacedDigit()
                                     .foregroundStyle(.white.opacity(0.75))
-                                    .frame(width: 58, alignment: .trailing)
+                                    .lineLimit(1)
+                                    .frame(width: limit == nil ? 58 : 100, alignment: .trailing)
                             }
+                            .contentShape(Rectangle())
+                            .contextMenu {
+                                Picker("Daily Limit", selection: Binding(get: { model.prefs.appLimits[usage.bundleID] ?? 0 },
+                                                                         set: { model.prefs.appLimits[usage.bundleID] = $0 == 0 ? nil : $0 })) {
+                                    Text("No Limit").tag(0)
+                                    ForEach(ScreenTimeTracker.limits(with: model.prefs.appLimits[usage.bundleID]), id: \.self) { Text(ScreenTimeTracker.words($0) + " a Day").tag($0) }
+                                }
+                                .pickerStyle(.menu)
+                            }
+                            .help(limit == nil ? "Right-click to give it a daily limit" : "Right-click to change its limit")
                         }
                     }
                 }
@@ -67,6 +82,7 @@ struct ScreenTimeView: View {
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
+            .staggerIn(1)
         }
     }
 }
@@ -248,6 +264,7 @@ struct TranslatePanel: View {
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
+            .staggerIn(0)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
@@ -279,6 +296,7 @@ struct TranslatePanel: View {
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
+            .staggerIn(1)
         }
         .onAppear { loadClipboard() }
         .onChange(of: prefs.translateTarget) { _, _ in translate() }
@@ -447,12 +465,14 @@ struct CodeView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
     @ObservedObject var agents: AgentMonitor
+    @ObservedObject var questions: AgentQuestions
     @ObservedObject var code: CodeHostingService
 
     init(model: IslandModel, prefs: Preferences) {
         self.model = model
         self.prefs = prefs
         agents = model.agents
+        questions = model.questions
         code = model.codeHosting
     }
 
@@ -477,6 +497,25 @@ struct CodeView: View {
                 }
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 4) {
+                        ForEach(questions.open) { question in
+                            HStack(spacing: 6) {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text("\(question.title) in \(question.project)?").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                                    Text(question.what).font(.system(size: 11, design: question.isCode ? .monospaced : .default)).foregroundStyle(.white.opacity(0.8))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 2)
+                                Button("Deny") { model.answer(question, .deny) }.buttonStyle(PillButtonStyle())
+                                if question.isShownInFull {
+                                    Button("Allow") { model.answer(question, .allow) }.buttonStyle(PillButtonStyle(tint: claudeColor, prominent: true))
+                                } else {
+                                    Button("Read It") { model.answer(question, .leave) }.buttonStyle(PillButtonStyle(tint: claudeColor, prominent: true))
+                                }
+                            }
+                            .padding(7)
+                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(claudeColor.opacity(0.16)))
+                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                        }
                         ForEach(agents.sessions) { session in
                             HStack(spacing: 6) {
                                 Group {
@@ -503,6 +542,7 @@ struct CodeView: View {
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
+            .staggerIn(0)
 
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
@@ -531,6 +571,7 @@ struct CodeView: View {
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
+            .staggerIn(1)
         }
     }
 

@@ -147,6 +147,7 @@ struct CountdownView: View {
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
+            .staggerIn(0)
 
             VStack(alignment: .leading, spacing: 8) {
                 CardTitle("Focus Session", symbol: "brain.head.profile", color: .orange)
@@ -177,6 +178,7 @@ struct CountdownView: View {
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
+            .staggerIn(1)
         }
     }
 
@@ -306,10 +308,17 @@ struct SoundsView: View {
 struct StopwatchView: View {
     @ObservedObject var stopwatch: Stopwatch
 
+    private struct Lap: Identifiable {
+        let number: Int
+        let index: Int
+        var id: Int { number }
+    }
+
     var body: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 10) {
-                TimelineView(.periodic(from: .now, by: stopwatch.isRunning ? 0.05 : 3600)) { context in
+                // As often as the screen itself, so the hundredths run instead of jumping.
+                TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !stopwatch.isRunning)) { context in
                     Text(formatStopwatch(stopwatch.elapsed(at: context.date), hundredths: true))
                         .font(.system(size: 34, weight: .semibold))
                         .monospacedDigit()
@@ -347,8 +356,9 @@ struct StopwatchView: View {
                 } else {
                     ScrollView(.vertical, showsIndicators: false) {
                         VStack(spacing: 3) {
-                            ForEach(Array(stopwatch.laps.enumerated()), id: \.offset) { index, total in
-                                let number = stopwatch.laps.count - index
+                            // By number, so that a new one slides in at the top and the others keep their place.
+                            ForEach((0..<stopwatch.laps.count).map { Lap(number: stopwatch.laps.count - $0, index: $0) }) { lap in
+                                let number = lap.number, index = lap.index, total = stopwatch.laps[index]
                                 let previous = index + 1 < stopwatch.laps.count ? stopwatch.laps[index + 1] : 0
                                 HStack {
                                     Text("Lap \(number)").foregroundStyle(.white.opacity(0.6))

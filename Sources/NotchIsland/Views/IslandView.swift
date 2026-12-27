@@ -6,8 +6,9 @@ struct IslandView: View {
     @ObservedObject var prefs: Preferences
     /// Only this view follows your fingers; what's inside the island stays as it is.
     @ObservedObject private var motion: IslandMotion
-    @State private var wobble = false
-    @State private var bloom: Double = 0
+    /// Count alerts: each one sets off a glow and a wobble, also when the last one hasn't faded yet.
+    @State private var glows = 0
+    @State private var wobbles = 0
 
     init(model: IslandModel, prefs: Preferences) {
         self.model = model
@@ -73,13 +74,20 @@ struct IslandView: View {
                     .transition(.opacity.animation(.easeInOut(duration: 0.35)))
             }
 
-            // A soft flash of light around the island when an alert arrives.
-            if bloom > 0 {
-                shape
-                    .stroke(model.accent, lineWidth: 2)
-                    .blur(radius: 5)
-                    .opacity(bloom)
-                    .allowsHitTesting(false)
+            // A soft flash of light around the island when an alert arrives. Always in place, so that it widens
+            // together with the island: one put there on arrival would start at the final size, ahead of it.
+            if prefs.glowStyle != .off && !model.reduceEffects {
+                KeyframeAnimator(initialValue: 0.0, trigger: glows) { light in
+                    shape
+                        .stroke(model.accent, lineWidth: 2)
+                        .blur(radius: 5)
+                        .opacity(light)
+                } keyframes: { _ in
+                    CubicKeyframe(0.9, duration: 0.22)
+                    LinearKeyframe(0.8, duration: 0.14)
+                    CubicKeyframe(0, duration: 0.95)
+                }
+                .allowsHitTesting(false)
             }
 
             content(glass: glass, card: card)
@@ -93,7 +101,12 @@ struct IslandView: View {
         .frame(height: size.height)
         .opacity(model.isVisible ? 1 : 0)
         .contentShape(shape)
-        .scaleEffect(x: wobble ? 1.06 : 1, y: wobble ? 0.94 : 1, anchor: .top)
+        .keyframeAnimator(initialValue: 0.0, trigger: wobbles) { view, squash in
+            view.scaleEffect(x: 1 + squash, y: 1 - squash, anchor: .top)
+        } keyframes: { _ in
+            CubicKeyframe(0.06, duration: 0.11)
+            SpringKeyframe(0, duration: 0.8, spring: Spring(response: 0.42, dampingRatio: 0.34))
+        }
         // Gives way slightly under a click, like something soft.
         .scaleEffect(x: model.isPressed ? 0.965 : 1, y: model.isPressed ? 0.94 : 1, anchor: .top)
         .animation(.spring(response: 0.24, dampingFraction: 0.58), value: model.isPressed)
@@ -114,22 +127,10 @@ struct IslandView: View {
             }
         }
         .onChange(of: model.peek?.key) { _, key in
-            guard key != nil, !model.reduceEffects, !model.isOpen, model.card == nil, key != "volume", key != "brightness",
-                  prefs.glowStyle != .off else { return }
-            withAnimation(.easeOut(duration: 0.2)) { bloom = 0.9 }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                withAnimation(.easeInOut(duration: 1.0)) { bloom = 0 }
-            }
-        }
-        // A quick liquid wobble when an alert arrives.
-        .onChange(of: model.peek?.key) { _, key in
-            guard key != nil, prefs.alertWobble, !model.reduceEffects, !model.isOpen, model.card == nil,
-                  !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-                  key != "volume", key != "brightness" else { return }
-            withAnimation(.spring(response: 0.16, dampingFraction: 0.5)) { wobble = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.32)) { wobble = false }
-            }
+            guard key != nil, !model.reduceEffects, !model.isOpen, model.card == nil, key != "volume", key != "brightness" else { return }
+            glows += 1
+            // And a quick liquid wobble.
+            if prefs.alertWobble, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { wobbles += 1 }
         }
         .onDrop(of: ShelfStore.acceptedTypes, isTargeted: $model.isDropTargeted) { providers in
             model.handleDrop(providers)
@@ -155,6 +156,7 @@ struct IslandView: View {
                 }
                 Divider()
             }
+            Button("Type to the Island…") { model.typeBar.show() }
             Button("Settings…") { model.openSettings() }
             Menu("Open in Window") {
                 ForEach(prefs.enabledTabs) { tab in
@@ -182,7 +184,9 @@ struct IslandView: View {
                 Button(model.screenCapture.isRecording ? "Stop Recording" : "Record the Screen") {
                     model.screenCapture.toggleRecording()
                 }
-                Button("Copy Text from the Screen") { model.screenCapture.copyTextFromScreen() }
+                Button("Pin a Part of the Screen") { model.screenCapture.pinArea() }
+                if !PinBoard.shared.isEmpty { Button("Close Pinned Pictures") { PinBoard.shared.closeAll() } }
+                Button("Copy Text or a QR Code") { model.screenCapture.copyTextFromScreen() }
                 Button("Pick a Colour") { model.screenCapture.pickColor() }
             }
             Divider()
@@ -927,6 +931,8 @@ struct CompactView: View {
         case .takeBreak: Text("Rest").foregroundStyle(.green)
         case .morning: Text("Hello")
         case .rain(let minutes): Text("\(minutes)m").foregroundStyle(.cyan).monospacedDigit()
+        case .notice(let notice):
+            Text(notice.title).lineLimit(1).font(.system(size: 11, weight: .semibold)).padding(.horizontal, 8)
         case .review(let title):
             VStack(alignment: .leading, spacing: 0) {
                 Text("Review requested").font(.system(size: 10, weight: .bold)).foregroundStyle(.purple)

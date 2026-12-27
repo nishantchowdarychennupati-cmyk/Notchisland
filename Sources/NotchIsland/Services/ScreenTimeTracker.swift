@@ -22,9 +22,35 @@ final class ScreenTimeTracker: ObservableObject {
     private var names: [String: String] = [:]
     private var isRunning = false
 
+    /// An app has used up its time for today: its id, its name and its minutes.
+    var onLimit: ((String, String, Int) -> Void)?
+    /// Extra minutes given today, and when an app was last pointed out.
+    private var extra: [String: Int] = [:], extraDay = "", pointedOut: [String: Date] = [:]
+
+    /// "15 more minutes", from now.
+    func allow(_ minutes: Int, more id: String) {
+        guard let limit = Preferences.shared.appLimits[id] else { return }
+        extra[id] = max(Int(used(id) / 60) - limit, 0) + minutes
+        pointedOut[id] = nil
+    }
+
+    func used(_ id: String) -> Double { seconds(on: Date())[id] ?? 0 }
+
+    private func checkLimit() {
+        guard let id = current?.bundleID, let limit = Preferences.shared.appLimits[id], limit > 0 else { return }
+        let today = Self.formatter.string(from: Date())
+        if extraDay != today { (extraDay, extra, pointedOut) = (today, [:], [:]) }
+        guard used(id) >= Double((limit + (extra[id] ?? 0)) * 60) else { return }
+        // Said once, and again every ten minutes while you carry on.
+        if let last = pointedOut[id], Date().timeIntervalSince(last) < 600 { return }
+        pointedOut[id] = Date()
+        onLimit?(id, name(for: id), limit)
+    }
+
     private static let key = "screenTimeLog"
     private static let formatter: DateFormatter = {
         let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
         return f
     }()
@@ -71,6 +97,7 @@ final class ScreenTimeTracker: ObservableObject {
         guard let app, let id = app.bundleIdentifier, id != Bundle.main.bundleIdentifier else { return }
         names[id] = app.localizedName ?? id
         current = (id, Date())
+        checkLimit()
     }
 
     private func pause() {
@@ -91,6 +118,7 @@ final class ScreenTimeTracker: ObservableObject {
         } else {
             add(Date().timeIntervalSince(current.since), to: current.bundleID)
             self.current = (current.bundleID, Date())
+            checkLimit()
         }
         persist()
     }
@@ -154,6 +182,35 @@ final class ScreenTimeTracker: ObservableObject {
         }
         // Something readable meanwhile: "com.apple.Safari" → "Safari".
         return bundleID.components(separatedBy: ".").last ?? bundleID
+    }
+}
+
+extension ScreenTimeTracker {
+    /// "45 minutes", "1 hour", "1 h 30 min".
+    static func words(_ minutes: Int) -> String {
+        if minutes < 60 { return "\(minutes) minutes" }
+        if minutes % 60 == 0 { return minutes == 60 ? "1 hour" : "\(minutes / 60) hours" }
+        return "\(minutes / 60) h \(minutes % 60) min"
+    }
+
+    /// The usual limits in minutes, and your own if it's another.
+    static func limits(with own: Int?) -> [Int] {
+        let usual = [15, 30, 45, 60, 90, 120, 180, 240]
+        guard let own, own > 0, !usual.contains(own) else { return usual }
+        return (usual + [own]).sorted()
+    }
+}
+
+/// The names of apps by their identifier, each looked up once.
+enum AppNames {
+    private static var known: [String: String] = [:]
+
+    static func name(of id: String) -> String {
+        if let name = known[id] { return name }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id.components(separatedBy: ".").last ?? id }
+        let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        known[id] = name
+        return name
     }
 }
 

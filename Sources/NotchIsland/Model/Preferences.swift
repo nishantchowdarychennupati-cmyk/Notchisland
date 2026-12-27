@@ -353,6 +353,10 @@ final class Preferences: ObservableObject {
     @Published var chargingAlert: Bool = true { didSet { save(chargingAlert, "chargingAlert") } }
     @Published var lowBatteryAlert: Bool = true { didSet { save(lowBatteryAlert, "lowBatteryAlert") } }
     @Published var lowBatteryThreshold: Int = 20 { didSet { save(lowBatteryThreshold, "lowBatteryThreshold") } }
+    /// Tells you when the battery has reached this level while charging (0 = never).
+    @Published var chargeAlert: Int = 100 { didSet { save(chargeAlert, "chargeAlert") } }
+    /// Pauses when your headphones disconnect, instead of carrying on out loud.
+    @Published var pauseOnUnplug: Bool = true { didSet { save(pauseOnUnplug, "pauseOnUnplug") } }
     @Published var timerActivity: Bool = true { didSet { save(timerActivity, "timerActivity") } }
     @Published var calendarAlerts: Bool = true { didSet { save(calendarAlerts, "calendarAlerts") } }
     @Published var calendarAlertMinutes: Int = 5 { didSet { save(calendarAlertMinutes, "calendarAlertMinutes") } }
@@ -512,6 +516,14 @@ final class Preferences: ObservableObject {
     @Published var translateTarget: String = Locale.current.language.languageCode?.identifier == "en" ? "es" : "en" { didSet { save(translateTarget, "translateTarget") } }
     @Published var aiCodingEnabled: Bool = true { didSet { save(aiCodingEnabled, "aiCodingEnabled") } }
     @Published var aiCodingAlerts: Bool = true { didSet { save(aiCodingAlerts, "aiCodingAlerts") } }
+    /// Claude Code's questions can be answered in the notch.
+    @Published var agentAnswers: Bool = false { didSet { save(agentAnswers, "agentAnswers") } }
+    /// Minutes a day for each app (by bundle identifier).
+    @Published var appLimits: [String: Int] = [:] { didSet { save(appLimits, "appLimits") } }
+    /// ⌃⌥ with the arrow keys moves the window you're working in.
+    @Published var windowKeys: Bool = true { didSet { save(windowKeys, "windowKeys") } }
+    /// ⌃⌥K opens a line to type on.
+    @Published var typeKey: Bool = true { didSet { save(typeKey, "typeKey") } }
     @Published var codeHostingEnabled: Bool = false { didSet { save(codeHostingEnabled, "codeHostingEnabled") } }
     @Published var dropActions: [String] = ["shelf", "airdrop", "zip", "jpeg"] { didSet { save(dropActions, "dropActions") } }
     @Published var moveFolder: String = "" { didSet { save(moveFolder, "moveFolder") } }
@@ -693,7 +705,7 @@ final class Preferences: ObservableObject {
     }
 
     /// Personal data and bookkeeping that doesn't belong in a settings file.
-    private static let personalKeys: Set<String> = ["shelfItems", "shelfPinned", "focusLog", "screenTime", "lastTab", "whatsNewSeen", "hasLaunchedBefore",
+    private static let personalKeys: Set<String> = ["shelfItems", "shelfPinned", "focusLog", "screenTimeLog", "lastTab", "whatsNewSeen", "hasLaunchedBefore",
                                                  "teleprompterScripts", "snippets", "recentColors", "morningShown", "lyricShifts", "permissionsBuild", "lastPlayer"]
 
     /// Restores every setting to its default value.
@@ -835,6 +847,8 @@ final class Preferences: ObservableObject {
         chargingAlert = v("chargingAlert", true)
         lowBatteryAlert = v("lowBatteryAlert", true)
         lowBatteryThreshold = v("lowBatteryThreshold", 20)
+        chargeAlert = v("chargeAlert", 100)
+        pauseOnUnplug = v("pauseOnUnplug", true)
         timerActivity = v("timerActivity", true)
         calendarAlerts = v("calendarAlerts", true)
         calendarAlertMinutes = v("calendarAlertMinutes", 5)
@@ -912,6 +926,10 @@ final class Preferences: ObservableObject {
         translateTarget = v("translateTarget", Locale.current.language.languageCode?.identifier == "en" ? "es" : "en")
         aiCodingEnabled = v("aiCodingEnabled", true)
         aiCodingAlerts = v("aiCodingAlerts", true)
+        agentAnswers = v("agentAnswers", false)
+        appLimits = v("appLimits", [String: Int]())
+        windowKeys = v("windowKeys", true)
+        typeKey = v("typeKey", true)
         codeHostingEnabled = v("codeHostingEnabled", false)
         dropActions = v("dropActions", ["shelf", "airdrop", "zip", "jpeg"])
         moveFolder = v("moveFolder", "")

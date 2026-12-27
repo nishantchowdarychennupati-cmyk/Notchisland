@@ -33,9 +33,16 @@ struct AssistantView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.spring(response: 0.4, dampingFraction: 0.86), value: assistant.phase)
         .overlay(alignment: .topTrailing) {
-            Button { assistant.dismiss() } label: { Image(systemName: "xmark") }
-                .buttonStyle(IconButtonStyle(size: 24))
-                .help("Never mind")
+            VStack(spacing: 4) {
+                Button { assistant.dismiss() } label: { Image(systemName: "xmark") }
+                    .help("Never mind")
+                if assistant.isListening && assistant.prompt == nil {
+                    Button { model.typeBar.show() } label: { Image(systemName: "keyboard") }
+                        .help("Type instead (⌃⌥K)")
+                        .transition(.opacity)
+                }
+            }
+            .buttonStyle(IconButtonStyle(size: 24))
         }
         .onHover { inside in
             // Stays while you're reading.
@@ -65,7 +72,7 @@ struct AssistantView: View {
             Text(assistant.subject.isEmpty ? "One moment" : assistant.subject)
                 .font(.system(size: 21, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.7)
                 .foregroundStyle(.white.opacity(0.6))
-            Text("Thinking…").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.5))
+            Text(assistant.waiting).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.5))
         }
         .modifier(Shimmer())
     }

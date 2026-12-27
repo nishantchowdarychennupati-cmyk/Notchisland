@@ -550,6 +550,19 @@ final class MediaController: ObservableObject {
         }
     }
 
+    /// Pauses everything that's playing.
+    func pauseAll() {
+        let others = players.filter { $0.source != current?.source && $0.isPlaying }
+        for track in others {
+            switch track.source {
+            case .music, .spotify: tell(track.source, "pause") { [weak self] _ in DispatchQueue.main.async { self?.refresh(track.source) } }
+            case .browser: if reported[.browser] == true { browser?.send("playpause") }
+            case .system: if systemApp == track.appBundleID { system.send(.pause) }
+            }
+        }
+        if isPlaying { setPlaying(false) }
+    }
+
     // MARK: Covers
 
     private final class Cover {

@@ -70,6 +70,7 @@ struct SystemView: View {
             .frame(width: 200)
             .frame(maxHeight: .infinity)
             .islandCard()
+            .staggerIn(0)
 
             HStack(spacing: 6) {
                 ZStack {
@@ -99,6 +100,7 @@ struct SystemView: View {
             .padding(10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .islandCard()
+            .staggerIn(1)
         }
         .onAppear {
             stats.processesVisible = page == .apps
@@ -134,8 +136,15 @@ struct SystemView: View {
                 Sparkline(values: stats.cpuHistory, color: .cyan)
                     .frame(height: 24)
                     .help("Processor use over the last minute or so")
-                row("arrow.down", formatBytes(stats.downBytesPerSec, perSecond: true), .cyan)
-                row("arrow.up", formatBytes(stats.upBytesPerSec, perSecond: true), .orange)
+                Button { model.assistant.perform(.speedTest) } label: {
+                    VStack(alignment: .leading, spacing: 5) {
+                        row("arrow.down", formatBytes(stats.downBytesPerSec, perSecond: true), .cyan)
+                        row("arrow.up", formatBytes(stats.upBytesPerSec, perSecond: true), .orange)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .help("What’s coming in and going out. Click to test how fast your connection is")
                 if battery.hasBattery { row(battery.isCharging ? "bolt.fill" : "battery.75", batteryText, .green) }
                 if let health = battery.health {
                     row("heart.fill", "\(health)% health", health >= 80 ? .pink : .orange)

@@ -239,7 +239,7 @@ struct QRCard: View {
         }
     }
 
-    private static func image(_ text: String) -> NSImage? {
+    private nonisolated static func image(_ text: String) -> NSImage? {
         guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
         filter.setValue(Data(text.utf8), forKey: "inputMessage")
         filter.setValue("M", forKey: "inputCorrectionLevel")
@@ -376,6 +376,7 @@ struct ClipCard: View {
                 Button("Open Link") { NSWorkspace.shared.open(url) }
             }
             if let onCode { Button("Show QR Code", action: onCode) }
+            if item.kind == .image, let url = item.imageURL { Button("Pin to the Screen") { PinBoard.shared.pin(url) } }
             if item.kind == .file || item.kind == .image {
                 Button("Show in Finder") {
                     let url = item.kind == .image ? item.imageURL : URL(fileURLWithPath: item.text)

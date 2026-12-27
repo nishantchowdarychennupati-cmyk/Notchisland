@@ -4,6 +4,8 @@ import SwiftUI
 struct AgendaView: View {
     @ObservedObject var calendar: CalendarService
     @ObservedObject var prefs: Preferences
+    /// Opens the line to type on.
+    var onAdd: ((TypeBar.Purpose) -> Void)?
 
     var body: some View {
         HStack(spacing: 10) {
@@ -39,6 +41,11 @@ struct AgendaView: View {
                         .buttonStyle(PillButtonStyle())
                         .help("Back to what's coming up")
                 }
+                if calendar.hasAccess, let onAdd {
+                    Button { onAdd(.event) } label: { Image(systemName: "plus") }
+                        .buttonStyle(IconButtonStyle(size: 20))
+                        .help("New event: just type “Lunch with Sam tomorrow 1pm”")
+                }
             }
             if !calendar.hasAccess {
                 accessButton("See your day here.", denied: calendar.isDenied, .calendars)
@@ -68,7 +75,15 @@ struct AgendaView: View {
 
     private var reminders: some View {
         VStack(alignment: .leading, spacing: 7) {
-            CardTitle("Reminders", symbol: "checklist", color: .orange)
+            HStack(spacing: 6) {
+                CardTitle("Reminders", symbol: "checklist", color: .orange)
+                Spacer(minLength: 0)
+                if calendar.hasReminderAccess, let onAdd {
+                    Button { onAdd(.reminder) } label: { Image(systemName: "plus") }
+                        .buttonStyle(IconButtonStyle(size: 20))
+                        .help("New reminder: just type “Call mum at six”")
+                }
+            }
             if !calendar.hasReminderAccess {
                 accessButton("Tick things off from here.", denied: calendar.reminderDenied, .reminders)
             } else if calendar.reminders.isEmpty {

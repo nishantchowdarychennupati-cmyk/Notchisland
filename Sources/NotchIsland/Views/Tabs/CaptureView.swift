@@ -54,7 +54,10 @@ struct CaptureView: View {
                 bigButton("display", "Screen") { afterClosing { capture.screenshot(.screen) } }
             }
             HStack(spacing: 4) {
-                smallButton("text.viewfinder", "Copy text from the screen (drag over it)") {
+                smallButton("pin.fill", "Pin a part of the screen: it stays there, above everything (⌃⌥⇧S)") {
+                    afterClosing { capture.pinArea() }
+                }
+                smallButton("text.viewfinder", "Copy text from the screen, or read a QR code (drag over it)") {
                     afterClosing { capture.copyTextFromScreen() }
                 }
                 smallButton("eyedropper", "Pick a colour from the screen") { afterClosing { capture.pickColor() } }

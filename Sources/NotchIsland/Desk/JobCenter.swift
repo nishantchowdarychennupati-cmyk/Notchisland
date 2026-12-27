@@ -130,10 +130,18 @@ final class JobCenter: ObservableObject {
             put(DeskJob(id: id, title: item.name, detail: "Downloading", progress: item.fraction))
         }
         for job in jobs where job.id.hasPrefix("down-") && !live.contains(job.id) && !job.state.isOver {
-            var over = job
-            over.state = (job.progress ?? 0) > 0.95 ? .done : .finished
-            over.detail = "Downloaded"
-            put(over)
+            // A browser only gives the file its own name once it's complete, so that's how to tell a finished download
+            // from a stopped one. (How far it got doesn't say: some sites never tell how big a file is.)
+            let file = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first?.appendingPathComponent(job.title).path
+            queue.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                let isThere = file.map(FileManager.default.fileExists(atPath:)) ?? false
+                DispatchQueue.main.async {
+                    guard let self, var over = self.jobs.first(where: { $0.id == job.id }), !over.state.isOver else { return }
+                    over.state = isThere ? .done : .finished
+                    over.detail = isThere ? "Downloaded" : "Stopped"
+                    self.put(over)
+                }
+            }
         }
     }
 

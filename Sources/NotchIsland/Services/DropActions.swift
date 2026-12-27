@@ -1,8 +1,9 @@
 import AppKit
+import PDFKit
 
 /// What can happen to files dropped on the island (the drop zones). Choose and order them in Settings.
 enum DropAction: String, CaseIterable, Identifiable {
-    case shelf, airdrop, zip, jpeg, png, move, open
+    case shelf, airdrop, zip, pdf, jpeg, png, move, open
     var id: Self { self }
 
     var title: String {
@@ -10,6 +11,7 @@ enum DropAction: String, CaseIterable, Identifiable {
         case .shelf: return "Keep on Shelf"
         case .airdrop: return "AirDrop"
         case .zip: return "Compress"
+        case .pdf: return "Make a PDF"
         case .jpeg: return "Convert to JPEG"
         case .png: return "Convert to PNG"
         case .move: return "Move to Folder"
@@ -22,6 +24,7 @@ enum DropAction: String, CaseIterable, Identifiable {
         case .shelf: return "tray.and.arrow.down.fill"
         case .airdrop: return "dot.radiowaves.left.and.right"
         case .zip: return "doc.zipper"
+        case .pdf: return "doc.richtext"
         case .jpeg: return "photo"
         case .png: return "photo.on.rectangle"
         case .move: return "folder.fill"
@@ -41,6 +44,11 @@ enum DropAction: String, CaseIterable, Identifiable {
             urls.forEach { NSWorkspace.shared.open($0) }
         case .zip:
             run { compress(urls) } then: { result in finish([result], shelf: shelf) }
+        case .pdf:
+            run { combine(urls) } then: { result in
+                if result == nil { NSSound.beep() }
+                finish([result], shelf: shelf)
+            }
         case .jpeg, .png:
             let format = action == .jpeg ? "jpeg" : "png"
             run { urls.compactMap { convert($0, to: format) } } then: { results in finish(results, shelf: shelf) }
@@ -79,7 +87,8 @@ enum DropAction: String, CaseIterable, Identifiable {
         var n = 2
         while FileManager.default.fileExists(atPath: candidate.path) {
             let base = url.deletingPathExtension().lastPathComponent
-            candidate = url.deletingLastPathComponent().appendingPathComponent("\(base) \(n)").appendingPathExtension(url.pathExtension)
+            candidate = url.deletingLastPathComponent().appendingPathComponent("\(base) \(n)")
+            if !url.pathExtension.isEmpty { candidate.appendPathExtension(url.pathExtension) }
             n += 1
         }
         return candidate
@@ -90,8 +99,9 @@ enum DropAction: String, CaseIterable, Identifiable {
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = args
         if let directory { process.currentDirectoryURL = directory }
-        process.standardOutput = Pipe()
-        process.standardError = Pipe()
+        // (Not a pipe: with nobody reading it, a tool with a lot to say would wait forever.)
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
         guard (try? process.run()) != nil else { return false }
         process.waitUntilExit()
         return process.terminationStatus == 0
@@ -108,16 +118,42 @@ enum DropAction: String, CaseIterable, Identifiable {
         let staging = FileManager.default.temporaryDirectory.appendingPathComponent("NotchIsland Archive \(UUID().uuidString.prefix(6))")
         let named = staging.appendingPathComponent("Archive")
         try? FileManager.default.createDirectory(at: named, withIntermediateDirectories: true)
-        for url in urls { try? FileManager.default.copyItem(at: url, to: named.appendingPathComponent(url.lastPathComponent)) }
+        // (Two files of the same name from different folders both go in.)
+        for url in urls { try? FileManager.default.copyItem(at: url, to: unique(named.appendingPathComponent(url.lastPathComponent))) }
         let destination = unique(folder.appendingPathComponent("Archive.zip"))
         let ok = tool("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", named.path, destination.path])
         try? FileManager.default.removeItem(at: staging)
         return ok ? destination : nil
     }
 
+    static func canBePage(_ url: URL) -> Bool { url.pathExtension.lowercased() == "pdf" || FileTools.isImage(url) }
+
+    /// Pictures and PDFs, one after the other in the order they were dropped, as one PDF. Anything else is skipped.
+    static func combine(_ urls: [URL]) -> URL? {
+        let result = PDFDocument()
+        for url in urls {
+            autoreleasepool {
+                if let pdf = PDFDocument(url: url) {
+                    for index in 0..<pdf.pageCount { if let page = pdf.page(at: index) { result.insert(page, at: result.pageCount) } }
+                } else if FileTools.isImage(url), let image = NSImage(contentsOf: url), image.size.width > 0, image.size.height > 0 {
+                    // About the size of a sheet of paper, however many pixels the photo has.
+                    let long = max(image.size.width, image.size.height), scale = min(1, 842 / long)
+                    let box = CGRect(x: 0, y: 0, width: image.size.width * scale, height: image.size.height * scale)
+                    let options: [PDFPage.ImageInitializationOption: Any] = [.mediaBox: box, .compressionQuality: 0.85, .upscaleIfSmaller: true]
+                    if let page = PDFPage(image: image, options: options) { result.insert(page, at: result.pageCount) }
+                }
+            }
+        }
+        guard result.pageCount > 0, let first = urls.first else { return nil }
+        let name = urls.count == 1 ? first.deletingPathExtension().lastPathComponent : "Combined"
+        let destination = unique(outputFolder(for: first).appendingPathComponent(name).appendingPathExtension("pdf"))
+        return result.write(to: destination) ? destination : nil
+    }
+
     private static func convert(_ url: URL, to format: String) -> URL? {
         let ext = format == "jpeg" ? "jpg" : "png"
-        guard url.pathExtension.lowercased() != ext else { return nil }
+        // Already is one: it's kept as it is.
+        guard url.pathExtension.lowercased() != ext, !(ext == "jpg" && url.pathExtension.lowercased() == "jpeg") else { return url }
         let destination = unique(outputFolder(for: url).appendingPathComponent(url.deletingPathExtension().lastPathComponent).appendingPathExtension(ext))
         return tool("/usr/bin/sips", ["-s", "format", format, url.path, "--out", destination.path]) ? destination : nil
     }

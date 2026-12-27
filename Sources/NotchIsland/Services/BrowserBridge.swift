@@ -22,6 +22,10 @@ final class BrowserBridge {
     var onState: ((State?) -> Void)?
     /// A Claude Code hook event (its JSON payload), for the AI Coding module.
     var onAgentEvent: (([String: Any]) -> Void)?
+    /// Claude Code asks whether it may do something, and waits: an id, the question, and where the answer goes.
+    var onAgentQuestion: ((String, [String: Any], @escaping (Data?) -> Void) -> Void)?
+    /// It isn't waiting any more.
+    var onAgentQuestionGone: ((String) -> Void)?
     /// A job shown with the `notch` command.
     var onJob: (([String: Any]) -> Void)?
 
@@ -150,6 +154,8 @@ final class BrowserBridge {
             if state.title.isEmpty { states[tabID] = nil } else { states[tabID] = state }
             let current = self.current
             DispatchQueue.main.async { self.onState?(current) }
+        case ("POST", "/agent/ask"):
+            return hold(connection, json)
         case ("POST", let path) where path.hasPrefix("/agent"):
             var event = json
             if let from = path.components(separatedBy: "from=").dropFirst().first { event["notchisland_from"] = from }
@@ -174,10 +180,36 @@ final class BrowserBridge {
         respond(connection, status: "200 OK", json: reply)
     }
 
+    private final class Once { var isOver = false }
+
+    /// Keeps the connection until you've answered. If the other end hangs up first, the question is withdrawn.
+    private func hold(_ connection: NWConnection, _ json: [String: Any]) {
+        let id = UUID().uuidString, once = Once()
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { [weak self] _, _, isComplete, error in
+            guard isComplete || error != nil, !once.isOver else { return }
+            once.isOver = true
+            connection.cancel()
+            DispatchQueue.main.async { self?.onAgentQuestionGone?(id) }
+        }
+        DispatchQueue.main.async { [weak self] in
+            let reply: (Data?) -> Void = { body in
+                self?.queue.async {
+                    guard !once.isOver else { return }
+                    once.isOver = true
+                    self?.respond(connection, status: "200 OK", body: body ?? Data())
+                }
+            }
+            if let ask = self?.onAgentQuestion { ask(id, json, reply) } else { reply(nil) }
+        }
+    }
+
     private func respond(_ connection: NWConnection, status: String, json: [String: Any]) {
-        let body = (try? JSONSerialization.data(withJSONObject: json)) ?? Data("{}".utf8)
+        respond(connection, status: status, body: (try? JSONSerialization.data(withJSONObject: json)) ?? Data("{}".utf8))
+    }
+
+    private func respond(_ connection: NWConnection, status: String, body: Data) {
         var response = "HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
-        response += String(data: body, encoding: .utf8) ?? "{}"
+        response += String(data: body, encoding: .utf8) ?? ""
         connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
     }
 }

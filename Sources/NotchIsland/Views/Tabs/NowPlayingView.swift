@@ -157,6 +157,7 @@ struct NowPlayingView: View {
                     ScrubBar(
                         position: media.position(at: context.date),
                         duration: track.duration,
+                        isPlaying: track.isPlaying,
                         accent: accent,
                         onSeek: { media.seek(to: $0) }
                     )
@@ -504,6 +505,7 @@ struct ModeButton: View {
 struct ScrubBar: View {
     let position: Double
     let duration: Double
+    var isPlaying = false
     let accent: Color
     let onSeek: (Double) -> Void
 
@@ -522,9 +524,7 @@ struct ScrubBar: View {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.18))
-                    Capsule().fill(accent).frame(width: max(0, geo.size.width * clamped))
-                        // Two small steps a second already look continuous (the bar moves about a point at a
-                        // time); animating between them kept the whole island redrawing at full speed.
+                    GlidingBar(position: clamped * duration, duration: duration, isMoving: isPlaying && dragFraction == nil, color: accent)
                 }
                 .frame(height: active ? 7 : 4)
                 .frame(maxHeight: .infinity)

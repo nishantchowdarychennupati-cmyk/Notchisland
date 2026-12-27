@@ -53,6 +53,11 @@ struct ShelfView: View {
                 .islandCard()
                 .contextMenu {
                     Button("New Folder") { withAnimation(islandSpring) { _ = shelf.newFolder() } }
+                    if shelf.items.filter(DropAction.canBePage).count > 1 {
+                        Button("Combine Pictures and PDFs into One PDF") {
+                            DropAction.perform(.pdf, urls: shelf.items.filter(DropAction.canBePage), prefs: Preferences.shared, shelf: shelf)
+                        }
+                    }
                     Button("Clear Unpinned") { withAnimation(islandSpring) { shelf.clear() } }
                 }
                 .overlay {
@@ -292,6 +297,7 @@ struct DropZones: View {
         case .shelf: return accent
         case .airdrop: return .cyan
         case .zip: return .orange
+        case .pdf: return .red
         case .jpeg, .png: return .pink
         case .move: return .blue
         case .open: return .green

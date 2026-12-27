@@ -17,6 +17,7 @@ final class CleaningMode {
             let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             panel.level = .screenSaver
             panel.backgroundColor = .black
+            panel.hidesOnDeactivate = false
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
             panel.contentView = NSHostingView(rootView: CleaningView(keyboardLocked: locked) { [weak self] in self?.stop() })
             panel.setFrame(screen.frame, display: true)
@@ -55,7 +56,13 @@ final class CleaningMode {
         // Key down, key up, modifier keys and the media keys.
         let mask = [CGEventType.keyDown.rawValue, CGEventType.keyUp.rawValue, CGEventType.flagsChanged.rawValue, 14].reduce(CGEventMask(0)) { $0 | (1 << $1) }
         guard let tap = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
-                                          callback: { _, _, _, _ in nil }, userInfo: nil) else { return false }
+                                          callback: { _, type, _, me in
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput, let me {
+                let mode = Unmanaged<CleaningMode>.fromOpaque(me).takeUnretainedValue()
+                if let tap = mode.tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            }
+            return nil
+        }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return false }
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)

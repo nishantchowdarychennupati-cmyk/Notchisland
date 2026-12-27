@@ -52,8 +52,10 @@ final class CodeHostingService: ObservableObject {
             self.reviewRequests = prs
         }
         search("is:open is:pr author:@me archived:false") { [weak self] prs in
-            self?.myPullRequests = prs
-            for pr in prs.prefix(5) { self?.loadChecks(for: pr) }
+            guard let self else { return }
+            let known = Dictionary(self.myPullRequests.map { ($0.id, $0.checks) }, uniquingKeysWith: { a, _ in a })
+            self.myPullRequests = prs.map { pr in var pr = pr; pr.checks = known[pr.id] ?? nil; return pr }
+            for pr in prs.prefix(5) { self.loadChecks(for: pr) }
         }
     }
 

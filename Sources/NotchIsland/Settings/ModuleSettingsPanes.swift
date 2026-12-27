@@ -97,12 +97,36 @@ struct DashboardPane: View {
 
             Section {
                 Toggle("Count Screen Time", isOn: $prefs.screenTimeEnabled)
+                ForEach(prefs.appLimits.keys.sorted(), id: \.self) { id in
+                    HStack {
+                        AppIcon(bundleID: id).frame(width: 18, height: 18)
+                        Picker(AppNames.name(of: id), selection: Binding(get: { prefs.appLimits[id] ?? 60 }, set: { prefs.appLimits[id] = $0 == 0 ? nil : $0 })) {
+                            ForEach(ScreenTimeTracker.limits(with: prefs.appLimits[id]), id: \.self) { Text(ScreenTimeTracker.words($0) + " a day").tag($0) }
+                            Divider()
+                            Text("No Limit").tag(0)
+                        }
+                    }
+                }
+                Button("Limit an App…") {
+                    let panel = NSOpenPanel()
+                    panel.directoryURL = URL(fileURLWithPath: "/Applications")
+                    panel.allowedContentTypes = [.application]
+                    if panel.runModal() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier, prefs.appLimits[id] == nil { prefs.appLimits[id] = 60 }
+                }
+                .disabled(!prefs.screenTimeEnabled)
+            } header: {
+                Text("Screen Time")
+            } footer: {
+                Text("Screen Time is counted by NotchIsland on this Mac only (macOS doesn't share its own Screen Time with apps). When an app has used up its time, the island says so and offers 15 more minutes. You can also right-click an app in the Screen Time module.")
+            }
+
+            Section {
                 ForEach(Array(prefs.pinnedApps.enumerated()), id: \.offset) { index, path in
                     HStack {
                         AppIcon(path: path).frame(width: 18, height: 18)
                         Text(FileManager.default.displayName(atPath: path))
                         Spacer()
-                        Button { prefs.pinnedApps.remove(at: index) } label: {
+                        Button { if prefs.pinnedApps.indices.contains(index) { prefs.pinnedApps.remove(at: index) } } label: {
                             Image(systemName: "minus.circle.fill").foregroundStyle(.red)
                         }
                         .buttonStyle(.plain)
@@ -116,9 +140,9 @@ struct DashboardPane: View {
                     if panel.runModal() == .OK { prefs.pinnedApps.append(contentsOf: panel.urls.map(\.path)) }
                 }
             } header: {
-                Text("Screen Time & App Shortcuts")
+                Text("App Shortcuts")
             } footer: {
-                Text("Screen Time is counted by NotchIsland on this Mac only (macOS doesn't share its own Screen Time with apps). App Shortcuts appear in the App Shortcuts widget.")
+                Text("App Shortcuts appear in the App Shortcuts dashboard widget.")
             }
         }
     }
@@ -175,7 +199,14 @@ struct DropSnapPane: View {
 
             Section {
                 Toggle("Snap windows by dragging them to the top", isOn: $prefs.snapEnabled)
-                if prefs.snapEnabled { PermissionNote(permission: .accessibility) }
+                Toggle("Move windows with ⌃⌥ and the arrow keys", isOn: $prefs.windowKeys)
+                if prefs.windowKeys {
+                    LabeledContent("Left, right", value: "⌃⌥← ⌃⌥→  again for ⅓ and ⅔")
+                    LabeledContent("Fill the screen", value: "⌃⌥↑  again for the top half")
+                    LabeledContent("Put it back", value: "⌃⌥↓")
+                    if let other = WindowSnapper.otherManager { Text("\(other) is running, so these keys are left to it.").foregroundStyle(.orange) }
+                }
+                if prefs.snapEnabled || prefs.windowKeys { PermissionNote(permission: .accessibility) }
             } header: {
                 Text("Window Snap")
             } footer: {
@@ -217,6 +248,14 @@ struct CodePane: View {
                             NSWorkspace.shared.activateFileViewerSelecting([AgentMonitor.settingsURL])
                         }
                     }
+                }
+                Toggle("Answer Claude’s questions in the notch", isOn: Binding(get: { prefs.agentAnswers }, set: { on in
+                    message = AgentMonitor.setAnswers(on)
+                    if message == nil { prefs.agentAnswers = on }
+                }))
+                if prefs.agentAnswers {
+                    Text("When Claude Code asks “may I run this?” while you’re in another app, the island shows the command with Allow and Deny. In the terminal nothing changes: it asks there, as always. Long commands can only be allowed in the terminal, where you can read all of them. Sessions that are already open need a restart.")
+                        .font(.callout).foregroundStyle(.secondary)
                 }
                 if let message { Text(message).foregroundStyle(.orange) }
             } header: {
@@ -272,7 +311,7 @@ struct CapturePane: View {
             } header: {
                 Text("Screenshots")
             } footer: {
-                Text("The Capture module also copies text from anything on screen (drag over it) and picks colours as hex codes.")
+                Text("The Capture module also copies text from anything on screen or reads a QR code (drag over it), and picks colours as hex codes. A pinned part of the screen stays above everything: drag it, scroll on it to resize it, double-click it to put it away.")
             }
 
             Section {
@@ -315,7 +354,8 @@ struct CapturePane: View {
                 if prefs.captureHotKeys {
                     LabeledContent("Screenshot of an area", value: "⌃⌥S")
                     LabeledContent("Start / stop recording", value: "⌃⌥R")
-                    LabeledContent("Copy text from the screen", value: "⌃⌥T")
+                    LabeledContent("Pin a part of the screen", value: "⌃⌥⇧S")
+                    LabeledContent("Copy text, or read a QR code", value: "⌃⌥T")
                     LabeledContent("Pick a colour", value: "⌃⌥C")
                 }
             } header: {

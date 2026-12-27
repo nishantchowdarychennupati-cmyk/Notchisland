@@ -67,3 +67,54 @@ enum TextShape: String, CaseIterable, Identifiable {
         }
     }
 }
+
+/// What a QR code says: a web address, a Wi-Fi network, or something else.
+struct ScannedCode: Equatable {
+    var title: String
+    var detail: String
+    /// What goes on the clipboard.
+    var copy: String
+    /// Only for web addresses. It's never opened by itself: anyone can stick a code on a wall.
+    var link: URL?
+
+    init(_ raw: String) {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        copy = text
+        detail = text
+        title = "Code copied"
+        if text.uppercased().hasPrefix("WIFI:") {
+            let parts = Self.parts(String(text.dropFirst(5)))
+            if let name = parts["S"], !name.isEmpty {
+                let password = parts["P"] ?? ""
+                title = name
+                detail = password.isEmpty ? "Wi-Fi without a password" : "Wi-Fi password copied"
+                copy = password.isEmpty ? name : password
+            }
+        } else if let url = URL(string: text), let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme), let host = url.host, !host.isEmpty {
+            title = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+            link = url
+        }
+    }
+
+    /// "S:Home;T:WPA;P:a\\;b;;" → ["S": "Home", "T": "WPA", "P": "a;b"].
+    private static func parts(_ text: String) -> [String: String] {
+        var found: [String: String] = [:], key = "", word = "", isKey = true, isEscaped = false
+        for letter in text {
+            if isEscaped {
+                word.append(letter)
+                isEscaped = false
+            } else if letter == "\\" {
+                isEscaped = true
+            } else if letter == ":" && isKey {
+                (key, word, isKey) = (word.uppercased(), "", false)
+            } else if letter == ";" {
+                if !key.isEmpty { found[key] = word }
+                (key, word, isKey) = ("", "", true)
+            } else {
+                word.append(letter)
+            }
+        }
+        if !key.isEmpty { found[key] = word }
+        return found
+    }
+}

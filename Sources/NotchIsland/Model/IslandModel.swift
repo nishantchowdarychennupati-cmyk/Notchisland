@@ -33,6 +33,8 @@ enum Peek: Equatable {
     case takeBreak
     case morning
     case rain(minutes: Int)
+    /// An alert with its own words and buttons.
+    case notice(Notice)
 
     /// Identity used for transitions: values of the same kind update in place (e.g. a volume bar).
     var key: String {
@@ -65,6 +67,7 @@ enum Peek: Equatable {
         case .takeBreak: return "break"
         case .morning: return "morning"
         case .rain: return "rain"
+        case .notice(let notice): return "notice-" + notice.id
         }
     }
 
@@ -80,7 +83,7 @@ enum Peek: Equatable {
     /// Alerts that shouldn't get lost if something else interrupts them.
     var isImportant: Bool {
         switch self {
-        case .lowBattery, .timerDone, .pomodoro, .event, .notification, .agent, .review, .captured, .accessoryLow, .drive, .takeBreak: return true
+        case .lowBattery, .timerDone, .pomodoro, .event, .notification, .agent, .review, .captured, .accessoryLow, .drive, .takeBreak, .notice: return true
         default: return false
         }
     }
@@ -91,7 +94,7 @@ enum Peek: Equatable {
         case .volume, .brightness: return 104
         case .device, .track: return 116
         case .notification: return 150
-        case .agent, .review: return 120
+        case .agent, .review, .notice: return 120
         case .info: return 108
         case .score: return 110
         case .shortcut, .pomodoro, .downloaded: return 100
@@ -295,6 +298,8 @@ final class IslandModel: ObservableObject {
     let bluetooth = BluetoothService()
     let codeHosting = CodeHostingService()
     let agents = AgentMonitor()
+    let questions = AgentQuestions()
+    private(set) lazy var typeBar = TypeBar(model: self)
     let snapper = WindowSnapper()
     let audioTap = AudioTap()
     let notifier = Notifier()
@@ -309,6 +314,8 @@ final class IslandModel: ObservableObject {
     var deskNeedsWeather = false
     var openDesk: (() -> Void)?
     func updateDeskHelpers() { updateBackgroundServices() }
+    /// The desk display has gone and taken its feeds with it: whatever else shows them needs them back.
+    func deskClosed() { updateVisibleServices(open: isOpen || isOpening, tab: tab) }
     let mixer = AppMixer()
     let sounds = FocusSounds()
     let codeUsage = CodeUsageReader()
@@ -416,6 +423,28 @@ final class IslandModel: ObservableObject {
                 }
             }
         }
+        audio.onHeadphonesGone = { [weak self] name in
+            guard let self, self.prefs.pauseOnUnplug, self.media.isPlaying || self.media.players.contains(where: \.isPlaying) else { return false }
+            self.media.pauseAll()
+            self.notify(Notice(id: "unplugged", symbol: "headphones", color: .cyan, title: "Paused", detail: "\(name) disconnected",
+                               choices: [.init(title: "Play Here", isMain: true)]), for: 7) { [weak self] pressed in
+                if pressed == 0 { self?.media.setPlaying(true) } else { self?.open(tab: .home) }
+            }
+            return true
+        }
+        screenTime.onLimit = { [weak self] id, name, minutes in
+            guard let self, !self.prefs.incognito else { return }
+            self.notify(Notice(id: "limit-" + id, symbol: "hourglass.bottomhalf.filled", color: .orange, title: "Time’s Up for \(name)",
+                               detail: "\(ScreenTimeTracker.words(minutes)) today",
+                               choices: [.init(title: "Quit"), .init(title: "+15 min", isMain: true)], isCautious: true), for: 20) { [weak self] pressed in
+                switch pressed {
+                case 1: self?.screenTime.allow(15, more: id)
+                case 0: NSRunningApplication.runningApplications(withBundleIdentifier: id).forEach { $0.terminate() }
+                default: self?.open(tab: .screenTime)
+                }
+            }
+            NSSound(named: "Submarine")?.play()
+        }
         watchedFolder.onNewFiles = { [weak self] urls in
             guard let self else { return }
             self.shelf.add(urls)
@@ -460,6 +489,12 @@ final class IslandModel: ObservableObject {
             self.lastCapture = Capture(url: url, isVideo: isVideo, isScreen: true)
             self.showPeek(.captured(video: isVideo), for: 6)
         }
+        screenCapture.onCode = { [weak self] code in
+            self?.notify(Notice(id: "code", symbol: "qrcode", color: .cyan, title: code.title, detail: code.detail,
+                                choices: code.link == nil ? [] : [.init(title: "Open", isMain: true)]), for: code.link == nil ? 5 : 12) { pressed in
+                if pressed == 0, let link = code.link { NSWorkspace.shared.open(link) }
+            }
+        }
         screenCapture.onMessage = { [weak self] symbol, text in
             self?.showPeek(.info(symbol: symbol, text: text), for: text.hasPrefix("Recording in") ? 1.1 : 2.2)
         }
@@ -484,9 +519,22 @@ final class IslandModel: ObservableObject {
         browser.onAgentEvent = { [weak self] json in
             guard let self, self.prefs.aiCodingEnabled || AgentTool.anyAdded else { return }
             self.agents.handle(json)
+            // It got on with things, so whatever it was asking has been settled.
+            if let id = json["session_id"] as? String, let event = json["hook_event_name"] as? String,
+               ["UserPromptSubmit", "Stop", "SessionEnd"].contains(event) { self.questions.leave(session: id) }
         }
+        browser.onAgentQuestion = { [weak self] id, json, reply in
+            // Nobody would see it here: straight to the terminal.
+            guard let self, self.prefs.islandEnabled, self.isVisible || self.prefs.alertCards, !self.power.isScreenAsleep else { return reply(nil) }
+            self.questions.ask(id, json, reply: reply)
+        }
+        browser.onAgentQuestionGone = { [weak self] id in self?.questions.forget(id) }
+        questions.onQuestion = { [weak self] in self?.show($0) }
+        questions.onGone = { [weak self] in self?.retract("ask-" + $0.id) }
         agents.onEvent = { [weak self] project, state, _ in
             guard let self, self.prefs.aiCodingAlerts, state != .working else { return }
+            // The question itself is on show already.
+            if state == .needsInput, self.questions.open.contains(where: { $0.project == project }) { return }
             self.showPeek(.agent(project: project, needsInput: state == .needsInput), for: state == .needsInput ? 8 : 4)
             if state == .needsInput { NSSound(named: "Tink")?.play() }
             self.notifier.post(.agent, title: state == .needsInput ? "Claude needs you" : "Claude finished",
@@ -511,7 +559,10 @@ final class IslandModel: ObservableObject {
         battery.$level
             .combineLatest(battery.$isPluggedIn)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] level, plugged in self?.checkLowBattery(level: level, plugged: plugged) }
+            .sink { [weak self] level, plugged in
+                self?.checkLowBattery(level: level, plugged: plugged)
+                self?.checkCharged(level: level, plugged: plugged)
+            }
             .store(in: &cancellables)
 
         // Re-publish child changes so geometry and accent stay in sync.
@@ -772,7 +823,7 @@ final class IslandModel: ObservableObject {
         mediaKeys.wantsVolume = prefs.hudVolume
         mediaKeys.wantsBrightness = prefs.hudBrightness && brightness.isAvailable
         if prefs.replaceSystemHUD && (prefs.hudVolume || prefs.hudBrightness) { mediaKeys.start() } else { mediaKeys.stop() }
-        if prefs.browserMedia || prefs.aiCodingEnabled || AgentTool.anyAdded || NotchCommand.isInstalled { browser.start() } else { browser.stop() }
+        if prefs.browserMedia || prefs.aiCodingEnabled || prefs.agentAnswers || AgentTool.anyAdded || NotchCommand.isInstalled { browser.start() } else { browser.stop() }
         // Incognito pauses anything that records what you do.
         if prefs.screenTimeEnabled && !prefs.incognito { screenTime.start() } else { screenTime.stop() }
         if prefs.notificationMirror && awake { notifications.start() } else { notifications.stop() }
@@ -1080,6 +1131,8 @@ final class IslandModel: ObservableObject {
                 // Make room soon, but not before the current one could be read.
                 if current.isCard {
                     let readable = peekShownAt.addingTimeInterval(2.6).timeIntervalSinceNow
+                    // One that's waiting for an answer comes back afterwards.
+                    if case .notice(let notice) = current, !notice.choices.isEmpty { waiting.append(Alert(peek: current, seconds: max(left, 4))) }
                     endPeek(after: min(max(readable, 0.05), left), holds: 12)
                 }
                 return
@@ -1098,6 +1151,54 @@ final class IslandModel: ObservableObject {
         }
         peek = new
         endPeek(after: seconds, holds: 12)
+    }
+
+    /// What Claude Code wants to do, with Allow and Deny.
+    private func show(_ question: AgentQuestions.Question) {
+        let read = !question.isShownInFull
+        notify(Notice(id: "ask-" + question.id, symbol: "sparkles", color: Color(red: 0.93, green: 0.55, blue: 0.4), title: "\(question.title) in \(question.project)?",
+                      detail: question.what, isCode: question.isCode,
+                      choices: [.init(title: "Deny"), .init(title: read ? "Read It" : "Allow", isMain: true)], isCautious: true),
+               for: AgentQuestions.patience) { [weak self] pressed in
+            guard let self else { return }
+            switch pressed {
+            case 0: self.answer(question, .deny)
+            case 1 where !read: self.answer(question, .allow)
+            default: self.answer(question, .leave)
+            }
+        }
+        if prefs.aiCodingAlerts { NSSound(named: "Tink")?.play() }
+    }
+
+    /// Your answer, from the card or the Code tab. Leaving it takes you to the terminal, where it's still being asked.
+    func answer(_ question: AgentQuestions.Question, _ answer: AgentQuestions.Answer) {
+        questions.answer(question.id, answer)
+        if answer == .leave { agents.openTerminal() } else { agents.carryOn(question.session) }
+    }
+
+    // MARK: - Alerts with buttons
+
+    private var noticeActions: [String: (Int?) -> Void] = [:]
+
+    /// Shows an alert with its own words. `act` is given the number of the button that was pressed, or nil for a click on
+    /// the card itself.
+    func notify(_ notice: Notice, for seconds: TimeInterval, act: ((Int?) -> Void)? = nil) {
+        noticeActions[notice.id] = act
+        showPeek(.notice(notice), for: seconds)
+    }
+
+    func choose(_ index: Int?, in notice: Notice) {
+        if notice.isCautious, Date().timeIntervalSince(peekShownAt) < 0.8 { return }
+        let act = noticeActions[notice.id]
+        retract(notice.id)
+        act?(index)
+    }
+
+    /// Takes such an alert away again, on show or still waiting for its turn.
+    func retract(_ id: String) {
+        noticeActions[id] = nil
+        waiting.removeAll { $0.peek.key == "notice-" + id }
+        if peek?.key == "notice-" + id { dismissPeek() }
     }
 
     /// Goes up when a volume or brightness key is pressed with the level already at its limit, so the
@@ -1119,6 +1220,15 @@ final class IslandModel: ObservableObject {
         }
         peekWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+
+    /// Flicked up: not now. A question goes back to where it was asked.
+    func flickAway() {
+        if case .notice(let notice) = peek {
+            if let question = questions.open.first(where: { "ask-" + $0.id == notice.id }) { return questions.answer(question.id, .leave) }
+            return retract(notice.id)
+        }
+        dismissPeek()
     }
 
     /// Ends the current alert and moves on to the next one waiting, if it's still news.
@@ -1205,11 +1315,16 @@ final class IslandModel: ObservableObject {
     }
 
     var cardSize: CGSize {
-        CGSize(width: min(max(notchSize.width + 180, 384), maxOpenWidth), height: notchSize.height + 76)
+        // A command has to be readable in full.
+        if case .notice(let notice) = peek, notice.isCode {
+            return CGSize(width: min(max(notchSize.width + 320, 540), maxOpenWidth), height: notchSize.height + 92)
+        }
+        return CGSize(width: min(max(notchSize.width + 180, 384), maxOpenWidth), height: notchSize.height + 76)
     }
 
     /// Clicking a card takes you to what it's about.
     func activateCard(_ card: Peek) {
+        if case .notice(let notice) = card { return choose(nil, in: notice) }
         dismissPeek()
         switch card {
         case .notification(let title, let body): if let banner = banner(title: title, body: body) { notifications.activate(banner) }
@@ -1256,6 +1371,21 @@ final class IslandModel: ObservableObject {
             showPeek(.lowBattery(level), for: 5)
             notifier.post(.battery, title: "Low battery", body: "\(level)% left — plug in soon.", prefs: prefs)
         }
+    }
+
+    /// It was below the limit on this charge.
+    private var isFilling = false
+
+    /// "Charged to 80%", once each time it's plugged in and only if it really got there on this charge.
+    private func checkCharged(level: Int, plugged: Bool) {
+        let limit = prefs.chargeAlert
+        guard battery.hasBattery, plugged, limit > 0 else { return isFilling = false }
+        if level < limit { return isFilling = true }
+        guard isFilling else { return }
+        isFilling = false
+        notify(Notice(id: "charged", symbol: "battery.100percent.bolt", color: .green, title: level >= 100 ? "Fully Charged" : "Charged to \(level)%",
+                      detail: level >= 100 ? "You can unplug it now" : "Unplugging now is good for the battery"), for: 7) { [weak self] _ in self?.open(tab: .system) }
+        notifier.post(.battery, title: level >= 100 ? "Fully charged" : "Charged to \(level)%", body: "You can unplug your Mac.", prefs: prefs)
     }
 
     func handleDrop(_ providers: [NSItemProvider]) -> Bool {
@@ -1434,7 +1564,11 @@ final class IslandModel: ObservableObject {
             let full = openSize
             return CGSize(width: full.width + squeeze * 14, height: full.height + squeeze * 24)
         }
-        if card != nil { return cardSize }
+        if card != nil {
+            // Gives way as you flick it up.
+            let squeeze = min(pull, 0), full = cardSize
+            return CGSize(width: full.width + squeeze * 18, height: full.height + squeeze * 26)
+        }
         let lyric: CGFloat = closedLyricLines == nil ? 0 : 26
         let grow = isHovering && prefs.hoverGrow
         // "Rubber band": the island leans out a little as the pointer approaches.

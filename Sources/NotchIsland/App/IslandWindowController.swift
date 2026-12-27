@@ -364,6 +364,9 @@ final class IslandWindowController {
                 model.close()
             }
             isDragging = false
+            // Whatever was being dragged out has landed by now. (Nobody says so when it lands in another app, and
+            // with this left on, the next files you dragged in were taken for your own and ignored.)
+            FileDrag.outgoing = false
             dragCountAtMouseDown = NSPasteboard(name: .drag).changeCount
             if !model.isOpen, !panel.ignoresMouseEvents, islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) {
                 model.isPressed = true
@@ -667,6 +670,19 @@ final class IslandWindowController {
         // Two-finger scroll over the teleprompter moves through the script.
         if model.isOpen && model.tab == .teleprompter && !overHeader && !scrollingTabs && abs(fingerY) >= abs(fingerX) {
             model.teleprompter.nudge(by: -fingerY)
+            return true
+        }
+
+        // An alert goes up and away with a flick, like a notification on the iPhone.
+        if !model.isOpen && model.card != nil && (vertical || model.pull != 0) && (scrollY < 0 || model.pull < 0) {
+            let pull = max(-scrollY, 0) * sensitivity / 38
+            if pull >= 1 {
+                model.pull = 0
+                model.flickAway()
+                gestureConsumed = true
+            } else {
+                setPull(-pull)
+            }
             return true
         }
 

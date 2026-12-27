@@ -2,7 +2,8 @@ import AppKit
 import UniformTypeIdentifiers
 
 /// Temporary holding area for files dropped onto the notch.
-final class ShelfStore: ObservableObject {
+/// (Only ever changed on the main thread.)
+final class ShelfStore: ObservableObject, @unchecked Sendable {
     @Published private(set) var items: [URL] = []
 
     private let key = "shelfItems"
@@ -103,7 +104,13 @@ final class ShelfStore: ObservableObject {
         guard !list.isEmpty else { return }
         // In the background: a file on a sleeping disk or a slow server can take seconds to answer.
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let missing = Set(list.filter { !FileManager.default.fileExists(atPath: $0.path) })
+            let missing = Set(list.filter { url in
+                guard !FileManager.default.fileExists(atPath: url.path) else { return false }
+                // On a drive that isn't connected right now: it'll be back.
+                let parts = url.pathComponents
+                if parts.count > 2, parts[1] == "Volumes" { return FileManager.default.fileExists(atPath: "/Volumes/" + parts[2]) }
+                return true
+            })
             guard !missing.isEmpty else { return }
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -150,15 +157,15 @@ final class ShelfStore: ObservableObject {
     static func loadFiles(from providers: [NSItemProvider], completion: @escaping ([URL]) -> Void) {
         let group = DispatchGroup()
         let lock = NSLock()
-        var urls: [URL] = []
-        func collect(_ url: URL?) {
-            guard let url else { return }
-            lock.lock()
-            urls.append(url)
-            lock.unlock()
-        }
+        // In the order you dropped them, whichever is ready first.
+        var urls = [URL?](repeating: nil, count: providers.count)
 
-        for provider in providers {
+        for (index, provider) in providers.enumerated() {
+            func collect(_ url: URL?) {
+                lock.lock()
+                urls[index] = url
+                lock.unlock()
+            }
             group.enter()
             if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
                 provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
@@ -189,7 +196,7 @@ final class ShelfStore: ObservableObject {
                 group.leave()
             }
         }
-        group.notify(queue: .main) { completion(urls) }
+        group.notify(queue: .main) { completion(urls.compactMap { $0 }) }
     }
 
     /// The best "real content" type a provider offers (images, PDFs, videos, documents…), skipping

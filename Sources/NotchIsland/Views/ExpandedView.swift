@@ -46,6 +46,7 @@ struct ExpandedView: View {
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)
+        .environment(\.islandIsOpen, model.isOpen)
         .overlay(alignment: .bottom) { Grabber(model: model) }
     }
 
@@ -481,7 +482,7 @@ struct ModuleContent: View {
         case .timer: TimerTabView(model: model)
         case .world: WorldView(model: model, prefs: prefs)
         case .notes: NotesView(model: model, accent: model.accent)
-        case .agenda: AgendaView(calendar: model.calendar, prefs: prefs)
+        case .agenda: AgendaView(calendar: model.calendar, prefs: prefs, onAdd: { model.typeBar.show(for: $0) })
         case .shelf: ShelfView(shelf: model.shelf, accent: model.accent, isTargeted: model.isDropTargeted,
                                fileDragActive: model.isFileDragActive, model: model)
         case .clipboard: ClipboardView(store: model.clipboard, prefs: prefs, accent: model.accent, model: model)

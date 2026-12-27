@@ -143,6 +143,8 @@ final class FloatingBasket: ObservableObject {
     private var panel: NSPanel?
     private var collapseWork: DispatchWorkItem?
     private var isHovered = false
+    /// On its way out; it may still be called back.
+    private var isLeaving = false
 
     static let fullSize = NSSize(width: 280, height: 220)
     static let pillSize = NSSize(width: 70, height: 70)
@@ -153,7 +155,7 @@ final class FloatingBasket: ObservableObject {
         self.colorIndex = colorIndex
     }
 
-    var isShowing: Bool { panel?.isVisible ?? false }
+    var isShowing: Bool { !isLeaving && (panel?.isVisible ?? false) }
     var frame: NSRect? { panel?.frame }
 
     // MARK: Items
@@ -252,7 +254,9 @@ final class FloatingBasket: ObservableObject {
         let panel = self.panel ?? makePanel()
         if isCollapsed { isCollapsed = false; panel.setContentSize(Self.fullSize) }
         let size = Self.fullSize
-        if !panel.isVisible || point != nil {
+        let wasLeaving = isLeaving
+        isLeaving = false
+        if !panel.isVisible || wasLeaving || point != nil {
             let at = point ?? NSEvent.mouseLocation
             var origin = NSPoint(x: at.x - size.width / 2, y: at.y - size.height / 2)
             if let screen = NSScreen.screens.first(where: { $0.frame.contains(at) }) ?? NSScreen.main {
@@ -262,9 +266,9 @@ final class FloatingBasket: ObservableObject {
             }
             panel.setFrame(NSRect(origin: origin, size: size), display: true)
         }
-        guard !panel.isVisible else { return }
+        guard !panel.isVisible || wasLeaving else { return }
         // Pop in: grow from slightly smaller with a fade.
-        panel.alphaValue = 0
+        if !wasLeaving { panel.alphaValue = 0 }
         let target = panel.frame
         panel.setFrame(target.insetBy(dx: target.width * 0.08, dy: target.height * 0.08), display: false)
         panel.orderFrontRegardless()
@@ -278,16 +282,25 @@ final class FloatingBasket: ObservableObject {
 
     func hide() {
         collapseWork?.cancel()
-        guard let panel, panel.isVisible else { return }
+        guard let panel, panel.isVisible, !isLeaving else { return }
+        isLeaving = true
         HoverPeek.shared.hide()
         let frame = panel.frame
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.2
             panel.animator().alphaValue = 0
             panel.animator().setFrame(frame.insetBy(dx: frame.width * 0.1, dy: frame.height * 0.1), display: true)
-        }, completionHandler: { [weak panel] in
+        }, completionHandler: { [weak self, weak panel] in
+            // Asked for again while it was fading: it stays.
+            if let self, !self.isLeaving { return }
+            self?.isLeaving = false
             panel?.orderOut(nil)
             panel?.setFrame(frame, display: false)
+            // A basket that won't be used again: its window and it hold on to each other otherwise.
+            if let self, self.manager?.baskets.contains(where: { $0 === self }) == false {
+                panel?.contentView = nil
+                self.panel = nil
+            }
         })
     }
 
@@ -305,6 +318,8 @@ final class FloatingBasket: ObservableObject {
         panel.isReleasedWhenClosed = false
         if let model {
             let host = NSHostingView(rootView: BasketView(basket: self, shelf: model.shelf, model: model, manager: manager))
+            // The window decides how big it is. Otherwise SwiftUI argues with it while it shrinks to a pill.
+            host.sizingOptions = []
             host.frame = panel.contentView?.bounds ?? .zero
             host.autoresizingMask = [.width, .height]
             panel.contentView = host

@@ -173,6 +173,7 @@ final class DeskController: ObservableObject {
         monitors = []
         model.breaks.isAway = false
         feed(false)
+        model.deskClosed()
         if assertion != 0 { IOPMAssertionRelease(assertion); assertion = 0 }
         NSCursor.unhide()
         let lock = back && !second && store.s.lockAfter > 0 && up >= Double(store.s.lockAfter * 60)

@@ -7,7 +7,7 @@ extension Peek {
     var isCard: Bool {
         switch self {
         case .track, .device, .charging, .lowBattery, .notification, .event, .timerDone, .pomodoro,
-             .downloaded, .agent, .review, .captured, .accessoryLow, .drive, .takeBreak, .morning, .rain: return true
+             .downloaded, .agent, .review, .captured, .accessoryLow, .drive, .takeBreak, .morning, .rain, .notice: return true
         default: return false
         }
     }
@@ -45,6 +45,7 @@ extension Peek {
         case .takeBreak: return ("eye.fill", "Rest your eyes for 20 seconds", .green)
         case .morning: return ("sun.horizon.fill", "Good morning", .orange)
         case .rain(let minutes): return ("cloud.rain.fill", "Rain in about \(minutes) min", .cyan)
+        case .notice(let notice): return (notice.symbol, notice.isCode && !notice.detail.isEmpty ? "\(notice.title) \(notice.detail)" : notice.title, notice.color)
         }
     }
 }
@@ -53,6 +54,11 @@ extension Peek {
 struct IslandToast: View {
     @ObservedObject var model: IslandModel
     let peek: Peek
+
+    private var hasButtons: Bool {
+        if case .notice(let notice) = peek { return !notice.choices.isEmpty }
+        return call != nil
+    }
 
     private var call: NotificationMirror.Banner? {
         guard case .notification(let title, let body) = peek, let banner = model.banner(title: title, body: body), banner.isCall else { return nil }
@@ -69,25 +75,52 @@ struct IslandToast: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(summary.color)
                     .contentTransition(.symbolEffect(.replace))
-                Text(summary.text)
-                    .font(.system(size: 12, weight: .semibold))
-                    .lineLimit(1)
+                if case .notice(let notice) = peek, notice.isCode {
+                    // All of it, before anything can be allowed.
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(notice.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                        Text(notice.detail).font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(.white.opacity(0.85))
+                            .lineLimit(3).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(width: 340, alignment: .leading)
+                } else {
+                    Text(summary.text)
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                }
                 // A call can be answered without closing what you have open.
                 if let banner = call {
                     ForEach(banner.actions.filter { $0.isAnswer || $0.isDecline }) { action in
                         CallButton(action: action, size: 28) { model.perform(action, on: banner) }
                     }
                 }
+                if case .notice(let notice) = peek { NoticeButtons(model: model, notice: notice) }
             }
             .padding(.leading, 14)
-            .padding(.trailing, call == nil ? 14 : 5)
-            .padding(.vertical, call == nil ? 8 : 5)
-            .frame(maxWidth: 380)
+            .padding(.trailing, hasButtons ? 5 : 14)
+            .padding(.vertical, hasButtons ? 5 : 8)
+            .frame(maxWidth: hasButtons ? 560 : 380)
             .fixedSize(horizontal: true, vertical: false)
             .background(ToastSurface())
             .foregroundStyle(.white)
             .onTapGesture { model.activateCard(peek) }
         }
+    }
+}
+
+/// The buttons an alert brought with it.
+private struct NoticeButtons: View {
+    let model: IslandModel
+    let notice: Notice
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(notice.choices.enumerated()), id: \.element.id) { index, choice in
+                Button(choice.title) { model.choose(index, in: notice) }
+                    .buttonStyle(PillButtonStyle(tint: choice.isMain ? notice.color : .white, prominent: choice.isMain))
+            }
+        }
+        .fixedSize()
     }
 }
 
@@ -113,9 +146,11 @@ private struct CallButton: View {
 
 struct ToastSurface: View {
     var body: some View {
-        Capsule()
+        // A capsule while it's one line high.
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        shape
             .fill(Color.black.opacity(0.84))
-            .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.75))
+            .overlay(shape.strokeBorder(.white.opacity(0.14), lineWidth: 0.75))
             .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
     }
 }
@@ -136,9 +171,10 @@ struct AlertCardView: View {
                     .lineLimit(1)
                 if !detail.isEmpty {
                     Text(detail)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.65))
-                        .lineLimit(isNotification || peek == .morning ? 2 : 1)
+                        .font(.system(size: 12, weight: .medium, design: notice?.isCode == true ? .monospaced : nil))
+                        .foregroundStyle(.white.opacity(notice?.isCode == true ? 0.9 : 0.65))
+                        .lineLimit(notice?.isCode == true ? 3 : (isNotification || peek == .morning ? 2 : 1))
+                        .minimumScaleFactor(notice?.isCode == true ? 0.8 : 1)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                 }
@@ -154,6 +190,7 @@ struct AlertCardView: View {
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: model.isHovering)
     }
 
+    private var notice: Notice? { if case .notice(let notice) = peek { return notice } else { return nil } }
     private var isNotification: Bool { if case .notification = peek { return true } else { return false } }
 
     /// The banner this card mirrors.
@@ -185,6 +222,7 @@ struct AlertCardView: View {
         case .takeBreak: return "Rest Your Eyes"
         case .morning: return "Good Morning"
         case .rain: return "Rain Soon"
+        case .notice(let notice): return notice.title
         default: return ""
         }
     }
@@ -203,7 +241,9 @@ struct AlertCardView: View {
         case .timerDone: return model.finishedTimer.isEmpty ? "Your timer has finished" : "Time’s up"
         case .pomodoro(let text): return text == "Focus" ? "Your next session has started" : "Nice work. Take a short break"
         case .downloaded: return "Download finished"
-        case .agent(_, let needsInput): return needsInput ? "Claude needs you" : "Claude finished"
+        case .agent(let project, let needsInput):
+            let name = model.agents.sessions.first { $0.project == project }.map { $0.tool == "Claude Code" ? "Claude" : $0.tool } ?? "Claude"
+            return needsInput ? "\(name) needs you" : "\(name) finished"
         case .review: return "Review requested"
         case .captured: return "Drag it anywhere"
         case .accessoryLow: return "Battery low. Charge it soon"
@@ -213,6 +253,7 @@ struct AlertCardView: View {
         case .takeBreak: return "Look at something far away"
         case .morning: return morning
         case .rain(let minutes): return "Starts in about \(minutes) minutes"
+        case .notice(let notice): return notice.detail
         default: return ""
         }
     }
@@ -272,6 +313,7 @@ struct AlertCardView: View {
         case .drive: badge("externaldrive.fill", .blue)
         case .takeBreak: badge("eye.fill", .green)
         case .rain: badge("cloud.rain.fill", .cyan)
+        case .notice(let notice): badge(notice.symbol, notice.color)
         case .morning:
             if let now = model.weather.current {
                 Image(systemName: WeatherService.symbol(code: now.code, isDay: now.isDay))
@@ -345,6 +387,7 @@ struct AlertCardView: View {
                 Button { NSWorkspace.shared.open(link); model.dismissPeek() } label: { Label("Join", systemImage: "video.fill") }
                     .buttonStyle(PillButtonStyle(tint: .green, prominent: true))
             }
+        case .notice(let notice): NoticeButtons(model: model, notice: notice)
         case .timerDone:
             Button("+5 min") { model.timer.start(minutes: 5, name: model.finishedTimer); model.dismissPeek() }
                 .buttonStyle(PillButtonStyle(tint: .orange))
@@ -381,6 +424,12 @@ struct AlertCardView: View {
                         if video { FileDrag.copy([url]) } else { ScreenCaptureService.copyImage(at: url, includeFile: true) {} }
                         model.dismissPeek()
                         model.showPeek(.copied, for: 1.4)
+                    }
+                    if !video {
+                        cardButton("pin", "Pin it to the screen") {
+                            PinBoard.shared.pin(url)
+                            model.dismissPeek()
+                        }
                     }
                     cardButton("folder", "Show in Finder") {
                         NSWorkspace.shared.activateFileViewerSelecting([url])

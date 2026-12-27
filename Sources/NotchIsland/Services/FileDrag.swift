@@ -60,6 +60,10 @@ struct DragAllHandle: NSViewRepresentable {
             session.draggingFormation = .pile
         }
 
+        func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+            FileDrag.outgoing = false
+        }
+
         func draggingSession(_ session: NSDraggingSession,
                              sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
             .copy

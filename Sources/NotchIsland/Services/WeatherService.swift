@@ -66,6 +66,18 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
     /// Where the forecast is for.
     private(set) var coordinate: CLLocationCoordinate2D?
     private var isActive = false
+    private var retry: DispatchWorkItem?
+    private var failures = 0
+
+    /// Just after waking up there's often no network yet. Tries again soon instead of in half an hour.
+    private func tryLater() {
+        failures += 1
+        retry?.cancel()
+        guard failures <= 6 else { return }
+        let work = DispatchWorkItem { [weak self] in if self?.isActive == true { self?.refresh() } }
+        retry = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + min(Double(failures * failures) * 10, 180), execute: work)
+    }
 
     init(prefs: Preferences) {
         self.prefs = prefs
@@ -106,9 +118,14 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
         }
     }
 
+    /// "Use My Location": from now on, not just this once. (Said no before? Then macOS won't ask again, and the way
+    /// there is System Settings.)
     func requestLocationAccess() {
-        location.requestWhenInUseAuthorization()
-        location.requestLocation()
+        if !prefs.weatherUseLocation { prefs.weatherUseLocation = true }
+        switch location.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse: refresh()
+        default: PermissionCenter.shared.ask(.location)
+        }
     }
 
     // MARK: CLLocationManagerDelegate
@@ -137,9 +154,15 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
         var components = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")
         components?.queryItems = [URLQueryItem(name: "name", value: prefs.weatherCity), URLQueryItem(name: "count", value: "1")]
         guard let url = components?.url else { return }
-        status = .loading
-        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+        if current == nil { status = .loading }
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, error in
             guard let self else { return }
+            if error != nil {
+                return DispatchQueue.main.async {
+                    if self.current == nil { self.status = .failed("No connection right now.") }
+                    self.tryLater()
+                }
+            }
             guard let data,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let first = (json["results"] as? [[String: Any]])?.first,
@@ -181,6 +204,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
             else {
                 DispatchQueue.main.async {
                     if self.current == nil { self.status = .failed(error?.localizedDescription ?? "Weather is unavailable.") }
+                    self.tryLater()
                 }
                 return
             }
@@ -236,6 +260,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
                 }
             }
             DispatchQueue.main.async {
+                self.failures = 0
                 self.rainAhead = rain
                 if let minutes = self.minutesToRain, minutes <= 45, Date().timeIntervalSince(self.rainWarnedAt) > 3 * 3600 {
                     self.rainWarnedAt = Date()

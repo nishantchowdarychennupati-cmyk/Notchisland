@@ -43,6 +43,7 @@ final class CameraController: NSObject, ObservableObject {
         for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 self?.refreshDevices()
+                self?.cameraCameOrWent()
             })
         }
     }
@@ -79,6 +80,25 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
+    /// "Try Again", when no camera was found.
+    func reconnect() {
+        refreshDevices()
+        cameraCameOrWent()
+    }
+
+    /// The camera in use was unplugged, or one appeared: carry on with what's there.
+    private func cameraCameOrWent() {
+        queue.async { [weak self] in
+            guard let self, self.configured, !self.movieOutput.isRecording else { return }
+            let gone = self.videoInput.map { !$0.device.isConnected } ?? true
+            guard gone else { return }
+            self.session.beginConfiguration()
+            self.attachVideoDevice(self.preferredDevice())
+            self.session.commitConfiguration()
+            DispatchQueue.main.async { if !self.demands.isEmpty, self.status == .authorized { self.run() } }
+        }
+    }
+
     /// Allowed (or not any more) in System Settings while the Camera tab was open.
     func permissionChanged() {
         if demands.isEmpty { status = AVCaptureDevice.authorizationStatus(for: .video) } else { startIfAllowed() }
@@ -96,7 +116,12 @@ final class CameraController: NSObject, ObservableObject {
     private func run() {
         queue.async { [weak self] in
             guard let self else { return }
-            if !self.configured { self.configure() }
+            if !self.configured { self.configure() } else if self.videoInput == nil {
+                // There was no camera the first time; perhaps there is one now.
+                self.session.beginConfiguration()
+                self.attachVideoDevice(self.preferredDevice())
+                self.session.commitConfiguration()
+            }
             guard !self.session.isRunning, self.videoInput != nil else { return }
             self.session.startRunning()
             DispatchQueue.main.async {
@@ -248,7 +273,8 @@ final class CameraController: NSObject, ObservableObject {
         flashCount += 1
         shutterSound()
         queue.async { [weak self] in
-            guard let self else { return }
+            // (Asking for a picture with no camera connected would end the app.)
+            guard let self, self.photoOutput.connection(with: .video)?.isActive == true else { return }
             let settings = AVCapturePhotoSettings()
             self.photoOutput.capturePhoto(with: settings, delegate: self)
         }
@@ -316,6 +342,7 @@ final class CameraController: NSObject, ObservableObject {
                     connection.automaticallyAdjustsVideoMirroring = false
                     connection.isVideoMirrored = self.prefs.mirrorFlip
                 }
+                guard self.movieOutput.connection(with: .video)?.isActive == true else { return self.report("The camera isn’t ready.") }
                 let folder = self.prefs.videoFolderURL
                 do {
                     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -369,6 +396,7 @@ final class CameraController: NSObject, ObservableObject {
 
     private static func uniqueURL(in folder: URL, prefix: String, ext: String) -> URL {
         let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
         let base = "\(prefix) \(formatter.string(from: Date()))"
         var url = folder.appendingPathComponent(base).appendingPathExtension(ext)
