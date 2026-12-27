@@ -27,6 +27,9 @@ final class LyricsService: ObservableObject {
         guard key != currentKey else { return }
         currentKey = key
         task?.cancel()
+        // A film or an episode, not a song: another song of that name has nothing to do with it, and what you
+        // watch is nobody's business.
+        guard !artist.isEmpty, duration < 1500 else { state = .notFound; return }
         if let cached = cache[key] {
             state = cached
             return

@@ -62,6 +62,14 @@ struct NowPlaying: Equatable {
     /// What the player says it can do (nil when it doesn't say).
     var abilities: Set<Int>?
     private func can(_ command: SystemNowPlaying.Command) -> Bool { abilities.map { $0.isEmpty || $0.contains(command.rawValue) } ?? true }
+    /// Too long for a song: a film, an episode or a talk.
+    var isFilm: Bool { duration >= 1500 && (source == .system || source == .browser) }
+    /// The line under the title. A film says when it will be over.
+    func byline(at position: Double) -> String {
+        guard isFilm else { return artist }
+        let end = "Ends at " + Date().addingTimeInterval(max(duration - position, 0)).formatted(date: .omitted, time: .shortened)
+        return artist.isEmpty ? end : "\(artist) · \(end)"
+    }
     /// Shuffle and repeat are buttons on a web page (see `PageModes`).
     var pageModes = false
     var supportsModes: Bool { pageModes || source == .music || source == .spotify || (source == .system && abilities.map { $0.contains(SystemNowPlaying.Command.shuffle.rawValue) } ?? false) }

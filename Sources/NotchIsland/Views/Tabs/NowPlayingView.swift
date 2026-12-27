@@ -128,7 +128,7 @@ struct NowPlayingView: View {
                     Text(track.title)
                         .font(.system(size: 17, weight: .bold))
                         .lineLimit(1)
-                    Text(track.artist)
+                    TimelineView(.everyMinute) { _ in Text(track.byline(at: media.position(at: Date()))) }
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(.white.opacity(0.6))
                         .lineLimit(1)
