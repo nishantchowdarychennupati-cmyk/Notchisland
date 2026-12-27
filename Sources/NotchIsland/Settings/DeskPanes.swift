@@ -10,7 +10,7 @@ private func choose(_ types: [UTType], folder: Bool = false) -> String? {
 }
 
 /// Minutes since midnight as a time to pick.
-private struct MinuteField: View {
+struct MinuteField: View {
     let title: String
     @Binding var minutes: Int
     var body: some View {
@@ -431,19 +431,29 @@ struct RecordOptions: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
 
+    /// There isn't a wall everywhere.
+    private func wallName(_ style: SceneLyrics) -> String { style == .wall ? (prefs.recordScene == .rain ? "On the Window" : prefs.recordScene == .turntable ? "On the Desk" : style.title) : style.title }
+
     var body: some View {
         Section {
-            HStack(spacing: 12) { ForEach(RecordScene.allCases) { scene in ChoiceTile(title: scene.title, isOn: prefs.recordScene == scene) { prefs.recordScene = scene } picture: { RecordSceneView(model: model, scene: scene) } } }
-            if prefs.recordScene != .turntable && !(prefs.desktopBackground && prefs.sceneSeeThrough) { Picker("Framing", selection: $prefs.sceneFraming) { ForEach(SceneFraming.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented) }
-            Picker("Lyrics in the scene", selection: Binding(get: { prefs.lyricsInScene }, set: { prefs.lyricsInScene = $0 })) { ForEach(SceneLyrics.allCases.filter { prefs.recordScene != .turntable || $0 == .off || $0 == .subtitles }) { Text($0.title).tag($0) } }
-            if prefs.recordScene != .turntable { LabeledContent("Picture on the wall") { HStack { if !prefs.scenePhoto.isEmpty { Button("Remove") { prefs.scenePhoto = "" } }; Button("Choose a Photo…") { if let path = choose([.image]) { prefs.scenePhoto = path } } } } }
-        } header: { Text("Record scene") } footer: { Text("Your cover stands beside the turntable, is the label on the record, and joins the last five on the desk. Each scene remembers its own lyrics.") }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
+                ForEach(RecordScene.allCases) { scene in ChoiceTile(title: scene.title, isOn: prefs.recordScene == scene) { prefs.sceneFollows = false; prefs.recordScene = scene } picture: { RecordSceneView(model: model, scene: scene) } }
+            }
+            Toggle("Follow the time of day and the weather", isOn: $prefs.sceneFollows)
+            if !(prefs.desktopBackground && prefs.sceneSeeThrough) { Picker("Framing", selection: $prefs.sceneFraming) { ForEach(SceneFraming.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented) }
+            Picker("Lyrics in the scene", selection: Binding(get: { prefs.lyricsInScene }, set: { prefs.lyricsInScene = $0 })) { ForEach(SceneLyrics.allCases) { Text(wallName($0)).tag($0) } }
+            if prefs.recordScene == .day || prefs.recordScene == .night || prefs.sceneFollows { LabeledContent("Picture on the wall") { HStack { if !prefs.scenePhoto.isEmpty { Button("Remove") { prefs.scenePhoto = "" } }; Button("Choose a Photo…") { if let path = choose([.image]) { prefs.scenePhoto = path } } } } }
+            Toggle("Covers with a little wear", isOn: $prefs.sceneWorn)
+            Toggle("Turn slowly", isOn: $prefs.sceneCalm)
+        } header: { Text("Record scene") } footer: { Text("Your cover stands beside the turntable and is the label on the record. When the next song starts, it flies over to the last five on the desk. Records turn 33 times a minute, as real ones do, unless you’d like it calmer.") }
         Section {
             Toggle("On the desktop, behind your icons", isOn: $prefs.desktopBackground)
             if prefs.desktopBackground {
                 Toggle("Only the turntable, on my own wallpaper", isOn: $prefs.sceneSeeThrough)
-                if prefs.sceneSeeThrough || prefs.recordScene == .turntable { SliderRow(title: "Size", value: $prefs.sceneSize, range: 0.35...1) { "\(Int($0 * 100))%" } }
-                Toggle("Song and artist under it", isOn: $prefs.sceneTitle)
+                if prefs.sceneSeeThrough { SliderRow(title: "Size", value: $prefs.sceneSize, range: 0.35...1) { "\(Int($0 * 100))%" } }
+                Toggle("Song and artist in the scene", isOn: $prefs.sceneTitle)
+                Toggle("Double-click the turntable to play or pause", isOn: $prefs.sceneClicks)
+                SliderRow(title: "Crackle of the needle", value: $prefs.sceneCrackle, range: 0...1) { $0 < 0.01 ? "Off" : "\(Int($0 * 100))%" }
                 if NSScreen.screens.count > 1 { ForEach(NSScreen.screens, id: \.localizedName) { screen in Toggle(screen.localizedName, isOn: Binding(get: { !prefs.sceneHiddenDisplays.contains(screen.localizedName) }, set: { on in prefs.sceneHiddenDisplays = on ? prefs.sceneHiddenDisplays.filter { $0 != screen.localizedName } : prefs.sceneHiddenDisplays + [screen.localizedName] })) } }
             }
             Toggle("Snow while music plays", isOn: $prefs.snow)

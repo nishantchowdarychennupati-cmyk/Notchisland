@@ -344,13 +344,8 @@ final class MediaController: ObservableObject {
         }
         let order: [NowPlaying.Source] = [.music, .spotify, .browser, .system]
         let sorted = candidates.sorted { (order.firstIndex(of: $0.source) ?? 0) < (order.firstIndex(of: $1.source) ?? 0) }
-        // Keep showing the current source while it plays, so two players don't flip-flop. With everything paused,
-        // it's still the one you heard last: another app that happens to be open has no business here, and the
-        // play button would start the wrong one.
-        let pick = sorted.first { $0.isPlaying && $0.source == current?.source }
-            ?? sorted.first(where: \.isPlaying)
-            ?? sorted.max { (lastPlayed[$0.source] ?? .distantPast) < (lastPlayed[$1.source] ?? .distantPast) }.flatMap { lastPlayed[$0.source] == nil ? nil : $0 }
-            ?? sorted.first
+        let chosen = PlayerChoice.pick(sorted.map { .init(id: $0.source.rawValue, isPlaying: $0.isPlaying, heard: lastPlayed[$0.source]) }, showing: current?.source.rawValue)
+        let pick = sorted.first { $0.source.rawValue == chosen }
 
         sampledAt = pick.flatMap { sampleTimes[$0.source] } ?? Date()
         if current != pick { current = pick }

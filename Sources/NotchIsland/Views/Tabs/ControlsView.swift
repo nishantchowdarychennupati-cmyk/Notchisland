@@ -9,6 +9,7 @@ struct ControlsView: View {
     @ObservedObject var keepAwake: KeepAwake
     @ObservedObject var mic: MicMonitor
     @ObservedObject var watch: SystemWatch
+    @ObservedObject private var paper = PaperScreen.shared
 
     init(model: IslandModel) {
         self.model = model
@@ -71,12 +72,15 @@ struct ControlsView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .frame(width: isTight ? 150 : 214)
+            .frame(width: isTight ? 146 : 202)
             .frame(maxHeight: .infinity)
             .islandCard()
             .staggerIn(1)
 
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(isTight ? 37 : 44), spacing: 6), count: 3), spacing: 6) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(isTight ? 34 : 38), spacing: 5), count: 4), spacing: 6) {
+                paperButton
+                action("display.2", "Desk Display") { model.openDesk?() }
+                action("eye.fill", "Rest your eyes for a moment") { model.breaks.start(trial: true) }
                 action("lock.fill", "Lock the screen") { SystemSwitches.lockScreen() }
                 action("display", "Turn the display off") { SystemSwitches.sleepDisplay() }
                 action("sparkles.tv", "Start the screen saver") { SystemSwitches.startScreenSaver() }
@@ -88,7 +92,7 @@ struct ControlsView: View {
                 action("text.viewfinder", "Copy text from the screen") { model.screenCapture.copyTextFromScreen() }
             }
             .padding(.vertical, 10)
-            .frame(width: isTight ? 136 : 164)
+            .frame(width: isTight ? 162 : 182)
             .frame(maxHeight: .infinity)
             .islandCard()
             .staggerIn(2)
@@ -136,6 +140,22 @@ struct ControlsView: View {
             .disabled(!available)
             .opacity(available ? 1 : 0.35)
             .help(available ? name : "\(name) can’t be changed on this screen")
+    }
+
+    /// Paper over the screen, with the starred papers behind a right click.
+    private var paperButton: some View {
+        Button { paper.toggle() } label: {
+            Image(systemName: "doc.plaintext.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(paper.showing == nil ? .white : .black)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(.white.opacity(paper.showing == nil ? 0.14 : 0.92)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressableStyle())
+        .animation(.easeOut(duration: 0.2), value: paper.showing)
+        .contextMenu { ForEach(paper.s.favourites) { kind in Button(kind.title) { paper.choose(kind); paper.s.on = true } } }
+        .help(paper.showing.map { "\($0.title) paper is on. Click to put it away" } ?? "Paper over the screen: grain instead of glare")
     }
 
     /// Closes the island first, so it isn't in the way.

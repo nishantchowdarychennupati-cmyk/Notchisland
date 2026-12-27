@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private(set) var desk: DeskController?
     private var deskCancellables = Set<AnyCancellable>()
     private var finderServices: FinderServices?
+    private var scenes: SceneKeeper?
     private var notchMask: NotchMask?
     private var warmer: TabWarmer?
     private var statusItem: NSStatusItem?
@@ -50,6 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         self.desk = desk
         model.openDesk = { [weak desk] in desk?.show(tips: true) }
         DeskStore.shared.$s.map(\.hotKey).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in self?.registerDeskKeys(on) }.store(in: &deskCancellables)
+        PaperScreen.shared.start(battery: model.battery, weather: model.weather)
+        PaperScreen.shared.$s.map(\.hotKeys).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in self?.registerPaperKeys(on) }.store(in: &deskCancellables)
+        scenes = SceneKeeper(model: model)
         finderServices = FinderServices(model: model)
         notchMask = NotchMask()
         let warmer = TabWarmer(model: model)
@@ -105,6 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             model.open(tab: tab)
         case "close": model.close()
         case "desk": desk?.toggle()
+        case "paper": PaperScreen.shared.toggle()
         case "break": model.breaks.start(trial: true)
         case "timer":
             guard let minutes = Double(value("minutes")), minutes > 0, minutes <= 24 * 60 else { return }
@@ -123,6 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func applicationWillTerminate(_ notification: Notification) {
         model.notes.saveNow()
         DeskStore.shared.saveNow()
+        PaperScreen.shared.saveNow()
         model.clipboard.saveNow()
     }
 
@@ -159,7 +165,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
     }
 
+    private var paperMenu: NSMenu?
+    @objc private func pickPaper(_ item: NSMenuItem) {
+        let paper = PaperScreen.shared
+        switch item.tag {
+        case 100: paper.toggle()
+        case 201...: paper.snooze(minutes: item.tag - 200)
+        case 200: paper.snooze(minutes: nil)
+        default: paper.choose(PaperKind.allCases[item.tag]); paper.s.on = true
+        }
+    }
+
+    /// Made afresh each time: the starred papers change.
+    private func fillPaperMenu() {
+        guard let menu = paperMenu else { return }
+        let paper = PaperScreen.shared
+        menu.removeAllItems()
+        func add(_ title: String, _ tag: Int, on: Bool = false) { let item = NSMenuItem(title: title, action: #selector(pickPaper(_:)), keyEquivalent: ""); (item.target, item.tag, item.state) = (self, tag, on ? .on : .off); menu.addItem(item) }
+        add(paper.s.on && paper.snoozedUntil == nil ? "Put It Away" : "Lay It Over the Screen", 100)
+        menu.addItem(.separator())
+        for kind in paper.s.favourites { add(kind.title, PaperKind.allCases.firstIndex(of: kind) ?? 0, on: paper.showing == kind) }
+        if paper.s.on {
+            menu.addItem(.separator())
+            if paper.snoozedUntil != nil { add("Bring It Back Now", 200) } else { for minutes in [1, 5, 10, 15] { add("Snooze for \(minutes) Minute\(minutes == 1 ? "" : "s")", 200 + minutes) } }
+        }
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
+        fillPaperMenu()
         let prefs = Preferences.shared, on = prefs.desktopBackground && prefs.lockBackground == .vinyl
         pauseItem?.title = desk?.pausedUntil == nil ? "Pause It for an Hour" : "Resume (\(desk?.plan ?? ""))"
         for item in sceneMenu?.items ?? [] { item.state = item.tag == 10 && !item.isSeparatorItem ? (on ? .off : .on) : (item.tag == 11 ? (prefs.snow ? .on : .off) : (on && !item.isSeparatorItem && item.tag < RecordScene.allCases.count && RecordScene.allCases[item.tag] == prefs.recordScene ? .on : .off)) }
@@ -187,6 +220,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             for (title, tag) in [("Off", 10), ("Snow", 11)] { let item = NSMenuItem(title: title, action: #selector(pickScene(_:)), keyEquivalent: ""); (item.target, item.tag) = (self, tag); scenes.addItem(item) }
             record.submenu = scenes
             menu.addItem(record)
+            let paper = NSMenuItem(title: "Paper Screen", action: nil, keyEquivalent: ""), papers = NSMenu()
+            paper.submenu = papers
+            menu.addItem(paper)
+            paperMenu = papers
             sceneMenu = scenes
             menu.delegate = self
             menu.addItem(.separator())
@@ -340,6 +377,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let all: UInt32 = 0x1000 | 0x0800 | 0x0100
         if on { hotKeys.register(keyCode: 2, modifiers: all, group: "desk") { [weak self] in self?.desk?.toggle() } }
         hotKeys.register(keyCode: 36, modifiers: all, group: "desk") { [weak self] in self?.desk?.focusNotice() }
+    }
+
+    /// ⌃⌥P lays the paper over the screen or puts it away; ⌃⌥⇧P turns to the next favourite.
+    private func registerPaperKeys(_ on: Bool) {
+        hotKeys.unregister(group: "paper")
+        guard on else { return }
+        let paper = PaperScreen.shared, controlOption: UInt32 = 0x1000 | 0x0800
+        func say(_ kind: PaperKind?) { model.showPeek(.info(symbol: "doc.plaintext.fill", text: kind.map { "\($0.title)" } ?? "Paper off"), for: 1.6) }
+        hotKeys.register(keyCode: 35, modifiers: controlOption, group: "paper") { paper.toggle(); say(paper.showing) }
+        hotKeys.register(keyCode: 35, modifiers: controlOption | 0x0200, group: "paper") { paper.choose(paper.s.following(paper.current)); paper.s.on = true; say(paper.current) }
     }
 
     private func registerHotKeys() {

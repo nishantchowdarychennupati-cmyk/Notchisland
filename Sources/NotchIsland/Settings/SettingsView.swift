@@ -3,13 +3,14 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case home, lock, desk, studio, breaks, jobs, general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, dropSnap, code, integrations, performance, about
+    case home, lock, paper, desk, studio, breaks, jobs, general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, dropSnap, code, integrations, performance, about
     var id: Self { self }
 
     var title: String {
         switch self {
         case .home: return "Overview"
         case .lock: return "Lock Screen & Record"
+        case .paper: return "Paper Screen"
         case .desk: return "Desk Display"
         case .studio: return "Widget Studio"
         case .breaks: return "Breaks"
@@ -41,6 +42,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "sparkles.rectangle.stack.fill"
         case .lock: return "opticaldisc.fill"
+        case .paper: return "doc.plaintext.fill"
         case .desk: return "display"
         case .studio: return "square.grid.3x3.square"
         case .breaks: return "eye.fill"
@@ -73,6 +75,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "home start overview summary permissions"
         case .lock: return "lock screen player full size vinyl record turntable album art background wallpaper lyrics desktop widgets unlock snow holiday morning evening room scene framing"
+        case .paper: return "paper texture grain matte glare eyes reading linen parchment vellum canvas e-ink warmth contrast overlay"
         case .desk: return "standby clock flip digital analog world map faces palette backdrop aurora rain night mode lid tilt idle second display theme photos burn-in lock"
         case .studio: return "widgets board glass cards countdown moon weather batteries note quote"
         case .breaks: return "eye 20-20-20 stretch posture blink slouch office hours streak rest strict"
@@ -109,6 +112,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .home: return .indigo
         case .lock: return .blue
+        case .paper: return .brown
         case .desk: return .indigo
         case .studio: return .purple
         case .breaks: return .green
@@ -145,7 +149,7 @@ private struct PaneGroup: Identifiable {
 
     static let all = [
         PaneGroup(title: "", panes: [.home]),
-        PaneGroup(title: "Look & Feel", panes: [.appearance, .animation, .lock, .gestures]),
+        PaneGroup(title: "Look & Feel", panes: [.appearance, .animation, .lock, .paper, .gestures]),
         PaneGroup(title: "On the Desk", panes: [.desk, .studio, .breaks, .jobs]),
         PaneGroup(title: "In the Island", panes: [.tabs, .activities, .media, .dashboard, .world, .widgets]),
         PaneGroup(title: "Tools", panes: [.actions, .clipboard, .capture, .dropSnap, .mirror, .teleprompter, .code]),
@@ -207,6 +211,7 @@ struct SettingsView: View {
         switch pane {
         case .home: OverviewPane(model: model, prefs: prefs) { self.pane = $0 }
         case .lock: LockPane(model: model, prefs: prefs)
+        case .paper: PaperPane()
         case .desk: DeskPane(model: model)
         case .studio: StudioPane(model: model)
         case .breaks: BreaksPane(model: model)

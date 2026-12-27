@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Shown once after an update: the handful of things worth knowing about.
 struct WhatsNewView: View {
-    static let version = "10.2"
+    static let version = "10.3"
     let onDone: () -> Void
     @State private var shown = false
     /// macOS withdraws Accessibility with every update of an app that isn't signed by a registered developer.
@@ -21,16 +21,16 @@ struct WhatsNewView: View {
     }
 
     private let items = [
-        Item(symbol: "display", color: .indigo, title: "Desk Display",
-             text: "Step away and your Mac becomes a clock, a record player or a board of widgets. Forty looks; press ⌃⌥⌘D to see it."),
-        Item(symbol: "opticaldisc.fill", color: .blue, title: "A room for your records",
-             text: "A sunlit room or an evening one, on the desktop and the lock screen, with your cover on the stand and lyrics on the wall."),
-        Item(symbol: "square.grid.3x3.square", color: .purple, title: "Fifty widgets",
-             text: "Three boards to fill as you like, in eight kinds of glass, in Settings → Widget Studio."),
-        Item(symbol: "hammer.fill", color: .orange, title: "Jobs you can see from across the room",
-             text: "Builds, renders and coding agents light up the display when they’re done or need you."),
-        Item(symbol: "eye.fill", color: .green, title: "Breaks with manners",
-             text: "Eye and stretch breaks that wait for your calls, and a posture reminder if you want one.")
+        Item(symbol: "play.fill", color: .pink, title: "Play means play",
+             text: "The island stays with what you heard last, makes sure your player really started, and tells you if macOS is in the way."),
+        Item(symbol: "opticaldisc.fill", color: .blue, title: "Record rooms, made anew",
+             text: "Four scenes that look like photographs, with drifting light, an arm that glides, and covers that fly over to the pile."),
+        Item(symbol: "cloud.rain.fill", color: .indigo, title: "A rainy window",
+             text: "City lights behind wet glass. Or let the room follow the time of day and the weather."),
+        Item(symbol: "doc.plaintext.fill", color: .brown, title: "Paper Screen",
+             text: "Twelve papers that take the glare off your screen. Press ⌃⌥P to try one."),
+        Item(symbol: "goforward.10", color: .orange, title: "Ten seconds on",
+             text: "For films and videos, the arrows jump instead of doing nothing.")
     ]
 
     var body: some View {

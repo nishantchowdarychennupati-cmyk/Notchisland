@@ -41,6 +41,7 @@ extension SettingsPane {
         switch self {
         case .home: return "Your island at a glance"
         case .lock: return "The player, the record scenes, and what’s behind them"
+        case .paper: return "Grain instead of glare, for long hours of reading"
         case .desk: return "A full-screen display for when you step away"
         case .studio: return "Fifty cards on three boards"
         case .breaks: return "Rest for your eyes, back and neck"
