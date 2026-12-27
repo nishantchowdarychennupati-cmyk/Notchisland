@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import os
 
 /// Shuffle and repeat for players on web pages (YouTube Music in Safari, as a web app in the Dock, or in Brave and
 /// Chrome). Pages tell macOS about play and next, but never about these two, so their own buttons are found and
@@ -11,8 +12,11 @@ final class PageModes {
         var shuffle: Bool?
         var repeatMode: NowPlaying.RepeatMode?
         var hasShuffle = false, hasRepeat = false
+        /// Accessibility isn't allowed yet: the buttons are there to ask for it.
+        var needsPermission = false
     }
     enum Button { case shuffle, again }
+    private static let log = Logger(subsystem: "local.notchisland.app", category: "page")
 
     /// Called on the main queue when something has changed.
     var onChange: ((State?) -> Void)?
@@ -29,8 +33,13 @@ final class PageModes {
 
     /// Looks for the buttons of the page playing in this app, or reads them again.
     func look(in app: String?, soon: Bool = false) {
-        guard let app, Self.isPage(app), AXIsProcessTrusted() else {
+        guard let app, Self.isPage(app) else {
             if state != nil { state = nil; onChange?(nil) }
+            return
+        }
+        guard AXIsProcessTrusted() else {
+            let asking = State(app: app, hasShuffle: true, hasRepeat: true, needsPermission: true)
+            if state != asking { state = asking; onChange?(asking) }
             return
         }
         guard soon || state?.app != app || Date().timeIntervalSince(lastLook) > 2 else { return }
@@ -48,6 +57,10 @@ final class PageModes {
 
     /// Presses one, then reads how it is now. `done` says whether the page took it.
     func press(_ button: Button, in app: String, then done: @escaping (Bool) -> Void) {
+        guard AXIsProcessTrusted() else {
+            MediaKeyInterceptor.requestPermission()
+            return done(true)
+        }
         queue.async { [weak self] in
             guard let self else { return }
             func push() -> Bool { self.found[button].map { AXUIElementPerformAction($0, kAXPressAction as CFString) == .success } ?? false }
@@ -93,7 +106,9 @@ final class PageModes {
             if !app.hasPrefix("com.apple.Safari") { AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue) }
             var left = 9000
             let end = Date().addingTimeInterval(4)
-            for window in Self.get(root, kAXWindowsAttribute) as? [AXUIElement] ?? [] {
+            let windows = Self.get(root, kAXWindowsAttribute) as? [AXUIElement] ?? [], begun = Date()
+            defer { Self.log.notice("\(windows.count) windows, \(9000 - left) parts in \(Date().timeIntervalSince(begun), format: .fixed(precision: 2)) s; repeat \(self.found[.again] != nil), shuffle \(self.found[.shuffle] != nil)") }
+            for window in windows {
                 guard let again = Self.search(window, .again, &left, until: end) else { continue }
                 found[.again] = again
                 // Its neighbour, and not some "Shuffle play" elsewhere on the page.

@@ -8,6 +8,8 @@ import CoreWLAN
 /// takes it away.
 final class SystemSwitches: ObservableObject {
     @Published private(set) var isDark = false
+    /// False until they have been read once: until then nothing is known, which isn't the same as off.
+    @Published private(set) var isRead = false
     @Published private(set) var wifiOn: Bool?
     @Published private(set) var wifiName: String?
     @Published private(set) var bluetoothOn: Bool?
@@ -24,6 +26,7 @@ final class SystemSwitches: ObservableObject {
             let dark = Self.readDark(), wifi = Self.readWiFi(), bluetooth = Self.readBluetooth()
             let night = Self.readNightShift(), keys = Self.readKeyboardLight()
             DispatchQueue.main.async {
+                if !self.isRead { self.isRead = true }
                 if self.isDark != dark { self.isDark = dark }
                 if self.wifiOn != wifi.on { self.wifiOn = wifi.on }
                 if self.wifiName != wifi.name { self.wifiName = wifi.name }

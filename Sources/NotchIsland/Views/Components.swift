@@ -534,9 +534,11 @@ struct IslandSlider: View {
                 Capsule()
                     .fill(color)
                     .frame(width: max(28, geo.size.width * min(max(shown, 0), 1)))
+                    // Follows the finger at once, and glides when the change came from elsewhere.
+                    .animation(dragValue == nil ? .smooth(duration: 0.25) : nil, value: shown)
                 Image(systemName: symbol)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(shown > 0.12 ? Color.black.opacity(0.7) : Color.white)
+                    .foregroundStyle(Color.black.opacity(0.7))
                     .padding(.leading, 9)
                     .contentTransition(.symbolEffect(.replace))
             }

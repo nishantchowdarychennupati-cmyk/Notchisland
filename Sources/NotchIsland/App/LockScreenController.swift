@@ -175,6 +175,8 @@ final class LockScreenController {
             if desktops[name] == nil {
                 desktops[name] = panel
                 panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1)
+                // Part of your desktop, so it's in your screenshots of it.
+                panel.sharingType = .readOnly
             }
             show(panel, at: screen.frame)
         }

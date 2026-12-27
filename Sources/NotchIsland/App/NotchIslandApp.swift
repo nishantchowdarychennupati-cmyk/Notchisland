@@ -54,6 +54,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         PaperScreen.shared.start(battery: model.battery, weather: model.weather)
         PaperScreen.shared.$s.map(\.hotKeys).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in self?.registerPaperKeys(on) }.store(in: &deskCancellables)
         scenes = SceneKeeper(model: model)
+        // So the Controls tab knows how things are the first time it opens.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.model.switches.refresh() }
         finderServices = FinderServices(model: model)
         notchMask = NotchMask()
         let warmer = TabWarmer(model: model)
@@ -107,6 +109,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let wanted = value("tab").lowercased()
             let tab = wanted.isEmpty ? nil : IslandTab.allCases.first { $0.rawValue.lowercased() == wanted || $0.title.lowercased() == wanted }
             model.open(tab: tab)
+            // Stays until the pointer has been on it, or a click elsewhere.
+            model.keyboardHold = true
         case "close": model.close()
         case "desk": desk?.toggle()
         case "paper": PaperScreen.shared.toggle()

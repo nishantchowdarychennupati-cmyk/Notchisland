@@ -296,6 +296,8 @@ struct RecordRoom: NSViewRepresentable {
         private let plate = CALayer(), shade = CALayer(), leaves = CALayer(), arm = CALayer(), glow = CAGradientLayer(), disc = CALayer(), sheen = CALayer(), labelBox = CALayer(), label = CALayer(), glass = CALayer()
         private var twigs: [CALayer] = [], lights: [CALayer] = [], motes: CAEmitterLayer?, card: CALayer?
         private let rests: Bool, still: Bool, spindle = Spindle()
+        /// What the room shows now, and whether a new cover is still being waited for.
+        private var painted: RecordRoom?, waitedFor: DispatchWorkItem?
         private var want: RecordRoom?, scene = "", key = "", coverKey = "", hasPainted = false, wasNight = false
         private var step = 0, goal = 0, mover: Timer?, parkLater: DispatchWorkItem?
         private var frames: [Int: CGImage] = [:], loading: Set<Int> = []
@@ -328,6 +330,7 @@ struct RecordRoom: NSViewRepresentable {
             watching = nil
             mover?.invalidate(); mover = nil
             parkLater?.cancel()
+            waitedFor?.cancel()
             Self.count -= 1
             // The last room to close gives its pictures back (some 60 MB).
             if Self.count == 0 { Self.queue.asyncAfter(deadline: .now() + 20) { DispatchQueue.main.async { if Self.count == 0 { RoomPainter.forget() } } } }
@@ -339,6 +342,8 @@ struct RecordRoom: NSViewRepresentable {
             if new.scene != scene {
                 scene = new.scene
                 (frames, step, goal, hasPainted) = ([:], 0, 0, false)
+                painted = nil
+                waitedFor?.cancel(); waitedFor = nil
                 mover?.invalidate(); mover = nil
                 loadFrame(0) { [weak self] in self?.showFrame(0, fade: 0) }
                 dress()
@@ -348,12 +353,26 @@ struct RecordRoom: NSViewRepresentable {
             if spindle.turn != new.turn { spindle.turn = new.turn }
             let id = new.cover.map { "\(ObjectIdentifier($0))" } ?? ""
             let now = "\(scene)|\(id)|\(new.recent.map { "\(ObjectIdentifier($0))" })|\(new.photo)|\(new.worn)"
-            if now != key {
+            // Players often send the new song before its picture. The old sleeve waits on its stand until then,
+            // instead of a blank one; only a song that really has no picture gets that.
+            if now != key, new.cover == nil, hasPainted, painted?.cover != nil, !calm {
+                if waitedFor == nil {
+                    let work = DispatchWorkItem { [weak self] in
+                        guard let self, let want = self.want else { return }
+                        self.waitedFor = nil
+                        if want.cover == nil { self.painted = nil; self.show(want) }
+                    }
+                    waitedFor = work
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: work)
+                }
+            } else if now != key {
+                waitedFor?.cancel(); waitedFor = nil
                 key = now
                 // One song after another in the same room: the old sleeve goes to the pile.
-                let flies = hasPainted && !calm && id != coverKey && !id.isEmpty && old?.cover != nil && new.recent.first === old?.cover && !isHiddenNow
+                let before = painted, flies = hasPainted && !calm && id != coverKey && !id.isEmpty && before?.cover != nil && new.recent.first === before?.cover && !isHiddenNow
                 coverKey = id
-                paint(new, now, old: flies ? old : nil)
+                painted = new
+                paint(new, now, old: flies ? before : nil)
             }
             turnIfNeeded()
             let landed = plan.landed, last = max(plan.frames - 1, landed)
@@ -858,7 +877,7 @@ private struct SceneTitle: View {
             Text(track.artist).font(.system(size: r.width * 0.0112, weight: .medium, design: isClear ? .default : .serif)).opacity(0.75)
         }
         .modifier(WallPaint(scene: scene, isClear: isClear))
-        .lineLimit(1).minimumScaleFactor(0.6).frame(width: r.width * 0.27)
+        .lineLimit(1).minimumScaleFactor(0.7).frame(width: r.width * 0.23)
         .id(track.title + track.artist).transition(.opacity)
         .position(x: r.minX + r.width * (isClear ? 0.49 : at.x), y: r.minY + r.height * (isClear ? 0.965 : at.y))
         .animation(.easeInOut(duration: 0.7), value: track.title)

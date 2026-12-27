@@ -28,6 +28,9 @@ final class SystemNowPlaying {
     private(set) var isAvailable = false
 
     private var process: Process?
+    /// The last thing heard, to hand over again.
+    private var latest: Info?
+    func refresh() { onUpdate?(latest) }
     private var buffer = Data()
     private var restarts = 0
     private var wanted = false
@@ -111,6 +114,7 @@ final class SystemNowPlaying {
         let info = Self.info(from: payload)
         DispatchQueue.main.async { [weak self] in
             self?.restarts = 0
+            self?.latest = info
             self?.onUpdate?(info)
         }
     }

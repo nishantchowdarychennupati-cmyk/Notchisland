@@ -117,6 +117,10 @@ final class MediaController: ObservableObject {
     /// When each player was last playing, so a pause doesn't hand the island to another app.
     private var lastPlayed: [NowPlaying.Source: Date] = [:]
     private var attempt = 0
+    /// Web players say they're paused for some seconds while the next song loads, then start by themselves.
+    private var loadingUntil = Date.distantPast
+    /// What was asked for during that time. It holds once the song is there.
+    private var wish: (on: Bool, until: Date)?
 
     private let prefs: Preferences
     private let queue = DispatchQueue(label: "notchisland.media", qos: .utility)
@@ -174,7 +178,14 @@ final class MediaController: ObservableObject {
     /// True when the MediaRemote helper is bundled with this build.
     var systemWideAvailable: Bool { SystemNowPlaying.isBundled }
 
-    private func updateSystem(_ info: SystemNowPlaying.Info?) {
+    private func updateSystem(_ told: SystemNowPlaying.Info?) {
+        var info = told
+        if let now = told, now.isPlaying, Date() < loadingUntil { loadingUntil = .distantPast }
+        // Between two songs: it goes on, so the button doesn't flicker to play and back.
+        if let now = told, !now.isPlaying, Date() < loadingUntil, wish == nil { info?.isPlaying = true; reloadLater() }
+        if let asked = wish, let now = told {
+            if Date() > asked.until { wish = nil } else if now.isPlaying != asked.on { wish = nil; system.send(asked.on ? .play : .pause) }
+        }
         (systemApp, systemPlays) = (info?.bundleID, info?.isPlaying ?? false)
         guard let info else {
             store(nil, for: .system)
@@ -200,6 +211,16 @@ final class MediaController: ObservableObject {
         publish()
     }
 
+    /// If the next song never starts, the island must not say so for ever.
+    private func reloadLater() {
+        let end = loadingUntil
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(end.timeIntervalSinceNow, 0) + 0.1) { [weak self] in
+            guard let self, self.loadingUntil == end else { return }
+            self.loadingUntil = .distantPast
+            self.system.refresh()
+        }
+    }
+
     /// Shuffle and repeat as the page shows them.
     private func addPageModes() {
         guard var track = states[.system], let modes = page.state, modes.app == track.appBundleID, modes.hasShuffle || modes.hasRepeat else {
@@ -214,6 +235,14 @@ final class MediaController: ObservableObject {
 
     /// Presses a page's own button and says so if the page has none any more.
     private func pressOnPage(_ button: PageModes.Button, _ track: NowPlaying) {
+        if page.state?.needsPermission == true {
+            // (What the press put on screen didn't happen.)
+            holdUntil = .distantPast
+            addPageModes()
+            states[.system]?.shuffle = false
+            states[.system]?.repeatMode = .off
+            publish()
+        }
         holdUntil = Date().addingTimeInterval(0.6)
         page.press(button, in: track.appBundleID) { [weak self] worked in
             guard let self, !worked else { return }
@@ -489,6 +518,10 @@ final class MediaController: ObservableObject {
         current = track
         store(track, for: track.source, at: sampledAt)
         attempt += 1
+        if track.source == .system, Date() < loadingUntil {
+            wish = (on, Date().addingTimeInterval(6))
+            loadingUntil = .distantPast
+        } else { wish = nil }
         press(on, track.source, track.appID, ways(on, track.source, track.appID), id: attempt)
     }
 
@@ -503,11 +536,14 @@ final class MediaController: ObservableObject {
     /// Ways to play or pause, the best first.
     private func ways(_ on: Bool, _ source: NowPlaying.Source, _ app: String?) -> [(@escaping (Bool) -> Void) -> Void] {
         let plain: SystemNowPlaying.Command = on ? .play : .pause
-        let remote: [(@escaping (Bool) -> Void) -> Void] = [
-            { [system] done in system.send(plain, then: done) },
-            { [system] done in system.send(.toggle, then: done) },
-            { [system] done in system.send(.toggle, force: true, then: done) }
-        ]
+        var remote: [(@escaping (Bool) -> Void) -> Void] = [{ [system] done in system.send(plain, then: done) }]
+        // Switching over can go the wrong way, so it's only for players that don't take play and pause themselves.
+        let takes = states[.system]?.abilities ?? []
+        if takes.isEmpty || takes.contains(SystemNowPlaying.Command.toggle.rawValue) {
+            remote.append { [system] done in system.send(.toggle, then: done) }
+        } else {
+            remote.append { [system] done in system.send(plain, force: true, then: done) }
+        }
         // The system's commands go to the app playing now: with any other one there, they would start that instead.
         let own = remote.map { way -> (@escaping (Bool) -> Void) -> Void in
             { [weak self] done in if self?.systemApp == app { way(done) } else { done(false) } }
@@ -540,7 +576,7 @@ final class MediaController: ObservableObject {
             onTrouble?(why)
             return
         }
-        let patience = source == .browser ? 2.4 : 0.85
+        let patience = source == .browser ? 2.4 : (source == .system ? 1.5 : 0.85)
         holdUntil = Date().addingTimeInterval(patience + 0.3)
         way { [weak self] sent in
             DispatchQueue.main.async {
@@ -775,6 +811,7 @@ final class MediaController: ObservableObject {
         let skipping = command == "next track" || command == "previous track"
         holdUntil = skipping ? .distantPast : Date().addingTimeInterval(0.6)
         if source == .system {
+            if skipping, current?.isPlaying == true { loadingUntil = Date().addingTimeInterval(6); wish = nil }
             if command == "next track" { system.send(.next, elseForced: true) }
             else if command == "previous track" { system.send(.previous, elseForced: true) }
             else if command.hasPrefix("set player position to "),

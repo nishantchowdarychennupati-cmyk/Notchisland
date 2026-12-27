@@ -28,14 +28,14 @@ struct ControlsView: View {
         HStack(spacing: isTight ? 8 : 10) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 tile("Wi-Fi", switches.wifiOn == false ? "wifi.slash" : "wifi", .blue, on: switches.wifiOn ?? false,
-                     detail: switches.wifiOn == true ? (switches.wifiName ?? "On") : "Off", available: switches.wifiOn != nil) {
+                     detail: switches.isRead ? (switches.wifiOn == true ? (switches.wifiName ?? "On") : "Off") : "…", available: switches.wifiOn != nil) {
                     switches.setWiFi(!(switches.wifiOn ?? false))
                 }
-                tile("Bluetooth", "dot.radiowaves.left.and.right", .blue, on: switches.bluetoothOn ?? false, available: switches.bluetoothOn != nil) {
+                tile("Bluetooth", "dot.radiowaves.left.and.right", .blue, on: switches.bluetoothOn ?? false, detail: switches.isRead ? nil : "…", available: switches.bluetoothOn != nil) {
                     switches.setBluetooth(!(switches.bluetoothOn ?? false))
                 }
-                tile("Dark Mode", switches.isDark ? "moon.fill" : "sun.max.fill", .indigo, on: switches.isDark) { switches.setDark(!switches.isDark) }
-                tile("Night Shift", "sun.horizon.fill", .orange, on: switches.nightShiftOn ?? false, available: switches.nightShiftOn != nil) {
+                tile("Dark Mode", switches.isDark ? "moon.fill" : "sun.max.fill", .indigo, on: switches.isDark, detail: switches.isRead ? nil : "…") { switches.setDark(!switches.isDark) }
+                tile("Night Shift", "sun.horizon.fill", .orange, on: switches.nightShiftOn ?? false, detail: switches.isRead ? nil : "…", available: switches.nightShiftOn != nil) {
                     switches.setNightShift(!(switches.nightShiftOn ?? false))
                 }
                 tile("Keep Awake", keepAwake.isOn ? "cup.and.saucer.fill" : "cup.and.saucer", .orange, on: keepAwake.isOn,
@@ -91,7 +91,7 @@ struct ControlsView: View {
                 action("eyedropper", "Pick a colour") { model.screenCapture.pickColor() }
                 action("text.viewfinder", "Copy text from the screen") { model.screenCapture.copyTextFromScreen() }
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, 6)
             .frame(width: isTight ? 162 : 182)
             .frame(maxHeight: .infinity)
             .islandCard()
@@ -118,13 +118,13 @@ struct ControlsView: View {
             }
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity)
-            .frame(height: 66)
+            .frame(height: 61)
             .islandCard(cornerRadius: 16)
         }
         .buttonStyle(TileStyle())
         .animation(.easeOut(duration: 0.2), value: on)
         .disabled(!available)
-        .opacity(available ? 1 : 0.4)
+        .opacity(available || !switches.isRead ? 1 : 0.4)
         .help(available ? "Turn \(name) \(on ? "off" : "on")" : "\(name) can’t be changed on this Mac")
     }
 
