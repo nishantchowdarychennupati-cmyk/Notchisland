@@ -1,0 +1,7 @@
+<!doctype html><title>Test song</title><body style="background:#234;color:white;font:40px system-ui"><button id=b style="position:fixed;inset:0;width:100%;height:100%;font-size:60px">PLAY</button><audio id=a src=/t.wav loop></audio>
+<script>const a=document.getElementById('a'),q=new URLSearchParams(location.search);
+b.onclick=()=>a.play();
+navigator.mediaSession.metadata=new MediaMetadata({title:'Test song '+(q.get('n')||''),artist:'Tester'});
+if(q.get('h')){navigator.mediaSession.setActionHandler('play',()=>a.play());navigator.mediaSession.setActionHandler('pause',()=>a.pause());}
+const say=e=>fetch('/say?'+e+'&playing='+(!a.paused)+'&t='+a.currentTime.toFixed(1));
+for(const e of['play','pause','error'])a.addEventListener(e,()=>{b.textContent=a.paused?'PLAY':'PLAYING';say(e)});setInterval(()=>say('tick'),1000)</script>

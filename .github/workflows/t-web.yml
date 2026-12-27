@@ -1,0 +1,41 @@
+name: web
+on:
+  push:
+    branches: [visual-check]
+permissions:
+  contents: write
+concurrency:
+  group: v-web
+  cancel-in-progress: true
+jobs:
+  play:
+    runs-on: macos-26
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1); sudo xcode-select -s "$XC"
+          python3 ci/playpatch.py
+          for t in mouse ax; do swiftc -O ci/$t.swift -o $t & done
+          ./build.sh --no-open > build.log 2>&1 || { grep -E "error" build.log | sort -u | head -60; exit 1; }
+          wait; tail -2 build.log
+      - name: Play
+        run: |
+          D=local.notchisland.app; mkdir -p shots web; cp ci/page.html ci/serve.py web/
+          defaults write $D hasLaunchedBefore -bool YES; defaults write $D whatsNewSeen 10.2; defaults write $D visualizerReactive -bool NO; defaults write $D deskTips -int 9; defaults write $D floatingPill -bool NO
+          DB="$HOME/Library/Application Support/com.apple.TCC/TCC.db"; sudo sqlite3 "$DB" "SELECT DISTINCT client,client_type FROM access WHERE service='kTCCServiceAppleEvents'" | tee shots/tcc.txt
+          for c in /bin/bash /usr/bin/osascript $(sudo sqlite3 "$DB" "SELECT DISTINCT client FROM access WHERE client LIKE '/%'"); do sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,csreq,indirect_object_identifier_type,indirect_object_identifier,flags) VALUES('kTCCServiceAppleEvents','$c',1,2,3,1,NULL,0,'com.apple.Music',0)"; done
+          defaults write com.google.Chrome DefaultBrowserSettingEnabled -bool false; mkdir -p "$HOME/Library/Application Support/Google/Chrome"; touch "$HOME/Library/Application Support/Google/Chrome/First Run"
+          ./mouse bigscreen; sleep 1
+          build/NotchIsland.app/Contents/MacOS/NotchIsland >> shots/log.txt 2>&1 & export NIPID=$!
+          sleep 10; python3 -u ci/run.py web 2>&1 | tee shots/run.txt
+          cp shots/play.txt shots/play-web.txt || true
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i notch && cp ~/Library/Logs/DiagnosticReports/NotchIsland* shots/ || true
+      - name: Save to the throwaway branch
+        if: always()
+        run: |
+          cd shots; for f in *.png; do sips -s format jpeg -s formatOptions 80 "$f" --out "${f%.png}.jpg" >/dev/null & done; wait; rm -f *.png
+          git init -q -b visual-shots && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" visual-shots
