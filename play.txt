@@ -1,0 +1,23 @@
+screen ['1600', '1200', 'trusted']
+opening safari
+safari page playing True ({'bundleIdentifier': 'com.apple.WebKit.GPU', 'parentApplicationBundleIdentifier': 'com.apple.Safari', 'playing': True, 'playbackRate': 1, 'title': 'Test song safari'}, {})
+safari click 1 was True now False OK
+safari click 2 was False now True OK
+safari click 3 was True now False OK
+safari click 4 was False now True OK
+  direct send 2 exit 0  was True now False
+  direct send 1 exit 0  was False now False
+  direct send 0 exit 0  was False now True
+  direct send 2 exit 0  was True now False
+opening chrome
+chrome page playing None ({'bundleIdentifier': None, 'parentApplicationBundleIdentifier': None, 'playing': None, 'playbackRate': None, 'title': None}, {})
+  direct send 2 exit 1 The specified command is not supported by the current now playing application: 2 was None now None
+  direct send 1 exit 1 The specified command is not supported by the current now playing application: 1 was None now None
+  direct send 0 exit 1 The specified command is not supported by the current now playing application: 0 was None now None
+  direct send 2 exit 1 The specified command is not supported by the current now playing application: 2 was None now None
+opening chrome-handlers
+chrome-handlers page playing None ({'bundleIdentifier': None, 'parentApplicationBundleIdentifier': None, 'playing': None, 'playbackRate': None, 'title': None}, {})
+  direct send 2 exit 1 The specified command is not supported by the current now playing application: 2 was None now None
+  direct send 1 exit 1 The specified command is not supported by the current now playing application: 1 was None now None
+  direct send 0 exit 1 The specified command is not supported by the current now playing application: 0 was None now None
+  direct send 2 exit 1 The specified command is not supported by the current now playing application: 2 was None now None

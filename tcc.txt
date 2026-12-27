@@ -1,0 +1,9 @@
+/Library/Application Support/Veertu/Anka/addons/ankarund|1
+/bin/bash|1
+/opt/hca/hosted-compute-agent|1
+/opt/hca/start_hca.sh|1
+/usr/bin/osascript|1
+/usr/libexec/sshd-keygen-wrapper|1
+/usr/local/opt/runner/provisioner/provisioner|1
+/usr/local/opt/runner/runprovisioner.sh|1
+com.apple.Terminal|0

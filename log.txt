@@ -1,0 +1,20 @@
+1798374292.69644 NOW system com.apple.Safari playing=true Test song safari
+1798374300.189497 SEND playpause source=system app=com.apple.Safari
+1798374300.223026 HELPER ["send", "2"] exit=0 
+1798374300.911491 NOW system com.apple.Safari playing=false Test song safari
+1798374306.42374 SEND playpause source=system app=com.apple.Safari
+1798374306.4527168 HELPER ["send", "2"] exit=0 
+1798374307.144933 NOW system com.apple.Safari playing=true Test song safari
+1798374314.254301 SEND playpause source=system app=com.apple.Safari
+1798374314.291018 HELPER ["send", "2"] exit=0 
+1798374314.978321 NOW system com.apple.Safari playing=false Test song safari
+1798374332.373361 SEND playpause source=system app=com.apple.Safari
+1798374332.404315 HELPER ["send", "2"] exit=0 
+1798374333.023755 NOW system com.apple.Safari playing=true Test song safari
+1798374336.353127 NOW system com.apple.Safari playing=false Test song safari
+1798374336.546136 NOW system com.apple.Safari playing=false Test song safari
+1798374338.933398 NOW system com.apple.Safari playing=true Test song safari
+1798374339.1251202 NOW system com.apple.Safari playing=true Test song safari
+1798374340.17409 NOW system com.apple.Safari playing=false Test song safari
+1798374340.364787 NOW system com.apple.Safari playing=false Test song safari
+1798374341.5658898 NOW nil  playing=false 
