@@ -62,7 +62,9 @@ struct NowPlaying: Equatable {
     /// What the player says it can do (nil when it doesn't say).
     var abilities: Set<Int>?
     private func can(_ command: SystemNowPlaying.Command) -> Bool { abilities.map { $0.isEmpty || $0.contains(command.rawValue) } ?? true }
-    var supportsModes: Bool { source == .music || source == .spotify || (source == .system && abilities.map { $0.contains(SystemNowPlaying.Command.shuffle.rawValue) } ?? false) }
+    /// Shuffle and repeat are buttons on a web page (see `PageModes`).
+    var pageModes = false
+    var supportsModes: Bool { pageModes || source == .music || source == .spotify || (source == .system && abilities.map { $0.contains(SystemNowPlaying.Command.shuffle.rawValue) } ?? false) }
     /// A film or a single video has no next one: its buttons jump ten seconds instead.
     var jumps: Bool { source == .system && !can(.next) && duration > 0 && can(.seek) }
 
@@ -131,6 +133,7 @@ final class MediaController: ObservableObject {
     /// Set by the model so browser commands reach the extension.
     weak var browser: BrowserBridge?
     private let system = SystemNowPlaying()
+    private let page = PageModes()
     private var systemArtwork: Data?
     /// The app that macOS's own media commands go to at the moment.
     private var systemApp: String?
@@ -158,6 +161,7 @@ final class MediaController: ObservableObject {
         })
 
         system.onUpdate = { [weak self] info in self?.updateSystem(info) }
+        page.onChange = { [weak self] _ in self?.addPageModes(); self?.publish() }
         setSystemWide(prefs.systemMedia)
         refreshAll()
     }
@@ -191,7 +195,32 @@ final class MediaController: ObservableObject {
             site: info.appName, appBundleID: info.bundleID, abilities: info.abilities
         ), for: .system)
         heard(.system)
+        page.look(in: info.bundleID)
+        addPageModes()
         publish()
+    }
+
+    /// Shuffle and repeat as the page shows them.
+    private func addPageModes() {
+        guard var track = states[.system], let modes = page.state, modes.app == track.appBundleID, modes.hasShuffle || modes.hasRepeat else {
+            states[.system]?.pageModes = false
+            return
+        }
+        track.pageModes = true
+        if let on = modes.shuffle { track.shuffle = on }
+        if let mode = modes.repeatMode { track.repeatMode = mode }
+        states[.system] = track
+    }
+
+    /// Presses a page's own button and says so if the page has none any more.
+    private func pressOnPage(_ button: PageModes.Button, _ track: NowPlaying) {
+        holdUntil = Date().addingTimeInterval(0.6)
+        page.press(button, in: track.appBundleID) { [weak self] worked in
+            guard let self, !worked else { return }
+            let why: Trouble = .silent(track.site, bundleID: track.appID)
+            self.trouble = why
+            self.onTrouble?(why)
+        }
     }
 
     /// The player itself has said how it's doing.
@@ -221,6 +250,7 @@ final class MediaController: ObservableObject {
         resyncTimer = nil
         guard visible else { return }
         refreshAll()
+        page.look(in: states[.system]?.appBundleID)
         let t = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             guard let self, self.isPlaying else { return }
             self.refreshAll()
@@ -642,6 +672,7 @@ final class MediaController: ObservableObject {
         track.shuffle.toggle()
         current = track
         states[track.source] = track
+        if track.pageModes { return pressOnPage(.shuffle, track) }
         if track.source == .system { holdUntil = Date().addingTimeInterval(0.6); return system.setShuffle(track.shuffle) }
         let value = track.shuffle ? "true" : "false"
         send(track.source == .spotify ? "set shuffling to \(value)" : "set shuffle enabled to \(value)")
@@ -661,6 +692,7 @@ final class MediaController: ObservableObject {
         }
         current = track
         states[track.source] = track
+        if track.pageModes { return pressOnPage(.again, track) }
         if track.source == .system { holdUntil = Date().addingTimeInterval(0.6); return system.setRepeat(track.repeatMode) }
         if track.source == .spotify {
             send("set repeating to \(track.repeatMode == .off ? "false" : "true")")
