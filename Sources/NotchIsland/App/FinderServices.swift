@@ -23,6 +23,13 @@ final class FinderServices: NSObject {
         model.showPeek(.info(symbol: "tray.and.arrow.down.fill", text: "Added \(urls.count) to the shelf"), for: 2)
     }
 
+    /// The ring of formats, for what's selected in Finder.
+    @objc func convertFiles(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        let urls = files(from: pboard)
+        guard let model, !urls.isEmpty else { return }
+        model.pickFormat(for: urls)
+    }
+
     @objc func addToBasket(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
         let urls = files(from: pboard)
         guard let model, !urls.isEmpty else { return }

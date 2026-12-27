@@ -242,6 +242,14 @@ final class ClipboardStore: ObservableObject {
         mark(item)
     }
 
+    /// Only puts it on the clipboard: pasting is up to you.
+    func place(_ item: ClipItem) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        if item.kind == .image, let url = item.imageURL, let png = try? Data(contentsOf: url) { pasteboard.setData(png, forType: .png) } else if item.kind == .file { pasteboard.writeObjects([URL(fileURLWithPath: item.text) as NSURL]) } else { pasteboard.setString(item.text, forType: .string) }
+        lastChangeCount = pasteboard.changeCount
+    }
+
     /// Copies an item in another form.
     func copy(_ item: ClipItem, as text: String) {
         copyText(text)

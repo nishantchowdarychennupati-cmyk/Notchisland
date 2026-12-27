@@ -93,6 +93,8 @@ extension IslandModel {
             .sink { [weak self] _ in withAnimation(islandSpring) { self?.objectWillChange.send() } }.store(in: &cancellables)
         ring.$isPicking.removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
             .sink { [weak self] _ in withAnimation(islandSpring) { self?.objectWillChange.send() } }.store(in: &cancellables)
+        pasteQueue.$items.map(\.isEmpty).removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in withAnimation(islandSpring) { self?.objectWillChange.send() } }.store(in: &cancellables)
         Intelligence.check()
     }
 

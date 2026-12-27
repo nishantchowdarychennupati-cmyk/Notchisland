@@ -1178,6 +1178,7 @@ struct MediaPane: View {
 
             Section {
                 Toggle("Live lyrics under the notch while music plays", isOn: $prefs.closedLyrics)
+                Toggle("Title and artist under the notch while music plays", isOn: $prefs.closedTitle)
                 Toggle("Show lyrics in Now Playing", isOn: $prefs.showLyrics)
                 if prefs.showLyrics {
                     Picker("Layout", selection: $prefs.lyricsStyle) {

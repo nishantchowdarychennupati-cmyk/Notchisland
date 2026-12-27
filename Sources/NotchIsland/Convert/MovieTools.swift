@@ -352,7 +352,6 @@ final class FilmEncoder {
         writer.startSession(atSourceTime: .zero)
         let group = DispatchGroup()
         for (i, (out, input)) in pairs.enumerated() {
-            input.expectsMediaDataInRealTime = false
             group.enter()
             var isOver = false
             input.requestMediaDataWhenReady(on: DispatchQueue(label: "notchisland.film.\(i)")) { [work] in

@@ -37,9 +37,7 @@ struct MirrorView: View {
                         // Never wider than the space left beside the controls, so nothing gets cut off.
                         MirrorCamera(camera: camera, prefs: prefs, height: model.cameraHeight - 6, accent: accent,
                                      maxWidth: max(geo.size.width - MirrorView.controlsWidth, 80))
-                        captureColumn
-                        adjustColumn
-                        Spacer(minLength: 0)
+                        controls
                     }
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                 }
@@ -47,73 +45,76 @@ struct MirrorView: View {
         }
     }
 
-    /// Mode, shutter, recent captures.
-    private var captureColumn: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-        VStack(alignment: .leading, spacing: 7) {
-            CameraModePicker(prefs: prefs, camera: camera, accent: accent)
-            HStack(spacing: 10) {
-                ShutterButton(camera: camera, mode: prefs.cameraMode, size: 44)
-                VStack(alignment: .leading, spacing: 4) {
-                    Button { model.openCameraWindow() } label: {
-                        Label("Pop Out", systemImage: "arrow.up.left.and.arrow.down.right")
-                    }
+    /// Room the controls want beside the picture.
+    static let controlsWidth: CGFloat = 330 + 14
+    @State private var isAdjusting = false
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                CameraModePicker(prefs: prefs, camera: camera, accent: accent)
+                Spacer(minLength: 4)
+                Button { isAdjusting.toggle() } label: { Label("Adjust", systemImage: "slider.horizontal.3") }
                     .buttonStyle(PillButtonStyle())
-                    .help("Open a larger floating camera window")
-                    sizePresets
+                    .popover(isPresented: $isAdjusting, arrowEdge: .bottom) { CameraAdjustments(prefs: prefs, camera: camera).environment(\.colorScheme, .dark) }
+                    .help("Shape, size, zoom, light and which camera")
+                Button { model.openCameraWindow() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                    .buttonStyle(IconButtonStyle(size: 26))
+                    .help("A bigger camera window")
+            }
+            Spacer(minLength: 8)
+            HStack(spacing: 14) {
+                ShutterButton(camera: camera, mode: prefs.cameraMode, size: 54)
+                if let error = camera.lastError {
+                    Text(error).font(.system(size: 12)).foregroundStyle(.orange).lineLimit(3)
+                } else {
+                    CaptureStrip(store: model.captures, folder: prefs.cameraMode == .photo ? prefs.photoFolderURL : prefs.videoFolderURL, thumbSize: 44).frame(height: 44)
                 }
             }
-            CaptureStrip(store: model.captures,
-                         folder: prefs.cameraMode == .photo ? prefs.photoFolderURL : prefs.videoFolderURL,
-                         thumbSize: 30)
-                .frame(width: 168, height: 30)
-            if let error = camera.lastError {
-                Text(error).font(.system(size: 11)).foregroundStyle(.orange).lineLimit(2)
+            Spacer(minLength: 8)
+            // Looks, each with its name.
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 5) {
+                    ForEach(MirrorFilter.allCases) { filter in
+                        Button(filter.title) { prefs.mirrorFilter = filter }.buttonStyle(PillButtonStyle(tint: prefs.mirrorFilter == filter ? .white : .white.opacity(0.8), prominent: prefs.mirrorFilter == filter))
+                    }
+                }
             }
-            Spacer(minLength: 0)
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.92), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
         }
-        }
-        .frame(width: 172)
+        .padding(.vertical, 3)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
+}
 
-    /// Width of the two control columns plus spacing.
-    static let controlsWidth: CGFloat = 172 + 156 + 14 * 3
+/// Everything about the camera you set once and then leave alone.
+struct CameraAdjustments: View {
+    @ObservedObject var prefs: Preferences
+    @ObservedObject var camera: CameraController
+    private static let sizes: [(String, Double)] = [("Small", 130), ("Medium", 180), ("Large", 250), ("Huge", 340)]
 
-    private static let sizeLabels = ["S", "M", "L", "XL"]
-    private static let sizeValues: [Double] = [130, 180, 250, 340]
-
-    /// S / M / L / XL preview size.
-    private var sizePresets: some View {
-        HStack(spacing: 2) {
-            ForEach(0..<Self.sizeLabels.count, id: \.self) { i in
-                Button(Self.sizeLabels[i]) { withAnimation(islandSpring) { prefs.mirrorSize = Self.sizeValues[i] } }
-                    .buttonStyle(PillButtonStyle(tint: accent, prominent: abs(prefs.mirrorSize - Self.sizeValues[i]) < 1))
+    var body: some View {
+        Form {
+            if camera.devices.count > 1 {
+                Picker("Camera", selection: Binding(get: { camera.currentDeviceID ?? "" }, set: { id in if let device = camera.devices.first(where: { $0.uniqueID == id }) { camera.select(device) } })) {
+                    ForEach(camera.devices, id: \.uniqueID) { Text($0.localizedName).tag($0.uniqueID) }
+                }
+                .disabled(camera.isRecording)
             }
+            Picker("Size", selection: Binding(get: { Self.sizes.min { abs($0.1 - prefs.mirrorSize) < abs($1.1 - prefs.mirrorSize) }!.1 }, set: { new in withAnimation(islandSpring) { prefs.mirrorSize = new } })) { ForEach(Self.sizes, id: \.1) { Text($0.0).tag($0.1) } }
+            Picker("Shape", selection: $prefs.mirrorShape) { ForEach(MirrorShape.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) } }
+            Picker("Self-timer", selection: $prefs.cameraTimer) { Text("Off").tag(0); Text("3 seconds").tag(3); Text("10 seconds").tag(10) }
+            Slider(value: $prefs.mirrorZoom, in: 1...2) { Text("Zoom") }
+            Slider(value: $prefs.mirrorExposure, in: -1.5...1.5) { Text("Brightness") }
+            Toggle("Ring light", isOn: $prefs.mirrorRingLight)
+            Toggle("Screen flash", isOn: $prefs.cameraFlash)
+            Toggle("Grid", isOn: $prefs.mirrorGrid)
+            Button("Portrait, Studio Light…") { camera.showVideoEffects() }
         }
-        .help("Preview size")
-    }
-
-    /// Tools, shape, filter, zoom, brightness.
-    private var adjustColumn: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-        VStack(alignment: .leading, spacing: 7) {
-            CameraToolbar(prefs: prefs, camera: camera, accent: accent)
-            MirrorControls(prefs: prefs, accent: accent)
-            HStack(spacing: 6) {
-                Image(systemName: "sun.max").font(.system(size: 10))
-                Slider(value: $prefs.mirrorExposure, in: -1.5...1.5)
-                    .controlSize(.mini)
-                    .frame(width: 96)
-                    .help("Brightness")
-                Button { prefs.mirrorExposure = 0 } label: { Image(systemName: "arrow.counterclockwise") }
-                    .buttonStyle(IconButtonStyle(size: 18))
-                    .opacity(abs(prefs.mirrorExposure) > 0.01 ? 1 : 0)
-            }
-            .foregroundStyle(.white.opacity(0.7))
-            Spacer(minLength: 0)
-        }
-        }
-        .frame(width: 156)
+        .formStyle(.grouped)
+        .scrollDisabled(true)
+        .frame(width: 330)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -154,54 +155,5 @@ struct MirrorCamera: View {
         .animation(islandSpring, value: prefs.mirrorShape)
         .animation(islandSpring, value: prefs.mirrorRingLight)
         .animation(islandSpring, value: prefs.mirrorSize)
-    }
-}
-
-/// Shape, filter, zoom and ring light.
-struct MirrorControls: View {
-    @ObservedObject var prefs: Preferences
-    let accent: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 2) {
-                ForEach(MirrorShape.allCases) { shape in
-                    Button { prefs.mirrorShape = shape } label: {
-                        Image(systemName: shape.symbol)
-                            .font(.system(size: 10))
-                            .foregroundStyle(prefs.mirrorShape == shape ? accent : Color.white.opacity(0.55))
-                            .frame(width: 21, height: 20)
-                            .background(Capsule().fill(.white.opacity(prefs.mirrorShape == shape ? 0.15 : 0)))
-                    }
-                    .buttonStyle(.plain)
-                    .help(shape.title)
-                }
-            }
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    ForEach(MirrorFilter.allCases) { filter in
-                        Button(filter.title) { prefs.mirrorFilter = filter }
-                            .buttonStyle(PillButtonStyle(tint: accent, prominent: prefs.mirrorFilter == filter))
-                    }
-                }
-            }
-            .frame(width: 150)
-
-            HStack(spacing: 6) {
-                Image(systemName: "plus.magnifyingglass").font(.system(size: 10))
-                Slider(value: $prefs.mirrorZoom, in: 1...2)
-                    .controlSize(.mini)
-                    .frame(width: 80)
-                Button { prefs.mirrorRingLight.toggle() } label: {
-                    Image(systemName: prefs.mirrorRingLight ? "lightbulb.fill" : "lightbulb")
-                        .foregroundStyle(prefs.mirrorRingLight ? Color.yellow : Color.white)
-                }
-                .buttonStyle(IconButtonStyle(size: 22))
-                .help("Ring light")
-            }
-            .foregroundStyle(.white.opacity(0.7))
-        }
-        .frame(width: 156, alignment: .leading)
     }
 }

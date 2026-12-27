@@ -86,6 +86,17 @@ extension Prose {
         }
     }
 
+    /// Bullets that are only letters in the text, as slides have them, become real lists.
+    mutating func gatherBullets() {
+        var out: [Block] = []
+        for block in blocks {
+            guard case .paragraph(let spans) = block, let mark = Mark(spans.map(\.text).joined()), !mark.isNumbered else { out.append(block); continue }
+            let item = [Block.paragraph(Self.dropping(mark.length, from: spans))]
+            if case .list(isNumbered: false, let start, var items)? = out.last { items.append(item); out[out.count - 1] = .list(isNumbered: false, start: start, items: items) } else { out.append(.list(isNumbered: false, start: 1, items: [item])) }
+        }
+        blocks = out
+    }
+
     private static func dropping(_ count: Int, from spans: [Span]) -> [Span] {
         var left = count, out: [Span] = []
         for span in spans { let n = min(left, span.text.count); left -= n; var span = span; span.text = String(span.text.dropFirst(n)); if !span.text.isEmpty { out.append(span) } }

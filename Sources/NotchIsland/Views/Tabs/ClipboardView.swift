@@ -11,6 +11,9 @@ struct ClipboardView: View {
     @State private var filter: Filter = .all
     /// Shown as a QR code to scan with a phone.
     @State private var code: String?
+    /// Choosing several, in the order they were clicked.
+    @State private var isPicking = false
+    @State private var picked: [UUID] = []
 
     enum Filter: Hashable {
         case all, favourites
@@ -46,6 +49,8 @@ struct ClipboardView: View {
         VStack(alignment: .leading, spacing: 8) {
             if inWindow && !showSnippets { searchField }
             HStack(spacing: 6) {
+                if isPicking { pickBar } else {
+                if let model { PasteStatus(queue: model.pasteQueue) }
                 filterBar
                 if prefs.incognito {
                     Image(systemName: "eye.slash.fill")
@@ -58,8 +63,13 @@ struct ClipboardView: View {
                         .help("Search everything you've copied")
                 }
                 if !showSnippets && !store.items.isEmpty {
+                    if model != nil, store.items.count > 1 {
+                        Button { withAnimation(islandSpring) { isPicking = true } } label: { Image(systemName: "checklist") }
+                            .help("Choose several: paste them one after the other, or join them")
+                    }
                     Button { withAnimation(islandSpring) { store.clear() } } label: { Image(systemName: "trash") }
                         .help("Clear history (favourites and pins stay)")
+                }
                 }
             }
             .buttonStyle(IconButtonStyle(size: 22))
@@ -76,6 +86,41 @@ struct ClipboardView: View {
                     .islandCard()
                     .transition(.blurReplace.combined(with: .scale(0.94)))
             }
+        }
+    }
+
+    // MARK: Several at once
+
+    private var chosen: [ClipItem] { picked.compactMap { id in store.items.first { $0.id == id } } }
+
+    private var pickBar: some View {
+        HStack(spacing: 6) {
+            Text(picked.isEmpty ? "Click what you want, in order" : "\(picked.count) chosen")
+                .font(.system(size: 12, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
+            Spacer(minLength: 4)
+            Button("Paste in Order") {
+                if PermissionCenter.shared.isAllowed(.accessibility) { model?.pasteQueue.start(chosen); endPicking() } else { PermissionCenter.shared.ask(.accessibility) }
+            }
+            .buttonStyle(PillButtonStyle(tint: .white, prominent: true))
+            .disabled(picked.count < 2)
+            .help("Every ⌘V pastes the next one")
+            Button("Join") { store.copyText(chosen.filter { $0.kind != .image }.map(\.text).joined(separator: "\n")); endPicking() }
+                .buttonStyle(PillButtonStyle())
+                .disabled(chosen.filter { $0.kind != .image }.count < 2)
+                .help("Copies them as one text, a line each")
+            Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { chosen.forEach(store.remove) }; endPicking() } label: { Image(systemName: "trash") }
+                .disabled(picked.isEmpty)
+                .help("Delete the chosen ones")
+            Button { endPicking() } label: { Image(systemName: "xmark") }.help("Stop choosing")
+        }
+    }
+
+    private func endPicking() { withAnimation(islandSpring) { isPicking = false; picked = [] } }
+
+    private func pick(_ item: ClipItem) {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+            isPicking = true
+            if let index = picked.firstIndex(of: item.id) { picked.remove(at: index) } else { picked.append(item.id) }
         }
     }
 
@@ -184,7 +229,7 @@ struct ClipboardView: View {
 
     private func card(_ item: ClipItem, height: CGFloat? = nil) -> some View {
         ClipCard(item: item, accent: accent, copied: store.justCopied == item.id, tags: prefs.clipboardTags,
-                 onCopy: { store.copy(item) },
+                 onCopy: { if isPicking || model != nil && NSEvent.modifierFlags.contains(.command) { pick(item) } else { store.copy(item) } },
                  onCopyAs: { store.copy(item, as: $0) },
                  onPin: { withAnimation(islandSpring) { store.togglePin(item) } },
                  onFlag: { withAnimation(islandSpring) { store.toggleFlag(item) } },
@@ -195,12 +240,40 @@ struct ClipboardView: View {
                      withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) { code = item.text }
                  } : nil,
                  height: height)
+            .overlay(alignment: .topTrailing) {
+                if let number = picked.firstIndex(of: item.id) {
+                    Text("\(number + 1)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.black)
+                        .frame(width: 20, height: 20).background(Circle().fill(.white)).padding(6)
+                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                }
+            }
+            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white, lineWidth: 2).opacity(picked.contains(item.id) ? 1 : 0).allowsHitTesting(false) }
             .transition(.asymmetric(insertion: .dropIn, removal: .poof))
     }
 
     private func emptyState(_ text: String) -> some View {
         EmptyHint(symbol: showSnippets ? "text.quote" : "doc.on.clipboard", text: text)
             .frame(maxHeight: .infinity)
+    }
+}
+
+/// How far you are with pasting several things in order.
+private struct PasteStatus: View {
+    @ObservedObject var queue: PasteQueue
+
+    var body: some View {
+        if queue.isActive {
+            HStack(spacing: 6) {
+                Image(systemName: "square.stack.3d.up.fill").font(.system(size: 10, weight: .semibold))
+                Text("⌘V pastes \(queue.index + 1) of \(queue.items.count)").font(.system(size: 11, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
+                Button { withAnimation(islandSpring) { queue.stop() } } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)) }.buttonStyle(.plain).help("Stop pasting in order")
+            }
+            .foregroundStyle(.black)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(Capsule().fill(.white.opacity(0.92)))
+            .fixedSize()
+            .transition(.scale(scale: 0.8).combined(with: .opacity))
+        }
     }
 }
 

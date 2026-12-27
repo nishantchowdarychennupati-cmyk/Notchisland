@@ -155,6 +155,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let wanted = value("page").lowercased()
             SettingsDoor.shared.pane = SettingsPane.allCases.first { $0.rawValue.lowercased() == wanted || $0.title.lowercased() == wanted }
             openSettings()
+        case "convert":
+            // Only opens the ring: nothing is ever made of a file because a link says so.
+            let file = URL(fileURLWithPath: items.first { $0.name.lowercased() == "file" }?.value ?? "")
+            if FileManager.default.fileExists(atPath: file.path), file.path != "/" { model.pickFormat(for: [file]) } else { model.open(tab: .convert) }
         case "modules": model.open(); model.showsAllModules = true; model.keyboardHold = true
         case "desk": desk?.toggle()
         case "paper": PaperScreen.shared.toggle()

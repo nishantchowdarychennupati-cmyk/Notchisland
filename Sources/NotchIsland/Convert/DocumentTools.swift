@@ -19,7 +19,10 @@ enum DocumentTools {
         case "epub": return try checked(Prose(epub: try data()))
         case "fb2": return try checked(Prose(fb2: try data()))
         case "txt", "text", "log": return try checked(Prose(plain: DataTable.text(try data())))
-        case "pptx", "ppt", "pptm", "ppsx", "pps", "potx", "pot": return try checked(Prose(html: DataTable.text(try Data(contentsOf: try quickLook(url)))))
+        case "pptx", "ppt", "pptm", "ppsx", "pps", "potx", "pot":
+            text = Prose(html: DataTable.text(try Data(contentsOf: try quickLook(url))))
+            text.gatherBullets()
+            return try checked(text)
         default:
             let folder = try temporaryFolder(), page = folder.appendingPathComponent("page.html")
             defer { try? FileManager.default.removeItem(at: folder) }

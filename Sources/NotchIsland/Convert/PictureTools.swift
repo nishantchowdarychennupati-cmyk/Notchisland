@@ -144,11 +144,11 @@ enum PictureTools {
 
     private static let types: [String: String] = [
         "jpg": "public.jpeg", "jpeg": "public.jpeg", "png": "public.png", "heic": "public.heic", "avif": "public.avif", "tiff": "public.tiff", "tif": "public.tiff", "gif": "com.compuserve.gif",
-        "bmp": "com.microsoft.bmp", "ico": "com.microsoft.ico", "icns": "com.apple.icns", "jp2": "public.jpeg-2000", "psd": "com.adobe.photoshop-image", "tga": "com.truevision.tga-image", "exr": "com.ilm.openexr-image"
+        "bmp": "com.microsoft.bmp", "icns": "com.apple.icns", "jp2": "public.jpeg-2000", "psd": "com.adobe.photoshop-image", "tga": "com.truevision.tga-image", "exr": "com.ilm.openexr-image"
     ]
     private static let writable = Set(CGImageDestinationCopyTypeIdentifiers() as? [String] ?? [])
     /// What this macOS can write, or NotchIsland by itself. (AVIF came with macOS 26.)
-    static func canWrite(_ ending: String) -> Bool { types[ending].map(writable.contains) ?? ["webp", "qoi", "ppm", "hdr", "svg"].contains(ending) }
+    static func canWrite(_ ending: String) -> Bool { types[ending].map(writable.contains) ?? ["webp", "qoi", "ppm", "hdr", "svg", "ico"].contains(ending) }
 
     /// The picture as a file of that format. `quality` counts for JPG, HEIC, AVIF, WebP and JP2 only.
     static func data(_ image: CGImage, as ending: String, quality: Double, details: [CFString: Any] = [:]) throws -> Data {
@@ -160,7 +160,10 @@ enum PictureTools {
         case "svg":
             let png = try data(image, as: "png", quality: 1)
             return Data("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\(image.width)\" height=\"\(image.height)\" viewBox=\"0 0 \(image.width) \(image.height)\"><image width=\"\(image.width)\" height=\"\(image.height)\" href=\"data:image/png;base64,\(png.base64EncodedString())\"/></svg>\n".utf8)
-        case "ico": return try icon(image, as: ending, sides: [16, 24, 32, 48, 64, 128, 256])
+        case "ico":
+            let whole = image.width == image.height ? image : square(image, onWhite: false)
+            // (macOS writes only a few of the sizes Windows and browsers ask for, so NotchIsland does it.)
+            return try RarePictures.ico([16, 24, 32, 48, 64, 128, 256].compactMap { side in side <= max(whole.width, 32) || side == 256 && whole.width > 128 ? draw(width: side, height: side, alpha: true) { $0.draw(whole, in: $1) } : nil })
         case "icns": return try icon(image, as: ending, sides: [16, 32, 128, 256, 512, 1024])
         default: break
         }

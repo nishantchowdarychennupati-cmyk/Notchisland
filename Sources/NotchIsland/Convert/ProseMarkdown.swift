@@ -213,6 +213,8 @@ private struct MarkdownReader {
             }
             var words: [String] = [], level = 0
             while at < lines.count, !Self.isBlank(lines[at]) {
+                // A table can follow a line of text directly.
+                if !words.isEmpty, at + 1 < lines.count, lines[at].contains("|"), Self.isTableRule(lines[at + 1]), Self.cells(lines[at]).count == Self.cells(lines[at + 1]).count { break }
                 if !words.isEmpty {
                     let t = lines[at].trimmingCharacters(in: .whitespaces)
                     // A line of "=" or "-" under it makes it a heading.

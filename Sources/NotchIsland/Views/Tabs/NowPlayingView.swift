@@ -216,28 +216,26 @@ struct NowPlayingView: View {
         .animation(islandSpring, value: track.title)
     }
 
+    /// Nothing plays: a way to start something, and your day beside it.
     private var emptyState: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text("Nothing Playing")
-                .font(.system(size: 17, weight: .bold))
-            if let trouble = media.trouble { TroubleNote(media: media, trouble: trouble) } else {
-                Text("Play something in any app and it appears here.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.55))
-            }
-            HStack(spacing: 6) {
-                // Whatever you had on last, without looking for its app.
-                Button { media.startAgain() } label: { Label("Play", systemImage: "play.fill") }.help("Carry on with what played last")
-                if media.isInstalled(.music) {
-                    Button { media.start(.music) } label: { Label("Music", systemImage: "music.note") }
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Nothing Playing").font(.system(size: 17, weight: .bold))
+                if let trouble = media.trouble { TroubleNote(media: media, trouble: trouble) } else {
+                    Text("Whatever plays, in any app, shows up here.").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
                 }
-                if media.isInstalled(.spotify) {
-                    Button { media.start(.spotify) } label: { Label("Spotify", systemImage: "music.note.list") }
+                HStack(spacing: 7) {
+                    // Whatever you had on last, without looking for its app.
+                    Button { media.startAgain() } label: { Label("Play", systemImage: "play.fill") }.buttonStyle(PillButtonStyle(tint: .white, prominent: true, large: true)).help("Carry on with what played last")
+                    if media.isInstalled(.spotify) { Button("Spotify") { media.start(.spotify) }.buttonStyle(PillButtonStyle(large: true)) }
+                    if media.isInstalled(.music) { Button("Music") { media.start(.music) }.buttonStyle(PillButtonStyle(large: true)) }
                 }
+                .padding(.top, 8)
             }
-            .buttonStyle(PillButtonStyle())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            DayGlance(model: model)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxHeight: .infinity)
     }
 
     private func repeatHelp(_ track: NowPlaying) -> String {
@@ -753,3 +751,63 @@ struct OutputPicker: View {
         .help("Sound output: \(audio.outputName)")
     }
 }
+
+/// The time, the weather and what's next, for when there's no music to show.
+private struct DayGlance: View {
+    @ObservedObject var model: IslandModel
+    @ObservedObject private var weather: WeatherService
+    @ObservedObject private var calendar: CalendarService
+
+    init(model: IslandModel) {
+        self.model = model
+        weather = model.weather
+        calendar = model.calendar
+    }
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            let now = context.date, next = calendar.upcoming.first { $0.end > now && $0.end.timeIntervalSince($0.start) < 23 * 3600 }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: -2) {
+                        Text(now, format: .dateTime.hour().minute()).font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
+                        Text(now, format: .dateTime.weekday(.wide).day().month(.wide)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+                    }
+                    Spacer(minLength: 8)
+                    if let today = weather.current {
+                        Button { model.select(.world) } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: WeatherService.symbol(code: today.code, isDay: today.isDay)).symbolRenderingMode(.multicolor).font(.system(size: 17))
+                                Text(weather.formatted(today.temperature)).font(.system(size: 17, weight: .semibold)).monospacedDigit()
+                            }
+                            .padding(.top, 9)
+                        }
+                        .buttonStyle(PressableStyle())
+                        .help("The weather")
+                    }
+                }
+                Spacer(minLength: 6)
+                Button { model.select(.agenda) } label: {
+                    HStack(spacing: 9) {
+                        Capsule().fill(next.map { Color(nsColor: $0.color) } ?? Color.white.opacity(0.25)).frame(width: 3.5, height: 26)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(next?.title ?? (calendar.hasAccess ? "Nothing left today" : "Your next event")).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                            Text(next.map { $0.start <= now ? "Now, until \($0.end.formatted(date: .omitted, time: .shortened))" : $0.start.formatted(.relative(presentation: .named)).firstUppercased } ?? (calendar.hasAccess ? "Enjoy it" : "Allow the calendar in Agenda")).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .help("Your agenda")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(width: 292)
+        .frame(maxHeight: .infinity)
+        .islandCard()
+    }
+}
+
+private extension String { var firstUppercased: String { prefix(1).uppercased() + dropFirst() } }

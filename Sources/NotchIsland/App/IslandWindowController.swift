@@ -282,8 +282,15 @@ final class IslandWindowController {
         if inset > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             return (CGSize(width: screen.frame.width - left.width - right.width, height: inset), true)
         }
+        // For trying it out on a screen without one: defaults write local.notchisland.app pretendNotch 190x34
+        if let pretend = pretendNotch { return (pretend, true) }
         let bar = max(screen.frame.maxY - screen.visibleFrame.maxY, 24)
         return (CGSize(width: 180, height: inset > 0 ? inset : min(bar, 40)), inset > 0)
+    }
+
+    private static let pretendNotch: CGSize? = UserDefaults.standard.string(forKey: "pretendNotch").flatMap { words in
+        let parts = words.split(separator: "x").compactMap { Double($0) }
+        return parts.count == 2 && (80...400).contains(parts[0]) && (20...60).contains(parts[1]) ? CGSize(width: parts[0], height: parts[1]) : nil
     }
 
     private static func frame(on screen: NSScreen) -> NSRect {

@@ -254,6 +254,10 @@ struct IslandView: View {
                         ClosedLyricsView(media: model.media, lines: lines)
                             .frame(width: model.currentSize.width, height: 22)
                             .transition(.opacity.animation(.easeOut(duration: 0.2)))
+                    } else if let title = model.closedTitle {
+                        ClosedTitle(text: title)
+                            .frame(width: model.currentSize.width, height: 22)
+                            .transition(.opacity.animation(.easeOut(duration: 0.2)))
                     }
                 }
                 .animation(compact ? .easeOut(duration: 0.22).delay(0.12) : .easeOut(duration: 0.1)) { view in
@@ -668,6 +672,7 @@ struct CompactView: View {
             }
             .frame(width: 18, height: 18)
         case .convert: ConvertRingGauge()
+        case .paste: Image(systemName: "square.stack.3d.up.fill")
         case .sports:
             if let game = model.live.game {
                 Text("\(game.away.abbreviation) \(game.away.score)").monospacedDigit().lineLimit(1)
@@ -816,6 +821,7 @@ struct CompactView: View {
                 .help(next.title)
             }
         case .convert: ConvertPercent()
+        case .paste: PasteCount(queue: model.pasteQueue)
         case .download:
             Text("\(Int(((model.downloads.overallFraction ?? 0) * 100).rounded()))%")
                 .monospacedDigit()
@@ -1113,6 +1119,28 @@ private struct ConvertRingGauge: View {
             Image(systemName: "arrow.2.squarepath").font(.system(size: 7.5, weight: .bold))
         }
         .frame(width: 18, height: 18)
+    }
+}
+
+private struct PasteCount: View {
+    @ObservedObject var queue: PasteQueue
+    var body: some View { Text("\(min(queue.index + 1, queue.items.count))/\(queue.items.count)").monospacedDigit().contentTransition(.numericText()).animation(.easeOut(duration: 0.2), value: queue.index) }
+}
+
+/// The song's name under the closed notch.
+private struct ClosedTitle: View {
+    let text: String
+
+    var body: some View {
+        ZStack {
+            Text(text).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.92)).lineLimit(1).truncationMode(.tail).minimumScaleFactor(0.85)
+                .id(text)
+                .transition(.push(from: .bottom).combined(with: .opacity))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+        .padding(.horizontal, 14)
+        .animation(.spring(response: 0.42, dampingFraction: 0.88), value: text)
     }
 }
 

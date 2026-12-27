@@ -3,6 +3,37 @@ import Foundation
 
 /// Picture formats macOS can't write by itself. Each is only a few lines.
 enum RarePictures {
+    /// Windows' icon file: every size as a bitmap that any program can read, the biggest one as a PNG.
+    static func ico(_ images: [CGImage]) throws -> Data {
+        var parts: [(side: Int, body: Data)] = []
+        for image in images {
+            guard image.width < 256 else { parts.append((0, try PictureTools.data(image, as: "png", quality: 1))); continue }
+            let side = image.width, pixels = try Pixels(image, alpha: true), maskRow = (side + 31) / 32 * 4
+            var body = Data()
+            func put(_ value: Int, _ size: Int) { for i in 0..<size { body.append(UInt8(truncatingIfNeeded: value >> (8 * i))) } }
+            // (Twice as high as it is: the picture and its mask.)
+            put(40, 4); put(side, 4); put(side * 2, 4); put(1, 2); put(32, 2); put(0, 4); put(side * side * 4 + maskRow * side, 4); put(0, 4); put(0, 4); put(0, 4); put(0, 4)
+            var mask = Data()
+            for y in stride(from: side - 1, through: 0, by: -1) {
+                var bits = [UInt8](repeating: 0, count: maskRow)
+                for x in 0..<side {
+                    let p = (y * side + x) * 4
+                    body.append(contentsOf: [pixels.bytes[p + 2], pixels.bytes[p + 1], pixels.bytes[p], pixels.bytes[p + 3]])
+                    if pixels.bytes[p + 3] == 0 { bits[x / 8] |= 128 >> UInt8(x % 8) }
+                }
+                mask.append(contentsOf: bits)
+            }
+            parts.append((side, body + mask))
+        }
+        guard !parts.isEmpty else { throw ConvertTrouble("The icon can't be written") }
+        var out = Data(), at = 6 + parts.count * 16
+        func put(_ value: Int, _ size: Int) { for i in 0..<size { out.append(UInt8(truncatingIfNeeded: value >> (8 * i))) } }
+        put(0, 2); put(1, 2); put(parts.count, 2)
+        for part in parts { put(part.side, 1); put(part.side, 1); put(0, 2); put(1, 2); put(32, 2); put(part.body.count, 4); put(at, 4); at += part.body.count }
+        for part in parts { out += part.body }
+        return out
+    }
+
     static func ppm(_ image: CGImage) throws -> Data { ppm(try Pixels(image, alpha: false)) }
     static func qoi(_ image: CGImage) throws -> Data { let alpha = PictureTools.hasAlpha(image); return qoi(try Pixels(image, alpha: alpha), alpha: alpha) }
     static func radiance(_ image: CGImage) throws -> Data { radiance(try Pixels(image, alpha: false)) }

@@ -69,7 +69,12 @@ enum SpeechWriter {
                     ended.signal()
                 } else if error != nil { isOver = true; ended.signal() }  // (Nothing was said in this piece.)
             }
-            while ended.wait(timeout: .now() + 0.2) == .timedOut { if work.isCancelled { task.cancel(); break } }
+            // (macOS sometimes never answers, so it gets four times as long as the piece is.)
+            let latest = Date().addingTimeInterval(30 + 4 * Double(piece.count) / Double(rate))
+            while ended.wait(timeout: .now() + 0.2) == .timedOut {
+                if work.isCancelled { task.cancel(); break }
+                if Date() > latest { task.cancel(); throw ConvertTrouble("macOS didn't answer. Switch Dictation on in System Settings → Keyboard, then try again") }
+            }
             try? FileManager.default.removeItem(at: part)
             work.step(0.5 + Double(i + 1) / Double(pieces.count) / 2)
         }

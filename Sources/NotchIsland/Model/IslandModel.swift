@@ -120,6 +120,8 @@ enum CompactContent: Equatable {
     case stopwatch
     case download
     case convert
+    /// Several copied things, waiting for their ⌘V.
+    case paste
     case media
     case sports
     /// A second player going on beside the one in front: the film while a song plays.
@@ -141,6 +143,7 @@ enum CompactContent: Equatable {
         case .stopwatch: return "stopwatch"
         case .download: return "download"
         case .convert: return "convert"
+        case .paste: return "paste"
         case .media: return "media"
         case .sports: return "sports"
         case .otherMedia: return "othermedia"
@@ -151,7 +154,7 @@ enum CompactContent: Equatable {
 
     /// The live activities you can rank, in the default order.
     static let rankable: [CompactContent] = [.cameraRecording, .screenRecording, .recording, .micLive, .agent,
-                                             .eventSoon, .timer, .stopwatch, .convert, .download, .media, .sports]
+                                             .eventSoon, .timer, .stopwatch, .paste, .convert, .download, .media, .sports]
 
     var title: String {
         switch self {
@@ -165,6 +168,7 @@ enum CompactContent: Equatable {
         case .stopwatch: return "Stopwatch"
         case .download: return "Downloads"
         case .convert: return "Converting"
+        case .paste: return "Pasting in Order"
         case .media: return "Music"
         case .sports: return "Live Score"
         case .otherMedia: return "Other Player"
@@ -187,6 +191,7 @@ enum CompactContent: Equatable {
         case .stopwatch: return "stopwatch"
         case .download: return "arrow.down.circle"
         case .convert: return "arrow.2.squarepath"
+        case .paste: return "square.stack.3d.up.fill"
         case .media: return "music.note"
         case .sports: return "sportscourt"
         case .otherMedia: return "play.rectangle.on.rectangle"
@@ -254,6 +259,10 @@ final class IslandModel: ObservableObject {
             } else if !ring.isPicking { ring.letGo() }
         }
     }
+    /// Copied things that wait for their ⌘V, one after the other.
+    lazy var pasteQueue = PasteQueue { [weak self] in self?.clipboard.place($0) }
+    /// Tells of changes on monitors that BetterDisplay controls.
+    private var betterDisplay: BetterDisplayLink?
     /// The page with every module, over the tab you're on.
     @Published var showsAllModules = false
     /// The row at the top. A module that isn't in it stands at its end while it's open, like an app in the Dock.
@@ -475,6 +484,10 @@ final class IslandModel: ObservableObject {
         mediaKeys.handler = { [weak self] key, fine in
             self?.handleMediaKey(key, fine: fine) ?? false
         }
+        betterDisplay = BetterDisplayLink { [weak self] isVolume, level, isMuted in
+            guard let self, isVolume ? self.prefs.hudVolume : self.prefs.hudBrightness else { return }
+            self.showPeek(isVolume ? .volume(level, muted: isMuted) : .brightness(level), for: 1.6)
+        }
         brightness.onChange = { [weak self] value in
             guard let self, self.prefs.hudBrightness else { return }
             self.showPeek(.brightness(value), for: 1.6)
@@ -678,6 +691,12 @@ final class IslandModel: ObservableObject {
         }
         if PermissionCenter.shared.isAllowed(permission), PermissionCenter.shared.asked.contains(permission) {
             showPeek(.info(symbol: "checkmark.circle.fill", text: "\(permission.title) allowed"), for: 2.2)
+        }
+    }
+
+    func sendToAppleNotes() {
+        AppleNotes.add(notes.scratchpad) { [weak self] trouble in
+            self?.showPeek(.info(symbol: trouble == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill", text: trouble ?? "Sent to Notes"), for: trouble == nil ? 2 : 4)
         }
     }
 
@@ -1390,6 +1409,14 @@ final class IslandModel: ObservableObject {
         return lines
     }
 
+    /// The song's name, when it's to stay there. Lyrics come first.
+    var closedTitle: String? {
+        guard prefs.closedTitle, closedLyricLines == nil, !isOpen, peek == nil, !yieldsToMenuBar, primaryActivity == .media, let track = media.current, track.isPlaying, !prefs.incognito else { return nil }
+        return track.artist.isEmpty ? track.title : "\(track.title) — \(track.artist)"
+    }
+    /// There's a line of words under the closed notch.
+    var showsClosedLine: Bool { closedLyricLines != nil || closedTitle != nil }
+
     private func loadClosedLyrics() {
         guard prefs.closedLyrics, prefs.mediaActivity, !prefs.incognito, media.isPlaying, !power.isScreenAsleep,
               let track = media.current else { return }
@@ -1470,6 +1497,7 @@ final class IslandModel: ObservableObject {
         if stopwatch.isRunning && prefs.timerActivity { list.append(.stopwatch) }
         if prefs.downloadActivity && !downloads.items.isEmpty { list.append(.download) }
         if Converter.shared.progress != nil { list.append(.convert) }
+        if pasteQueue.isActive { list.append(.paste) }
         if prefs.mediaActivity, let track = media.current, track.isPlaying || prefs.showPausedMedia {
             list.append(.media)
             if media.other != nil && !hiddenActivities.contains(CompactContent.media.key) { list.append(.otherMedia) }
@@ -1573,7 +1601,8 @@ final class IslandModel: ObservableObject {
         case .timer: return timer.remaining >= 3600 ? 84 : 70
         case .stopwatch: return 70
         case .download, .convert: return 62
-        case .media: return closedLyricLines == nil ? 44 : 72
+        case .paste: return 56
+        case .media: return showsClosedLine ? 72 : 44
         case .sports: return 86
         case .otherMedia: return 44
         case .shelf: return 40
@@ -1606,7 +1635,7 @@ final class IslandModel: ObservableObject {
             let squeeze = min(pull, 0), full = cardSize
             return CGSize(width: full.width + squeeze * 18, height: full.height + squeeze * 26)
         }
-        let lyric: CGFloat = closedLyricLines == nil ? 0 : 26
+        let lyric: CGFloat = showsClosedLine ? 26 : 0
         let grow = isHovering && prefs.hoverGrow
         // "Rubber band": the island leans out a little as the pointer approaches.
         let stretch = prefs.hoverStretch && !isHovering ? approach : 0
@@ -1667,8 +1696,8 @@ final class IslandModel: ObservableObject {
     var topRadius: CGFloat { isFloating ? 0 : (isOpen ? 14 : (card != nil ? 10 : 6)) }
     var bottomRadius: CGFloat {
         if isOpen { return CGFloat(prefs.cornerRadius) }
-        if isFloating && card == nil { return closedLyricLines != nil || pull > 0 ? 18 : 40 }
-        return card != nil ? 28 : (closedLyricLines != nil ? 16 : 10 + max(pull, 0) * 8)
+        if isFloating && card == nil { return showsClosedLine || pull > 0 ? 18 : 40 }
+        return card != nil ? 28 : (showsClosedLine ? 16 : 10 + max(pull, 0) * 8)
     }
 
     /// Hide the closed pill on screens without a notch when there's nothing to show (unless you asked for a pill).

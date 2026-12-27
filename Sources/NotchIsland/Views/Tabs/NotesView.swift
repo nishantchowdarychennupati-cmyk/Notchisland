@@ -22,6 +22,11 @@ struct NotesView: View {
                     Button { model.typeBar.show(for: .note) } label: { Image(systemName: "plus") }
                         .buttonStyle(IconButtonStyle(size: 20))
                         .help("Add a line")
+                    if !notes.scratchpad.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Button { model.sendToAppleNotes() } label: { Image(systemName: "square.and.arrow.up") }
+                            .buttonStyle(IconButtonStyle(size: 20))
+                            .help("Send a copy to Apple’s Notes")
+                    }
                     Button { model.openNotes() } label: { Image(systemName: "square.and.pencil") }
                         .buttonStyle(IconButtonStyle(size: 20))
                         .help("Open the Notes window")
