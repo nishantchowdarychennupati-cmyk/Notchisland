@@ -134,6 +134,7 @@ final class MediaController: ObservableObject {
     private var systemArtwork: Data?
     /// The app that macOS's own media commands go to at the moment.
     private var systemApp: String?
+    private var systemPlays = false
 
     init(prefs: Preferences) {
         self.prefs = prefs
@@ -170,7 +171,7 @@ final class MediaController: ObservableObject {
     var systemWideAvailable: Bool { SystemNowPlaying.isBundled }
 
     private func updateSystem(_ info: SystemNowPlaying.Info?) {
-        systemApp = info?.bundleID
+        (systemApp, systemPlays) = (info?.bundleID, info?.isPlaying ?? false)
         guard let info else {
             store(nil, for: .system)
             systemArtwork = nil
@@ -458,25 +459,33 @@ final class MediaController: ObservableObject {
         current = track
         store(track, for: track.source, at: sampledAt)
         attempt += 1
-        press(on, track.source, ways(on, track.source), id: attempt)
+        press(on, track.source, track.appID, ways(on, track.source, track.appID), id: attempt)
+    }
+
+    /// Whether the app itself says that it's playing (or not), whichever way it's heard: just after the start, or while
+    /// macOS asks for permission, Music and Spotify are heard through the system first and directly a moment later.
+    private func has(_ on: Bool, _ source: NowPlaying.Source, _ app: String?) -> Bool {
+        guard let app else { return reported[source] == on }
+        if systemApp == app && systemPlays == on { return true }
+        return NowPlaying.Source.appleScriptSources.contains { $0.bundleID == app && reported[$0] == on }
     }
 
     /// Ways to play or pause, the best first.
-    private func ways(_ on: Bool, _ source: NowPlaying.Source) -> [(@escaping (Bool) -> Void) -> Void] {
+    private func ways(_ on: Bool, _ source: NowPlaying.Source, _ app: String?) -> [(@escaping (Bool) -> Void) -> Void] {
         let plain: SystemNowPlaying.Command = on ? .play : .pause
         let remote: [(@escaping (Bool) -> Void) -> Void] = [
             { [system] done in system.send(plain, then: done) },
             { [system] done in system.send(.toggle, then: done) },
             { [system] done in system.send(.toggle, force: true, then: done) }
         ]
+        // The system's commands go to the app playing now: with any other one there, they would start that instead.
+        let own = remote.map { way -> (@escaping (Bool) -> Void) -> Void in
+            { [weak self] done in if self?.systemApp == app { way(done) } else { done(false) } }
+        }
         switch source {
         case .music, .spotify:
             let script: (@escaping (Bool) -> Void) -> Void = { [weak self] done in self?.tell(source, on ? "play" : "pause", then: done) }
-            // Without permission to control it directly, the system's own route still works, but only for the app
-            // playing now: with any other one there, it would start that instead.
-            let own = remote.map { way -> (@escaping (Bool) -> Void) -> Void in
-                { [weak self] done in if self?.systemApp == source.bundleID { way(done) } else { done(false) } }
-            }
+            // Without permission to control it directly, the system's own route still works.
             return [script] + own + [script]
         case .browser:
             // (The extension only knows how to switch over, so it's asked only when that is right.)
@@ -485,11 +494,11 @@ final class MediaController: ObservableObject {
                 done(true)
             }
             return [extensionWay] + remote
-        case .system: return remote
+        case .system: return own
         }
     }
 
-    private func press(_ on: Bool, _ source: NowPlaying.Source, _ ways: [(@escaping (Bool) -> Void) -> Void], id: Int) {
+    private func press(_ on: Bool, _ source: NowPlaying.Source, _ app: String?, _ ways: [(@escaping (Bool) -> Void) -> Void], id: Int) {
         guard let way = ways.first else {
             // Nothing helped. Show how things really are, and say why.
             holdUntil = .distantPast
@@ -506,23 +515,23 @@ final class MediaController: ObservableObject {
         way { [weak self] sent in
             DispatchQueue.main.async {
                 guard let self, self.attempt == id else { return }
-                guard sent else { return self.press(on, source, Array(ways.dropFirst()), id: id) }
-                self.watch(on, source, until: Date().addingTimeInterval(patience)) { worked in
+                guard sent else { return self.press(on, source, app, Array(ways.dropFirst()), id: id) }
+                self.watch(on, source, app, until: Date().addingTimeInterval(patience)) { worked in
                     guard self.attempt == id else { return }
-                    if worked { self.holdUntil = .distantPast; self.publish() } else { self.press(on, source, Array(ways.dropFirst()), id: id) }
+                    if worked { self.holdUntil = .distantPast; self.publish() } else { self.press(on, source, app, Array(ways.dropFirst()), id: id) }
                 }
             }
         }
     }
 
     /// Waits for the player to say that it's playing (or not).
-    private func watch(_ on: Bool, _ source: NowPlaying.Source, until end: Date, _ done: @escaping (Bool) -> Void) {
+    private func watch(_ on: Bool, _ source: NowPlaying.Source, _ app: String?, until end: Date, _ done: @escaping (Bool) -> Void) {
         if NowPlaying.Source.appleScriptSources.contains(source) { refresh(source) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
             guard let self else { return }
-            if self.reported[source] == on { return done(true) }
+            if self.has(on, source, app) { return done(true) }
             guard Date() < end else { return done(false) }
-            self.watch(on, source, until: end, done)
+            self.watch(on, source, app, until: end, done)
         }
     }
 
