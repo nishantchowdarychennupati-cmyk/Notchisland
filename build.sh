@@ -5,10 +5,13 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# Universal app: runs natively on Apple silicon and Intel Macs.
-echo "▸ Compiling (release, Apple silicon + Intel)..."
-swift build -c release --arch arm64 --arch x86_64
-BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/NotchIsland"
+# With Xcode: a universal app that runs natively on Apple silicon and Intel Macs. Apple's command line tools alone
+# (xcode-select --install) build it for this Mac.
+ARCHS=()
+if xcodebuild -version >/dev/null 2>&1; then ARCHS=(--arch arm64 --arch x86_64); fi
+echo "▸ Compiling (release, ${ARCHS[*]:-this Mac only})..."
+swift build -c release ${ARCHS[@]+"${ARCHS[@]}"}
+BIN="$(swift build -c release ${ARCHS[@]+"${ARCHS[@]}"} --show-bin-path)/NotchIsland"
 
 APP="build/NotchIsland.app"
 echo "▸ Assembling ${APP}..."
@@ -22,24 +25,33 @@ cp -R BrowserExtension "${APP}/Contents/Resources/BrowserExtension"
 # The rooms the record plays in (rendered for NotchIsland).
 cp -R Resources/Scenes "${APP}/Contents/Resources/Scenes"
 
-# System-wide Now Playing helper (ungive/mediaremote-adapter, BSD-3-Clause).
-# Optional: if it can't be built the app falls back to Music/Spotify/browser only.
-if command -v cmake >/dev/null 2>&1; then
-  echo "▸ Building MediaRemoteAdapter.framework..."
-  MRA_BUILD="$(mktemp -d)"
-  if cmake -S ThirdParty/mediaremote-adapter -B "$MRA_BUILD" -DCMAKE_BUILD_TYPE=Release >/dev/null \
-     && cmake --build "$MRA_BUILD" --target MediaRemoteAdapter --config Release >/dev/null; then
-    mkdir -p "${APP}/Contents/Frameworks"
-    cp -R "$MRA_BUILD/MediaRemoteAdapter.framework" "${APP}/Contents/Frameworks/"
-    cp ThirdParty/mediaremote-adapter/bin/mediaremote-adapter.pl "${APP}/Contents/Resources/"
-    cp ThirdParty/mediaremote-adapter/LICENSE "${APP}/Contents/Resources/mediaremote-adapter-LICENSE.txt"
-  else
-    echo "⚠︎ MediaRemoteAdapter build failed; continuing without system-wide Now Playing."
-  fi
-  rm -rf "$MRA_BUILD"
-else
-  echo "⚠︎ cmake not found; skipping system-wide Now Playing helper."
-fi
+# System-wide Now Playing helper (ungive/mediaremote-adapter, BSD-3-Clause). Without it only Music, Spotify and the
+# browser extension could be read and controlled, so a build without it isn't worth having.
+echo "▸ Building MediaRemoteAdapter.framework..."
+MRA=ThirdParty/mediaremote-adapter
+FW="${APP}/Contents/Frameworks/MediaRemoteAdapter.framework"
+mkdir -p "$FW/Versions/A/Resources" "$FW/Versions/A/Headers"
+clang -dynamiclib -O2 -fobjc-arc -fvisibility=default -arch arm64 -arch x86_64 -mmacosx-version-min=14.0 \
+  -I "$MRA/include" -I "$MRA/src" "$MRA"/src/adapter/*.m "$MRA"/src/private/*.m "$MRA"/src/utility/*.m \
+  -framework Foundation -framework AppKit -framework UniformTypeIdentifiers \
+  -install_name @rpath/MediaRemoteAdapter.framework/Versions/A/MediaRemoteAdapter -o "$FW/Versions/A/MediaRemoteAdapter"
+cp "$MRA/include/MediaRemoteAdapter.h" "$FW/Versions/A/Headers/"
+cat > "$FW/Versions/A/Resources/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleExecutable</key><string>MediaRemoteAdapter</string>
+  <key>CFBundleIdentifier</key><string>com.vandenbe.MediaRemoteAdapter</string>
+  <key>CFBundleName</key><string>MediaRemoteAdapter</string>
+  <key>CFBundlePackageType</key><string>FMWK</string>
+  <key>CFBundleShortVersionString</key><string>0.1</string>
+  <key>CFBundleVersion</key><string>0.1.0</string>
+</dict></plist>
+PLIST
+ln -s A "$FW/Versions/Current"
+for part in MediaRemoteAdapter Resources Headers; do ln -s "Versions/Current/$part" "$FW/$part"; done
+cp "$MRA/bin/mediaremote-adapter.pl" "${APP}/Contents/Resources/"
+cp "$MRA/LICENSE" "${APP}/Contents/Resources/mediaremote-adapter-LICENSE.txt"
 codesign --force --deep --sign - "${APP}"
 
 echo "▸ Creating build/NotchIsland.dmg..."
