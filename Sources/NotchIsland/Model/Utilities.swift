@@ -78,6 +78,17 @@ extension CGImage {
     }
 }
 
+extension TimelineSchedule where Self == PeriodicTimelineSchedule {
+    /// Ticks at the moment the seconds since then change. (Ticking from "now" shows some seconds for longer than others,
+    /// and skips one now and then.)
+    static func seconds(since start: Date?) -> PeriodicTimelineSchedule { .periodic(from: (start ?? Date()).addingTimeInterval(0.01), by: 1) }
+
+    /// Ticks when the seconds of the song change, and not at all while it's paused.
+    static func song(_ media: MediaController) -> PeriodicTimelineSchedule {
+        media.isPlaying ? .seconds(since: Date().addingTimeInterval(-media.position(at: Date()))) : .periodic(from: .now, by: 3600)
+    }
+}
+
 /// SF Symbols come and go between macOS versions; a missing one draws nothing at all.
 enum Symbol {
     private static var known: [String: Bool] = [:]

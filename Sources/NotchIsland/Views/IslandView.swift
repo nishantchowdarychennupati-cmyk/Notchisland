@@ -776,13 +776,13 @@ struct CompactView: View {
         case .peek(let peek):
             peekTrailing(peek)
         case .cameraRecording:
-            TimelineView(.periodic(from: .now, by: 1)) { context in
+            TimelineView(.seconds(since: model.camera.recordingStartedAt)) { context in
                 Text(formatTime(context.date.timeIntervalSince(model.camera.recordingStartedAt ?? context.date)))
                     .foregroundStyle(.red)
                     .monospacedDigit()
             }
         case .screenRecording:
-            TimelineView(.periodic(from: .now, by: 1)) { context in
+            TimelineView(.seconds(since: model.screenCapture.recordingStartedAt)) { context in
                 Text(formatTime(context.date.timeIntervalSince(model.screenCapture.recordingStartedAt ?? context.date)))
                     .foregroundStyle(.red)
                     .monospacedDigit()
@@ -794,7 +794,7 @@ struct CompactView: View {
             if model.mic.isMuted {
                 Text("Muted").foregroundStyle(.red)
             } else {
-                TimelineView(.periodic(from: model.mic.startedAt ?? .now, by: 1)) { context in
+                TimelineView(.seconds(since: model.mic.startedAt)) { context in
                     Text(formatTime(max(context.date.timeIntervalSince(model.mic.startedAt ?? context.date), 0)))
                         .foregroundStyle(model.isOnCamera ? Color.green : Color.orange)
                         .monospacedDigit()
@@ -832,7 +832,7 @@ struct CompactView: View {
                 .monospacedDigit()
                 .contentTransition(.numericText(countsDown: true))
         case .stopwatch:
-            TimelineView(.periodic(from: .now, by: 1)) { context in
+            TimelineView(.seconds(since: Date().addingTimeInterval(-model.stopwatch.elapsed(at: Date())))) { context in
                 Text(formatStopwatch(model.stopwatch.elapsed(at: context.date), hundredths: false))
                     .foregroundStyle(.orange)
                     .monospacedDigit()

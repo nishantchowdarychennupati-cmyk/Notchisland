@@ -73,7 +73,7 @@ struct RecordingBadge: View {
     let start: Date?
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(.seconds(since: start)) { context in
             HStack(spacing: 5) {
                 Circle().fill(Color.red).frame(width: 7, height: 7)
                 Text(formatTime(context.date.timeIntervalSince(start ?? context.date)))

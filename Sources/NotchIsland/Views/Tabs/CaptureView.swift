@@ -159,7 +159,7 @@ struct CaptureView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     if capture.isRecording, let start = capture.recordingStartedAt {
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                        TimelineView(.seconds(since: start)) { context in
                             Text(Self.duration(context.date.timeIntervalSince(start)))
                                 .font(.system(size: 17, weight: .semibold, design: .rounded).monospacedDigit())
                                 .foregroundStyle(.red)

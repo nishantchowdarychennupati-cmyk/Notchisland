@@ -147,8 +147,8 @@ struct LockTransport: View {
     var body: some View {
         VStack(spacing: 14) {
             if track.duration > 0 {
-                TimelineView(.periodic(from: .now, by: track.isPlaying ? 1 : 3600)) { context in
-                    let position = scrub.map { $0 * track.duration } ?? media.position(at: context.date)
+                TimelineView(.song(media)) { _ in
+                    let position = scrub.map { $0 * track.duration } ?? media.position(at: Date())
                     VStack(spacing: 5) {
                         LockBar(value: position / max(track.duration, 1)) { scrub = $0 } onEnd: { value in
                             media.seek(to: value * track.duration)
@@ -265,8 +265,8 @@ private struct LockScreenMediaCard: View {
                             .font(.system(size: 12)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
                     }
                     if track.duration > 0 {
-                        TimelineView(.periodic(from: .now, by: track.isPlaying ? 1 : 3600)) { context in
-                            LockBar(value: media.position(at: context.date) / max(track.duration, 1)) { _ in } onEnd: { media.seek(to: $0 * track.duration) }
+                        TimelineView(.song(media)) { _ in
+                            LockBar(value: media.position(at: Date()) / max(track.duration, 1)) { _ in } onEnd: { media.seek(to: $0 * track.duration) }
                                 .frame(height: 6)
                         }
                     }

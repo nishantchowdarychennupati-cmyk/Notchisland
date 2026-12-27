@@ -153,9 +153,10 @@ struct NowPlayingView: View {
             if let trouble = media.trouble {
                 TroubleNote(media: media, trouble: trouble)
             } else if prefs.showProgress && track.duration > 0 {
-                TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                // Once a second is enough for the times; the bar moves by itself.
+                TimelineView(.song(media)) { _ in
                     ScrubBar(
-                        position: media.position(at: context.date),
+                        position: media.position(at: Date()),
                         duration: track.duration,
                         isPlaying: track.isPlaying,
                         accent: accent,
