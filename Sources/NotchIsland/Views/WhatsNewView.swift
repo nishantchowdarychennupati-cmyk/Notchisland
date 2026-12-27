@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Shown once after an update: the handful of things worth knowing about.
 struct WhatsNewView: View {
-    static let version = "10.3"
+    static let version = "10.4"
     let onDone: () -> Void
     @State private var shown = false
     /// macOS withdraws Accessibility with every update of an app that isn't signed by a registered developer.
@@ -21,16 +21,16 @@ struct WhatsNewView: View {
     }
 
     private let items = [
-        Item(symbol: "play.fill", color: .pink, title: "Play means play",
-             text: "The island stays with what you heard last, makes sure your player really started, and tells you if macOS is in the way."),
-        Item(symbol: "opticaldisc.fill", color: .blue, title: "Record rooms, made anew",
-             text: "Four scenes that look like photographs, with drifting light, an arm that glides, and covers that fly over to the pile."),
-        Item(symbol: "cloud.rain.fill", color: .indigo, title: "A rainy window",
-             text: "City lights behind wet glass. Or let the room follow the time of day and the weather."),
-        Item(symbol: "doc.plaintext.fill", color: .brown, title: "Paper Screen",
-             text: "Twelve papers that take the glare off your screen. Press ⌃⌥P to try one."),
-        Item(symbol: "goforward.10", color: .orange, title: "Ten seconds on",
-             text: "For films and videos, the arrows jump instead of doing nothing.")
+        Item(symbol: "play.rectangle.on.rectangle.fill", color: .pink, title: "Two players at once",
+             text: "A film and a song? Click the bubble, or the icons in the player, to choose the one you control. The ① plays only that one."),
+        Item(symbol: "hand.raised.fill", color: .orange, title: "Permissions that work",
+             text: "Every Allow button now leads to the right switch, and the app notices by itself. All in Settings → Permissions."),
+        Item(symbol: "hare.fill", color: .green, title: "Smoother",
+             text: "Now Playing slides in without a hitch, and nothing in the background holds up the island any more."),
+        Item(symbol: "timer", color: .blue, title: "Several timers",
+             text: "Pasta during a focus session: they run side by side."),
+        Item(symbol: "quote.bubble.fill", color: .indigo, title: "Better lyrics",
+             text: "Found for music videos too, and you can move the words sooner or later for each song.")
     ]
 
     var body: some View {
@@ -68,7 +68,7 @@ struct WhatsNewView: View {
                          : "Accessibility is allowed. You’re all set.")
                         .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
-                    if needsAccess { Button("Allow…") { MediaKeyInterceptor.requestPermission() } }
+                    if needsAccess { Button("Allow…") { PermissionCenter.shared.ask(.accessibility) } }
                 }
                 .padding(12)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.secondary.opacity(0.1)))

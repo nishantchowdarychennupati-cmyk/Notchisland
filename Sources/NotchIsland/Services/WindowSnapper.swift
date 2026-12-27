@@ -47,11 +47,6 @@ final class WindowSnapper: ObservableObject {
 
     static var hasPermission: Bool { AXIsProcessTrusted() }
 
-    static func requestPermission() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(options)
-    }
-
     /// Mouse went down: remember the front window if the click was in its title bar.
     func mouseDown(at point: NSPoint) {
         window = nil
@@ -65,6 +60,7 @@ final class WindowSnapper: ObservableObject {
         guard AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &focused) == .success,
               let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return }
         let element = focused as! AXUIElement
+        AXUIElementSetMessagingTimeout(element, 0.1)
         guard let frame = Self.frame(of: element) else { return }
         // Title bar ≈ top 40 points of the window (AX uses top-left coordinates).
         let axPoint = Self.toAX(point)
@@ -75,9 +71,12 @@ final class WindowSnapper: ObservableObject {
 
     /// While dragging: show the layouts when a window is being dragged to the top of its screen.
     func mouseDragged(to point: NSPoint, screen: NSScreen) {
-        guard let window, let start = startPosition, let frame = Self.frame(of: window) else { return }
-        let moved = abs(frame.origin.x - start.x) + abs(frame.origin.y - start.y) > 4
+        guard let window, let start = startPosition else { return }
         let nearTop = point.y > screen.frame.maxY - 60
+        // Where the window is only matters up here. Asking for it with every movement of every drag slowed them down.
+        guard nearTop || isShowing else { return }
+        guard let frame = Self.frame(of: window) else { return }
+        let moved = abs(frame.origin.x - start.x) + abs(frame.origin.y - start.y) > 4
         if moved && nearTop != isShowing { isShowing = nearTop }
         if !nearTop { hovered = nil }
     }

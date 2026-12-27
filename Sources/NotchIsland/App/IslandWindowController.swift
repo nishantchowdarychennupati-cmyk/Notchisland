@@ -155,6 +155,15 @@ final class IslandWindowController {
                 self.waitForExit = self.notchRect().insetBy(dx: -30, dy: -20).contains(NSEvent.mouseLocation)
             }
             .store(in: &cancellables)
+        // An alert came or went under a resting pointer: without looking again, its buttons can't be pressed until the
+        // mouse moves, and once it has gone the empty space where it was swallows the next click.
+        model.$peek
+            .map { $0?.key }
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.evaluate() }
+            .store(in: &cancellables)
         // Switching to a narrower/wider tab changes the island's size too.
         model.$tab
             .dropFirst()

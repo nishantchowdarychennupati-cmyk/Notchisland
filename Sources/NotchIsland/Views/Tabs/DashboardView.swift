@@ -190,7 +190,7 @@ struct DashboardWidgetView: View {
         case .media:
             if let track = model.media.current {
                 HStack(spacing: 8) {
-                    ArtworkView(image: model.media.artwork, cornerRadius: 8, accent: model.accent).frame(width: 38, height: 38)
+                    ArtworkView(image: model.media.thumbnail, cornerRadius: 8, accent: model.accent).frame(width: 38, height: 38)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(track.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                         small(track.artist).lineLimit(1)

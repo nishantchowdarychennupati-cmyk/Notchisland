@@ -21,7 +21,7 @@ struct CameraWindowView: View {
                     VStack(spacing: 10) {
                         Image(systemName: "camera.fill").font(.largeTitle)
                         Text("Camera access is off")
-                        Button("Open Privacy Settings") { SystemSettingsLink.open("Privacy_Camera") }
+                        Button("Open Privacy Settings") { PermissionCenter.shared.ask(.camera) }
                     }
                     .foregroundStyle(.white)
                 } else {

@@ -66,7 +66,7 @@ struct NowPlayingView: View {
         ZStack {
             // The glow is drawn behind the art and kept inside this box (see the clip below) so it
             // never bleeds into the island's edges or across into the scrub bar.
-            if prefs.artworkGlow, let art = media.artwork {
+            if prefs.artworkGlow, let art = media.thumbnail {
                 Image(nsImage: art)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
@@ -75,7 +75,7 @@ struct NowPlayingView: View {
                     .blur(radius: 8)
                     .opacity(model.artworkInFlight ? 0 : (media.isPlaying ? 0.55 : 0.22))
             }
-            ArtworkView(image: media.artwork, cornerRadius: 20, accent: accent,
+            ArtworkView(image: media.thumbnail, cornerRadius: 20, accent: accent,
                         spinning: prefs.artworkSpin && animate, slide: media.skipDirection)
                 .frame(width: 118, height: 118)
                 .artworkSpot("open", inFlight: model.artworkInFlight)
@@ -116,6 +116,7 @@ struct NowPlayingView: View {
                 }
                 .buttonStyle(IconButtonStyle(size: 28))
             }
+            .overlay(alignment: .bottomTrailing) { LyricTiming(lyrics: model.lyrics) }
     }
 
     // MARK: Track details and controls
@@ -141,6 +142,7 @@ struct NowPlayingView: View {
                         .frame(maxWidth: .infinity, maxHeight: 54, alignment: .leading)
                 }
                 HStack(spacing: 6) {
+                    PlayerSwitcher(media: media, accent: accent)
                     WordsButton(lyrics: model.lyrics, show: prefs.showLyrics) { withAnimation(islandSpring) { model.showsFullLyrics = true } }
                     AudioVisualizer(style: prefs.visualizer, playing: track.isPlaying, animate: animate,
                                     color: accent, height: 20, tap: model.audioTap)
@@ -281,6 +283,62 @@ struct TroubleNote: View {
     }
 }
 
+/// Two or more players with something on, such as a film and a song: click one to show and control it.
+private struct PlayerSwitcher: View {
+    @ObservedObject var media: MediaController
+    let accent: Color
+    @Namespace private var space
+
+    var body: some View {
+        if media.players.count > 1 {
+            HStack(spacing: 1) {
+                ForEach(media.players, id: \.source) { player in
+                    let on = player.source == media.current?.source
+                    Button { withAnimation(islandSpring) { media.show(player.source) } } label: {
+                        icon(player)
+                            .frame(width: 18, height: 18)
+                            .opacity(on ? 1 : 0.6)
+                            .padding(.horizontal, 5)
+                            .frame(height: 24)
+                            .background {
+                                if on { Capsule().fill(.white.opacity(0.22)).matchedGeometryEffect(id: "on", in: space) }
+                            }
+                            // This one is playing too.
+                            .overlay(alignment: .bottomTrailing) {
+                                if player.isPlaying && !on { Circle().fill(accent).frame(width: 5, height: 5).offset(x: -2, y: -2) }
+                            }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .help("\(player.sourceLabel): \(player.title)")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                    .contextMenu {
+                        Button("Show \(player.sourceLabel)") { withAnimation(islandSpring) { media.show(player.source) } }
+                        Button("Play Only \(player.sourceLabel)") { withAnimation(islandSpring) { media.playOnly(player.source) } }
+                    }
+                }
+                if let current = media.current, media.other != nil {
+                    Button { withAnimation(islandSpring) { media.playOnly(current.source) } } label: {
+                        Image(systemName: "1.circle").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.75))
+                            .frame(width: 22, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .help("Play only this one and pause the other")
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            .background(Capsule().fill(.white.opacity(0.08)))
+            .animation(.spring(response: 0.34, dampingFraction: 0.78), value: media.other?.source)
+            .transition(.scale(scale: 0.8, anchor: .trailing).combined(with: .opacity))
+        }
+    }
+
+    @ViewBuilder private func icon(_ player: NowPlaying) -> some View {
+        if let id = player.appID { AppIcon(bundleID: id) } else { Image(systemName: "globe").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white) }
+    }
+}
+
 /// Next / previous. The arrows nudge in their direction when pressed, as in Apple Music.
 private struct SkipButton: View {
     let forward: Bool
@@ -339,6 +397,34 @@ private struct WordsButton: View {
     }
 }
 
+/// Words that run ahead of the singer or behind: move them half a second. It's remembered for the song.
+private struct LyricTiming: View {
+    @ObservedObject var lyrics: LyricsService
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button { lyrics.nudge(by: -0.5) } label: { Image(systemName: "minus") }.help("Words come too late: show them sooner")
+            if lyrics.shift != 0 {
+                Text(String(format: "%+.1f s", lyrics.shift))
+                    .font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                    .contentTransition(.numericText())
+                    .onTapGesture { lyrics.nudge(by: -lyrics.shift) }
+                    .help("Click for the original timing")
+                    .transition(.opacity)
+            }
+            Button { lyrics.nudge(by: 0.5) } label: { Image(systemName: "plus") }.help("Words come too soon: show them later")
+        }
+        .buttonStyle(IconButtonStyle(size: 22))
+        .padding(2)
+        .background(Capsule().fill(.black.opacity(0.45)))
+        .opacity(hovering ? 1 : 0.45)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: lyrics.shift)
+    }
+}
+
 /// Stop the music by itself: after a while, or when this song ends.
 private struct SleepMenu: View {
     @ObservedObject var sleep: SleepTimer
@@ -354,6 +440,10 @@ private struct SleepMenu: View {
                 if let track = media.current, track.duration > 0 {
                     Button("When This Song Ends") { sleep.start(after: max(track.duration - media.position(at: Date()) - 8, 1)) }
                 }
+            }
+            if sleep.isFading {
+                Divider()
+                Button("Keep Playing") { sleep.cancel() }
             }
             if let end = sleep.endsAt {
                 Divider()
@@ -658,7 +748,7 @@ struct OutputPicker: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .frame(width: 24, height: 24)
+        // (The list keeps itself up to date. Reading it here held up the player just as it slid in.)
         .help("Sound output: \(audio.outputName)")
-        .onAppear { audio.refreshOutputs() }
     }
 }

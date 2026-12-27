@@ -114,7 +114,14 @@ final class ClipboardStore: ObservableObject {
         if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], let url = urls.first {
             item = ClipItem(text: url.path, kind: .file)
         } else if let string = pasteboard.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !string.isEmpty {
-            item = ClipItem(text: string, kind: Self.kind(of: string))
+            let kind = Self.kind(of: string)
+            let clean = kind == .link && prefs.clipboardCleanLinks ? LinkCleaner.clean(string) : string
+            if clean != string {
+                pasteboard.clearContents()
+                pasteboard.setString(clean, forType: .string)
+                lastChangeCount = pasteboard.changeCount
+            }
+            item = ClipItem(text: clean, kind: kind)
         } else if prefs.clipboardImages, let raw = Self.imageData(on: pasteboard) {
             // Encoding a full-screen screenshot takes a moment, so it happens in the background.
             DispatchQueue.global(qos: .utility).async { [weak self] in
@@ -133,7 +140,8 @@ final class ClipboardStore: ObservableObject {
     }
 
     private static func kind(of string: String) -> ClipItem.Kind {
-        if string.range(of: #"^#?[0-9A-Fa-f]{6}$"#, options: .regularExpression) != nil { return .color }
+        // Without the # it takes both letters and digits: "482913" is a code to type in, and "facade" is a word.
+        if string.range(of: #"^(#[0-9A-Fa-f]{6}|(?=.*[0-9])(?=.*[A-Fa-f])[0-9A-Fa-f]{6})$"#, options: .regularExpression) != nil { return .color }
         if let url = URL(string: string), let scheme = url.scheme, ["http", "https"].contains(scheme.lowercased()), !string.contains(" ") { return .link }
         return .text
     }
@@ -231,6 +239,16 @@ final class ClipboardStore: ObservableObject {
         } else {
             copyText(item.text, isFile: item.kind == .file)
         }
+        mark(item)
+    }
+
+    /// Copies an item in another form.
+    func copy(_ item: ClipItem, as text: String) {
+        copyText(text)
+        mark(item)
+    }
+
+    private func mark(_ item: ClipItem) {
         justCopied = item.id
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
             if self?.justCopied == item.id { self?.justCopied = nil }
@@ -271,11 +289,6 @@ final class ClipboardStore: ObservableObject {
     // MARK: - Paste (needs Accessibility permission)
 
     static var canPaste: Bool { AXIsProcessTrusted() }
-
-    static func requestPastePermission() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(options)
-    }
 
     private func pasteIntoFrontApp() {
         guard Self.canPaste else { return }

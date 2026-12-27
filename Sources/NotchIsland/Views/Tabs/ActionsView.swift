@@ -213,6 +213,9 @@ struct ActionsView: View {
                     .foregroundStyle(dictation.isRecording ? Color.red : Color.white)
                 if let error = dictation.errorMessage {
                     Text(error).font(.system(size: 11)).foregroundStyle(.orange)
+                    if let missing = dictation.missing {
+                        Button("Open Settings") { PermissionCenter.shared.ask(missing) }.buttonStyle(PillButtonStyle(tint: .orange))
+                    }
                 } else if dictation.transcript.isEmpty {
                     Text(prefs.dictationAutoCopy ? "Speak, then stop. The text is copied for you." : "Speak, then stop.")
                         .font(.system(size: 12))

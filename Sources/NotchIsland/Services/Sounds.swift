@@ -6,6 +6,10 @@ final class SleepTimer: ObservableObject {
     @Published private(set) var endsAt: Date?
     private var work: DispatchWorkItem?
     private var fade: Timer?
+    /// The music is getting quieter, or has stopped and the volume isn't back yet. (No volume display meanwhile.)
+    @Published private(set) var isFading = false
+    /// Where the volume was before that.
+    private var before: Float?
     fileprivate let audio: SystemAudio
     fileprivate let media: MediaController
 
@@ -28,13 +32,27 @@ final class SleepTimer: ObservableObject {
         fade?.invalidate()
         fade = nil
         if endsAt != nil { endsAt = nil }
+        // Changed your mind halfway: as loud as before.
+        if let before { audio.setVolume(before) }
+        settle()
     }
+
+    /// The volume is where it was.
+    fileprivate func settle() {
+        guard isFading else { return }
+        before = nil
+        // (The sound system reports the last change a moment later.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if let self, self.before == nil { self.isFading = false } }
+    }
+    fileprivate var isWaiting: Bool { before != nil }
 
     private func finish() {
         endsAt = nil
         guard media.isPlaying else { return }
         let level = audio.volume
         guard level > 0.02, audio.canSetVolume else { return media.setPlaying(false) }
+        before = level
+        isFading = true
         var step = 0
         let steps = 40
         let t = Timer(timeInterval: 0.2, repeats: true) { [weak self] timer in
@@ -56,9 +74,9 @@ private extension SleepTimer {
     /// Turns the volume back to where it was, but only once the player has really stopped: someone may be asleep.
     func restore(_ level: Float, tries: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            guard let self else { return }
-            if !self.media.isPlaying { return self.audio.setVolume(level) }
-            guard tries > 0 else { return }
+            guard let self, self.isWaiting else { return }
+            if !self.media.isPlaying { self.audio.setVolume(level); return self.settle() }
+            guard tries > 0 else { return self.settle() }
             if tries == 3 { self.media.setPlaying(false) }
             self.restore(level, tries: tries - 1)
         }
@@ -94,6 +112,18 @@ final class FocusSounds: ObservableObject {
     @Published private(set) var playing: Sound?
     private var engine: AVAudioEngine?
     private var fade: Timer?
+    private var moved: NSObjectProtocol?
+
+    /// Headphones connected or unplugged: macOS stops the engine, so it starts again on the new output.
+    private func follow(_ engine: AVAudioEngine) {
+        if let moved { NotificationCenter.default.removeObserver(moved) }
+        moved = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self, weak engine] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                guard let self, let engine, self.engine === engine, !engine.isRunning, let sound = self.playing else { return }
+                self.play(sound)
+            }
+        }
+    }
 
     func toggle(_ sound: Sound) {
         playing == sound ? stop() : play(sound)
@@ -118,9 +148,10 @@ final class FocusSounds: ObservableObject {
         engine.attach(source)
         engine.connect(source, to: engine.mainMixerNode, format: format)
         engine.mainMixerNode.outputVolume = 0
-        guard (try? engine.start()) != nil else { return }
+        guard (try? engine.start()) != nil else { self.engine = nil; playing = nil; return }
         self.engine = engine
         playing = sound
+        follow(engine)
         glide(to: 0.55, over: 1.2)
     }
 

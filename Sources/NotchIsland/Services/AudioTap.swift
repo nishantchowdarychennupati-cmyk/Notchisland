@@ -48,7 +48,11 @@ final class AudioTap: ObservableObject {
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
                                                  mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, DispatchQueue.main) { [weak self] _, _ in
-            guard let self, self.isActive else { return }
+            guard let self else { return }
+            // Another output may well work where the last one didn't.
+            self.failures = 0
+            self.unavailable = false
+            guard self.isActive else { return }
             self.stop()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.start() }
         }
@@ -68,6 +72,7 @@ final class AudioTap: ObservableObject {
     private let setupQueue = DispatchQueue(label: "notchisland.audiotap.setup", qos: .userInitiated)
     private var wantsRunning = false
     private var isStarting = false
+    private var failures = 0
 
     func start() {
         wantsRunning = true
@@ -80,7 +85,14 @@ final class AudioTap: ObservableObject {
             if !ok { self.teardown() }
             DispatchQueue.main.async {
                 self.isStarting = false
-                guard ok else { self.unavailable = true; return }
+                guard ok else {
+                    // Often just a moment without a sound output. Try again later, a few times.
+                    self.unavailable = true
+                    self.failures += 1
+                    if self.failures < 5 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(self.failures) * 15) { [weak self] in self?.unavailable = false } }
+                    return
+                }
+                self.failures = 0
                 self.isActive = true
                 // The music stopped while the tap was starting.
                 if !self.wantsRunning { self.stop() }

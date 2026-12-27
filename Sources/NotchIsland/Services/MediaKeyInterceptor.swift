@@ -22,11 +22,6 @@ final class MediaKeyInterceptor {
 
     static var hasPermission: Bool { AXIsProcessTrusted() }
 
-    static func requestPermission() {
-        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-    }
-
     @discardableResult
     func start() -> Bool {
         guard tap == nil else { return true }

@@ -3,7 +3,17 @@ Already installed? NotchIsland updates itself from here (Settings → About → 
 
 First launch: the app isn't notarized, so go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
-## New in 10.3
+## New in 10.4
+
+- **Two players at once.** A film and a song? The second one sits in the bubble beside the island: click it and they change places. The player shows an icon for each; click one to control it, or press ① to play only that one.
+- **Permissions that work.** Every Allow button now leads to the right switch in System Settings, even when macOS no longer shows its own question. Entries left over from an earlier build are cleared, the app notices by itself when you've allowed something, and Settings has a Permissions page with all of them.
+- **Now Playing without the hitch.** Switching to it no longer waits for the sound system, the player or a full-size cover, and nothing is redrawn when nothing has changed.
+- **Several timers.** Pasta during a focus session: they run side by side. The seconds no longer skip a number.
+- **Better lyrics.** Found for music videos too, matched to the right recording, looked up again after a lost connection, and moved sooner or later for each song.
+- **Clipboard.** Copy text as one line, upper, lower, title or sentence case; copy links without trackers. Codes such as 482913 are no longer taken for colours.
+- **Fixed:** the click after an alert going nowhere; a call's card staying after the call; a sleep timer stopped halfway leaving the volume down; the volume display lighting up while music fades; focus sounds and the record's crackle going silent when headphones connect; Paper Screen sometimes not appearing; a busy app holding up the island; a failed update leaving no app behind; Claude Code shown as working for ever after ⌃C.
+
+## Earlier, in 10.3
 
 - **Play means play.** The island stays with what you heard last instead of jumping to another open app when you pause. A song that has ended can be played again. Every press on play or pause is checked with the player itself; if one way has no effect, the next is tried, and if macOS is in the way the island says so, with a button to allow it.
 - **Shuffle and repeat for YouTube Music** and other web players, pressed on the page itself.

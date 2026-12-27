@@ -45,22 +45,85 @@ final class QuickTimer: ObservableObject {
     /// Called with the minutes of each Focus phase that runs to completion (for statistics).
     var onFocusCompleted: ((Double) -> Void)?
 
+    /// A timer that runs beside the one in front: the pasta while you're in a focus session.
+    struct Side: Identifiable, Equatable {
+        let id: UUID
+        var name: String
+        var total: TimeInterval
+        var endDate: Date
+        /// Set while it's paused.
+        var paused: TimeInterval?
+
+        func remaining(at date: Date) -> TimeInterval { paused ?? max(endDate.timeIntervalSince(date), 0) }
+    }
+    /// The other timers, the next to end first.
+    @Published private(set) var others: [Side] = []
+
     private var ticker: Timer?
     private var config = PomodoroConfig(focus: 25, shortBreak: 5, longBreak: 15, rounds: 4)
 
     var isRunning: Bool { endDate != nil || pausedRemaining != nil }
     var isPaused: Bool { pausedRemaining != nil }
-    var formatted: String { formatTime(remaining.rounded(.up)) }
+    var formatted: String { Self.words(remaining) }
     var fractionRemaining: Double { total > 0 ? min(1, remaining / total) : 0 }
     var roundsTotal: Int { config.rounds }
 
-    func start(minutes: Double, name: String = "") {
+    /// Whole seconds, rounded up. (A hair of slack: the clock may tick a few thousandths early.)
+    static func words(_ seconds: TimeInterval) -> String { formatTime(max(seconds - 0.05, 0).rounded(.up)) }
+
+    /// Starts a timer. With one already running they run side by side: a plain one makes way in front for one that
+    /// ends sooner, a focus session stays. Returns the new timer's id when it isn't the one in front.
+    @discardableResult
+    func start(minutes: Double, name: String = "") -> UUID? {
+        let seconds = minutes * 60
+        if isRunning {
+            if kind.isPomodoro || isPaused || seconds >= remaining {
+                let side = Side(id: UUID(), name: name, total: seconds, endDate: Date().addingTimeInterval(seconds))
+                add(side)
+                return side.id
+            }
+            setAside()
+        }
         kind = .simple
         self.name = name
-        begin(seconds: minutes * 60)
+        begin(seconds: seconds)
+        return nil
+    }
+
+    private func add(_ side: Side) {
+        let now = Date()
+        others = (others + [side]).sorted { $0.remaining(at: now) < $1.remaining(at: now) }
+        if ticker == nil { startTicker() }
+    }
+
+    /// Moves the plain timer in front to the side.
+    private func setAside() {
+        guard isRunning, !kind.isPomodoro else { return }
+        add(Side(id: UUID(), name: name, total: total, endDate: endDate ?? Date().addingTimeInterval(remaining), paused: pausedRemaining))
+    }
+
+    func cancelOther(_ id: UUID) { others.removeAll { $0.id == id } }
+
+    /// Brings one of the others to the front. (A focus session keeps its place.)
+    func bringForward(_ id: UUID) {
+        guard !kind.isPomodoro, let side = others.first(where: { $0.id == id }) else { return }
+        others.removeAll { $0.id == id }
+        setAside()
+        show(side)
+    }
+
+    private func show(_ side: Side) {
+        kind = .simple
+        name = side.name
+        total = side.total
+        remaining = side.remaining(at: Date())
+        pausedRemaining = side.paused
+        endDate = side.paused == nil ? side.endDate : nil
+        startTicker()
     }
 
     func startPomodoro(_ config: PomodoroConfig) {
+        setAside()
         self.config = config
         name = ""
         kind = .focus(round: 1)
@@ -82,8 +145,11 @@ final class QuickTimer: ObservableObject {
         } else if let endDate {
             self.endDate = endDate.addingTimeInterval(extra)
             tick()
+            // (A part of a minute moves the moment the seconds change.)
+            if self.endDate != nil { startTicker() }
         } else {
-            return start(minutes: minutes)
+            start(minutes: minutes)
+            return
         }
         total = max(total, remaining)
     }
@@ -91,9 +157,9 @@ final class QuickTimer: ObservableObject {
     func pause() {
         guard let endDate else { return }
         pausedRemaining = max(0, endDate.timeIntervalSinceNow)
+        remaining = pausedRemaining ?? 0
         self.endDate = nil
-        ticker?.invalidate()
-        ticker = nil
+        startTicker()
     }
 
     func resume() {
@@ -103,7 +169,12 @@ final class QuickTimer: ObservableObject {
         startTicker()
     }
 
+    /// Ends the timer in front. The next one takes its place.
     func cancel() {
+        if let next = others.first {
+            others.removeFirst()
+            return show(next)
+        }
         ticker?.invalidate()
         ticker = nil
         endDate = nil
@@ -123,15 +194,32 @@ final class QuickTimer: ObservableObject {
 
     private func startTicker() {
         ticker?.invalidate()
-        // One tick per second is all the display needs; tolerance lets macOS coalesce wake-ups.
-        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
-        t.tolerance = 0.2
+        ticker = nil
+        guard endDate != nil || !others.isEmpty else { return }
+        // One tick per second is all the display needs, right as the seconds change. Ticks at any other moment,
+        // each a little late, now and then left out a second.
+        let t = Timer(fire: Date().addingTimeInterval(Self.untilNextSecond(endDate?.timeIntervalSinceNow ?? 1)), interval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        t.tolerance = 0.1
         RunLoop.main.add(t, forMode: .common)
         ticker = t
     }
 
+    /// How long until a countdown with this much left shows its next number.
+    static func untilNextSecond(_ left: TimeInterval) -> TimeInterval {
+        let part = max(left, 0).truncatingRemainder(dividingBy: 1)
+        return part < 0.02 ? part + 1 : part
+    }
+
     private func tick() {
-        guard let endDate else { return }
+        let now = Date()
+        for side in others where side.paused == nil && side.endDate.timeIntervalSince(now) <= 0.05 {
+            others.removeAll { $0.id == side.id }
+            onFinish?(side.name)
+        }
+        guard let endDate else {
+            if others.isEmpty { ticker?.invalidate(); ticker = nil }
+            return
+        }
         let left = max(0, endDate.timeIntervalSinceNow)
         remaining = left
         guard left <= 0.05 else { return }

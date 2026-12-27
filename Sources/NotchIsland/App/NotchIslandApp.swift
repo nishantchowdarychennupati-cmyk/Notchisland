@@ -71,6 +71,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        // An app that's busy must never hold up the island for long. (macOS waits six seconds by default.)
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
         PermissionRepair.afterUpdate()
 
         model.openSettingsHandler = { [weak self] in self?.openSettings() }
@@ -154,6 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             guard let minutes = Double(value("minutes")), minutes > 0, minutes <= 24 * 60 else { return }
             model.timer.start(minutes: minutes, name: value("name"))
         case "focus": model.startFocus()
+        case "stopwatch": model.stopwatch.toggle()
         case "show":
             guard !value("text").isEmpty else { return }
             model.showPeek(.info(symbol: "text.bubble.fill", text: value("text")), for: 4)

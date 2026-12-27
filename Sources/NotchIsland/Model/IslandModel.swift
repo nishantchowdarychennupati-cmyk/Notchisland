@@ -118,6 +118,8 @@ enum CompactContent: Equatable {
     case download
     case media
     case sports
+    /// A second player going on beside the one in front: the film while a song plays.
+    case otherMedia
     case shelf
     case weather
 
@@ -136,6 +138,7 @@ enum CompactContent: Equatable {
         case .download: return "download"
         case .media: return "media"
         case .sports: return "sports"
+        case .otherMedia: return "othermedia"
         case .shelf: return "shelf"
         case .weather: return "weather"
         }
@@ -158,6 +161,7 @@ enum CompactContent: Equatable {
         case .download: return "Downloads"
         case .media: return "Music"
         case .sports: return "Live Score"
+        case .otherMedia: return "Other Player"
         case .shelf: return "File Shelf"
         case .weather: return "Weather"
         case .peek: return "Alert"
@@ -178,6 +182,7 @@ enum CompactContent: Equatable {
         case .download: return "arrow.down.circle"
         case .media: return "music.note"
         case .sports: return "sportscourt"
+        case .otherMedia: return "play.rectangle.on.rectangle"
         case .shelf: return "tray.full"
         case .weather: return "cloud.sun"
         case .peek: return "bell"
@@ -394,7 +399,7 @@ final class IslandModel: ObservableObject {
             self.notifier.post(.calendar, title: event.title, body: "Starts in \(minutes) min", prefs: self.prefs)
         }
         audio.onVolumeChange = { [weak self] volume, muted in
-            guard let self, self.prefs.hudVolume else { return }
+            guard let self, self.prefs.hudVolume, !self.sleepTimer.isFading else { return }
             self.showPeek(.volume(volume, muted: muted), for: 1.6)
         }
         audio.onOutputChange = { [weak self] name, symbol in
@@ -575,7 +580,36 @@ final class IslandModel: ObservableObject {
     private(set) var drives: [SystemWatch.Drive] = []
     func drive(named name: String) -> SystemWatch.Drive? { drives.last { $0.name == name } }
 
+    /// Something was just allowed in System Settings, or withdrawn: what waits for it starts now, without a relaunch.
+    private func permissionChanged(_ permission: Permission) {
+        switch permission {
+        case .accessibility:
+            // A tap on the keyboard whose permission is gone holds up every key.
+            if !AXIsProcessTrusted() {
+                mediaKeys.stop()
+                notifications.stop()
+            }
+            updateBackgroundServices()
+        case .calendars, .reminders: calendar.reload()
+        case .camera: camera.permissionChanged()
+        case .automation: media.refreshAll()
+        case .fullDisk:
+            focus.stop()
+            updateBackgroundServices()
+        case .location: if prefs.weatherEnabled { weather.refresh() }
+        case .notifications: notifier.refreshStatus()
+        case .screenRecording: audioTap.resetAvailability()
+        case .microphone, .speech: dictation.clear()
+        }
+        if PermissionCenter.shared.isAllowed(permission), PermissionCenter.shared.asked.contains(permission) {
+            showPeek(.info(symbol: "checkmark.circle.fill", text: "\(permission.title) allowed"), for: 2.2)
+        }
+    }
+
     private func wireHelpers() {
+        PermissionCenter.shared.changed.receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.permissionChanged($0) }
+            .store(in: &cancellables)
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { Intelligence.check() }
         // Accessibility was just allowed (or withdrawn): start what was waiting for it, without a relaunch.
         DistributedNotificationCenter.default().publisher(for: Notification.Name("com.apple.accessibility.api"))
@@ -650,7 +684,7 @@ final class IslandModel: ObservableObject {
         close()
         // Locking the keyboard needs Accessibility. Ask first: the question would be hidden behind the black screen.
         guard WindowSnapper.hasPermission else {
-            WindowSnapper.requestPermission()
+            PermissionCenter.shared.ask(.accessibility)
             return showPeek(.info(symbol: "hand.raised.fill", text: "Allow Accessibility"), for: 4)
         }
         cleaning.start()
@@ -676,7 +710,7 @@ final class IslandModel: ObservableObject {
         let stillHidden = hiddenActivities.intersection(running)
         if stillHidden != hiddenActivities { hiddenActivities = stillHidden }
         let keys = Set(activities.map(\.key))
-        let started = keys.subtracting(lastActivityKeys).subtracting([CompactContent.media.key])
+        let started = keys.subtracting(lastActivityKeys).subtracting([CompactContent.media.key, CompactContent.otherMedia.key])
         if chosenActivity != nil, !started.isEmpty, !lastActivityKeys.isEmpty {
             withAnimation(islandSpring) { chosenActivity = nil }
         }
@@ -1120,10 +1154,18 @@ final class IslandModel: ObservableObject {
         followCall(banner, card: new)
     }
 
-    private func followCall(_ banner: NotificationMirror.Banner, card: Peek) {
+    private func followCall(_ banner: NotificationMirror.Banner, card: Peek, since: Date = Date()) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            guard let self, self.peek == card else { return }
-            self.notifications.isShowing(banner) ? self.followCall(banner, card: card) : self.dismissPeek()
+            // (Turning the volume down puts the card aside for a moment; it's still the same call.)
+            guard let self, self.peek == card || self.waiting.contains(where: { $0.peek == card }) else { return }
+            guard self.notifications.isShowing(banner), Date().timeIntervalSince(since) < 120 else {
+                self.waiting.removeAll { $0.peek == card }
+                if self.peek == card { self.dismissPeek() }
+                return
+            }
+            // It rings for longer than a card usually stays.
+            if self.peek == card, self.peekUntil.timeIntervalSinceNow < 4 { self.endPeek(after: 8, holds: 12) }
+            self.followCall(banner, card: card, since: since)
         }
     }
 
@@ -1261,7 +1303,10 @@ final class IslandModel: ObservableObject {
         if timer.isRunning && prefs.timerActivity { list.append(.timer) }
         if stopwatch.isRunning && prefs.timerActivity { list.append(.stopwatch) }
         if prefs.downloadActivity && !downloads.items.isEmpty { list.append(.download) }
-        if prefs.mediaActivity, let track = media.current, track.isPlaying || prefs.showPausedMedia { list.append(.media) }
+        if prefs.mediaActivity, let track = media.current, track.isPlaying || prefs.showPausedMedia {
+            list.append(.media)
+            if media.other != nil && !hiddenActivities.contains(CompactContent.media.key) { list.append(.otherMedia) }
+        }
         if prefs.sportsEnabled && prefs.sportsInNotch, let game = live.game, game.isLive { list.append(.sports) }
         return list
     }
@@ -1328,7 +1373,16 @@ final class IslandModel: ObservableObject {
     }
 
     func chooseActivity(_ activity: CompactContent) {
-        withAnimation(islandSpring) { chosenActivity = activity.key }
+        if activity == .otherMedia {
+            // The two players change places.
+            guard let other = media.other else { return }
+            withAnimation(islandSpring) {
+                media.show(other.source)
+                chosenActivity = CompactContent.media.key
+            }
+        } else {
+            withAnimation(islandSpring) { chosenActivity = activity.key }
+        }
         if prefs.haptics {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
@@ -1354,6 +1408,7 @@ final class IslandModel: ObservableObject {
         case .download: return 62
         case .media: return closedLyricLines == nil ? 44 : 72
         case .sports: return 86
+        case .otherMedia: return 44
         case .shelf: return 40
         case .weather: return 48
         }

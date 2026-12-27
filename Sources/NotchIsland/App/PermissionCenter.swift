@@ -1,0 +1,323 @@
+import AppKit
+import ApplicationServices
+import AVFoundation
+import Combine
+import CoreLocation
+import EventKit
+import Speech
+import UserNotifications
+
+/// Everything macOS asks you about before NotchIsland may use it.
+enum Permission: String, CaseIterable, Identifiable {
+    case accessibility, screenRecording, calendars, reminders, microphone, speech, camera, automation, location, notifications, fullDisk
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .accessibility: return "Accessibility"
+        case .screenRecording: return "Screen Recording"
+        case .calendars: return "Calendars"
+        case .reminders: return "Reminders"
+        case .microphone: return "Microphone"
+        case .speech: return "Speech Recognition"
+        case .camera: return "Camera"
+        case .automation: return "Music & Spotify"
+        case .location: return "Location"
+        case .notifications: return "Notifications"
+        case .fullDisk: return "Full Disk Access"
+        }
+    }
+
+    var purpose: String {
+        switch self {
+        case .accessibility: return "Volume and brightness in the notch, notifications, window snap, direct paste, cleaning mode"
+        case .screenRecording: return "Screenshots, screen recordings, the live visualizer and per-app volume"
+        case .calendars: return "Upcoming events, with a Join button for calls"
+        case .reminders: return "Today’s reminders, to tick off in the island"
+        case .microphone: return "Voice, dictation and sound in your videos"
+        case .speech: return "Turns what you say into commands and text"
+        case .camera: return "The Camera tab and the posture reminder"
+        case .automation: return "Reads and controls these two players directly"
+        case .location: return "The weather where you are"
+        case .notifications: return "Sends alerts to Notification Center too"
+        case .fullDisk: return "Shows which Focus is on"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .accessibility: return "accessibility"
+        case .screenRecording: return "rectangle.dashed.badge.record"
+        case .calendars: return "calendar"
+        case .reminders: return "checklist"
+        case .microphone: return "mic.fill"
+        case .speech: return "waveform"
+        case .camera: return "camera.fill"
+        case .automation: return "music.note"
+        case .location: return "location.fill"
+        case .notifications: return "bell.badge.fill"
+        case .fullDisk: return "internaldrive.fill"
+        }
+    }
+
+    /// The list in System Settings → Privacy & Security.
+    fileprivate var anchor: String {
+        switch self {
+        case .accessibility: return "Privacy_Accessibility"
+        case .screenRecording: return "Privacy_ScreenCapture"
+        case .calendars: return "Privacy_Calendars"
+        case .reminders: return "Privacy_Reminders"
+        case .microphone: return "Privacy_Microphone"
+        case .speech: return "Privacy_SpeechRecognition"
+        case .camera: return "Privacy_Camera"
+        case .automation: return "Privacy_Automation"
+        case .location: return "Privacy_LocationServices"
+        case .notifications: return ""
+        case .fullDisk: return "Privacy_AllFiles"
+        }
+    }
+
+    func openSettings() {
+        if self == .notifications { SystemSettingsLink.openPane("com.apple.Notifications-Settings.extension") } else { SystemSettingsLink.open(anchor) }
+    }
+}
+
+/// The one place that knows what is allowed and asks for it. Every "Allow" button in the app comes here.
+///
+/// macOS shows each of its questions only once. A button that merely repeats the question does nothing at all the
+/// second time, so when no question can appear this opens the right page of System Settings instead. Then it keeps
+/// looking for a few minutes, so switches and warnings in the app follow the moment you've allowed something.
+final class PermissionCenter: ObservableObject {
+    enum State: Equatable { case allowed, notAsked, denied, unknown }
+
+    static let shared = PermissionCenter()
+
+    @Published private(set) var states: [Permission: State] = [:]
+    /// Asked for since the app started: the button then says where to go next.
+    @Published private(set) var asked: Set<Permission> = []
+    /// Called on the main queue when something has just been allowed or withdrawn.
+    let changed = PassthroughSubject<Permission, Never>()
+
+    private let location = CLLocationManager()
+    /// (Kept: a store that's let go while macOS is asking takes the question with it.)
+    private let events = EKEventStore()
+    private var watcher: Timer?
+    private var watchUntil = Date.distantPast
+    private var hasLooked = false
+    private var hasCleared = false
+    private var cancellables = Set<AnyCancellable>()
+    /// `tccutil` and questions that wait for an answer, one after another.
+    static let queue = DispatchQueue(label: "notchisland.permissions", qos: .userInitiated)
+
+    private init() {
+        // Back from System Settings.
+        NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+            .merge(with: DistributedNotificationCenter.default().publisher(for: Notification.Name("com.apple.accessibility.api")))
+            .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refresh() }
+            .store(in: &cancellables)
+        refresh()
+    }
+
+    func state(_ permission: Permission) -> State { states[permission] ?? .unknown }
+    func isAllowed(_ permission: Permission) -> Bool { state(permission) == .allowed }
+
+    /// macOS runs an app opened straight from the disk image or Downloads from a hidden, changing place. Nothing you
+    /// allow there lasts, so it has to be in Applications first.
+    static var isMisplaced: Bool {
+        let path = Bundle.main.bundlePath
+        return path.contains("/AppTranslocation/") || path.hasPrefix("/Volumes/")
+    }
+
+    /// Screen Recording only counts from the next start of the app.
+    var needsRelaunch: Bool { asked.contains(.screenRecording) && !isAllowed(.screenRecording) }
+
+    // MARK: Looking
+
+    func refresh() {
+        var now = states
+        now[.accessibility] = AXIsProcessTrusted() ? .allowed : .notAsked
+        now[.screenRecording] = CGPreflightScreenCaptureAccess() ? .allowed : .notAsked
+        now[.calendars] = Self.state(EKEventStore.authorizationStatus(for: .event))
+        now[.reminders] = Self.state(EKEventStore.authorizationStatus(for: .reminder))
+        now[.microphone] = Self.state(AVCaptureDevice.authorizationStatus(for: .audio))
+        now[.camera] = Self.state(AVCaptureDevice.authorizationStatus(for: .video))
+        switch SFSpeechRecognizer.authorizationStatus() {
+        case .authorized: now[.speech] = .allowed
+        case .notDetermined: now[.speech] = .notAsked
+        default: now[.speech] = .denied
+        }
+        switch location.authorizationStatus {
+        case .notDetermined: now[.location] = .notAsked
+        case .denied, .restricted: now[.location] = .denied
+        default: now[.location] = .allowed
+        }
+        let focus = NSHomeDirectory() + "/Library/DoNotDisturb/DB/Assertions.json"
+        now[.fullDisk] = FileManager.default.isReadableFile(atPath: focus) ? .allowed : .notAsked
+        take(now)
+
+        UNUserNotificationCenter.current().getNotificationSettings { [weak self] settings in
+            let state: State
+            switch settings.authorizationStatus {
+            case .notDetermined: state = .notAsked
+            case .denied: state = .denied
+            default: state = .allowed
+            }
+            DispatchQueue.main.async { self?.take([.notifications: state]) }
+        }
+        Self.queue.async { [weak self] in
+            let state = Self.automation(asking: false)
+            DispatchQueue.main.async { self?.take([.automation: state]) }
+        }
+    }
+
+    private func take(_ new: [Permission: State]) {
+        var next = states
+        for (key, value) in new { next[key] = value }
+        guard next != states else { hasLooked = true; return }
+        let before = states
+        states = next
+        let first = !hasLooked
+        hasLooked = true
+        guard !first else { return }
+        for permission in Permission.allCases {
+            // (Learning how things are for the first time isn't a change.)
+            guard let was = before[permission], was != .unknown, (was == .allowed) != (next[permission] == .allowed) else { continue }
+            changed.send(permission)
+        }
+    }
+
+    private static func state(_ status: EKAuthorizationStatus) -> State {
+        switch status {
+        case .fullAccess: return .allowed
+        case .notDetermined: return .notAsked
+        default: return .denied
+        }
+    }
+
+    private static func state(_ status: AVAuthorizationStatus) -> State {
+        switch status {
+        case .authorized: return .allowed
+        case .notDetermined: return .notAsked
+        default: return .denied
+        }
+    }
+
+    /// Whether Music and Spotify may be controlled. Only running apps can say. (Not on the main queue: it can wait.)
+    private static func automation(asking: Bool) -> State {
+        var result = State.unknown
+        for app in ["com.apple.Music", "com.spotify.client"] where !NSRunningApplication.runningApplications(withBundleIdentifier: app).isEmpty {
+            let target = NSAppleEventDescriptor(bundleIdentifier: app)
+            guard let address = target.aeDesc else { continue }
+            let answer = AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, asking)
+            if answer == noErr {
+                if result == .unknown { result = .allowed }
+            } else if answer == OSStatus(errAEEventNotPermitted) {
+                result = .denied
+            } else if answer == OSStatus(-1744) {   // errAEEventWouldRequireUserConsent
+                if result != .denied { result = .notAsked }
+            }
+        }
+        return result
+    }
+
+    /// Looks once a second for a while: you're on your way through System Settings.
+    func watch() {
+        watchUntil = Date().addingTimeInterval(240)
+        guard watcher == nil else { return }
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] timer in
+            guard let self else { return timer.invalidate() }
+            self.refresh()
+            if Date() > self.watchUntil || self.asked.allSatisfy({ self.isAllowed($0) }) {
+                timer.invalidate()
+                self.watcher = nil
+            }
+        }
+        t.tolerance = 0.3
+        RunLoop.main.add(t, forMode: .common)
+        watcher = t
+    }
+
+    // MARK: Asking
+
+    func ask(_ permission: Permission) {
+        refresh()
+        guard !isAllowed(permission) else { return }
+        let again = asked.contains(permission)
+        asked.insert(permission)
+        watch()
+        // A question from an app without a Dock icon can end up behind the window you're working in.
+        NSApp.activate(ignoringOtherApps: true)
+
+        switch permission {
+        case .accessibility:
+            let prompt: () -> Void = {
+                let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+                _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+                // The question only appears once, and not at all on some versions of macOS. The switch is what counts.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { permission.openSettings() }
+            }
+            // An entry from an earlier build is switched on but has no effect, and no switching helps. Once per
+            // start, clear it, so that the switch in System Settings belongs to this very app.
+            guard !hasCleared else { return prompt() }
+            hasCleared = true
+            Self.queue.async {
+                if !AXIsProcessTrusted() { PermissionRepair.clear(["Accessibility"]) }
+                DispatchQueue.main.async(execute: prompt)
+            }
+        case .screenRecording:
+            _ = CGRequestScreenCaptureAccess()
+            DispatchQueue.main.asyncAfter(deadline: .now() + (again ? 0 : 0.7)) { permission.openSettings() }
+        case .calendars:
+            question(permission) { done in events.requestFullAccessToEvents { granted, _ in done(granted) } }
+        case .reminders:
+            question(permission) { done in events.requestFullAccessToReminders { granted, _ in done(granted) } }
+        case .microphone:
+            question(permission) { done in AVCaptureDevice.requestAccess(for: .audio, completionHandler: done) }
+        case .camera:
+            question(permission) { done in AVCaptureDevice.requestAccess(for: .video, completionHandler: done) }
+        case .speech:
+            question(permission) { done in SFSpeechRecognizer.requestAuthorization { done($0 == .authorized) } }
+        case .notifications:
+            question(permission) { done in UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in done(granted) } }
+        case .location:
+            if state(.location) == .notAsked && !again { location.requestWhenInUseAuthorization() } else { permission.openSettings() }
+        case .automation:
+            Self.queue.async { [weak self] in
+                // An old "no", or an answer given to an earlier build, is cleared so that macOS asks again.
+                if Self.automation(asking: false) == .denied { PermissionRepair.clear(["AppleEvents"]) }
+                let state = Self.automation(asking: true)
+                DispatchQueue.main.async {
+                    self?.take([.automation: state])
+                    if state != .allowed { permission.openSettings() }
+                }
+            }
+        case .fullDisk:
+            // Trying is what puts the app on the list.
+            _ = try? Data(contentsOf: URL(fileURLWithPath: NSHomeDirectory() + "/Library/DoNotDisturb/DB/Assertions.json"))
+            permission.openSettings()
+        }
+    }
+
+    /// Puts macOS's own question. When it answers "no" straight away, no question appeared: you've answered it before,
+    /// and only System Settings can change that.
+    private func question(_ permission: Permission, _ put: (@escaping (Bool) -> Void) -> Void) {
+        guard state(permission) != .denied else { return permission.openSettings() }
+        let begun = Date()
+        put { granted in
+            DispatchQueue.main.async { [weak self] in
+                self?.refresh()
+                if !granted, Date().timeIntervalSince(begun) < 0.5 { permission.openSettings() }
+            }
+        }
+    }
+
+    /// Starts the app afresh.
+    static func relaunch() {
+        let shell = Process()
+        shell.executableURL = URL(fileURLWithPath: "/bin/sh")
+        shell.arguments = ["-c", "sleep 0.8; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        guard (try? shell.run()) != nil else { return }
+        NSApp.terminate(nil)
+    }
+}

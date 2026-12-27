@@ -41,6 +41,7 @@ extension SettingsPane {
         switch self {
         case .home: return "Your island at a glance"
         case .lock: return "The player, the record scenes, and what’s behind them"
+        case .permissions: return "What NotchIsland may use on this Mac"
         case .paper: return "Grain instead of glare, for long hours of reading"
         case .desk: return "A full-screen display for when you step away"
         case .studio: return "Fifty cards on three boards"
@@ -120,7 +121,7 @@ struct OverviewPane: View {
                             Text("For the volume display, notifications and arranging windows").font(.system(size: 12)).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("Allow…") { MediaKeyInterceptor.requestPermission() }.buttonStyle(.borderedProminent)
+                        Button("Allow…") { PermissionCenter.shared.ask(.accessibility) }.buttonStyle(.borderedProminent)
                     }
                     .padding(14)
                     .modifier(SettingsCard())

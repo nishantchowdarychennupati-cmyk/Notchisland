@@ -45,11 +45,6 @@ final class NotificationMirror {
 
     var hasPermission: Bool { AXIsProcessTrusted() }
 
-    static func requestPermission() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(options)
-    }
-
     func start() {
         guard observer == nil, AXIsProcessTrusted(),
               let app = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).first
@@ -183,9 +178,13 @@ final class NotificationMirror {
         return list
     }
 
+    /// A banner is read piece by piece, each a question to another app. On the main queue that held up the island just
+    /// as its card was coming out.
+    private let reading = DispatchQueue(label: "notchisland.notifications", qos: .userInitiated)
+
     private func handle(_ element: AXUIElement) {
         // Banners take a moment to fill in their text.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+        reading.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             guard let self else { return }
             AXUIElementSetMessagingTimeout(element, 0.25)
             var texts: [String] = []
@@ -194,12 +193,16 @@ final class NotificationMirror {
             let unique = texts.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
             guard let title = unique.first else { return }
             let body = unique.dropFirst().prefix(2).joined(separator: " · ")
-            let key = title + body
-            if key == self.lastText && Date().timeIntervalSince(self.lastTime) < 5 { return }
-            self.lastText = key
-            self.lastTime = Date()
-            self.onNotification?(Banner(title: title, body: body, appID: Self.appID(in: labels), actions: Self.actions(in: element),
-                                        root: element, target: self.pressable(element)))
+            let banner = Banner(title: title, body: body, appID: Self.appID(in: labels), actions: Self.actions(in: element),
+                                root: element, target: self.pressable(element))
+            DispatchQueue.main.async {
+                let key = title + body
+                // (Switched off meanwhile, or the same banner announced twice.)
+                guard self.observer != nil, key != self.lastText || Date().timeIntervalSince(self.lastTime) >= 5 else { return }
+                self.lastText = key
+                self.lastTime = Date()
+                self.onNotification?(banner)
+            }
         }
     }
 

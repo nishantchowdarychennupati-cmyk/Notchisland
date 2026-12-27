@@ -58,7 +58,7 @@ final class PageModes {
     /// Presses one, then reads how it is now. `done` says whether the page took it.
     func press(_ button: Button, in app: String, then done: @escaping (Bool) -> Void) {
         guard AXIsProcessTrusted() else {
-            MediaKeyInterceptor.requestPermission()
+            DispatchQueue.main.async { PermissionCenter.shared.ask(.accessibility) }
             return done(true)
         }
         queue.async { [weak self] in

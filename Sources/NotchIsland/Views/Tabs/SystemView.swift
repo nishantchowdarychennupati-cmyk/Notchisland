@@ -319,7 +319,7 @@ private struct MixerPage: View {
                 hint("This needs macOS 14.2 or later.")
             } else if let problem = mixer.problem {
                 hint(problem)
-                Button("Open Settings") { SystemSettingsLink.open("Privacy_ScreenCapture") }.buttonStyle(PillButtonStyle())
+                Button("Open Settings") { Permission.screenRecording.openSettings() }.buttonStyle(PillButtonStyle())
             } else if mixer.apps.isEmpty {
                 hint("Apps appear here while they play sound. Turn one down without touching the others.")
             } else {

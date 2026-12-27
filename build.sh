@@ -52,7 +52,9 @@ ln -s A "$FW/Versions/Current"
 for part in MediaRemoteAdapter Resources Headers; do ln -s "Versions/Current/$part" "$FW/$part"; done
 cp "$MRA/bin/mediaremote-adapter.pl" "${APP}/Contents/Resources/"
 cp "$MRA/LICENSE" "${APP}/Contents/Resources/mediaremote-adapter-LICENSE.txt"
-codesign --force --deep --sign - "${APP}"
+# Set NOTCH_SIGN_ID to a code signing certificate in your keychain and macOS keeps what you've allowed from one
+# version to the next. Without one, every build is a new app to macOS and asks again.
+codesign --force --deep --sign "${NOTCH_SIGN_ID:--}" "${APP}"
 
 echo "▸ Creating build/NotchIsland.dmg..."
 STAGE="$(mktemp -d)"

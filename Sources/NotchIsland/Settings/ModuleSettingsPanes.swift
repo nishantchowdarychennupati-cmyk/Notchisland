@@ -128,7 +128,6 @@ struct DashboardPane: View {
 
 struct DropSnapPane: View {
     @ObservedObject var prefs: Preferences
-    @State private var axTrusted = AXIsProcessTrusted()
 
     var body: some View {
         Form {
@@ -176,21 +175,13 @@ struct DropSnapPane: View {
 
             Section {
                 Toggle("Snap windows by dragging them to the top", isOn: $prefs.snapEnabled)
-                if prefs.snapEnabled && !axTrusted {
-                    LabeledContent("Needs Accessibility permission") {
-                        Button("Grant…") {
-                            WindowSnapper.requestPermission()
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { axTrusted = AXIsProcessTrusted() }
-                        }
-                    }
-                }
+                if prefs.snapEnabled { PermissionNote(permission: .accessibility) }
             } header: {
                 Text("Window Snap")
             } footer: {
                 Text("Drag any window by its title bar to the top of the screen: layouts (halves, thirds, fill) drop down under the notch. Let go over one to snap the window into place.")
             }
         }
-        .onAppear { axTrusted = AXIsProcessTrusted() }
     }
 
     private func move(_ index: Int, by offset: Int) {
@@ -332,11 +323,7 @@ struct CapturePane: View {
             }
 
             Section {
-                Button("Open Screen Recording Settings") {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
-                        NSWorkspace.shared.open(url)
-                    }
-                }
+                LabeledContent("Screen Recording") { PermissionButton(permission: .screenRecording) }
             } footer: {
                 Text("macOS asks once for Screen Recording permission. If captures come out blank, switch NotchIsland on there and reopen it.")
             }

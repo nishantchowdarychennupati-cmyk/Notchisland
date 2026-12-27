@@ -92,9 +92,10 @@ final class SceneKeeper {
 
 /// Dust and wear, made on the spot: small clicks now and then over a very quiet rumble.
 private final class Crackle {
-    private var engine: AVAudioEngine?, fade: Timer?
+    private var engine: AVAudioEngine?, fade: Timer?, moved: NSObjectProtocol?, level = 0.0
 
     func set(_ level: Double) {
+        self.level = level
         if level > 0.01, engine == nil { start() }
         guard let engine else { return }
         let mixer = engine.mainMixerNode, from = mixer.outputVolume, to = Float(level) * 0.5
@@ -124,6 +125,16 @@ private final class Crackle {
         player.scheduleBuffer(groove, at: nil, options: .loops)
         player.play()
         self.engine = engine
+        // Another output: macOS stops the engine, and without this the record would turn in silence.
+        if let moved { NotificationCenter.default.removeObserver(moved) }
+        moved = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self, weak engine] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                guard let self, let engine, self.engine === engine, !engine.isRunning else { return }
+                self.fade?.invalidate()
+                self.engine = nil
+                self.set(self.level)
+            }
+        }
     }
 
     /// Eighteen seconds that join up: ten turns of a record.

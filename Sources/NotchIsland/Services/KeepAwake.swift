@@ -21,7 +21,7 @@ final class KeepAwake: ObservableObject {
             until = Date().addingTimeInterval(TimeInterval(minutes * 60))
             let work = DispatchWorkItem { [weak self] in self?.stop() }
             stopWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + TimeInterval(minutes * 60), execute: work)
+            DispatchQueue.main.asyncAfter(wallDeadline: .now() + TimeInterval(minutes * 60), execute: work)
         }
     }
 

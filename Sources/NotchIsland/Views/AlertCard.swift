@@ -237,7 +237,7 @@ struct AlertCardView: View {
     @ViewBuilder private var icon: some View {
         switch peek {
         case .track:
-            ArtworkView(image: model.media.artwork, cornerRadius: 11, accent: model.accent)
+            ArtworkView(image: model.media.thumbnail, cornerRadius: 11, accent: model.accent)
         case .device(_, let symbol): badge(symbol, .white)
         case .charging: badge("bolt.fill", .green)
         case .lowBattery: badge("battery.25", .red)

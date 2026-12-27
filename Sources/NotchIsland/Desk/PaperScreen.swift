@@ -166,7 +166,9 @@ final class PaperScreen: ObservableObject {
                 CATransaction.begin(); CATransaction.setDisableActions(true)
                 sheet.paper.backgroundColor = NSColor(patternImage: NSImage(cgImage: image, size: NSSize(width: points, height: points))).cgColor
                 CATransaction.commit()
-                if isNew { sheet.panel.orderFrontRegardless(); NSAnimationContext.runAnimationGroup { $0.duration = 0.45; sheet.panel.animator().alphaValue = 1 } }
+                // (Not "is it new": change the paper while the first is still being made and it's no longer new, but
+                // nobody has put it on the screen yet either.)
+                if !sheet.panel.isVisible { sheet.panel.orderFrontRegardless(); NSAnimationContext.runAnimationGroup { $0.duration = 0.45; sheet.panel.animator().alphaValue = 1 } }
             }
         }
         if again { sheet.panel.orderFrontRegardless() }

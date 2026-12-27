@@ -1,4 +1,4 @@
-# NotchIsland 10.3
+# NotchIsland 10.4
 
 A refined Dynamic Island–style app for notched MacBooks, built for the **MacBook Air M4 15"**. It sits over the notch and blends into it. It expands with spring animations, shows live activities, and uses **Liquid Glass** on macOS 26 and later.
 
@@ -44,6 +44,16 @@ This builds the app, puts **NotchIsland.app** in Applications and launches it. I
 | 📝 Teleprompter | Write and paste speeches in the app's **Teleprompter editor window** (Paste, Paste & Play, Play in Notch); the notch shows the script scrolling just under the camera: play/pause with countdown, speed, text size, two-finger scrolling, mirrored text, reading line, multiple scripts; stays open while playing |
 | 📷 Camera | Live preview in 6 shapes and 4 sizes (up to 340 pt) or a **floating camera window**; **photos** (self-timer, screen flash, saved with filter/zoom/brightness) and **video recording** with sound (keeps recording when the island closes, timer in the notch); choose built-in, iPhone (Continuity Camera) or USB cameras; grid, brightness, filters, ring light, macOS Video Effects; recent captures strip |
 | ✨ Shortcuts & Dictation | Run pinned Siri Shortcuts; on-device voice-to-text that copies the result for you |
+
+## New in 10.4
+
+- **Two players at once.** A film and a song? The second one sits in the bubble beside the island: click it and they change places. The player shows an icon for each; click one to control it, or press ① to play only that one.
+- **Permissions that work.** Every Allow button now leads to the right switch in System Settings, even when macOS no longer shows its own question. Entries left over from an earlier build are cleared, the app notices by itself when you've allowed something, and Settings has a Permissions page with all of them.
+- **Now Playing without the hitch.** Switching to it no longer waits for the sound system, the player or a full-size cover, and nothing is redrawn when nothing has changed.
+- **Several timers.** Pasta during a focus session: they run side by side. The seconds no longer skip a number.
+- **Better lyrics.** Found for music videos too, matched to the right recording, looked up again after a lost connection, and moved sooner or later for each song.
+- **Clipboard.** Copy text as one line, upper, lower, title or sentence case; copy links without trackers. Codes such as 482913 are no longer taken for colours.
+- **Fixed:** the click after an alert going nowhere; a call's card staying after the call; a sleep timer stopped halfway leaving the volume down; the volume display lighting up while music fades; focus sounds and the record's crackle going silent when headphones connect; Paper Screen sometimes not appearing; a busy app holding up the island; a failed update leaving no app behind; Claude Code shown as working for ever after ⌃C.
 
 ## New in 10.3
 - **Players:** the island sticks with what you heard last, checks that play and pause really worked, tries other ways if they didn't, and says when macOS is in the way; Play works with nothing on; ten-second jumps for videos

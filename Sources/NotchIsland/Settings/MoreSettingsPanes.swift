@@ -200,7 +200,6 @@ struct IntegrationsPane: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
     @ObservedObject var focus: FocusMonitor
-    @State private var axTrusted = AXIsProcessTrusted()
 
     init(model: IslandModel, prefs: Preferences) {
         self.model = model
@@ -218,14 +217,7 @@ struct IntegrationsPane: View {
 
             Section {
                 Toggle("Show notifications in the notch", isOn: $prefs.notificationMirror)
-                if prefs.notificationMirror && !axTrusted {
-                    LabeledContent("Needs Accessibility permission") {
-                        Button("Grant…") {
-                            NotificationMirror.requestPermission()
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { axTrusted = AXIsProcessTrusted() }
-                        }
-                    }
-                }
+                if prefs.notificationMirror { PermissionNote(permission: .accessibility) }
             } header: {
                 Text("Notifications")
             } footer: {
@@ -239,7 +231,7 @@ struct IntegrationsPane: View {
                         Text(focus.isOn == nil ? "Unknown" : (focus.isOn == true ? (focus.modeName ?? "On") : "Off"))
                             .foregroundStyle(.secondary)
                         if !focus.canRead {
-                            Button("Allow Full Disk Access…") { SystemSettingsLink.open("Privacy_AllFiles") }
+                            PermissionButton(permission: .fullDisk)
                         }
                     }
                 }
@@ -296,7 +288,6 @@ struct IntegrationsPane: View {
                 Text("Use the Quick buttons in the Shortcuts & Dictation tab. Screenshots go to your photos folder and recordings to your videos folder (Settings → Camera). macOS asks once for Screen Recording permission.")
             }
         }
-        .onAppear { axTrusted = AXIsProcessTrusted() }
     }
 }
 
@@ -309,17 +300,13 @@ struct NotificationSettingsSection: View {
         Section {
             Toggle("Also send macOS notifications", isOn: $prefs.systemNotifications)
                 .onChange(of: prefs.systemNotifications) { _, on in
-                    if on && notifier.status == .notDetermined { notifier.requestPermission() }
+                    if on && notifier.status != .authorized { PermissionCenter.shared.ask(.notifications) }
                 }
             if prefs.systemNotifications {
                 LabeledContent("Permission") {
                     HStack {
                         Text(statusText).foregroundStyle(notifier.status == .authorized ? .green : .secondary)
-                        if notifier.status == .notDetermined {
-                            Button("Allow…") { notifier.requestPermission() }
-                        } else if notifier.status == .denied {
-                            Button("Open Notification Settings") { SystemSettingsLink.openPane("com.apple.Notifications-Settings.extension") }
-                        }
+                        if notifier.status != .authorized { PermissionButton(permission: .notifications) }
                     }
                 }
                 ForEach(Notifier.Kind.allCases) { kind in

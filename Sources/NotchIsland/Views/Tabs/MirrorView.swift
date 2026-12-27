@@ -24,7 +24,7 @@ struct MirrorView: View {
                 PermissionPrompt(symbol: "camera.fill", title: "Camera access is off",
                                  message: "Allow NotchIsland to use the camera in System Settings.",
                                  buttonTitle: "Open Settings") {
-                    SystemSettingsLink.open("Privacy_Camera")
+                    PermissionCenter.shared.ask(.camera)
                 }
             } else if !camera.hasCamera {
                 PermissionPrompt(symbol: "video.slash.fill", title: "No camera found",

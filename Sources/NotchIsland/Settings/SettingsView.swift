@@ -3,12 +3,13 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case home, lock, paper, desk, studio, breaks, jobs, general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, dropSnap, code, integrations, performance, about
+    case home, permissions, lock, paper, desk, studio, breaks, jobs, general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, dropSnap, code, integrations, performance, about
     var id: Self { self }
 
     var title: String {
         switch self {
         case .home: return "Overview"
+        case .permissions: return "Permissions"
         case .lock: return "Lock Screen & Record"
         case .paper: return "Paper Screen"
         case .desk: return "Desk Display"
@@ -41,6 +42,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .home: return "sparkles.rectangle.stack.fill"
+        case .permissions: return "hand.raised.fill"
         case .lock: return "opticaldisc.fill"
         case .paper: return "doc.plaintext.fill"
         case .desk: return "display"
@@ -73,7 +75,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     /// Extra words that find this pane in Settings search.
     var keywords: String {
         switch self {
-        case .home: return "home start overview summary permissions"
+        case .home: return "home start overview summary"
+        case .permissions: return "permissions allow access accessibility screen recording microphone speech camera calendar reminders location automation notifications full disk privacy security grant"
         case .lock: return "lock screen player full size vinyl record turntable album art background wallpaper lyrics desktop widgets unlock snow holiday morning evening room scene framing"
         case .paper: return "paper texture grain matte glare eyes reading linen parchment vellum canvas e-ink warmth contrast overlay"
         case .desk: return "standby clock flip digital analog world map faces palette backdrop aurora rain night mode lid tilt idle second display theme photos burn-in lock"
@@ -111,6 +114,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var color: Color {
         switch self {
         case .home: return .indigo
+        case .permissions: return .orange
         case .lock: return .blue
         case .paper: return .brown
         case .desk: return .indigo
@@ -148,7 +152,7 @@ private struct PaneGroup: Identifiable {
     var id: String { title }
 
     static let all = [
-        PaneGroup(title: "", panes: [.home]),
+        PaneGroup(title: "", panes: [.home, .permissions]),
         PaneGroup(title: "Look & Feel", panes: [.appearance, .animation, .lock, .paper, .gestures]),
         PaneGroup(title: "On the Desk", panes: [.desk, .studio, .breaks, .jobs]),
         PaneGroup(title: "In the Island", panes: [.tabs, .activities, .media, .dashboard, .world, .widgets]),
@@ -210,6 +214,7 @@ struct SettingsView: View {
     @ViewBuilder private func detail(_ pane: SettingsPane) -> some View {
         switch pane {
         case .home: OverviewPane(model: model, prefs: prefs) { self.pane = $0 }
+        case .permissions: PermissionsPane()
         case .lock: LockPane(model: model, prefs: prefs)
         case .paper: PaperPane()
         case .desk: DeskPane(model: model)
@@ -972,17 +977,7 @@ struct ActivitiesPane: View {
                 Toggle("Brightness", isOn: $prefs.hudBrightness)
                 Toggle("Audio device connected (AirPods, speakers…)", isOn: $prefs.hudDevices)
                 Toggle("Replace the macOS volume & brightness popup", isOn: $prefs.replaceSystemHUD)
-                    .onChange(of: prefs.replaceSystemHUD) { _, on in
-                        if on && !MediaKeyInterceptor.hasPermission { MediaKeyInterceptor.requestPermission() }
-                    }
-                if prefs.replaceSystemHUD && !MediaKeyInterceptor.hasPermission {
-                    HStack {
-                        Label("macOS needs your permission for this (again after each update).", systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption).foregroundStyle(.orange)
-                        Spacer()
-                        Button("Allow…") { MediaKeyInterceptor.requestPermission() }
-                    }
-                }
+                if prefs.replaceSystemHUD { PermissionNote(permission: .accessibility) }
             } header: {
                 Text("HUDs")
             } footer: {
@@ -1053,16 +1048,12 @@ struct WidgetsPane: View {
 
             Section("Calendar & Reminders") {
                 LabeledContent("Calendar access") {
-                    accessView(granted: calendar.hasAccess, denied: calendar.isDenied, anchor: "Privacy_Calendars") {
-                        calendar.requestAccess()
-                    }
+                    PermissionButton(permission: .calendars)
                 }
                 Toggle("Show reminders in Agenda", isOn: $prefs.showReminders)
                 if prefs.showReminders {
                     LabeledContent("Reminders access") {
-                        accessView(granted: calendar.hasReminderAccess, denied: calendar.reminderDenied, anchor: "Privacy_Reminders") {
-                            calendar.requestReminderAccess()
-                        }
+                        PermissionButton(permission: .reminders)
                     }
                 }
             }
@@ -1098,17 +1089,6 @@ struct WidgetsPane: View {
             } footer: {
                 Text("Hidden apps keep running; they’re only put out of sight if you open them during a focus round. Eye breaks have a page of their own: Breaks.")
             }
-        }
-    }
-
-    @ViewBuilder
-    private func accessView(granted: Bool, denied: Bool, anchor: String, request: @escaping () -> Void) -> some View {
-        if granted {
-            Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-        } else if denied {
-            Button("Open Privacy Settings") { SystemSettingsLink.open(anchor) }
-        } else {
-            Button("Allow Access", action: request)
         }
     }
 }
@@ -1150,7 +1130,7 @@ struct MediaPane: View {
             } header: {
                 Text("Lyrics")
             } footer: {
-                Text("Synced lyrics come from LRCLIB (lrclib.net), a free community lyrics database. Only the song's title, artist, album and length are sent, once per song, while the Now Playing tab is open or live lyrics are on.")
+                Text("Synced lyrics come from LRCLIB (lrclib.net), a free community lyrics database. Only the song's title, artist, album and length are sent, when a song starts, while the Now Playing tab is open or live lyrics are on.")
             }
 
             if ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0)) {
@@ -1166,9 +1146,7 @@ struct MediaPane: View {
             }
 
             Section {
-                LabeledContent("Permissions") {
-                    Button("Open Automation Settings") { SystemSettingsLink.open("Privacy_Automation") }
-                }
+                LabeledContent("Control Music and Spotify") { PermissionButton(permission: .automation) }
             } footer: {
                 Text("NotchIsland asks Music and Spotify for the current track, and reads other apps through the system’s Now Playing. If Music or Spotify don’t show up, make sure NotchIsland is allowed under Privacy & Security → Automation.")
             }
@@ -1183,7 +1161,6 @@ struct ClipboardPane: View {
     @ObservedObject var store: ClipboardStore
     @State private var newSnippet = ""
     @State private var newTag = ""
-    @State private var canPaste = ClipboardStore.canPaste
 
     private func addTag() {
         let tag = newTag.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "#", with: "")
@@ -1199,6 +1176,8 @@ struct ClipboardPane: View {
                 Stepper("Keep \(prefs.clipboardLimit) items", value: $prefs.clipboardLimit, in: 10...200, step: 10)
                 Toggle("Ignore passwords and secrets", isOn: $prefs.clipboardIgnoreConcealed)
                 Toggle("Keep copied images too", isOn: $prefs.clipboardImages)
+                Toggle("Take trackers out of copied links", isOn: $prefs.clipboardCleanLinks)
+                    .help("Removes what only tells others where you got a link: utm_source, fbclid, si…")
                 Toggle("Incognito (pause history)", isOn: $prefs.incognito)
                 Toggle("Remember history after quitting", isOn: $prefs.clipboardPersist)
                     .onChange(of: prefs.clipboardPersist) { _, on in
@@ -1232,14 +1211,7 @@ struct ClipboardPane: View {
 
             Section {
                 Toggle("Paste directly into the app you're using", isOn: $prefs.clipboardPasteDirectly)
-                if prefs.clipboardPasteDirectly && !canPaste {
-                    LabeledContent("Needs Accessibility permission") {
-                        Button("Grant…") {
-                            ClipboardStore.requestPastePermission()
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { canPaste = ClipboardStore.canPaste }
-                        }
-                    }
-                }
+                if prefs.clipboardPasteDirectly { PermissionNote(permission: .accessibility) }
             } footer: {
                 Text("Otherwise clicking an item just copies it, ready for ⌘V.")
             }
@@ -1270,7 +1242,6 @@ struct ClipboardPane: View {
                 Button("Clear History", role: .destructive) { store.clear() }
             }
         }
-        .onAppear { canPaste = ClipboardStore.canPaste }
     }
 
     private func addSnippet() {
@@ -1383,12 +1354,8 @@ struct ActionsPane: View {
             Section {
                 Toggle("Copy the text when I stop", isOn: $prefs.dictationAutoCopy)
                 Toggle("Process speech on this Mac when possible", isOn: $prefs.dictationOnDevice)
-                LabeledContent("Permissions") {
-                    HStack {
-                        Button("Microphone") { SystemSettingsLink.open("Privacy_Microphone") }
-                        Button("Speech") { SystemSettingsLink.open("Privacy_SpeechRecognition") }
-                    }
-                }
+                LabeledContent("Microphone") { PermissionButton(permission: .microphone) }
+                LabeledContent("Speech recognition") { PermissionButton(permission: .speech) }
             } header: {
                 Text("Dictation")
             }

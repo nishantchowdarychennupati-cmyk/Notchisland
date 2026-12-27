@@ -409,6 +409,8 @@ final class Preferences: ObservableObject {
     @Published var clipboardPasteDirectly: Bool = false { didSet { save(clipboardPasteDirectly, "clipboardPasteDirectly") } }
     /// Keep copied images (screenshots, pictures) in the history too.
     @Published var clipboardImages: Bool = true { didSet { save(clipboardImages, "clipboardImages") } }
+    /// Take the trackers out of links as they're copied.
+    @Published var clipboardCleanLinks: Bool = false { didSet { save(clipboardCleanLinks, "clipboardCleanLinks") } }
     /// Your clipboard tags.
     @Published var clipboardTags: [String] = ["Work", "Personal", "Code"] { didSet { save(clipboardTags, "clipboardTags") } }
     /// Cards tilt in 3D under the pointer.
@@ -692,7 +694,7 @@ final class Preferences: ObservableObject {
 
     /// Personal data and bookkeeping that doesn't belong in a settings file.
     private static let personalKeys: Set<String> = ["shelfItems", "shelfPinned", "focusLog", "screenTime", "lastTab", "whatsNewSeen", "hasLaunchedBefore",
-                                                 "teleprompterScripts", "snippets", "recentColors", "morningShown"]
+                                                 "teleprompterScripts", "snippets", "recentColors", "morningShown", "lyricShifts", "permissionsBuild", "lastPlayer"]
 
     /// Restores every setting to its default value.
     func reset() {
@@ -874,6 +876,7 @@ final class Preferences: ObservableObject {
         clipboardIgnoreConcealed = v("clipboardIgnoreConcealed", true)
         clipboardPasteDirectly = v("clipboardPasteDirectly", false)
         clipboardImages = v("clipboardImages", true)
+        clipboardCleanLinks = v("clipboardCleanLinks", false)
         clipboardTags = v("clipboardTags", ["Work", "Personal", "Code"])
         incognito = v("incognito", false)
         parallax = v("parallax", true)

@@ -85,9 +85,16 @@ final class CalendarService: ObservableObject {
 
     func reload() {
         let newEvent = EKEventStore.authorizationStatus(for: .event)
-        if newEvent != eventStatus { eventStatus = newEvent }
+        if newEvent != eventStatus {
+            eventStatus = newEvent
+            // A store opened before access was given stays empty until it's reset.
+            if newEvent == .fullAccess { store.reset() }
+        }
         let newReminder = EKEventStore.authorizationStatus(for: .reminder)
-        if newReminder != reminderStatus { reminderStatus = newReminder }
+        if newReminder != reminderStatus {
+            reminderStatus = newReminder
+            if newReminder == .fullAccess { store.reset() }
+        }
 
         let now = Date()
         let cal = Calendar.current
@@ -114,6 +121,7 @@ final class CalendarService: ObservableObject {
         } else {
             if !upcoming.isEmpty { upcoming = [] }
             if !allDay.isEmpty { allDay = [] }
+            if !week.isEmpty { week = [] }
         }
 
         if hasReminderAccess && prefs.showReminders {

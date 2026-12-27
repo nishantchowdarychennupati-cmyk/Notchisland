@@ -79,6 +79,11 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
+    /// Allowed (or not any more) in System Settings while the Camera tab was open.
+    func permissionChanged() {
+        if demands.isEmpty { status = AVCaptureDevice.authorizationStatus(for: .video) } else { startIfAllowed() }
+    }
+
     private func stopSession() {
         cancelCountdown()
         queue.async { [weak self] in

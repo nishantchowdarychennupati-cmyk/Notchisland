@@ -23,7 +23,9 @@ final class AgentMonitor: ObservableObject {
     /// (project, state, message) for alerts in the notch.
     var onEvent: ((String, State, String) -> Void)?
 
-    var working: [Session] { sessions.filter { $0.state == .working } }
+    var working: [Session] { sessions.filter { $0.state == .working && Date().timeIntervalSince($0.updated) < Self.longest } }
+    /// Stopping an assistant with ⌃C tells nobody. After this long without a word it isn't shown as working any more.
+    private static let longest: TimeInterval = 90 * 60
 
     /// Called by the local bridge with a Claude Code hook's JSON payload.
     func handle(_ json: [String: Any]) {

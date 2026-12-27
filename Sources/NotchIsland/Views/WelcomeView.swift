@@ -163,20 +163,14 @@ struct WelcomeView: View {
             heading("Allow what you want", "Everything here is optional. macOS asks about anything else the first time you use it.")
             VStack(spacing: 0) {
                 row("calendar", .red, "Calendar", "Upcoming events, and a Join button for calls") {
-                    if model.calendar.hasAccess {
-                        granted
-                    } else {
-                        Button("Allow") {
-                            model.calendar.isDenied ? SystemSettingsLink.open("Privacy_Calendars") : model.calendar.requestAccess()
-                        }
-                    }
+                    PermissionButton(permission: .calendars)
                 }
                 Divider().padding(.leading, 52)
                 row("speaker.wave.2.fill", .blue, "Volume and brightness", "Show them in the notch instead of the macOS pop-up. Needs Accessibility access") {
-                    Toggle("", isOn: $prefs.replaceSystemHUD).labelsHidden().toggleStyle(.switch)
-                        .onChange(of: prefs.replaceSystemHUD) { _, on in
-                            if on && !MediaKeyInterceptor.hasPermission { MediaKeyInterceptor.requestPermission() }
-                        }
+                    HStack(spacing: 10) {
+                        if prefs.replaceSystemHUD { PermissionButton(permission: .accessibility) }
+                        Toggle("", isOn: $prefs.replaceSystemHUD).labelsHidden().toggleStyle(.switch)
+                    }
                 }
                 Divider().padding(.leading, 52)
                 row("power", .green, "Open at login", "Have the island ready when you start your Mac") {
@@ -187,10 +181,6 @@ struct WelcomeView: View {
             .padding(.horizontal, 40)
             Spacer(minLength: 0)
         }
-    }
-
-    private var granted: some View {
-        Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.system(size: 12, weight: .medium))
     }
 
     private func row<Control: View>(_ symbol: String, _ color: Color, _ title: String, _ text: String,

@@ -50,8 +50,9 @@ final class Assistant: ObservableObject {
         }
         .store(in: &cancellables)
         ear.$errorMessage.compactMap { $0 }.receive(on: DispatchQueue.main).sink { [weak self] message in
-            self?.answer(Reply(symbol: "mic.slash.fill", color: .orange, title: message, action: "Open Settings"), for: 8) {
-                SystemSettingsLink.open("Privacy_Microphone")
+            let missing = self?.ear.missing
+            self?.answer(Reply(symbol: "mic.slash.fill", color: .orange, title: message, action: missing == nil ? nil : "Open Settings"), for: 8) {
+                if let missing { PermissionCenter.shared.ask(missing) }
             }
         }
         .store(in: &cancellables)
@@ -136,17 +137,19 @@ final class Assistant: ObservableObject {
         let audio = model.audio, media = model.media
         switch intent {
         case .timer(let seconds, let name):
-            model.timer.start(minutes: seconds / 60, name: name)
+            let beside = model.timer.start(minutes: seconds / 60, name: name)
             answer(Reply(symbol: "timer", color: .orange, title: name.isEmpty ? "Timer started" : name, text: QuickTime.describe(seconds), action: "Stop")) {
-                [model] in model.timer.cancel()
+                [model] in if let beside { model.timer.cancelOther(beside) } else { model.timer.cancel() }
             }
         case .alarm(let when):
             guard let date = Self.date(in: when)?.date ?? Self.date(in: "at \(when)")?.date, date > Date() else {
                 return answer(Reply(symbol: "alarm", color: .orange, title: "When should it ring?", text: "Try “Wake me at 7:30”."))
             }
-            model.timer.start(minutes: date.timeIntervalSinceNow / 60, name: "Alarm")
+            let beside = model.timer.start(minutes: date.timeIntervalSinceNow / 60, name: "Alarm")
             answer(Reply(symbol: "alarm.fill", color: .orange, title: "Alarm for \(date.formatted(date: .omitted, time: .shortened))",
-                         text: "Your Mac needs to be awake then.", action: "Cancel")) { [model] in model.timer.cancel() }
+                         text: "Your Mac needs to be awake then.", action: "Cancel")) { [model] in
+                if let beside { model.timer.cancelOther(beside) } else { model.timer.cancel() }
+            }
         case .focus:
             model.startFocus()
             answer(Reply(symbol: "brain.head.profile", color: .orange, title: "Focus started", text: "\(prefs.pomodoroFocus) minutes", action: "Stop")) {
@@ -162,7 +165,8 @@ final class Assistant: ObservableObject {
             model.timer.resume()
             answer(Reply(symbol: "timer", color: .orange, title: "Timer running", text: model.timer.formatted))
         case .timeLeft:
-            answer(model.timer.isRunning ? Reply(symbol: "timer", color: .orange, title: model.timer.formatted, text: "left")
+            answer(model.timer.isRunning ? Reply(symbol: "timer", color: .orange, title: model.timer.formatted,
+                                                 text: (["left"] + model.timer.others.prefix(2).map { "\($0.name.isEmpty ? "Timer" : $0.name) \(QuickTimer.words($0.remaining(at: Date())))" }).joined(separator: " · "))
                    : Reply(symbol: "timer", color: .orange, title: "No timer is running"))
         case .reminder(let text): addReminder(text)
         case .event(let text): addEvent(text)
@@ -219,7 +223,7 @@ final class Assistant: ObservableObject {
         case .set(let item, let on): flip(item, on)
         case .window(let name):
             guard WindowSnapper.hasPermission else {
-                WindowSnapper.requestPermission()
+                PermissionCenter.shared.ask(.accessibility)
                 return answer(Reply(symbol: "macwindow", color: .cyan, title: "Allow Accessibility to move windows"), for: 6)
             }
             if let layout = SnapLayout(rawValue: name), model.snapper.snapFrontWindow(to: layout) {
@@ -244,7 +248,7 @@ final class Assistant: ObservableObject {
             answer(Reply(symbol: battery.symbolName, color: battery.level <= 20 ? .red : .green, title: "\(battery.level)%", text: time))
         case .nextEvent:
             guard model.calendar.hasAccess else {
-                return answer(Reply(symbol: "calendar", color: .red, title: "NotchIsland can’t see your calendar", action: "Allow")) { [model] in model.calendar.requestAccess() }
+                return answer(Reply(symbol: "calendar", color: .red, title: "NotchIsland can’t see your calendar", action: "Allow")) { PermissionCenter.shared.ask(.calendars) }
             }
             if let next = model.nextEvent {
                 answer(Reply(symbol: "calendar", color: .red, title: next.title, text: EventRow.timeText(for: next, now: Date()), action: next.link == nil ? nil : "Join"), for: 7) {
@@ -389,7 +393,7 @@ final class Assistant: ObservableObject {
         model.calendar.addReminder(title: title, due: found?.date) { [weak self] problem in
             guard let self else { return }
             if let problem {
-                self.answer(Reply(symbol: "checklist", color: .orange, title: problem, action: "Open Settings"), for: 7) { SystemSettingsLink.open("Privacy_Reminders") }
+                self.answer(Reply(symbol: "checklist", color: .orange, title: problem, action: "Open Settings"), for: 7) { PermissionCenter.shared.ask(.reminders) }
             } else {
                 let when = found.map { $0.date.formatted(date: Calendar.current.isDateInToday($0.date) ? .omitted : .abbreviated, time: .shortened) }
                 self.answer(Reply(symbol: "checklist", color: .orange, title: title, text: when.map { "Reminder for \($0)" } ?? "Added to Reminders"))
@@ -405,7 +409,7 @@ final class Assistant: ObservableObject {
         model.calendar.addEvent(title: title.isEmpty ? "Event" : title, start: found.date, minutes: found.minutes) { [weak self] problem in
             guard let self else { return }
             if let problem {
-                self.answer(Reply(symbol: "calendar", color: .orange, title: problem, action: "Open Settings"), for: 7) { SystemSettingsLink.open("Privacy_Calendars") }
+                self.answer(Reply(symbol: "calendar", color: .orange, title: problem, action: "Open Settings"), for: 7) { PermissionCenter.shared.ask(.calendars) }
             } else {
                 self.answer(Reply(symbol: "calendar.badge.plus", color: .red, title: title, text: found.date.formatted(date: .complete, time: .shortened)))
             }

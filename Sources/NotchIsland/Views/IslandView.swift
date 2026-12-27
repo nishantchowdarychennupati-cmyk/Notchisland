@@ -218,7 +218,7 @@ struct IslandView: View {
             GeometryReader { proxy in
                 if let closed = spots["closed"], let open = spots["open"] {
                     FlyingArtwork(progress: model.isOpen ? 1 : 0, closed: proxy[closed], open: proxy[open],
-                                  image: model.media.artwork, accent: model.accent)
+                                  image: model.media.thumbnail, accent: model.accent)
                         .animation(model.isOpen ? islandSpring : islandCloseSpring, value: model.isOpen)
                         .opacity(model.artworkInFlight ? 1 : 0)
                         .transaction(value: model.artworkInFlight) { $0.animation = nil }
@@ -679,7 +679,7 @@ struct CompactView: View {
             Image(systemName: "stopwatch").foregroundStyle(.orange)
         case .media:
             if prefs.compactArtwork {
-                ArtworkView(image: model.media.artwork, cornerRadius: 6, accent: model.accent,
+                ArtworkView(image: model.media.thumbnail, cornerRadius: 6, accent: model.accent,
                             spinning: prefs.artworkSpin && model.animateVisualizer, slide: model.media.skipDirection)
                     .frame(width: 22, height: 22)
                     .artworkSpot(inBubble ? "bubble" : "closed", inFlight: model.artworkInFlight && !inBubble)
@@ -687,6 +687,8 @@ struct CompactView: View {
             } else {
                 Image(systemName: "music.note").foregroundStyle(model.accent)
             }
+        case .otherMedia:
+            OtherPlayerIcon(media: model.media)
         case .shelf:
             Image(systemName: "tray.full.fill").foregroundStyle(.white.opacity(0.8))
         }
@@ -719,7 +721,7 @@ struct CompactView: View {
             Image(systemName: symbol).foregroundStyle(.white)
                 .symbolEffect(.bounce, value: bounce ? model.peek : nil)
         case .track:
-            ArtworkView(image: model.media.artwork, cornerRadius: 6, accent: model.accent)
+            ArtworkView(image: model.media.thumbnail, cornerRadius: 6, accent: model.accent)
                 .frame(width: 22, height: 22)
         case .shortcut(_, let ok):
             Image(systemName: ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
@@ -850,6 +852,8 @@ struct CompactView: View {
                                 animate: model.animateVisualizer, color: model.accent, tap: model.audioTap)
                     .transition(.scale(scale: 0.5).combined(with: .opacity))
             }
+        case .otherMedia:
+            EmptyView()
         case .shelf:
             Text("\(model.shelf.items.count)").foregroundStyle(.white.opacity(0.8)).monospacedDigit()
         }
@@ -986,6 +990,22 @@ struct AudioLevelDots: View {
         }
         .frame(height: 14)
         .animation(.easeOut(duration: 0.1), value: level)
+    }
+}
+
+/// The app that plays beside the one on show. Click its bubble to swap the two.
+private struct OtherPlayerIcon: View {
+    @ObservedObject var media: MediaController
+
+    var body: some View {
+        ZStack {
+            if let id = media.other?.appID {
+                AppIcon(bundleID: id).frame(width: 21, height: 21).id(id).transition(.scale(scale: 0.6).combined(with: .opacity))
+            } else {
+                Image(systemName: "play.rectangle.fill").foregroundStyle(.white)
+            }
+        }
+        .animation(.spring(response: 0.36, dampingFraction: 0.72), value: media.other?.appID)
     }
 }
 

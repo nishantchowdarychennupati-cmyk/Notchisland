@@ -7,6 +7,8 @@ final class DictationService: ObservableObject {
     @Published private(set) var transcript = ""
     @Published private(set) var level: Float = 0
     @Published private(set) var errorMessage: String?
+    /// What's missing when macOS doesn't let it listen.
+    private(set) var missing: Permission?
 
     var onFinished: ((String) -> Void)?
     /// Finishes by itself once you've stopped talking for this long.
@@ -31,16 +33,19 @@ final class DictationService: ObservableObject {
 
     func start() {
         errorMessage = nil
+        missing = nil
         SFSpeechRecognizer.requestAuthorization { [weak self] status in
             DispatchQueue.main.async {
                 guard let self else { return }
                 guard status == .authorized else {
+                    self.missing = .speech
                     self.errorMessage = "Allow Speech Recognition in System Settings."
                     return
                 }
                 AVCaptureDevice.requestAccess(for: .audio) { granted in
                     DispatchQueue.main.async {
                         guard granted else {
+                            self.missing = .microphone
                             self.errorMessage = "Allow Microphone access in System Settings."
                             return
                         }

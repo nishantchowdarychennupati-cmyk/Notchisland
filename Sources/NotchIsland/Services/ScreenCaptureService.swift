@@ -380,9 +380,7 @@ final class ScreenCaptureService: NSObject, ObservableObject {
 
     private func permissionProblem(_ error: Error?) {
         onMessage?("lock.fill", "Allow Screen Recording")
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
-            NSWorkspace.shared.open(url)
-        }
+        DispatchQueue.main.async { PermissionCenter.shared.ask(.screenRecording) }
     }
 
     @available(macOS 15.0, *)

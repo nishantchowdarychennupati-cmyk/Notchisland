@@ -49,6 +49,8 @@ struct NowPlaying: Equatable {
     var site = ""
     /// For system playback: the app that is playing.
     var appBundleID = ""
+    /// Still open, but macOS has moved on to another player and no longer says how this one is doing.
+    var isAside = false
 
     var sourceLabel: String {
         switch source {
@@ -91,6 +93,17 @@ struct NowPlaying: Equatable {
 final class MediaController: ObservableObject {
     @Published private(set) var current: NowPlaying?
     @Published private(set) var artwork: NSImage?
+    /// The same cover at the size the island draws it. The full one is nine hundred pixels wide, and handing that to
+    /// the screen for a small tile made every change to the player stutter.
+    @Published private(set) var thumbnail: NSImage?
+    /// Every player with something on, when there's more than one to choose from.
+    @Published private(set) var players: [NowPlaying] = []
+    /// Another player that goes on beside the one on show: the film while a song plays.
+    var other: NowPlaying? { players.first { $0.source != current?.source && ($0.isPlaying || $0.isAside) } }
+    /// The player you chose yourself, and when.
+    private var picked: (source: NowPlaying.Source, at: Date)?
+    private var asideSince: Date?
+    private var parked: NowPlaying?
     /// Covers of the songs before this one, newest first.
     @Published private(set) var recentCovers: [NSImage] = []
     private var coverTrack = ""
@@ -166,9 +179,11 @@ final class MediaController: ObservableObject {
         observers.append(ws.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             guard let self else { return }
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            if self.parked?.appBundleID == app?.bundleIdentifier { self.parked = nil }
             for source in NowPlaying.Source.appleScriptSources where source.bundleID == app?.bundleIdentifier {
                 self.store(nil, for: source)
             }
+            if let id = app?.bundleIdentifier, self.states[.system]?.isAside == true, self.states[.system]?.appBundleID == id { self.store(nil, for: .system) }
             self.publish()
         })
 
@@ -203,8 +218,17 @@ final class MediaController: ObservableObject {
         // Music and Spotify are read directly (richer data and controls), so skip them here.
         let direct = NowPlaying.Source.appleScriptSources.contains { $0.bundleID == info.bundleID && states[$0] != nil }
         if direct {
-            store(nil, for: .system)
+            // A song in Music over a film in the browser: macOS only tells about the song now, but the film is still
+            // there to go back to.
+            if let film = states[.system], film.appBundleID != info.bundleID { store(aside(film), for: .system) } else { store(parked, for: .system) }
+            parked = nil
             return publish()
+        }
+        // Music or Spotify, but they haven't answered themselves yet: keep the film until they do.
+        if NowPlaying.Source.appleScriptSources.contains(where: { $0.bundleID == info.bundleID }) {
+            if let film = states[.system], film.appBundleID != info.bundleID { parked = aside(film) }
+        } else {
+            (parked, asideSince) = (nil, nil)
         }
         systemArtwork = info.artwork
         store(NowPlaying(
@@ -217,6 +241,17 @@ final class MediaController: ObservableObject {
         page.look(in: info.bundleID)
         addPageModes()
         publish()
+    }
+
+    /// How a player was when macOS turned to another one.
+    private func aside(_ track: NowPlaying) -> NowPlaying {
+        guard !track.isAside else { return track }
+        var film = track
+        if film.isPlaying, let read = sampleTimes[.system] { film.position += Date().timeIntervalSince(read) }
+        if film.duration > 0 { film.position = min(film.position, film.duration) }
+        (film.isAside, film.isPlaying) = (true, false)
+        asideSince = Date()
+        return film
     }
 
     /// If the next song never starts, the island must not say so for ever.
@@ -286,8 +321,6 @@ final class MediaController: ObservableObject {
         resyncTimer?.invalidate()
         resyncTimer = nil
         guard visible else { return }
-        refreshAll()
-        page.look(in: states[.system]?.appBundleID)
         let t = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             guard let self, self.isPlaying else { return }
             self.refreshAll()
@@ -295,6 +328,13 @@ final class MediaController: ObservableObject {
         t.tolerance = 1
         RunLoop.main.add(t, forMode: .common)
         resyncTimer = t
+        // Once the player has slid into place: the answer redraws it, and in the middle of the movement that shows.
+        // (Until then the position is worked out from the last one.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak t] in
+            guard let self, let t, self.resyncTimer === t else { return }
+            self.refreshAll()
+            self.page.look(in: self.states[.system]?.appBundleID)
+        }
     }
 
     /// Playback position extrapolated from the last sample.
@@ -415,19 +455,24 @@ final class MediaController: ObservableObject {
         }
         let order: [NowPlaying.Source] = [.music, .spotify, .browser, .system]
         let sorted = candidates.sorted { (order.firstIndex(of: $0.source) ?? 0) < (order.firstIndex(of: $1.source) ?? 0) }
-        let chosen = PlayerChoice.pick(sorted.map { .init(id: $0.source.rawValue, isPlaying: $0.isPlaying, heard: lastPlayed[$0.source]) }, showing: current?.source.rawValue)
+        let choices = sorted.map { PlayerChoice.Player(id: $0.source.rawValue, isPlaying: $0.isPlaying, heard: lastPlayed[$0.source], isAside: $0.isAside) }
+        if let mine = picked, !PlayerChoice.holds(mine.source.rawValue, since: mine.at, among: choices) { picked = nil }
+        let chosen = PlayerChoice.pick(choices, showing: current?.source.rawValue, picked: picked?.source.rawValue)
         let pick = sorted.first { $0.source.rawValue == chosen }
 
-        sampledAt = pick.flatMap { sampleTimes[$0.source] } ?? Date()
-        if current != pick { current = pick }
+        let sample = pick.flatMap { sampleTimes[$0.source] } ?? Date()
+        if !isOnlyLater(pick, at: sample) {
+            sampledAt = sample
+            if current != pick { current = pick }
+        }
+        list(sorted, showing: pick)
 
         guard let pick else {
             artworkKey = ""
-            if artwork != nil { artwork = nil }
-            if accentColor != nil { accentColor = nil }
+            wear(nil)
             return
         }
-        let key = "\(pick.source.rawValue)|\(pick.title)|\(pick.artist)|\(pick.album)|\(pick.source == .system ? systemArtwork?.count ?? 0 : 0)"
+        let key = coverKey(pick)
         if key != artworkKey {
             artworkKey = key
             loadArtwork(for: pick, key: key)
@@ -440,10 +485,105 @@ final class MediaController: ObservableObject {
         }
     }
 
+    /// The player says what was known already: the same song, exactly as far along as it should be. Nothing has to be
+    /// drawn again for that.
+    private func isOnlyLater(_ new: NowPlaying?, at time: Date) -> Bool {
+        guard let new, var same = current else { return false }
+        let expected = same.position + (same.isPlaying ? time.timeIntervalSince(sampledAt) : 0)
+        same.position = new.position
+        return same == new && abs(expected - new.position) < 0.5
+    }
+
+    // MARK: More than one player
+
+    private func list(_ sorted: [NowPlaying], showing pick: NowPlaying?) {
+        if let since = asideSince, Date().timeIntervalSince(since) > 3 * 3600 { asideSince = nil; store(nil, for: .system) }
+        var all = sorted.filter { track in
+            // The extension and macOS can both tell about the same video.
+            !(track.source == .system && track.source != pick?.source && sorted.contains { $0.source == .browser && $0.title == track.title })
+        }
+        if all.contains(where: { $0.source == .system && $0.title == pick?.title && pick?.source == .system }) {
+            all.removeAll { $0.source == .browser && $0.title == pick?.title }
+        }
+        for track in all where track.source != pick?.source { warm(track) }
+        // (Without the position, which changes all the time and isn't shown there.)
+        for i in all.indices { all[i].position = 0 }
+        if all.count < 2 { all = [] }
+        if players != all { players = all }
+    }
+
+    /// Shows and controls this player instead, at once and whatever the others do.
+    func show(_ source: NowPlaying.Source) {
+        guard let track = states[source], current?.source != source else { return }
+        picked = (source, Date())
+        // A press that is still being checked belongs to the player you've just left.
+        attempt += 1
+        wish = nil
+        holdUntil = .distantPast
+        loadingUntil = .distantPast
+        if trouble != nil { trouble = nil }
+        let places = players.map(\.source)
+        skipDirection = (places.firstIndex(of: source) ?? 0) >= (current.flatMap { places.firstIndex(of: $0.source) } ?? 0) ? 1 : -1
+        // You know what you've picked: no "now playing" card for it.
+        lastTrackKey = "\(track.title)|\(track.artist)"
+        // Never the other one's cover, not even for a moment.
+        if covers.object(forKey: coverKey(track) as NSString) == nil { wear(nil) }
+        publish()
+    }
+
+    /// Pauses the others and plays this one.
+    func playOnly(_ source: NowPlaying.Source) {
+        let playing = (players.isEmpty ? Array(states.values) : players).filter { $0.source != source && $0.isPlaying }
+        show(source)
+        for track in playing {
+            switch track.source {
+            case .music, .spotify: tell(track.source, "pause") { [weak self] _ in DispatchQueue.main.async { self?.refresh(track.source) } }
+            case .browser: if reported[.browser] == true { browser?.send("playpause") }
+            case .system: if systemApp == track.appBundleID { system.send(.pause) }
+            }
+        }
+        guard current?.isPlaying == false else { return }
+        // Once the others are quiet macOS turns to this one again, which some players need before they listen.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (playing.isEmpty ? 0 : 0.7)) { [weak self] in
+            guard let self, self.current?.source == source, self.current?.isPlaying == false else { return }
+            self.setPlaying(true)
+        }
+    }
+
+    // MARK: Covers
+
     private final class Cover {
         let image: NSImage
+        let small: NSImage
         let color: NSColor?
-        init(image: NSImage, color: NSColor?) { self.image = image; self.color = color }
+        init(image: NSImage, small: NSImage, color: NSColor?) { self.image = image; self.small = small; self.color = color }
+    }
+
+    private func coverKey(_ track: NowPlaying) -> String {
+        "\(track.source.rawValue)|\(track.title)|\(track.artist)|\(track.album)|\(track.source == .system ? systemArtwork?.count ?? 0 : 0)"
+    }
+
+    private func wear(_ cover: Cover?) {
+        if artwork !== cover?.image { artwork = cover?.image }
+        if thumbnail !== cover?.small { thumbnail = cover?.small }
+        if accentColor != cover?.color { accentColor = cover?.color }
+    }
+
+    private var warming = Set<String>()
+
+    /// Gets another player's cover ready, so that switching to it shows everything at once.
+    private func warm(_ track: NowPlaying) {
+        let key = coverKey(track)
+        guard covers.object(forKey: key as NSString) == nil, !warming.contains(key), warming.count < 40 else { return }
+        // (Remembered even if there is none: it's asked for once.)
+        warming.insert(key)
+        picture(of: track) { [weak self] data in
+            let cover = data.flatMap(Self.prepare)
+            DispatchQueue.main.async {
+                guard let self, let cover, let now = self.states[track.source], now.title == track.title else { return }
+                self.covers.setObject(cover, forKey: key as NSString)
+            }
+        }
     }
 
     /// Covers already prepared, so going back to a song shows its art at once.
@@ -458,8 +598,7 @@ final class MediaController: ObservableObject {
     private func loadArtwork(for track: NowPlaying, key: String, tries: Int = 3) {
         if let known = covers.object(forKey: key as NSString) {
             remember(known.image, for: track.title + track.artist)
-            artwork = known.image
-            accentColor = known.color
+            wear(known)
             return
         }
         let deliver: (Data?) -> Void = { [weak self] data in
@@ -472,15 +611,19 @@ final class MediaController: ObservableObject {
                         guard let self, self.artworkKey == key else { return }
                         self.loadArtwork(for: track, key: key, tries: tries - 1)
                     }
-                    if tries == 3 { self.artwork = nil; self.accentColor = nil }
+                    if tries == 3 { self.wear(nil) }
                     return
                 }
                 if let cover { self.covers.setObject(cover, forKey: key as NSString) }
                 self.remember(cover?.image, for: track.title + track.artist)
-                self.artwork = cover?.image
-                self.accentColor = cover?.color
+                self.wear(cover)
             }
         }
+        picture(of: track, deliver)
+    }
+
+    /// The cover's data as the player hands it over. (Calls back on any queue.)
+    private func picture(of track: NowPlaying, _ deliver: @escaping (Data?) -> Void) {
         switch track.source {
         case .system:
             let data = systemArtwork
@@ -506,7 +649,11 @@ final class MediaController: ObservableObject {
         ]
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        return Cover(image: NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height)), color: cg.prominentColor())
+        var little = options
+        little[kCGImageSourceThumbnailMaxPixelSize] = 280
+        let small = CGImageSourceCreateThumbnailAtIndex(source, 0, little as CFDictionary) ?? cg
+        return Cover(image: NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height)),
+                     small: NSImage(cgImage: small, size: NSSize(width: small.width, height: small.height)), color: cg.prominentColor())
     }
 
     // MARK: - Controls
@@ -756,6 +903,7 @@ final class MediaController: ObservableObject {
         queue.async { [weak self] in
             var error: NSDictionary?
             let script = """
+            with timeout of 4 seconds
             tell application "Music"
                 try
                     set favorited of current track to \(value)
@@ -763,6 +911,7 @@ final class MediaController: ObservableObject {
                     set loved of current track to \(value)
                 end try
             end tell
+            end timeout
             """
             NSAppleScript(source: script)?.executeAndReturnError(&error)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { self?.refresh(.music) }
@@ -776,7 +925,8 @@ final class MediaController: ObservableObject {
             current = track
             store(track, for: track.source, at: sampledAt)
         }
-        send("set player position to \(Int(seconds))")
+        // (To the hundredth: a line of lyrics that starts at 12.8 isn't at 12.)
+        send("set player position to \(String(format: "%.2f", max(seconds, 0)))")
     }
 
     func launch(_ source: NowPlaying.Source) {

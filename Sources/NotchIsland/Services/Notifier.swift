@@ -35,10 +35,6 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
         }
     }
 
-    func requestPermission() {
-        center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in self.refreshStatus() }
-    }
-
     /// Posts a notification if this kind is switched on.
     func post(_ kind: Kind, title: String, body: String, prefs: Preferences) {
         guard prefs.systemNotifications, prefs.notifyKinds.contains(kind.rawValue) else { return }

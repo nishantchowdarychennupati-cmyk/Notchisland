@@ -108,6 +108,7 @@ struct CountdownView: View {
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .animation(islandSpring, value: timer.isRunning)
+        .animation(islandSpring, value: timer.others.map(\.id))
     }
 
     private var statusText: String {
@@ -213,10 +214,48 @@ struct CountdownView: View {
                     Button { timer.add(minutes: 5) } label: { Label("+5 min", systemImage: "plus") }
                 }
                 Button { timer.cancel() } label: { Label("Stop", systemImage: "xmark") }
+                Menu {
+                    ForEach(Array(Set([1, 3, 5, 10, 15, 30, 60] + prefs.timerPresets)).sorted(), id: \.self) { minutes in
+                        Button("\(minutes) min") { withAnimation(islandSpring) { _ = timer.start(minutes: Double(minutes)) } }
+                    }
+                } label: {
+                    Image(systemName: "plus.circle").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Start another timer beside this one")
             }
             .buttonStyle(PillButtonStyle())
+            if !timer.others.isEmpty { otherTimers }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The timers beside this one. Click one to bring it to the front.
+    private var otherTimers: some View {
+        HStack(spacing: 6) {
+            ForEach(timer.others.prefix(3)) { side in
+                HStack(spacing: 5) {
+                    TimelineView(.periodic(from: side.endDate.addingTimeInterval(-side.total - 60), by: 1)) { context in
+                        Text((side.name.isEmpty ? "" : side.name + "  ") + QuickTimer.words(side.remaining(at: context.date))).monospacedDigit().lineLimit(1)
+                    }
+                    Button { withAnimation(islandSpring) { timer.cancelOther(side.id) } } label: { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
+                        .buttonStyle(PressableStyle())
+                        .help("Stop this timer")
+                }
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.orange)
+                .padding(.horizontal, 9).padding(.vertical, 4)
+                .background(Capsule().fill(.orange.opacity(0.16)))
+                .contentShape(Capsule())
+                .onTapGesture { withAnimation(islandSpring) { timer.bringForward(side.id) } }
+                .help(timer.kind.isPomodoro ? "Runs beside your focus session" : "Bring to the front")
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
+            }
+            if timer.others.count > 3 { Text("+\(timer.others.count - 3)").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6)) }
+        }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     private var currentRound: Int {

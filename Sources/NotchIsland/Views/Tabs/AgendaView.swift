@@ -41,7 +41,7 @@ struct AgendaView: View {
                 }
             }
             if !calendar.hasAccess {
-                accessButton("See your day here.", denied: calendar.isDenied, anchor: "Privacy_Calendars") { calendar.requestAccess() }
+                accessButton("See your day here.", denied: calendar.isDenied, .calendars)
             } else {
                 let list = calendar.selectedDay == nil ? calendar.upcoming : calendar.dayEvents
                 if list.isEmpty {
@@ -70,7 +70,7 @@ struct AgendaView: View {
         VStack(alignment: .leading, spacing: 7) {
             CardTitle("Reminders", symbol: "checklist", color: .orange)
             if !calendar.hasReminderAccess {
-                accessButton("Tick things off from here.", denied: calendar.reminderDenied, anchor: "Privacy_Reminders") { calendar.requestReminderAccess() }
+                accessButton("Tick things off from here.", denied: calendar.reminderDenied, .reminders)
             } else if calendar.reminders.isEmpty {
                 Label("All done", systemImage: "checkmark.circle.fill")
                     .font(.system(size: 12, weight: .medium))
@@ -89,13 +89,13 @@ struct AgendaView: View {
         }
     }
 
-    private func accessButton(_ text: String, denied: Bool, anchor: String, request: @escaping () -> Void) -> some View {
+    private func accessButton(_ text: String, denied: Bool, _ permission: Permission) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(denied ? "Access was denied." : text)
                 .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.6))
             Button(denied ? "Open Settings" : "Allow Access") {
-                denied ? SystemSettingsLink.open(anchor) : request()
+                PermissionCenter.shared.ask(permission)
             }
             .buttonStyle(PillButtonStyle())
         }

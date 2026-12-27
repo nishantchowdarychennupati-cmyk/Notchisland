@@ -185,6 +185,7 @@ struct ClipboardView: View {
     private func card(_ item: ClipItem, height: CGFloat? = nil) -> some View {
         ClipCard(item: item, accent: accent, copied: store.justCopied == item.id, tags: prefs.clipboardTags,
                  onCopy: { store.copy(item) },
+                 onCopyAs: { store.copy(item, as: $0) },
                  onPin: { withAnimation(islandSpring) { store.togglePin(item) } },
                  onFlag: { withAnimation(islandSpring) { store.toggleFlag(item) } },
                  onTag: { tag, on in store.setTag(tag, on: item, enabled: on) },
@@ -262,6 +263,7 @@ struct ClipCard: View {
     let copied: Bool
     var tags: [String] = []
     let onCopy: () -> Void
+    var onCopyAs: ((String) -> Void)? = nil
     var onPin: (() -> Void)? = nil
     var onFlag: (() -> Void)? = nil
     var onTag: ((String, Bool) -> Void)? = nil
@@ -346,6 +348,14 @@ struct ClipCard: View {
         .onDrag { dragProvider }
         .contextMenu {
             Button("Copy") { onCopy() }
+            if let onCopyAs {
+                if item.kind == .link, LinkCleaner.clean(item.text) != item.text {
+                    Button("Copy Without Trackers") { onCopyAs(LinkCleaner.clean(item.text)) }
+                }
+                if item.kind == .text {
+                    Menu("Copy As") { ForEach(TextShape.allCases) { shape in Button(shape.name) { onCopyAs(shape.apply(to: item.text)) } } }
+                }
+            }
             if let onFlag { Button(item.isFlagged ? "Remove from Favourites" : "Add to Favourites", action: onFlag) }
             if let onPin { Button(item.pinned ? "Unpin" : "Pin", action: onPin) }
             if let onTag, !tags.isEmpty {

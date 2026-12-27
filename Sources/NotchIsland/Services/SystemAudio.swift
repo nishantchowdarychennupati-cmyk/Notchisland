@@ -69,10 +69,9 @@ final class SystemAudio: ObservableObject {
     }
 
     /// False for outputs without a software volume (e.g. many HDMI/DisplayPort monitors).
-    var canSetVolume: Bool {
-        var settable: DarwinBoolean = false
-        return AudioObjectIsPropertySettable(deviceID, &volumeAddress, &settable) == noErr && settable.boolValue
-    }
+    /// (Read when the output changes. Views ask for this each time they redraw, and asking the sound system then
+    /// made the player hesitate.)
+    @Published private(set) var canSetVolume = false
 
     func toggleMute() {
         var value: UInt32 = isMuted ? 0 : 1
@@ -146,6 +145,9 @@ final class SystemAudio: ObservableObject {
     }
 
     private func readLevels(announce: Bool) {
+        var settable: DarwinBoolean = false
+        let can = AudioObjectIsPropertySettable(deviceID, &volumeAddress, &settable) == noErr && settable.boolValue
+        if canSetVolume != can { canSetVolume = can }
         var v: Float32 = 0
         var size = UInt32(MemoryLayout<Float32>.size)
         if AudioObjectGetPropertyData(deviceID, &volumeAddress, 0, nil, &size, &v) == noErr {

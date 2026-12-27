@@ -110,13 +110,19 @@ final class Updater: ObservableObject {
         let script = """
         #!/bin/sh
         while kill -0 \(pid) 2>/dev/null; do sleep 0.3; done
+        hdiutil detach "\(mount)" -force -quiet 2>/dev/null
         mkdir -p "\(mount)"
-        hdiutil attach -nobrowse -readonly -mountpoint "\(mount)" "\(dmg.path)" || exit 1
-        rm -rf "\(appPath).old"
-        mv "\(appPath)" "\(appPath).old" && cp -R "\(mount)/NotchIsland.app" "\(appPath)" || mv "\(appPath).old" "\(appPath)"
+        # Whatever goes wrong, the app you had comes back.
+        if ! hdiutil attach -nobrowse -readonly -mountpoint "\(mount)" "\(dmg.path)"; then open "\(appPath)"; exit 1; fi
+        if codesign --verify --deep "\(mount)/NotchIsland.app"; then
+            rm -rf "\(appPath).old" "\(appPath).new"
+            if cp -R "\(mount)/NotchIsland.app" "\(appPath).new" && mv "\(appPath)" "\(appPath).old"; then
+                mv "\(appPath).new" "\(appPath)" || mv "\(appPath).old" "\(appPath)"
+            fi
+        fi
         hdiutil detach "\(mount)" -quiet
         xattr -dr com.apple.quarantine "\(appPath)" 2>/dev/null
-        rm -rf "\(appPath).old" "\(dmg.path)"
+        rm -rf "\(appPath).new" "\(appPath).old" "\(dmg.path)"
         open "\(appPath)"
         """
         let scriptURL = FileManager.default.temporaryDirectory.appendingPathComponent("notchisland-update.sh")

@@ -50,6 +50,8 @@ final class SystemNowPlaying {
     func start() {
         wanted = true
         guard process == nil, let framework = Self.frameworkPath, let script = Self.scriptPath else { return }
+        // Half a line from the last one would spoil the first of this one.
+        queue.async { [weak self] in self?.buffer.removeAll() }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
         p.arguments = [script, framework, "stream", "--no-diff", "--micros", "--debounce=120"]
@@ -63,14 +65,14 @@ final class SystemNowPlaying {
         }
         p.terminationHandler = { [weak self] proc in
             DispatchQueue.main.async {
-                guard let self else { return }
+                // (One that was stopped on purpose may end after its successor has begun.)
+                guard let self, self.process === proc else { return }
                 self.process = nil
                 self.isAvailable = false
                 // Exit code 1 right away means MediaRemote refused us; don't loop.
                 guard self.wanted, self.restarts < 5 else { return }
                 self.restarts += 1
                 DispatchQueue.main.asyncAfter(deadline: .now() + Double(self.restarts) * 2) { self.start() }
-                _ = proc
             }
         }
         do {
