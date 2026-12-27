@@ -132,6 +132,8 @@ final class MediaController: ObservableObject {
     weak var browser: BrowserBridge?
     private let system = SystemNowPlaying()
     private var systemArtwork: Data?
+    /// The app that macOS's own media commands go to at the moment.
+    private var systemApp: String?
 
     init(prefs: Preferences) {
         self.prefs = prefs
@@ -168,6 +170,7 @@ final class MediaController: ObservableObject {
     var systemWideAvailable: Bool { SystemNowPlaying.isBundled }
 
     private func updateSystem(_ info: SystemNowPlaying.Info?) {
+        systemApp = info?.bundleID
         guard let info else {
             store(nil, for: .system)
             systemArtwork = nil
@@ -469,8 +472,12 @@ final class MediaController: ObservableObject {
         switch source {
         case .music, .spotify:
             let script: (@escaping (Bool) -> Void) -> Void = { [weak self] done in self?.tell(source, on ? "play" : "pause", then: done) }
-            // Without permission to control it directly, the system's own route still works for the app playing now.
-            return [script] + remote + [script]
+            // Without permission to control it directly, the system's own route still works, but only for the app
+            // playing now: with any other one there, it would start that instead.
+            let own = remote.map { way -> (@escaping (Bool) -> Void) -> Void in
+                { [weak self] done in if self?.systemApp == source.bundleID { way(done) } else { done(false) } }
+            }
+            return [script] + own + [script]
         case .browser:
             // (The extension only knows how to switch over, so it's asked only when that is right.)
             let extensionWay: (@escaping (Bool) -> Void) -> Void = { [weak self] done in

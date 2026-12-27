@@ -49,10 +49,16 @@ enum RoomPainter {
         plates[name] = made
         return made
     }
-    private static func mask(_ name: String) -> CIImage? {
+    /// Only the part around the paper: a whole one takes 21 MB, and there are seven in a room.
+    private static func mask(_ name: String, _ quad: RoomPlan.Quad) -> CIImage? {
         lock.lock(); defer { lock.unlock() }
         if let known = masks[name] { return known }
-        guard let made = image("mask-\(name)").map({ CIImage(cgImage: $0) }) else { return nil }
+        guard let whole = image("mask-\(name)", cached: false) else { return nil }
+        let w = CGFloat(whole.width), h = CGFloat(whole.height), xs = quad.map { $0.x * w }, ys = quad.map { (1 - $0.y) * h }
+        guard let left = xs.min(), let right = xs.max(), let low = ys.min(), let high = ys.max() else { return nil }
+        let part = CGRect(x: left, y: low, width: right - left, height: high - low).insetBy(dx: -24, dy: -24).integral
+        guard let cut = draw(Int(part.width), Int(part.height), { $0.draw(whole, in: CGRect(x: -part.minX, y: -part.minY, width: w, height: h)) }) else { return nil }
+        let made = CIImage(cgImage: cut).transformed(by: CGAffineTransform(translationX: part.minX, y: part.minY))
         masks[name] = made
         return made
     }
@@ -69,7 +75,7 @@ enum RoomPainter {
         let size = plate.extent.size, plan = RoomPlan.of(job.scene), top = job.scene == "over" ? "over-" : ""
         var art = plate
         func lay(_ image: CGImage, _ quad: RoomPlan.Quad, _ name: String, turned: Int, want: CGFloat = 1, worn: Bool) {
-            guard let mask = mask(top + name) else { return }
+            guard let mask = mask(top + name, quad) else { return }
             var from = CIImage(cgImage: image)
             // The middle of a wide or tall picture, to the paper's own proportions.
             let w = from.extent.width, h = from.extent.height
