@@ -6,6 +6,8 @@ First launch: the app isn't notarized, so go to **System Settings → Privacy & 
 ## New in 10.3
 
 - **Play means play.** The island stays with what you heard last instead of jumping to another open app when you pause. A song that has ended can be played again. Every press on play or pause is checked with the player itself; if one way has no effect, the next is tried, and if macOS is in the way the island says so, with a button to allow it.
+- **Shuffle and repeat for YouTube Music** and other web players, pressed on the page itself.
+- **Fixed:** an empty window that macOS sometimes opened for the app; a press while the next song loads; tiles cut off on the Controls tab; lyrics of a song shown for a film of the same name (films now say when they end).
 - **Play from nothing.** With nothing on, Play starts what you had on last, opening its app quietly if need be.
 - **Ten seconds on or back** for films and videos that have no next one.
 - **Record rooms, made anew.** Four scenes modelled and rendered from scratch: a morning room, an evening one, a rainy window over a city, and the turntable from above. Leaf shadows drift, dust floats in the sun, the arm glides, the record runs up and slows down, and the sleeve you've just heard flies over to the pile. The room can follow the time of day and the weather. Double-click the turntable to play or pause.

@@ -3,13 +3,48 @@ import Combine
 import ServiceManagement
 import SwiftUI
 
+/// Started by hand instead of as a SwiftUI app: that has to have a scene, and macOS sometimes showed the empty
+/// Settings window that stood in for one.
 @main
-struct NotchIslandApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+enum NotchIslandApp {
+    private static let delegate = AppDelegate()
 
-    var body: some Scene {
-        // No regular windows; the island lives in its own panel and settings open from the menu.
-        Settings { EmptyView() }
+    static func main() {
+        let app = NSApplication.shared
+        app.delegate = delegate
+        app.mainMenu = menu()
+        app.run()
+    }
+
+    /// Seen while Settings or a window is open; it's also what makes copying, pasting and closing work there.
+    private static func menu() -> NSMenu {
+        let bar = NSMenu()
+        func add(_ title: String, _ items: [NSMenuItem]) {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: ""), menu = NSMenu(title: title)
+            items.forEach(menu.addItem)
+            item.submenu = menu
+            bar.addItem(item)
+        }
+        func item(_ title: String, _ action: Selector, _ key: String, _ target: AnyObject? = nil, shift: Bool = false) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.target = target
+            if shift { item.keyEquivalentModifierMask = [.command, .shift] }
+            return item
+        }
+        add("NotchIsland", [
+            item("Settings…", #selector(AppDelegate.openSettings), ",", delegate), .separator(),
+            item("Hide NotchIsland", #selector(NSApplication.hide(_:)), "h"), .separator(),
+            item("Quit NotchIsland", #selector(NSApplication.terminate(_:)), "q")
+        ])
+        add("Edit", [
+            item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "z", shift: true), .separator(),
+            item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"), item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Select All", #selector(NSText.selectAll(_:)), "a")
+        ])
+        add("Window", [
+            item("Close", #selector(NSWindow.performClose(_:)), "w"), item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Zoom", #selector(NSWindow.performZoom(_:)), "")
+        ])
+        return bar
     }
 }
 
