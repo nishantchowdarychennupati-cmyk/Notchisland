@@ -164,8 +164,8 @@ final class PermissionCenter: ObservableObject {
         default: now[.location] = .allowed
         }
         now[.bluetooth] = Self.bluetooth
-        // (Whoever may record the screen may hear it too.)
-        now[.systemAudio] = now[.screenRecording] == .allowed ? .allowed : Self.systemAudio
+        // (Being allowed to record the screen isn't enough: macOS 26 asks about the sound all the same.)
+        now[.systemAudio] = Self.systemAudio
         let focus = NSHomeDirectory() + "/Library/DoNotDisturb/DB/Assertions.json"
         now[.fullDisk] = FileManager.default.isReadableFile(atPath: focus) ? .allowed : .notAsked
         take(now)

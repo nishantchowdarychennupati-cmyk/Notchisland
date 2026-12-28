@@ -18,7 +18,7 @@ struct WhatsNewView: View {
         ("Edit photos, sort PDFs", "Crop, light, colour and ready-made looks. Put PDF pages in order, merge them, make scans searchable."),
         ("A calmer island", "The row starts with the modules people use most. ⋯ shows all of them by name; right-click one to keep it in the row."),
         ("Paste in order", "Choose several things you copied. Every ⌘V pastes the next one."),
-        ("Menus that answer", "Sleep timer, sound output, screenshot options: every menu in the island opens with a click now.")
+        ("Settings by subject", "Eighteen subjects in place of 28 pages, and a search that opens the right one.")
     ]
 
     var body: some View {

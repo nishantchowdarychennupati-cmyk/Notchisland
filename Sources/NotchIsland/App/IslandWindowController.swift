@@ -21,7 +21,7 @@ final class IslandPanel: NSPanel {
         panel.animationBehavior = .none
         // The island keeps answering while a file dialog is open.
         panel.worksWhenModal = true
-        // Another app is nearly always the active one, and without this no button would ever say what it does.
+        // Another app is nearly always the active one.
         panel.allowsToolTipsWhenApplicationIsInactive = true
         // The island is dark in light mode, too, and so are the menus that come out of it.
         panel.appearance = NSAppearance(named: .darkAqua)

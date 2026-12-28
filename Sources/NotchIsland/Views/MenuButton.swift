@@ -18,8 +18,8 @@ indirect enum MenuLine {
 
 /// A button that opens a menu.
 ///
-/// SwiftUI's own menus don't answer the mouse in the island: they want a window that can become key, and the
-/// island never takes the keyboard away from the app you're in. This one opens its menu itself.
+/// SwiftUI's own menus come up white over the dark island in light mode, and those that look like a tile stay
+/// shut for VoiceOver. This one is dark, and opens the same way however it's pressed.
 struct MenuButton<Label: View>: View {
     let lines: () -> [MenuLine]
     @ViewBuilder let label: () -> Label

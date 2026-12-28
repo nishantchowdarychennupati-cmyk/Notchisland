@@ -65,16 +65,19 @@ final class PasteQueue: ObservableObject {
         isPressed = true
         // Usually the app asks for it a moment after the key. It may also have been quicker than the news of the key.
         // And if another clipboard app took it long before, nobody will ask again, and all that's left is to wait a little.
-        if let takenAt { advance(after: ProcessInfo.processInfo.systemUptime - takenAt < 0.5 ? 0.12 : 0.45) }
+        if let takenAt { advance(after: ProcessInfo.processInfo.systemUptime - takenAt < 0.5 ? breath : 0.45) }
     }
 
     /// Some app has asked for what's on the clipboard.
     private func taken() {
         takenAt = takenAt ?? ProcessInfo.processInfo.systemUptime
-        if isPressed { advance(after: 0.12) }
+        if isPressed { advance(after: breath) }
     }
 
-    /// Puts the next one there. (Not at once: an app may ask for the same thing in several forms.)
+    /// An app may ask for the same thing in several forms. With only one there's nothing to wait for, and the next ⌘V may come soon.
+    private var breath: TimeInterval { handover?.hasForms == true ? 0.12 : 0.03 }
+
+    /// Puts the next one there.
     private func advance(after seconds: TimeInterval) {
         next?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -92,6 +95,7 @@ final class PasteQueue: ObservableObject {
 private final class Handover: NSObject, NSPasteboardItemDataProvider {
     private var stock: [NSPasteboardItem: [NSPasteboard.PasteboardType: Data]] = [:]
     private let asked: () -> Void
+    var hasForms: Bool { stock.values.contains { $0.count > 1 } }
 
     init(asked: @escaping () -> Void) { self.asked = asked }
 

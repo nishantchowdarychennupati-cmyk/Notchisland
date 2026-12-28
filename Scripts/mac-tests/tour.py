@@ -161,3 +161,18 @@ if part in ('clicks','oldclicks'):
     time.sleep(1); before=wins(); mouse('key',11,'co'); time.sleep(1.6); shot('basket'); one=wins(); say('windows before and with a basket:',len(before),len(one))
     if go('Another basket'): mouse('click'); time.sleep(1.4); shot('basket-two'); two=wins(); say('after a click on +:',len(two))
     if go('Close and empty'): mouse('click'); time.sleep(1.2); say('after a click on x:',len(wins())); shot('basket-closed')
+if part=='swap':
+    # as an update goes: the old one is running with music on, then the new one takes its place
+    run('open','-a','Music','ci/song.m4a'); time.sleep(4); run('osascript','-e','tell application "Music" to play')
+    quit(); run('rm','-rf',APP); run('cp','-R','/tmp/old/NotchIsland.app','/Applications/'); start(); url('notchisland://open?tab=home'); time.sleep(5); url('notchisland://close'); shot('swap-old')
+    quit(); run('rm','-rf',APP); run('cp','-R','/Volumes/NotchIsland/NotchIsland.app','/Applications/'); start(); url('notchisland://open?tab=home'); time.sleep(6); shot('swap-new'); n=len(ui('list').splitlines()); say('after the update the island answers:',n)
+    if n<5: run('sample',pid(),'2','-file','shots/sample-swap.txt')
+    url('notchisland://close')
+if part=='dialog':
+    # a question of macOS is open: does the island go on working?
+    for k in ('Calendar','AudioCapture','Reminders'): run('tccutil','reset',k,D)
+    start(); away(); url('notchisland://settings?page=permissions'); time.sleep(3); say(ui('press','^Allow')); time.sleep(3); shot('dialog')
+    url('notchisland://open?tab=controls'); time.sleep(2.5); n=len(ui('list').splitlines()); say('with a question open:',n); shot('dialog-open')
+    if n<12: run('sample',pid(),'2','-file','shots/sample-dialog.txt')
+    start(); url('notchisland://open?tab=controls'); time.sleep(3); n=len(ui('list').splitlines()); say('started again with the question still open:',n); shot('dialog-again')
+    if n<12: run('sample',pid(),'2','-file','shots/sample-again.txt')
