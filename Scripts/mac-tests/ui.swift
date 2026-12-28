@@ -7,7 +7,7 @@ func get(_ e: AXUIElement, _ k: String) -> AnyObject? { var v: AnyObject?; retur
 func frame(_ e: AXUIElement) -> CGRect { var p = CGPoint.zero, s = CGSize.zero; if let v = get(e, kAXPositionAttribute) { AXValueGetValue(v as! AXValue, .cgPoint, &p) }; if let v = get(e, kAXSizeAttribute) { AXValueGetValue(v as! AXValue, .cgSize, &s) }; return CGRect(origin: p, size: s) }
 struct Item { let e: AXUIElement, role: String, label: String, help: String, value: String, on: Bool, box: CGRect, window: String }
 var items: [Item] = [], seen = 0, words: [String] = []
-let wanted: Set<String> = ["AXButton", "AXMenuButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXSlider", "AXTextField", "AXTextArea", "AXLink", "AXDisclosureTriangle", "AXSwitch"]
+let wanted: Set<String> = ["AXButton", "AXMenuButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXSlider", "AXIncrementor", "AXTextField", "AXTextArea", "AXLink", "AXDisclosureTriangle", "AXSwitch"]
 func text(_ e: AXUIElement, _ depth: Int) -> [String] { var out = ["AXDescription", "AXTitle", "AXValue"].compactMap { get(e, $0) as? String }.filter { !$0.isEmpty }; if depth < 3 { for c in get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { out += text(c, depth + 1) } }; return out }
 func walk(_ e: AXUIElement, _ depth: Int, _ window: String) {
     seen += 1; guard seen < 6000, depth < 70 else { return }

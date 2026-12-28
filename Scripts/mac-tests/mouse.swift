@@ -27,17 +27,21 @@ func fingers(_ dx: Double, _ dy: Double, _ seconds: Double) {
         e.post(tap: .cghidEventTap); usleep(16_000)
     }
 }
+/// Every key let go: otherwise the Mac goes on believing that ⌘ is held down, and the island lets clicks through.
+func letGo() { let e = CGEvent(keyboardEventSource: src, virtualKey: 55, keyDown: false)!; e.type = .flagsChanged; e.flags = []; e.post(tap: .cghidEventTap); usleep(30_000) }
 switch a[1] {
+case "flags": print("held:", NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue)
 case "move": glide(to: CGPoint(x: n(2), y: n(3)), max(n(4), 0.02), .mouseMoved)
 case "key":
     var f: CGEventFlags = []
     if CommandLine.arguments.count > 3 { let m = CommandLine.arguments[3]; if m.contains("c") { f.insert(.maskControl) }; if m.contains("o") { f.insert(.maskAlternate) }; if m.contains("m") { f.insert(.maskCommand) }; if m.contains("s") { f.insert(.maskShift) } }
     for down in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(n(2)), keyDown: down)!; e.flags = f; e.post(tap: .cghidEventTap); usleep(40_000) }
+    letGo()
 case "type":  // letters, whatever the keyboard's layout
     for letter in CommandLine.arguments[2] { for down in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down)!; var u = Array(String(letter).utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u); e.post(tap: .cghidEventTap); usleep(18_000) } }
 case "click": post(.leftMouseDown, here); usleep(70_000); post(.leftMouseUp, here)
 case "escape": for d in [true, false] { CGEvent(keyboardEventSource: src, virtualKey: 53, keyDown: d)?.post(tap: .cghidEventTap); usleep(30_000) }
-case "paste": for d in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: 9, keyDown: d)!; e.flags = .maskCommand; e.post(tap: .cghidEventTap); usleep(30_000) }
+case "paste": for d in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: 9, keyDown: d)!; e.flags = .maskCommand; e.post(tap: .cghidEventTap); usleep(30_000) }; letGo()
 case "calm": print("reduce motion", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "reduce transparency", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
 case "down": post(.leftMouseDown, here); usleep(120_000)
 case "dragto": glide(to: CGPoint(x: n(2), y: n(3)), max(n(4), 0.1), .leftMouseDragged)

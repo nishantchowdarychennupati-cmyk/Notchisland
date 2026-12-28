@@ -54,6 +54,7 @@ if part=='new':
     for t in ('one','two','three'): say(ui('press',' '+t+'$|^'+t+'$')); time.sleep(0.4)
     shot('pick',TOP); say(ui('press','^Paste in Order')); time.sleep(0.8); shot('paste-ready',TOP); url('notchisland://close'); time.sleep(0.8); shot('paste-closed',TOP); run('osascript','-e','tell application "TextEdit" to activate'); time.sleep(1)
     for i in range(3): mouse('paste'); time.sleep(0.6)
+    time.sleep(2)
     say('pasted in order:',run('osascript','-e','tell application "TextEdit" to get text of document 1'))
     run('osascript','-e','tell application "TextEdit" to set text of document 1 to ""'); url('notchisland://open?tab=clipboard'); time.sleep(1.4); say(ui('press','^Choose several'))
     for w in ('one','two','three'): time.sleep(0.3); ui('press','NotchIsland, '+w)
@@ -115,8 +116,11 @@ if part=='dark':
     run('osascript','-e','tell application "System Events" to tell appearance preferences to set dark mode to true'); time.sleep(1); start()
     for p in ('home','appearance','convert','permissions','tabs','lock'): url('notchisland://settings?page='+p); time.sleep(1.5); window('dark-'+p)
     quit(); run('defaults','delete',D); run('open','-a',APP); time.sleep(6); window('dark-welcome'); quit(); run('osascript','-e','tell application "System Events" to tell appearance preferences to set dark mode to false')
-if part=='clicks':
-    Z=[os.path.abspath('ci/z/'+f) for f in sorted(os.listdir('ci/z'))]; start(shelfItems=Z[:5]); away()
+if part in ('clicks','oldclicks'):
+    PRE='old-' if part=='oldclicks' else ''; real=shot
+    def shot(n,box=None): real(PRE+n,box)
+    say('held keys',mouse('flags'))
+    Z=[os.path.abspath('ci/z/'+f) for f in sorted(os.listdir('ci/z'))]; run('open','-a','Music','ci/song.m4a'); time.sleep(5); run('osascript','-e','tell application "Music" to play'); run('osascript','-e','tell application "System Events" to set visible of process "Music" to false'); start(shelfItems=Z[:5]); away()
     for t in ('some text','https://www.apple.com/mac'): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.1)
     def find(label):
         rows=[l.split('\t') for l in ui('list').splitlines()]; return next((r for r in rows if len(r)>6 and re.search(label,r[3]+' '+r[4])),None)
