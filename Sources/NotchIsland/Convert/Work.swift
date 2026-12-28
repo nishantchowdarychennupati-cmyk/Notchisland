@@ -10,8 +10,8 @@ final class Work {
         var words = ""
         /// To translate into ("de").
         var language = Locale.current.language.languageCode?.identifier ?? "en"
-        /// Asks for a password; nil when you'd rather not.
-        var password: () -> String? = { nil }
+        /// Asks for a password (`true`: the last one was wrong); nil when you'd rather not.
+        var password: (_ again: Bool) -> String? = { _ in nil }
     }
 
     let options: Options

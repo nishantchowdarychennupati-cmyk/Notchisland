@@ -25,7 +25,7 @@ enum ConvertCommand {
             case "size": options.longSide = parts.last.flatMap(Int.init)
             case "words": options.words = parts.last ?? ""
             // (Not as an option: whatever is typed there can be seen by other programs.)
-            case "password-from-environment": options.password = { ProcessInfo.processInfo.environment["NOTCH_PASSWORD"] }
+            case "password-from-environment": options.password = { _ in ProcessInfo.processInfo.environment["NOTCH_PASSWORD"] }
             default: complain("There's no option “\(option)”"); exit(64)
             }
         }

@@ -74,7 +74,7 @@ extension IslandModel {
         }
         options.language = prefs.translateTarget
         let isNew = recipe.id == "zip.lock"
-        options.password = { DispatchQueue.main.sync { Ask.password(isNew: isNew, for: first.lastPathComponent) } }
+        options.password = { again in DispatchQueue.main.sync { Ask.password(isNew: isNew, for: first.lastPathComponent, again: again) } }
         Converter.shared.make(recipe, of: files, options: options)
     }
 
@@ -157,14 +157,14 @@ enum Ask {
         return words.isEmpty ? nil : words
     }
 
-    static func password(isNew: Bool, for name: String) -> String? {
+    static func password(isNew: Bool, for name: String, again isAgain: Bool = false) -> String? {
         let first = NSSecureTextField(frame: NSRect(x: 0, y: isNew ? 32 : 0, width: 260, height: 24)), again = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         first.placeholderString = "Password"
         again.placeholderString = "Once more"
         let box = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: isNew ? 56 : 24))
         box.addSubview(first)
         if isNew { box.addSubview(again); first.nextKeyView = again }
-        var text = isNew ? "Nobody can open the archive without it, not even you. NotchIsland doesn’t keep it." : "“\(name)” is locked."
+        var text = isNew ? "Nobody can open the archive without it, not even you. NotchIsland doesn’t keep it." : isAgain ? "That wasn’t it. Try again." : "“\(name)” is locked."
         while true {
             guard run(isNew ? "Choose a password" : "Password", text, box, first: first, button: isNew ? "Lock" : "Unlock") else { return nil }
             if first.stringValue.isEmpty { continue }

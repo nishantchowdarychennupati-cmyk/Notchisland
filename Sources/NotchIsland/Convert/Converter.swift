@@ -176,7 +176,7 @@ enum Cook {
             let single = files.count == 1 ? (ShelfStore.isFolder(first) ? first.lastPathComponent : first.deletingPathExtension().lastPathComponent) : "Archive"
             return try one(single, id) { try ArchiveTools.pack(files, as: id, to: $0, work: work) }
         case "zip.lock":
-            guard let password = work.options.password(), !password.isEmpty else { throw CancellationError() }
+            guard let password = work.options.password(false), !password.isEmpty else { throw CancellationError() }
             return try one((files.count == 1 ? first.deletingPathExtension().lastPathComponent : "Archive") + " (locked)", "zip") { try LockedZip.pack(files, password: password, to: $0, work: work) }
         case "pdf.merge",
              "pdf" where files.count > 1 && kinds.isSubset(of: [.photo, .pdf]):

@@ -38,7 +38,7 @@ enum ArchiveTools {
     }
 
     /// The archive repacked in another format. What's in it stays the same.
-    static func repack(_ url: URL, as format: String, to result: URL, password: () -> String?, work: Work) throws {
+    static func repack(_ url: URL, as format: String, to result: URL, password: (Bool) -> String?, work: Work) throws {
         let folder = try DocumentTools.temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         try open(url, into: folder, password: password, work: work)
@@ -48,7 +48,7 @@ enum ArchiveTools {
     }
 
     /// Takes everything out: a single file or folder lands beside the archive, several in a folder named after it.
-    static func unpack(_ url: URL, beside home: URL, password: () -> String?, work: Work) throws -> URL {
+    static func unpack(_ url: URL, beside home: URL, password: (Bool) -> String?, work: Work) throws -> URL {
         // On the same disk, so that moving it into place is only a new name.
         let folder = try (try? FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: home, create: true)) ?? DocumentTools.temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -73,10 +73,13 @@ enum ArchiveTools {
         try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { ![".DS_Store", "__MACOSX"].contains($0.lastPathComponent) }.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
 
-    private static func open(_ url: URL, into folder: URL, password: () -> String?, work: Work) throws {
+    private static func open(_ url: URL, into folder: URL, password: (Bool) -> String?, work: Work) throws {
         if let locked = LockedZip.isLocked(url), locked {
-            guard let words = password() else { throw CancellationError() }
-            return try LockedZip.unpack(url, password: words, into: folder, work: work)
+            // Three tries: fingers slip.
+            for attempt in 0..<3 {
+                guard let words = password(attempt > 0) else { throw CancellationError() }
+                do { return try LockedZip.unpack(url, password: words, into: folder, work: work) } catch let trouble as ConvertTrouble where trouble.errorDescription == LockedZip.wrong && attempt < 2 { continue }
+            }
         }
         let ending = url.pathExtension.lowercased(), isTar = url.deletingPathExtension().pathExtension.lowercased() == "tar"
         // A single packed file, not an archive.
@@ -92,7 +95,7 @@ enum ArchiveTools {
         }
     }
 
-    private static func isFull(_ folder: URL) -> Bool { ((try? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?.volumeAvailableCapacity ?? .max) < 1_500_000_000 }
+    private static func isFull(_ folder: URL) -> Bool { ((try? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?.volumeAvailableCapacity ?? .max) < 400_000_000 }
 
     /// Links that lead out of the folder go, and what came from the internet stays marked as such, so that macOS
     /// checks programs in it before they first open.
