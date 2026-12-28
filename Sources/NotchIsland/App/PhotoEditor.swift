@@ -226,8 +226,8 @@ private struct PhotoEditorView: View {
                 .frame(width: geo.size.width, height: geo.size.height)
             }
             HStack(spacing: 6) {
-                Button { editor.undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(editor.past.isEmpty).keyboardShortcut("z", modifiers: .command).help("Undo (⌘Z)")
-                Button { editor.redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(editor.future.isEmpty).keyboardShortcut("z", modifiers: [.command, .shift]).help("Redo (⇧⌘Z)")
+                Button { editor.undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(editor.past.isEmpty).keyboardShortcut("z", modifiers: .command).hint("Undo (⌘Z)")
+                Button { editor.redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(editor.future.isEmpty).keyboardShortcut("z", modifiers: [.command, .shift]).hint("Redo (⇧⌘Z)")
                 Spacer()
                 let size = editor.edits.size(of: editor.size)
                 Text("\(Int(size.width)) × \(Int(size.height))").font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.55)).contentTransition(.numericText())
@@ -342,7 +342,7 @@ private struct PhotoEditorView: View {
     }
 
     private func tool(_ symbol: String, _ help: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(maxWidth: .infinity).frame(height: 38) }.buttonStyle(EditorChip(isOn: false)).help(help).accessibilityLabel(help)
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(maxWidth: .infinity).frame(height: 38) }.buttonStyle(EditorChip(isOn: false)).hint(help).accessibilityLabel(help)
     }
 
     private var sizes: some View {

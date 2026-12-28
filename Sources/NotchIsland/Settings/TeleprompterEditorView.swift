@@ -53,9 +53,9 @@ struct TeleprompterEditorView: View {
             .safeAreaInset(edge: .bottom) {
                 HStack {
                     Button { newScript() } label: { Image(systemName: "plus") }
-                        .help("New script")
+                        .hint("New script")
                     Button { confirmDelete = true } label: { Image(systemName: "minus") }
-                        .help("Delete script")
+                        .hint("Delete script")
                         .disabled(prefs.teleprompterScripts.count <= 1)
                     Spacer()
                 }

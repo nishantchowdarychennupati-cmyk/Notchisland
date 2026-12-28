@@ -91,7 +91,7 @@ struct DeskPane: View {
                             let on = self.look(of: face) == look, starred = setting(face).stars.contains(look)
                             VStack(spacing: 5) {
                                 LookPicture(model: model, store: store, look: look).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(on ? Color.accentColor : .primary.opacity(0.12), lineWidth: on ? 2.5 : 0.75))
-                                    .overlay(alignment: .topTrailing) { Button { star(look) } label: { Image(systemName: starred ? "star.fill" : "star").font(.system(size: 11, weight: .bold)).foregroundStyle(starred ? .yellow : .white).padding(5).background(Circle().fill(.black.opacity(0.45))) }.buttonStyle(.plain).padding(5).opacity(on ? 0 : 1).help("Give this look a page of its own") }
+                                    .overlay(alignment: .topTrailing) { Button { star(look) } label: { Image(systemName: starred ? "star.fill" : "star").font(.system(size: 11, weight: .bold)).foregroundStyle(starred ? .yellow : .white).padding(5).background(Circle().fill(.black.opacity(0.45))) }.buttonStyle(.plain).padding(5).opacity(on ? 0 : 1).hint("Give this look a page of its own") }
                                     .onTapGesture { change(face) { $0.look = look } }
                                 Text(look.title).font(.system(size: 11.5, weight: on ? .semibold : .regular))
                             }

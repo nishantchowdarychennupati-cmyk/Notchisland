@@ -139,7 +139,7 @@ private struct CallButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(PressableStyle())
-        .help(action.title)
+        .hint(action.title)
         .accessibilityLabel(action.title)
     }
 }
@@ -459,7 +459,7 @@ struct AlertCardView: View {
     private func cardButton(_ symbol: String, _ help: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: symbol) }
             .buttonStyle(IconButtonStyle(size: 30))
-            .help(help)
+            .hint(help)
     }
 
     private func transport(_ symbol: String, _ action: @escaping () -> Void) -> some View {

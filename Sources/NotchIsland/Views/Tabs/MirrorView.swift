@@ -60,7 +60,7 @@ struct MirrorView: View {
                     .help("Shape, size, zoom, light and which camera")
                 Button { model.openCameraWindow() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                     .buttonStyle(IconButtonStyle(size: 26))
-                    .help("A bigger camera window")
+                    .hint("A bigger camera window")
             }
             Spacer(minLength: 8)
             HStack(spacing: 14) {

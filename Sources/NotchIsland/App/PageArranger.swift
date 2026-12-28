@@ -88,9 +88,9 @@ private struct PageArrangerView: View {
                     Text(arranger.chosen.isEmpty ? "\(arranger.pages.count) pages · drag them where you want them" : "\(arranger.chosen.count) chosen").font(.system(size: 12)).foregroundStyle(.white.opacity(0.55))
                 }
                 Spacer()
-                Button { arranger.undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(arranger.past.isEmpty).keyboardShortcut("z", modifiers: .command).help("Undo (⌘Z)")
-                Button { arranger.turn() } label: { Image(systemName: "rotate.right") }.help(arranger.chosen.isEmpty ? "Turn every page" : "Turn the chosen pages")
-                Button { arranger.remove() } label: { Image(systemName: "trash") }.disabled(arranger.chosen.isEmpty).keyboardShortcut(.delete, modifiers: []).help("Leave the chosen pages out")
+                Button { arranger.undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(arranger.past.isEmpty).keyboardShortcut("z", modifiers: .command).hint("Undo (⌘Z)")
+                Button { arranger.turn() } label: { Image(systemName: "rotate.right") }.hint(arranger.chosen.isEmpty ? "Turn every page" : "Turn the chosen pages")
+                Button { arranger.remove() } label: { Image(systemName: "trash") }.disabled(arranger.chosen.isEmpty).keyboardShortcut(.delete, modifiers: []).hint("Leave the chosen pages out")
             }
             .buttonStyle(IconButtonStyle(size: 32))
             .padding(.leading, 84)

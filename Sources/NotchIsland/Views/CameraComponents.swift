@@ -171,15 +171,15 @@ struct CameraToolbar: View {
                 Image(systemName: prefs.cameraFlash ? "bolt.fill" : "bolt.slash")
                     .foregroundStyle(prefs.cameraFlash ? Color.yellow : Color.white)
             }
-            .help("Screen flash when taking a photo")
+            .hint("Screen flash when taking a photo")
 
             Button { prefs.mirrorGrid.toggle() } label: {
                 Image(systemName: "squareshape.split.3x3").foregroundStyle(prefs.mirrorGrid ? accent : Color.white)
             }
-            .help("Grid")
+            .hint("Grid")
 
             Button { camera.showVideoEffects() } label: { Image(systemName: "wand.and.stars") }
-                .help("Video Effects: Portrait, Studio Light, Center Stage, backgrounds")
+                .hint("Video Effects: Portrait, Studio Light, Center Stage, backgrounds")
 
             Menu {
                 ForEach(camera.devices, id: \.uniqueID) { device in
@@ -201,7 +201,7 @@ struct CameraToolbar: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .frame(width: size, height: size)
-            .help("Choose camera (built-in, iPhone or external)")
+            .hint("Choose camera (built-in, iPhone or external)")
             .disabled(camera.isRecording)
         }
         .buttonStyle(IconButtonStyle(size: size))
@@ -257,7 +257,7 @@ struct CaptureStrip: View {
                         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.white.opacity(0.08)))
                 }
                 .buttonStyle(PressableStyle())
-                .help("Open the captures folder")
+                .hint("Open the captures folder")
             }
             .animation(islandSpring, value: store.items)
         }

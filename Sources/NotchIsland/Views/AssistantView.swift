@@ -35,10 +35,10 @@ struct AssistantView: View {
         .overlay(alignment: .topTrailing) {
             VStack(spacing: 4) {
                 Button { assistant.dismiss() } label: { Image(systemName: "xmark") }
-                    .help("Never mind")
+                    .hint("Never mind")
                 if assistant.isListening && assistant.prompt == nil {
                     Button { model.typeBar.show() } label: { Image(systemName: "keyboard") }
-                        .help("Type instead (⌃⌥K)")
+                        .hint("Type instead (⌃⌥K)")
                         .transition(.opacity)
                 }
             }

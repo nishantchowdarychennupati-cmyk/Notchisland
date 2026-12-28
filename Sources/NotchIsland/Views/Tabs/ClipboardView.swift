@@ -60,15 +60,15 @@ struct ClipboardView: View {
                 }
                 if !inWindow, let model {
                     Button { model.openModuleWindow(.clipboard) } label: { Image(systemName: "magnifyingglass") }
-                        .help("Search everything you've copied")
+                        .hint("Search everything you've copied")
                 }
                 if !showSnippets && !store.items.isEmpty {
                     if model != nil, store.items.count > 1 {
                         Button { withAnimation(islandSpring) { isPicking = true } } label: { Image(systemName: "checklist") }
-                            .help("Choose several: paste them one after the other, or join them")
+                            .hint("Choose several: paste them one after the other, or join them")
                     }
                     Button { withAnimation(islandSpring) { store.clear() } } label: { Image(systemName: "trash") }
-                        .help("Clear history (favourites and pins stay)")
+                        .hint("Clear history (favourites and pins stay)")
                 }
                 }
             }
@@ -110,8 +110,8 @@ struct ClipboardView: View {
                 .help("Copies them as one text, a line each")
             Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { chosen.forEach(store.remove) }; endPicking() } label: { Image(systemName: "trash") }
                 .disabled(picked.isEmpty)
-                .help("Delete the chosen ones")
-            Button { endPicking() } label: { Image(systemName: "xmark") }.help("Stop choosing")
+                .hint("Delete the chosen ones")
+            Button { endPicking() } label: { Image(systemName: "xmark") }.hint("Stop choosing")
         }
     }
 
@@ -267,7 +267,7 @@ private struct PasteStatus: View {
             HStack(spacing: 6) {
                 Image(systemName: "square.stack.3d.up.fill").font(.system(size: 10, weight: .semibold))
                 Text("⌘V pastes \(queue.index + 1) of \(queue.items.count)").font(.system(size: 11, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
-                Button { withAnimation(islandSpring) { queue.stop() } } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)) }.buttonStyle(.plain).help("Stop pasting in order")
+                Button { withAnimation(islandSpring) { queue.stop() } } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)) }.buttonStyle(.plain).hint("Stop pasting in order")
             }
             .foregroundStyle(.black)
             .padding(.horizontal, 10).padding(.vertical, 5)

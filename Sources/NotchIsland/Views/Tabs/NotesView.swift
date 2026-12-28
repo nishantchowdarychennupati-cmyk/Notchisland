@@ -21,15 +21,15 @@ struct NotesView: View {
                     Spacer()
                     Button { model.typeBar.show(for: .note) } label: { Image(systemName: "plus") }
                         .buttonStyle(IconButtonStyle(size: 20))
-                        .help("Add a line")
+                        .hint("Add a line")
                     if !notes.scratchpad.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Button { model.sendToAppleNotes() } label: { Image(systemName: "square.and.arrow.up") }
                             .buttonStyle(IconButtonStyle(size: 20))
-                            .help("Send a copy to Apple’s Notes")
+                            .hint("Send a copy to Apple’s Notes")
                     }
                     Button { model.openNotes() } label: { Image(systemName: "square.and.pencil") }
                         .buttonStyle(IconButtonStyle(size: 20))
-                        .help("Open the Notes window")
+                        .hint("Open the Notes window")
                 }
                 ScrollView(.vertical, showsIndicators: false) {
                     Text(notes.scratchpad.isEmpty ? "Jot things down in the Notes window." : notes.scratchpad)
@@ -57,7 +57,7 @@ struct NotesView: View {
                     }
                     Button { model.typeBar.show(for: .todo) } label: { Image(systemName: "plus") }
                         .buttonStyle(IconButtonStyle(size: 20))
-                        .help("Add a to-do")
+                        .hint("Add a to-do")
                 }
                 if notes.todos.isEmpty {
                     Text("Press ＋ to add the first one.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))

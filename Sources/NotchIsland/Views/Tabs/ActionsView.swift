@@ -45,7 +45,7 @@ struct ActionsView: View {
                 Spacer()
                 Button { shortcuts.openApp() } label: { Image(systemName: "plus") }
                     .buttonStyle(IconButtonStyle(size: 18))
-                    .help("Open the Shortcuts app")
+                    .hint("Open the Shortcuts app")
             }
             if shortcuts.isLoading && shortcuts.all.isEmpty {
                 ProgressView().controlSize(.small)

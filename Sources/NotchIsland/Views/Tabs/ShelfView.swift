@@ -78,13 +78,13 @@ struct ShelfView: View {
                     HStack(spacing: 2) {
                         recentsButton
                         Button { shelf.airDropAll() } label: { Image(systemName: "dot.radiowaves.left.and.right") }
-                            .help("AirDrop everything")
+                            .hint("AirDrop everything")
                         Button { FileDrag.copy(shelf.items) } label: { Image(systemName: "doc.on.doc") }
-                            .help("Copy the files, then paste them with ⌘V (WhatsApp, Mail, Finder…)")
+                            .hint("Copy the files, then paste them with ⌘V (WhatsApp, Mail, Finder…)")
                         Button { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { shelf.clear() } } label: {
                             Image(systemName: "trash")
                         }
-                        .help("Clear the shelf (pinned files stay). Right-click the shelf to add a folder.")
+                        .hint("Clear the shelf (pinned files stay). Right-click the shelf to add a folder.")
                     }
                     .buttonStyle(IconButtonStyle(size: 26))
                 }
@@ -106,7 +106,7 @@ struct ShelfView: View {
             Image(systemName: showRecents ? "tray.full.fill" : "clock.arrow.circlepath").contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(IconButtonStyle(size: 26))
-        .help(showRecents ? "Back to the shelf" : "Your recent files")
+        .hint(showRecents ? "Back to the shelf" : "Your recent files")
     }
 
     /// Files you've used lately: drag one straight out, or add it to the shelf.
@@ -167,7 +167,7 @@ private struct RecentFileView: View {
             if hovering {
                 Button(action: onAdd) { Image(systemName: "plus") }
                     .buttonStyle(IconButtonStyle(size: 20))
-                    .help("Keep it on the shelf")
+                    .hint("Keep it on the shelf")
             }
         }
         .contentShape(Rectangle())

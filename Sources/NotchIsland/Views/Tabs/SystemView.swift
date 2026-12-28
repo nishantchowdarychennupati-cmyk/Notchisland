@@ -93,7 +93,7 @@ struct SystemView: View {
                                 .contentShape(Circle())
                         }
                         .buttonStyle(PressableStyle())
-                        .help(item.help)
+                        .hint(item.help)
                     }
                 }
             }
@@ -304,7 +304,7 @@ private struct TopRow: View {
             if hovering, let app {
                 Button { app.terminate() } label: { Image(systemName: "xmark") }
                     .buttonStyle(IconButtonStyle(size: 20))
-                    .help("Quit \(item.name)")
+                    .hint("Quit \(item.name)")
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             } else {
                 Text(text).font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(color)

@@ -857,7 +857,7 @@ struct CompactView: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonStyle(PressableStyle())
-                .help(model.media.isPlaying ? "Pause" : "Play")
+                .hint(model.media.isPlaying ? "Pause" : "Play")
                 .transition(.scale(scale: 0.5).combined(with: .opacity))
             } else {
                 AudioVisualizer(style: prefs.visualizer, playing: model.media.isPlaying,

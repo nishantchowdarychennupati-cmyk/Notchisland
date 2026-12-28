@@ -135,10 +135,10 @@ struct BluetoothView: View {
                 Spacer()
                 Button { bluetooth.refresh() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(IconButtonStyle(size: 20))
-                    .help("Refresh")
+                    .hint("Refresh")
                 Button { SystemSettingsLink.openPane("com.apple.BluetoothSettings") } label: { Image(systemName: "gearshape") }
                     .buttonStyle(IconButtonStyle(size: 20))
-                    .help("Bluetooth settings")
+                    .hint("Bluetooth settings")
             }
             if !permissions.isAllowed(.bluetooth) {
                 HStack(spacing: 10) {
@@ -260,7 +260,7 @@ struct TranslatePanel: View {
                     Spacer()
                     Button { loadClipboard() } label: { Image(systemName: "arrow.clockwise") }
                         .buttonStyle(IconButtonStyle(size: 20))
-                        .help("Use what's on the clipboard now")
+                        .hint("Use what's on the clipboard now")
                 }
                 ScrollView { Text(source.isEmpty ? "Copy some text, then open this tab." : source)
                     .font(.system(size: 13)).frame(maxWidth: .infinity, alignment: .leading)
@@ -284,7 +284,7 @@ struct TranslatePanel: View {
                     Button { model.clipboard.copyText(result) } label: { Image(systemName: "doc.on.doc") }
                         .buttonStyle(IconButtonStyle(size: 20))
                         .disabled(result.isEmpty)
-                        .help("Copy the translation")
+                        .hint("Copy the translation")
                 }
                 if let missing {
                     downloadPrompt(missing)
@@ -490,7 +490,7 @@ struct CodeView: View {
                     CardTitle("Claude Code", symbol: "sparkles", color: claudeColor)
                     Spacer()
                     Button { agents.openTerminal() } label: { Image(systemName: "terminal") }
-                        .buttonStyle(IconButtonStyle(size: 20)).help("Open your terminal")
+                        .buttonStyle(IconButtonStyle(size: 20)).hint("Open your terminal")
                 }
                 UsageLine(usage: model.codeUsage, color: claudeColor)
                 if !AgentMonitor.isInstalled {

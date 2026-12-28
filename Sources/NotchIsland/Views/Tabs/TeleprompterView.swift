@@ -156,7 +156,7 @@ struct TeleprompterView: View {
             HStack(spacing: 10) {
                 Button { tp.restart() } label: { Image(systemName: "backward.end.fill") }
                     .buttonStyle(IconButtonStyle(size: 24))
-                    .help("Back to the start")
+                    .hint("Back to the start")
                 Button(action: playOrPause) {
                     Image(systemName: tp.isActive || pacer.isListening ? "pause.fill" : (prefs.tpFollowVoice ? "mic.fill" : "play.fill"))
                         .font(.system(size: 16, weight: .bold))
@@ -171,7 +171,7 @@ struct TeleprompterView: View {
                         .foregroundStyle(prefs.tpMirror ? accent : Color.white)
                 }
                 .buttonStyle(IconButtonStyle(size: 24))
-                .help("Mirror text (for teleprompter glass)")
+                .hint("Mirror text (for teleprompter glass)")
             }
 
             // Scroll by itself, or keep pace with your voice.
@@ -209,7 +209,7 @@ struct TeleprompterView: View {
                 Button { prefs.tpFontSize = max(14, prefs.tpFontSize - 2) } label: { Image(systemName: "textformat.size.smaller") }
                 Button { prefs.tpFontSize = min(44, prefs.tpFontSize + 2) } label: { Image(systemName: "textformat.size.larger") }
                 Button { model.openTeleprompterEditor() } label: { Image(systemName: "square.and.pencil") }
-                    .help("Open the Teleprompter editor to write or paste your speech")
+                    .hint("Open the Teleprompter editor to write or paste your speech")
             }
             .buttonStyle(IconButtonStyle(size: 22))
 

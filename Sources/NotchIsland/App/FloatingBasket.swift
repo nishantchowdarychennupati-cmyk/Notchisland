@@ -481,7 +481,7 @@ private struct BasketView: View {
                 .background(Circle().fill(.white.opacity(0.12)))
         }
         .buttonStyle(.plain)
-        .help(help)
+        .hint(help)
     }
 
     private func item(_ url: URL) -> some View {

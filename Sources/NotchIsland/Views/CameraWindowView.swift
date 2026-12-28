@@ -64,7 +64,7 @@ struct CameraWindowView: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Filter")
+            .hint("Filter")
             CaptureStrip(store: model.captures,
                          folder: prefs.cameraMode == .photo ? prefs.photoFolderURL : prefs.videoFolderURL,
                          thumbSize: 34)

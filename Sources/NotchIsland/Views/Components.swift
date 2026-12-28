@@ -942,6 +942,14 @@ private struct LivePulse: View {
 }
 
 /// What a module shows when there's nothing in it yet: one icon, one line, centred.
+extension View {
+    /// What a button that's only a picture does: for the pointer that rests on it, and by name for VoiceOver.
+    func hint(_ text: String) -> some View {
+        let end = [": ", " (", ". ", ", ", "; "].compactMap { text.range(of: $0)?.lowerBound }.min() ?? text.endIndex
+        return help(text).accessibilityLabel(String(text[..<end]))
+    }
+}
+
 struct EmptyHint: View {
     let symbol: String
     let text: String

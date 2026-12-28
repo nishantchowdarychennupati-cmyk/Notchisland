@@ -241,7 +241,7 @@ struct TerminalView: View {
                 Button("Stop", action: terminal.stop).controlSize(.small)
             } else {
                 Button { terminal.clear() } label: { Image(systemName: "trash") }
-                    .buttonStyle(.plain).help("Clear output")
+                    .buttonStyle(.plain).hint("Clear output")
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 7)

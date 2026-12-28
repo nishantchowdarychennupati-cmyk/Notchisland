@@ -85,7 +85,7 @@ struct PaperPane: View {
     private func star(_ item: PaperKind) -> some View {
         let on = paper.s.favourites.contains(item)
         return Button { paper.s.star(item) } label: { Image(systemName: on ? "star.fill" : "star").font(.system(size: 11, weight: .semibold)).foregroundStyle(on ? Color.yellow : .secondary).padding(7).contentShape(Rectangle()) }
-            .buttonStyle(.plain).help(on ? "Remove from favourites" : "Add to favourites").padding(3)
+            .buttonStyle(.plain).hint(on ? "Remove from favourites" : "Add to favourites").padding(3)
     }
 }
 

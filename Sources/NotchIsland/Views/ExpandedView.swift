@@ -87,7 +87,7 @@ struct ExpandedView: View {
                             .foregroundStyle(.orange)
                     }
                     .buttonStyle(PressableStyle())
-                    .help(model.keepAwake.until.map { "Keeping the Mac awake until \($0.formatted(date: .omitted, time: .shortened)) — click to stop" }
+                    .hint(model.keepAwake.until.map { "Keeping the Mac awake until \($0.formatted(date: .omitted, time: .shortened)) — click to stop" }
                           ?? "Keeping the Mac awake — click to stop")
                     .transition(.scale.combined(with: .opacity))
                 }
@@ -138,7 +138,7 @@ struct ExpandedView: View {
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(HeaderButtonStyle(active: active, accent: model.accent))
-        .help(help)
+        .hint(help)
     }
 }
 
@@ -324,6 +324,11 @@ struct TabSwitcher: View {
                             }
                         }
                         .help(tab.title)
+                        // (The bar is one surface to slide on. For VoiceOver it's a row of buttons.)
+                        .accessibilityElement()
+                        .accessibilityLabel(tab.title)
+                        .accessibilityAddTraits(model.tab == tab ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityAction { model.select(tab) }
                         .id(tab)
                         .contextMenu {
                             Button("Open \(tab.title) in Window") { model.openModuleWindow(tab) }

@@ -226,7 +226,7 @@ struct CountdownView: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .help("Start another timer beside this one")
+                .hint("Start another timer beside this one")
             }
             .buttonStyle(PillButtonStyle())
             if !timer.others.isEmpty { otherTimers }
@@ -244,7 +244,7 @@ struct CountdownView: View {
                     }
                     Button { withAnimation(islandSpring) { timer.cancelOther(side.id) } } label: { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
                         .buttonStyle(PressableStyle())
-                        .help("Stop this timer")
+                        .hint("Stop this timer")
                 }
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.orange)

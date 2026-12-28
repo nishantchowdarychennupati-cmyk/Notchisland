@@ -44,7 +44,7 @@ struct AgendaView: View {
                 if calendar.hasAccess, let onAdd {
                     Button { onAdd(.event) } label: { Image(systemName: "plus") }
                         .buttonStyle(IconButtonStyle(size: 20))
-                        .help("New event: just type “Lunch with Sam tomorrow 1pm”")
+                        .hint("New event: just type “Lunch with Sam tomorrow 1pm”")
                 }
             }
             if !calendar.hasAccess {
@@ -81,7 +81,7 @@ struct AgendaView: View {
                 if calendar.hasReminderAccess, let onAdd {
                     Button { onAdd(.reminder) } label: { Image(systemName: "plus") }
                         .buttonStyle(IconButtonStyle(size: 20))
-                        .help("New reminder: just type “Call mum at six”")
+                        .hint("New reminder: just type “Call mum at six”")
                 }
             }
             if !calendar.hasReminderAccess {

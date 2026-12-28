@@ -112,7 +112,7 @@ private struct RingWorkshop: View {
                         Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
                         SliceName(slice: slice)
                         Spacer()
-                        Button { set(layout.filter { $0 != raw }) } label: { Image(systemName: "minus.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.borderless).disabled(layout.count < 3).help("Take it out")
+                        Button { set(layout.filter { $0 != raw }) } label: { Image(systemName: "minus.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.borderless).disabled(layout.count < 3).hint("Take it out")
                     }
                 }
                 .onMove { from, to in var new = layout; new.move(fromOffsets: from, toOffset: to); set(new) }

@@ -70,7 +70,7 @@ struct ConvertView: View {
                 HStack {
                     CardTitle("Made Lately", symbol: "clock.arrow.circlepath", color: .white.opacity(0.7))
                     Spacer()
-                    if !converter.recent.isEmpty { Button { withAnimation(islandSpring) { converter.clearRecent() } } label: { Image(systemName: "xmark") }.buttonStyle(IconButtonStyle(size: 20)).help("Forget this list. The files stay.") }
+                    if !converter.recent.isEmpty { Button { withAnimation(islandSpring) { converter.clearRecent() } } label: { Image(systemName: "xmark") }.buttonStyle(IconButtonStyle(size: 20)).hint("Forget this list. The files stay.") }
                 }
                 if converter.recent.isEmpty { EmptyHint(symbol: "square.stack.3d.up", text: "What you make shows up here") } else {
                     ScrollView(.vertical, showsIndicators: false) {
@@ -131,7 +131,7 @@ private struct RecentConversion: View {
             }
             Spacer(minLength: 4)
             if hovering {
-                Button { withAnimation(islandSpring) { Converter.shared.undo(record) } } label: { Image(systemName: "arrow.uturn.backward") }.buttonStyle(IconButtonStyle(size: 24)).help("Take it back: the result goes to the Trash")
+                Button { withAnimation(islandSpring) { Converter.shared.undo(record) } } label: { Image(systemName: "arrow.uturn.backward") }.buttonStyle(IconButtonStyle(size: 24)).hint("Take it back: the result goes to the Trash")
             } else if let saved = record.saved, saved >= 5 { Text("−\(saved)%").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.green) }
         }
         .padding(.horizontal, 6)

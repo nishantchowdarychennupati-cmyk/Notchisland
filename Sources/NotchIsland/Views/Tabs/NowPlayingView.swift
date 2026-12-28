@@ -108,11 +108,11 @@ struct NowPlayingView: View {
             .overlay(alignment: .topTrailing) {
                 VStack(spacing: 6) {
                     Button { withAnimation(islandSpring) { model.showsFullLyrics = false } } label: { Image(systemName: "chevron.down") }
-                        .help("Back to the player")
+                        .hint("Back to the player")
                     Button(action: media.playPause) {
                         Image(systemName: media.isPlaying ? "pause.fill" : "play.fill").contentTransition(.symbolEffect(.replace))
                     }
-                    .help(media.isPlaying ? "Pause" : "Play")
+                    .hint(media.isPlaying ? "Pause" : "Play")
                 }
                 .buttonStyle(IconButtonStyle(size: 28))
             }
@@ -324,7 +324,7 @@ private struct PlayerSwitcher: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())
-                    .help("Play only this one and pause the other")
+                    .hint("Play only this one and pause the other")
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
@@ -359,7 +359,7 @@ private struct SkipButton: View {
                 .frame(width: 36, height: 34)
         }
         .buttonStyle(PressableStyle())
-        .help(symbol.hasSuffix("10") ? (forward ? "Ten seconds on" : "Ten seconds back") : (forward ? "Next" : "Previous"))
+        .hint(symbol.hasSuffix("10") ? (forward ? "Ten seconds on" : "Ten seconds back") : (forward ? "Next" : "Previous"))
     }
 }
 
@@ -391,7 +391,7 @@ private struct WordsButton: View {
         if show, case .synced = lyrics.state {
             Button(action: action) { Image(systemName: "quote.bubble.fill") }
                 .buttonStyle(IconButtonStyle(size: 24))
-                .help("Show all the lyrics")
+                .hint("Show all the lyrics")
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
         }
     }
@@ -404,7 +404,7 @@ private struct LyricTiming: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Button { lyrics.nudge(by: -0.5) } label: { Image(systemName: "minus") }.help("Words come too late: show them sooner")
+            Button { lyrics.nudge(by: -0.5) } label: { Image(systemName: "minus") }.hint("Words come too late: show them sooner")
             if lyrics.shift != 0 {
                 Text(String(format: "%+.1f s", lyrics.shift))
                     .font(.system(size: 11, weight: .semibold)).monospacedDigit()
@@ -413,7 +413,7 @@ private struct LyricTiming: View {
                     .help("Click for the original timing")
                     .transition(.opacity)
             }
-            Button { lyrics.nudge(by: 0.5) } label: { Image(systemName: "plus") }.help("Words come too soon: show them later")
+            Button { lyrics.nudge(by: 0.5) } label: { Image(systemName: "plus") }.hint("Words come too soon: show them later")
         }
         .buttonStyle(IconButtonStyle(size: 22))
         .padding(2)
@@ -458,7 +458,7 @@ private struct SleepMenu: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help(sleep.endsAt.map { "The music stops at \($0.formatted(date: .omitted, time: .shortened))" } ?? "Sleep timer")
+        .hint(sleep.endsAt.map { "The music stops at \($0.formatted(date: .omitted, time: .shortened))" } ?? "Sleep timer")
     }
 }
 

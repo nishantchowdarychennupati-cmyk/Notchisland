@@ -95,7 +95,7 @@ struct CaptureView: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Screenshot options")
+        .hint("Screenshot options")
     }
 
     // MARK: Recording
@@ -190,7 +190,7 @@ struct CaptureView: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .disabled(capture.isRecording)
-            .help("Recording options")
+            .hint("Recording options")
     }
 
     private var sourceHint: String {
@@ -258,7 +258,7 @@ struct CaptureView: View {
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(PressableStyle())
-        .help(help + (value.wrappedValue ? " (on)" : " (off)"))
+        .hint(help + (value.wrappedValue ? " (on)" : " (off)"))
     }
 
     static func duration(_ seconds: TimeInterval) -> String {

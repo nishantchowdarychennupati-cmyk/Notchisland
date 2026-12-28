@@ -939,7 +939,7 @@ struct TabsPane: View {
                         }
                         .disabled(index == order.count - 1)
                         Button { model.openModuleWindow(tab) } label: { Image(systemName: "macwindow") }
-                            .help("Open \(tab.title) in its own window")
+                            .hint("Open \(tab.title) in its own window")
                     }
                     .buttonStyle(.borderless)
                 }
@@ -1395,7 +1395,7 @@ struct ActionsPane: View {
                                 NSPasteboard.general.setString(link, forType: .string)
                             } label: { Image(systemName: "doc.on.doc") }
                             .buttonStyle(.borderless)
-                            .help("Copy")
+                            .hint("Copy")
                         }
                     }
                 }
