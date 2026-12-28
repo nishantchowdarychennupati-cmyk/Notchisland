@@ -12,7 +12,7 @@ def pid(): return run('pgrep','-x','NotchIsland').split('\n')[0]
 def ui(*a): return run('./ui',a[0],pid(),*a[1:])
 def away(): mouse('move',W*0.5+30,H*0.85,0.12); time.sleep(0.7)
 def quit(): run('pkill','-x','NotchIsland'); time.sleep(1)
-BASE=dict(hasLaunchedBefore=True,whatsNewSeen='11.0',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True,pretendCamera=True)
+BASE=dict(hasLaunchedBefore=True,sizeIsTrue=True,whatsNewSeen='11.1',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True,pretendCamera=True)
 def start(**d):
     quit()
     for k,v in {**BASE,**d}.items(): run('defaults','write',D,k,*(['-bool','YES' if v else 'NO'] if isinstance(v,bool) else ['-int',v] if isinstance(v,int) else ['-array',*v] if isinstance(v,list) else ['-string',v]))
@@ -161,8 +161,8 @@ if part in ('clicks','oldclicks'):
     away(); url('notchisland://convert?file='+Z[0]); time.sleep(1.6)
     if go('Original size'): mouse('click'); time.sleep(0.6); shot('clicked-size',BOX); mouse('escape'); time.sleep(0.4)
     away(); url('notchisland://close'); time.sleep(0.6); url('notchisland://open?tab=mirror'); time.sleep(1.8)
-    if go('^Adjust'):
-        mouse('click'); time.sleep(1); r=go('Zoom'); say('zoom',r)
+    if go('Effects'):
+        r=go('Zoom'); say('zoom',r)
         if r: mouse('down'); a,b=r[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; mouse('dragto',x+w*0.8,y+h/2,0.4); shot('drag-zoom',BOX); mouse('up'); time.sleep(0.3); say('zoom',find('Zoom'))
     away(); url('notchisland://close')
     wins=lambda: [l.split('\t')[2] for l in run('./ui','windows',pid()).splitlines() if l.count('\t')>2]
@@ -184,3 +184,23 @@ if part=='dialog':
     if n<12: run('sample',pid(),'2','-file','shots/sample-dialog.txt')
     start(); url('notchisland://open?tab=controls'); time.sleep(3); n=len(ui('list').splitlines()); say('started again with the question still open:',n); shot('dialog-again')
     if n<12: run('sample',pid(),'2','-file','shots/sample-again.txt')
+if part=='sizes':
+    Z=[os.path.abspath('ci/z/'+f) for f in sorted(os.listdir('ci/z'))]; big=(W//2-680,0,1360,520)
+    subprocess.run('pbcopy',input='hello',text=True)
+    tabs='home controls shelf convert clipboard agenda timer notes capture system dashboard world mirror teleprompter actions screenTime bluetooth translate code terminal'.split()
+    for w,h in ((560,110),(820,140),(1000,200),(1250,260)):
+        start(shelfItems=Z[:5],sizeIsTrue=True); run('pkill','-x','NotchIsland'); time.sleep(.8)
+        for k,v in (('expandedWidth',w),('contentHeight',h),('mirrorSize',max(h*1.25,150)),('tpHeight',max(h,136))): run('defaults','write',D,k,'-float',v)
+        run('open','-a',APP); time.sleep(3.5); away()
+        for t in ('The quick brown fox jumps over the lazy dog','https://www.apple.com/mac','#FF6A3D'): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.1)
+        for tab in tabs+['modules']:
+            url('notchisland://modules' if tab=='modules' else 'notchisland://open?tab='+tab); time.sleep(1.2); shot('z%d-%s'%(w,tab),big)
+        url('notchisland://close'); time.sleep(.6)
+    run('defaults','write',D,'noSharpen','-bool','YES'); run('pkill','-x','NotchIsland'); time.sleep(1); run('open','-a',APP); time.sleep(3.5); url('notchisland://open?tab=controls'); time.sleep(1.5); shot('soft-controls',big); run('defaults','delete',D,'noSharpen')
+    start(expandedWidth=820,contentHeight=140); url('notchisland://open?tab=controls'); time.sleep(1.6)
+    x=W/2+410-15; y=34+25+140-15; mouse('move',x,y,.3); time.sleep(.5); shot('corner-0',big); mouse('down'); mouse('dragto',x+120,y+70,.6); shot('corner-1',big); mouse('up'); time.sleep(.8); shot('corner-2',big); say('size',run('defaults','read',D,'expandedWidth'),run('defaults','read',D,'contentHeight'))
+    url('notchisland://settings?page=appearance'); time.sleep(2); window('size-settings')
+    for k,v in (('expandedWidth',1250),('contentHeight',260),('mirrorSize',320)): run('defaults','write',D,k,'-float',v)
+if part=='big':
+    quit()
+    for k,v in (('expandedWidth',1250),('contentHeight',260),('mirrorSize',320)): run('defaults','write',D,k,'-float',v)

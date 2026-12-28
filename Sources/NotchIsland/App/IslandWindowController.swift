@@ -314,7 +314,7 @@ final class IslandWindowController {
 
     private func sharpen() {
         guard UserDefaults.standard.object(forKey: "noSharpen") == nil else { return }
-        let zoom = model.stage(for: model.tab).zoom, wanted: CGFloat = zoom > 1.6 ? 2 : zoom > 1.04 ? 1.5 : 1
+        let zoom = model.tab == .mirror ? model.contentHeight / MirrorView.controls.height : model.stage(for: model.tab).zoom, wanted: CGFloat = zoom > 1.6 ? 2 : zoom > 1.04 ? 1.5 : 1
         guard wanted != IslandPanel.sharpness else { return }
         IslandPanel.sharpness = wanted
         func tell(_ view: NSView) { view.viewDidChangeBackingProperties(); view.subviews.forEach(tell) }
