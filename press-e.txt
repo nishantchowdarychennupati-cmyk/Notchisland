@@ -1,0 +1,280 @@
+== settings: lock: 11 controls
+  NAME  CheckBox “” has no name at 897,444
+  ok    CheckBox “”: setting lockScreenMedia=0; value =0; controls +0 −7; words
+  ok    Button “Compact”: setting lockPlayerSize=compact; controls +0 −1; words
+  ok    Button “Player”: setting lockPlayerSize=large
+  ok    Button “Full Size”: setting lockPlayerSize=full; controls +1 −0; words
+  NAME  CheckBox “” has no name at 897,649
+  ok    CheckBox “”: setting lockLyrics=0; value =0
+  ok    Button “Wallpaper”: setting lockBackground=wallpaper
+  ok    Button “Album Art”: setting lockBackground=artwork; value =0; controls +1 −0; words
+  ok    Button “Vinyl”: setting lockBackground=vinyl; value =0; controls +9 −0; words
+  NAME  CheckBox “” has no name at 897,1163
+  ok    CheckBox “”: setting sceneFollows=1; value =1
+  ok    RadioButton “Wide”: setting sceneFraming=wide
+  ok    RadioButton “Mid”: setting sceneFraming=mid; value Wide=0
+  ok    RadioButton “Close”: setting sceneFraming=close; value Mid=0
+  ok    PopUpButton “Off”: menu of 4: Off, On the Wall, On the Sleeve, Subtitles
+  ok    Button “Choose a Photo…”: setting NSNavPanelExpandedSizeForOpenMode={800, 448}; windows ["", "Open", "NotchIsland Settings"] [-25204]
+  NAME  CheckBox “” has no name at 897,1319
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1357
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1508
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1546
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1681
+  NONE  CheckBox “”: nothing changed
+  NONE  CheckBox “” (Only the time is shown, never the event’s name): nothing changed
+  NAME  CheckBox “” has no name at 897,1757
+  NONE  CheckBox “”: nothing changed
+== settings: desk: 21 controls
+  NAME  CheckBox “” has no name at 897,444
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Compact”: setting lockPlayerSize=compact; value =0; controls +0 −1; words
+  ok    Button “Player”: setting lockPlayerSize=large
+  ok    Button “Full Size”: setting lockPlayerSize=full; value =1; controls +1 −0; words
+  NAME  CheckBox “” has no name at 897,649
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Wallpaper”: setting lockBackground=wallpaper; value =1; controls +0 −10; words
+  ok    Button “Album Art”: setting lockBackground=artwork; controls +1 −0; words
+  ok    Button “Vinyl”: setting lockBackground=vinyl; value =0; controls +10 −1; words
+  NAME  CheckBox “” has no name at 897,1163
+  NONE  CheckBox “”: nothing changed
+  ok    RadioButton “Wide”: value Wide=1
+  ok    RadioButton “Mid”: value Wide=0
+  ok    RadioButton “Close”: value Mid=0
+  ok    PopUpButton “Off”: menu of 4: Off, On the Wall, On the Sleeve, Subtitles
+  ok    Button “Choose a Photo…”: windows ["", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NAME  CheckBox “” has no name at 897,1319
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1357
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1508
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1546
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1681
+  NONE  CheckBox “”: nothing changed
+  NONE  CheckBox “” (Only the time is shown, never the event’s name): nothing changed
+  NAME  CheckBox “” has no name at 897,1757
+  NONE  CheckBox “”: nothing changed
+== settings: studio: 21 controls
+  NAME  CheckBox “” has no name at 897,444
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Compact”: setting lockPlayerSize=compact; value =0; controls +0 −1; words
+  ok    Button “Player”: setting lockPlayerSize=large
+  ok    Button “Full Size”: setting lockPlayerSize=full; value =1; controls +1 −0; words
+  NAME  CheckBox “” has no name at 897,649
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Wallpaper”: setting lockBackground=wallpaper; value =1; controls +0 −10; words
+  ok    Button “Album Art”: setting lockBackground=artwork; controls +1 −0; words
+  ok    Button “Vinyl”: setting lockBackground=vinyl; value =0; controls +10 −1; words
+  NAME  CheckBox “” has no name at 897,1163
+  NONE  CheckBox “”: nothing changed
+  ok    RadioButton “Wide”: value Wide=1
+  ok    RadioButton “Mid”: value Wide=0
+  ok    RadioButton “Close”: value Mid=0
+  ok    PopUpButton “Off”: menu of 4: Off, On the Wall, On the Sleeve, Subtitles
+  ok    Button “Choose a Photo…”: windows ["", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NAME  CheckBox “” has no name at 897,1319
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1357
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1508
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1546
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1681
+  NONE  CheckBox “”: nothing changed
+  NONE  CheckBox “” (Only the time is shown, never the event’s name): nothing changed
+  NAME  CheckBox “” has no name at 897,1757
+  NONE  CheckBox “”: nothing changed
+== settings: paper: 21 controls
+  NAME  CheckBox “” has no name at 897,444
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Compact”: setting lockPlayerSize=compact; value =0; controls +0 −1; words
+  ok    Button “Player”: setting lockPlayerSize=large
+  ok    Button “Full Size”: setting lockPlayerSize=full; value =1; controls +1 −0; words
+  NAME  CheckBox “” has no name at 897,649
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Wallpaper”: setting lockBackground=wallpaper; value =1; controls +0 −10; words
+  ok    Button “Album Art”: setting lockBackground=artwork; controls +1 −0; words
+  ok    Button “Vinyl”: setting lockBackground=vinyl; value =0; controls +10 −1; words
+  NAME  CheckBox “” has no name at 897,1163
+  NONE  CheckBox “”: nothing changed
+  ok    RadioButton “Wide”: value Wide=1
+  ok    RadioButton “Mid”: value Wide=0
+  ok    RadioButton “Close”: value Mid=0
+  ok    PopUpButton “Off”: menu of 4: Off, On the Wall, On the Sleeve, Subtitles
+  ok    Button “Choose a Photo…”: windows ["", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NAME  CheckBox “” has no name at 897,1319
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1357
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1508
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1546
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1681
+  NONE  CheckBox “”: nothing changed
+  NONE  CheckBox “” (Only the time is shown, never the event’s name): nothing changed
+  NAME  CheckBox “” has no name at 897,1757
+  NONE  CheckBox “”: nothing changed
+== settings: breaks: 21 controls
+  NAME  CheckBox “” has no name at 897,444
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Compact”: setting lockPlayerSize=compact; value =0; controls +0 −1; words
+  ok    Button “Player”: setting lockPlayerSize=large
+  ok    Button “Full Size”: setting lockPlayerSize=full; value =1; controls +1 −0; words
+  NAME  CheckBox “” has no name at 897,649
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Wallpaper”: setting lockBackground=wallpaper; value =1; controls +0 −10; words
+  ok    Button “Album Art”: setting lockBackground=artwork; controls +1 −0; words
+  ok    Button “Vinyl”: setting lockBackground=vinyl; value =0; controls +10 −1; words
+  NAME  CheckBox “” has no name at 897,1163
+  NONE  CheckBox “”: nothing changed
+  ok    RadioButton “Wide”: value Wide=1
+  ok    RadioButton “Mid”: value Wide=0
+  ok    RadioButton “Close”: value Mid=0
+  ok    PopUpButton “Off”: menu of 4: Off, On the Wall, On the Sleeve, Subtitles
+  ok    Button “Choose a Photo…”: windows ["", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NAME  CheckBox “” has no name at 897,1319
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1357
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1508
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1546
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1681
+  NONE  CheckBox “”: nothing changed
+  NONE  CheckBox “” (Only the time is shown, never the event’s name): nothing changed
+  NAME  CheckBox “” has no name at 897,1757
+  NONE  CheckBox “”: nothing changed
+== settings: general: 21 controls
+  NAME  CheckBox “” has no name at 897,444
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Compact”: setting lockPlayerSize=compact; value =0; controls +0 −1; words
+  ok    Button “Player”: setting lockPlayerSize=large
+  ok    Button “Full Size”: setting lockPlayerSize=full; value =1; controls +1 −0; words
+  NAME  CheckBox “” has no name at 897,649
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Wallpaper”: setting lockBackground=wallpaper; value =1; controls +0 −10; words
+  ok    Button “Album Art”: setting lockBackground=artwork; controls +1 −0; words
+  ok    Button “Vinyl”: setting lockBackground=vinyl; value =0; controls +10 −1; words
+  NAME  CheckBox “” has no name at 897,1163
+  NONE  CheckBox “”: nothing changed
+  ok    RadioButton “Wide”: value Wide=1
+  ok    RadioButton “Mid”: value Wide=0
+  ok    RadioButton “Close”: value Mid=0
+  ok    PopUpButton “Off”: menu of 4: Off, On the Wall, On the Sleeve, Subtitles
+  ok    Button “Choose a Photo…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NAME  CheckBox “” has no name at 897,1319
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1357
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1508
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1546
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1681
+  NONE  CheckBox “”: nothing changed
+  NONE  CheckBox “” (Only the time is shown, never the event’s name): nothing changed
+  NAME  CheckBox “” has no name at 897,1757
+  NONE  CheckBox “”: nothing changed
+== settings: integrations: 21 controls
+  NAME  CheckBox “” has no name at 897,444
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Compact”: setting lockPlayerSize=compact; value =0; controls +0 −1; words
+  ok    Button “Player”: setting lockPlayerSize=large
+  ok    Button “Full Size”: setting lockPlayerSize=full; value =1; controls +1 −0; words
+  NAME  CheckBox “” has no name at 897,649
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Wallpaper”: setting lockBackground=wallpaper; value =1; controls +0 −10; words
+  ok    Button “Album Art”: setting lockBackground=artwork; controls +1 −0; words
+  ok    Button “Vinyl”: setting lockBackground=vinyl; value =0; controls +10 −1; words
+  NAME  CheckBox “” has no name at 897,1163
+  NONE  CheckBox “”: nothing changed
+  ok    RadioButton “Wide”: value Wide=1
+  ok    RadioButton “Mid”: value Wide=0
+  ok    RadioButton “Close”: value Mid=0
+  ok    PopUpButton “Off”: menu of 4: Off, On the Wall, On the Sleeve, Subtitles
+  ok    Button “Choose a Photo…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NAME  CheckBox “” has no name at 897,1319
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1357
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1508
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1546
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1681
+  NONE  CheckBox “”: nothing changed
+  NONE  CheckBox “” (Only the time is shown, never the event’s name): nothing changed
+  NAME  CheckBox “” has no name at 897,1757
+  NONE  CheckBox “”: nothing changed
+== settings: performance: 21 controls
+  NAME  CheckBox “” has no name at 897,444
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Compact”: setting lockPlayerSize=compact; value =0; controls +0 −1; words
+  ok    Button “Player”: setting lockPlayerSize=large
+  ok    Button “Full Size”: setting lockPlayerSize=full; value =1; controls +1 −0; words
+  NAME  CheckBox “” has no name at 897,649
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Wallpaper”: setting lockBackground=wallpaper; value =1; controls +0 −10; words
+  ok    Button “Album Art”: setting lockBackground=artwork; controls +1 −0; words
+  ok    Button “Vinyl”: setting lockBackground=vinyl; value =0; controls +10 −1; words
+  NAME  CheckBox “” has no name at 897,1163
+  NONE  CheckBox “”: nothing changed
+  ok    RadioButton “Wide”: value Wide=1
+  ok    RadioButton “Mid”: value Wide=0
+  ok    RadioButton “Close”: value Mid=0
+  ok    PopUpButton “Off”: menu of 4: Off, On the Wall, On the Sleeve, Subtitles
+  ok    Button “Choose a Photo…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NAME  CheckBox “” has no name at 897,1319
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1357
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1508
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1546
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1681
+  NONE  CheckBox “”: nothing changed
+  NONE  CheckBox “” (Only the time is shown, never the event’s name): nothing changed
+  NAME  CheckBox “” has no name at 897,1757
+  NONE  CheckBox “”: nothing changed
+== settings: about: 21 controls
+  NAME  CheckBox “” has no name at 897,444
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Compact”: setting lockPlayerSize=compact; value =0; controls +0 −1; words
+  ok    Button “Player”: setting lockPlayerSize=large
+  ok    Button “Full Size”: setting lockPlayerSize=full; value =1; controls +1 −0; words
+  NAME  CheckBox “” has no name at 897,649
+  NONE  CheckBox “”: nothing changed
+  ok    Button “Wallpaper”: setting lockBackground=wallpaper; value =1; controls +0 −10; words
+  ok    Button “Album Art”: setting lockBackground=artwork; controls +1 −0; words
+  ok    Button “Vinyl”: setting lockBackground=vinyl; value =0; controls +10 −1; words
+  NAME  CheckBox “” has no name at 897,1163
+  NONE  CheckBox “”: nothing changed
+  ok    RadioButton “Wide”: value Wide=1
+  ok    RadioButton “Mid”: value Wide=0
+  ok    RadioButton “Close”: value Mid=0
+  ok    PopUpButton “Off”: menu of 4: Off, On the Wall, On the Sleeve, Subtitles
+  ok    Button “Choose a Photo…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NAME  CheckBox “” has no name at 897,1319
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1357
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1508
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1546
+  NONE  CheckBox “”: nothing changed
+  NAME  CheckBox “” has no name at 897,1681
+  NONE  CheckBox “”: nothing changed
+  NONE  CheckBox “” (Only the time is shown, never the event’s name): nothing changed
+  NAME  CheckBox “” has no name at 897,1757
+  NONE  CheckBox “”: nothing changed
+102 work · 87 to look at · 0 switched off · 0 left out · 234 s
