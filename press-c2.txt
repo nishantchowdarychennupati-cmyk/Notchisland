@@ -1,0 +1,414 @@
+== settings: permissions: 4 controls
+  ok    Button “Allow…”: front: System Settings; controls +1 −1
+  ok    Button “Open Settings…”: screen
+  ok    Button “Allow…”: front: NotchIsland; controls +1 −1
+  ok    Button “Open Settings…”: front: System Settings
+  ok    Button “Open Settings…”: screen
+  ok    Button “Allow…”: controls +1 −1
+  ok    Button “Open Settings…”: screen
+== settings: animation: 35 controls
+  ok    CheckBox “Liquid wobble when an alert arrives”: setting alertWobble=0; value Liquid wobble when an al=0
+  ok    CheckBox “Stretch toward the pointer as it approaches (rubber band)”: setting hoverStretch=0; value Stretch toward the point=0
+  ok    CheckBox “Spin album art like a record”: setting artworkSpin=1; value Spin album art like a re=1
+  ok    CheckBox “Bounce icons on alerts”: setting alertBounce=0; value Bounce icons on alerts=0
+  ok    CheckBox “Grow slightly when hovering”: setting hoverGrow=0; value Grow slightly when hover=0
+  ok    CheckBox “Breathing glow while music plays”: setting idleBreathing=1; value Breathing glow while mus=1
+  ok    Slider “Glow intensity”: setting glowIntensity=1.16; value Glow intensity=1.16; numbers
+  ok    RadioButton “Rainbow”: setting glowStyle=rainbow; value Off=0
+  ok    RadioButton “Accent”: setting glowStyle=accent; value Accent=1
+  ok    RadioButton “Off”: setting glowStyle=off; value Off=1
+  ok    RadioButton “Dot”: setting tabIndicator=dot; value Liquid Glass=0
+  ok    RadioButton “Underline”: setting tabIndicator=underline; value Underline=1
+  ok    RadioButton “Pill”: setting tabIndicator=pill; value Pill=1
+  ok    RadioButton “Liquid Glass”: setting tabIndicator=glass; value Liquid Glass=1
+  ok    RadioButton “Blur”: setting tabTransition=blur; value Depth=0
+  ok    RadioButton “Flip”: setting tabTransition=flip; value Flip=1
+  ok    RadioButton “Zoom”: setting tabTransition=zoom; value Zoom=1
+  ok    RadioButton “Fade”: setting tabTransition=fade; value Fade=1
+  ok    RadioButton “Slide”: setting tabTransition=slide; value Slide=1
+  ok    RadioButton “Depth”: setting tabTransition=depth; value Depth=1
+  ok    RadioButton “Drop”: setting contentEntrance=drop; value Materialize=0
+  ok    RadioButton “Blur”: setting contentEntrance=blur; value Blur=1
+  ok    RadioButton “Fade”: setting contentEntrance=fade; value Fade=1
+  ok    RadioButton “Zoom”: setting contentEntrance=zoom; value Zoom=1
+  ok    RadioButton “Rise”: setting contentEntrance=rise; value Rise=1
+  ok    RadioButton “Materialize”: setting contentEntrance=materialize; value Materialize=1
+  ok    Button “Open”: controls +1 −1
+  ok    Button “Close”: controls +1 −1
+  ok    Slider “Speed”: setting animationSpeed=1.1; value Speed=1.1; words
+  ok    RadioButton “Gentle”: setting animationStyle=gentle; value Dynamic=0
+  ok    RadioButton “Smooth”: setting animationStyle=smooth; value Smooth=1
+  ok    RadioButton “Bouncy”: setting animationStyle=bouncy; value Bouncy=1
+  ok    RadioButton “Snappy”: setting animationStyle=snappy; value Snappy=1
+  ok    RadioButton “Dynamic”: setting animationStyle=dynamic; value Dynamic=1
+  NONE  RadioButton “Animation”: nothing changed
+  ok    RadioButton “Appearance”: value Appearance=1; controls +28 −33; words
+== settings: dashboard: 36 controls
+  ok    Button “Add App…”: setting NSNavPanelExpandedSizeForOpenMode={800, 448}; windows ["", "Open", "NotchIsland Settings"]; dialog “Open” [-25204]
+  ok    Button “Remove”: setting pinnedApps=(     "/Applications/Safari.app",  ; controls +0 −1; words
+  ok    Button “Remove”: setting pinnedApps=(     "/Applications/Safari.app",  ; controls +0 −1; words
+  ok    Button “Remove”: setting pinnedApps=(     "/Applications/Safari.app" ); controls +0 −1; words
+  ok    Button “Remove”: setting pinnedApps=( ); controls +0 −1; words
+  off   Button “Limit an App…”
+  ok    CheckBox “Count Screen Time”: setting screenTimeEnabled=1; value Count Screen Time=1; enabled
+  NAME  Button “” has no name at 901,901
+  ok    Button “”: setting workEndHour=17; value Work ends at 17:00=17; numbers; labels
+  NAME  Button “” has no name at 901,893
+  ok    Button “”: setting workEndHour=18; value Work ends at 18:00=18; numbers; labels
+  ok    Incrementor “Work ends at 18:00”: setting workEndHour=19; value Work ends at 19:00=19; numbers; labels
+  NAME  Button “” has no name at 901,864
+  ok    Button “”: setting workStartHour=8; value Work starts at 8:00=8; numbers; labels
+  NAME  Button “” has no name at 901,856
+  ok    Button “”: setting workStartHour=9; value Work starts at 9:00=9; numbers; labels
+  ok    Incrementor “Work starts at 9:00”: setting workStartHour=10; value Work starts at 10:00=10; numbers; labels
+  ok    PopUpButton “Otherwise use”: menu of 3: Work, Personal, Night
+  ok    CheckBox “Switch profiles by time of day”: setting dashboardAutoSwitch=0; value Switch profiles by time =0
+  skip  Button “Restore Defaults”
+  ok    Button “Delete Profile”: setting dashboardProfiles={length = 286, bytes = 0x5b7; value Profile=Personal; controls +0 −9; words
+  NAME  Button “” has no name at 901,786
+  ok    Button “”: setting workEndHour=17; value Work ends at 17:00=17; numbers; labels
+  NAME  Button “” has no name at 901,778
+  ok    Button “”: setting workEndHour=18; value Work ends at 18:00=18; numbers; labels
+  NAME  Button “” has no name at 901,749
+  ok    Button “”: setting workStartHour=8; value Work starts at 8:00=8; numbers; labels
+  NAME  Button “” has no name at 901,741
+  ok    Button “”: setting workStartHour=9; value Work starts at 9:00=9; numbers; labels
+  ok    Button “New Profile”: setting dashboardProfiles={length = 413, bytes = 0x5b7; value Profile=Profile 3
+  ok    CheckBox “Switch to this profile automatically”: setting dashboardProfiles={length = 440, bytes = 0x5b7; value Profile=Profile 3  ·  ; controls +9 −0; words
+  ok    PopUpButton “Slot 4”: menu of 17: Clock & Date, Weather, Next Event, To-Dos
+  ok    PopUpButton “Slot 3”: menu of 17: Clock & Date, Weather, Next Event, To-Dos
+  ok    PopUpButton “Slot 2”: menu of 17: Clock & Date, Weather, Next Event, To-Dos
+  ok    PopUpButton “Slot 1”: menu of 17: Clock & Date, Weather, Next Event, To-Dos
+  ok    PopUpButton “Profile”: menu of 3: Personal, Night  ·  21:00–6:00, Profile 3
+  NONE  RadioButton “Dashboard”: nothing changed
+  ok    RadioButton “Row & Order”: value Row & Order=1; controls +89 −21; words
+== settings: gestures: 18 controls
+  ok    CheckBox “⌃⌥M mutes the microphone for every app”: setting muteHotKey=0; value ⌃⌥M mutes the microphone=0
+  ok    CheckBox “⌃⌥1 – ⌃⌥9 jump straight to a tab”: setting tabHotKeys=0; value ⌃⌥1 – ⌃⌥9 jump straight =0
+  ok    PopUpButton “Open or close the island”: menu of 5: ⌥ Space, ⌃⌥ Space, ⇧⌘ Space, ⌃⌥ N
+  ok    CheckBox “Hover the closed notch for a play/pause button (when opening by ”: setting hoverControls=0; value Hover the closed notch f=0
+  ok    CheckBox “Swipe sideways on the closed notch to change track”: setting swipeTrack=0; value Swipe sideways on the cl=0
+  ok    CheckBox “Scroll down on the notch to open”: setting scrollToOpen=0; value Scroll down on the notch=0
+  ok    CheckBox “Haptic tick when the tab changes”: setting tabHaptics=0; value Haptic tick when the tab=0
+  ok    CheckBox “Wrap around from last tab to first”: setting wrapTabs=1; value Wrap around from last ta=1
+  ok    CheckBox “Reverse swipe direction”: setting swipeReversed=1; value Reverse swipe direction=1
+  ok    Slider “Sensitivity”: setting swipeSensitivity=1.15; value Sensitivity=1.15; numbers
+  ok    CheckBox “Keep gliding after a flick (momentum)”: setting swipeMomentum=0; value Keep gliding after a fli=0
+  ok    RadioButton “Continuous (Slider)”: setting swipeStyle=continuous
+  ok    RadioButton “One Tab per Swipe”: setting swipeStyle=single; value One Tab per Swipe=1; controls +0 −1; words
+  ok    CheckBox “Swipe left or right to switch tabs”: setting swipeTabs=0; value Swipe left or right to s=0; controls +0 −5; words
+  ok    CheckBox “Wait until the pointer settles before opening” (Keeps the island closed when you’re only passing over it on ): setting hoverIntent=0; value Wait until the pointer s=0
+  ok    CheckBox “Middle click pauses, side buttons change track or tab”: setting mouseButtons=0; value Middle click pauses, sid=0
+  ok    CheckBox “Drag the notch down to open it, or sideways to skip”: setting mouseDrag=0; value Drag the notch down to o=0
+  ok    CheckBox “Wheel: open the island, change tabs, volume and more”: setting mouseWheel=0; value Wheel: open the island, =0
+== settings: convert: 29 controls
+  ok    Button “Copy Command”: clipboard; controls +1 −1
+  ok    Button “Copied”: clipboard
+  ok    Button “Choose…”: windows ["", "Open", "NotchIsland Settings"]; dialog “Open” [-25204]
+  ok    CheckBox “Open”: setting dropActions=(     shelf,     airdrop,     zip,; value Open=1
+  ok    CheckBox “Move to Folder”: setting dropActions=(     shelf,     airdrop,     zip,; value Move to Folder=1
+  ok    CheckBox “Compress”: setting dropActions=(     shelf,     airdrop,     jpeg; value Compress=0
+  ok    CheckBox “AirDrop”: setting dropActions=(     shelf,     jpeg,     zip ); value AirDrop=0
+  off   Button “Back to Usual”
+  ok    PopUpButton “Ready-Made Rings”: menu of 5: Usual, Design & Web, Office, Developer
+  ok    PopUpButton “Add…”: menu of 53: AVIF, TIFF, GIF, BMP
+  ok    Button “Tools” (More): controls +10 −10
+  ok    Button “Back” (Back): controls +10 −10
+  ok    Button “Formats” (More): controls +8 −10
+  ok    Button “Rare” (More): controls +7 −7
+  NONE  Button “PPM” (The simplest picture format there is): nothing changed
+  NONE  Button “QOI fast” (Every pixel kept, very quick to read): nothing changed
+  NONE  Button “HDR Radiance” (High dynamic range, for lighting in 3D): nothing changed
+  NONE  Button “EXR HDR” (High dynamic range, for film and 3D): nothing changed
+  NONE  Button “TGA games” (Textures for games and 3D): nothing changed
+  NONE  Button “JP2” (JPEG 2000): nothing changed
+  NONE  Button “PSD” (For Photoshop, as one layer): nothing changed
+  ok    PopUpButton “For”: menu of 11: Pictures, PDFs, Documents, Presentations
+  ok    PopUpButton “Translate PDFs into”: menu of 19: English, Spanish, French, German
+  ok    CheckBox “Put results on the shelf too”: setting convertToShelf=1; value Put results on the shelf=1
+  ok    PopUpButton “Quality”: menu of 4: Best, High, Balanced, Small file
+  ok    PopUpButton “Longest side of pictures”: menu of 6: Original size, 3840 px (4K), 2560 px, 1920 px (Full HD)
+  ok    CheckBox “Bigger ring”: setting bigRing=1; value Bigger ring=1
+  ok    PopUpButton “What you point at lights up in”: menu of 3: By kind of file, The accent colour, Graphite
+  ok    CheckBox “Open the island for dragged files”: setting shelfOpenOnDrag=0; value Open the island for drag=0
+  ok    CheckBox “Show the ring when files are dragged to the notch”: setting dropRing=0; value Show the ring when files=0; controls +4 −2; words
+== settings: widgets: 26 controls
+  ok    CheckBox “Hide distracting apps while a focus session runs”: setting focusShield=1; value Hide distracting apps wh=1; controls +1 −0
+  NAME  Button “” has no name at 901,686
+  ok    Button “”: setting pomodoroRounds=3; value Rounds before long break=3; numbers; labels
+  NAME  Button “” has no name at 901,678
+  ok    Button “”: setting pomodoroRounds=4; value Rounds before long break=4; numbers; labels
+  ok    Incrementor “Rounds before long break: 4”: setting pomodoroRounds=5; value Rounds before long break=5; numbers; labels
+  NAME  Button “” has no name at 901,649
+  ok    Button “”: setting pomodoroLongBreak=10; value Long break: 10 min=10; numbers; labels
+  NAME  Button “” has no name at 901,641
+  ok    Button “”: setting pomodoroLongBreak=15; value Long break: 15 min=15; numbers; labels
+  ok    Incrementor “Long break: 15 min”: setting pomodoroLongBreak=20; value Long break: 20 min=20; numbers; labels
+  NAME  Button “” has no name at 901,612
+  ok    Button “”: setting pomodoroShortBreak=4; value Short break: 4 min=4; numbers; labels
+  NAME  Button “” has no name at 901,604
+  ok    Button “”: setting pomodoroShortBreak=5; value Short break: 5 min=5; numbers; labels
+  ok    Incrementor “Short break: 5 min”: setting pomodoroShortBreak=6; value Short break: 6 min=6; numbers; labels
+  NAME  Button “” has no name at 901,575
+  ok    Button “”: setting pomodoroFocus=20; value Focus: 20 min=20; numbers; labels
+  NAME  Button “” has no name at 901,567
+  ok    Button “”: setting pomodoroFocus=25; value Focus: 25 min=25; numbers; labels
+  ok    Incrementor “Focus: 25 min”: setting pomodoroFocus=30; value Focus: 30 min=30; numbers; labels
+  ok    PopUpButton “Sound”: menu of 8: Glass, Hero, Ping, Purr
+  NAME  Button “” has no name at 901,446
+  ok    Button “”: setting timerPreset3=24; value Third: 24 min=24; numbers; labels
+  NAME  Button “” has no name at 901,438
+  ok    Button “”: setting timerPreset3=25; value Third: 25 min=25; numbers; labels
+  ok    Incrementor “Third: 25 min”: setting timerPreset3=26; value Third: 26 min=26; numbers; labels
+  NAME  Button “” has no name at 901,409
+  ok    Button “”: setting timerPreset2=14; value Second: 14 min=14; numbers; labels
+  NAME  Button “” has no name at 901,401
+  ok    Button “”: setting timerPreset2=15; value Second: 15 min=15; numbers; labels
+  ok    Incrementor “Second: 15 min”: setting timerPreset2=16; value Second: 16 min=16; numbers; labels
+  NAME  Button “” has no name at 901,372
+  ok    Button “”: setting timerPreset1=4; value First: 4 min=4; numbers; labels
+  NAME  Button “” has no name at 901,364
+  ok    Button “”: setting timerPreset1=5; value First: 5 min=5; numbers; labels
+  ok    Incrementor “First: 5 min”: setting timerPreset1=6; value First: 6 min=6; numbers; labels
+  ok    CheckBox “Show reminders in Agenda”: setting showReminders=0; value Show reminders in Agenda=0; words
+  ok    RadioButton “Weather & Clocks”: value Timer & Calendar=0; controls +14 −24; words
+  NONE  RadioButton “Timer & Calendar”: nothing changed
+== settings: actions: 15 controls
+  ok    CheckBox “Process speech on this Mac when possible”: setting dictationOnDevice=0; value Process speech on this M=0
+  ok    CheckBox “Copy the text when I stop”: setting dictationAutoCopy=0; value Copy the text when I sto=0
+  ok    PopUpButton “Turn Focus off with”: menu of 1: Not set
+  ok    PopUpButton “Turn Focus on with”: menu of 1: Not set
+  ok    Button “Copy” (Copy): clipboard
+  ok    Button “Copy” (Copy): clipboard
+  ok    Button “Copy” (Copy): clipboard
+  ok    Button “Copy” (Copy): clipboard
+  ok    Button “Copy” (Copy): clipboard
+  ok    Button “Open Shortcuts”: front: Shortcuts
+  ok    Button “Read Them Again”: front: loginwindow; controls +1 −1
+  ok    Button “Done”: controls +1 −1
+  ok    Button “What you can say”: value What you can say=Open; words
+  ok    CheckBox “Press and hold the notch to speak”: setting holdToSpeak=0; value Press and hold the notch=0
+  ok    CheckBox “Speak to the island”: setting assistantEnabled=0; value Speak to the island=0; controls +0 −2; words
+  ok    CheckBox “Type to the island (⌃⌥K)”: setting typeKey=0; value Type to the island (⌃⌥K)=0
+== settings: mirror: 33 controls
+  ok    Button “Show”: front: Finder
+  ok    Button “Choose…”: setting NSWindow Frame NSNavPanelAutosaveName=112 235 ; front: NotchIsland; windows ["", "Open", "NotchIsland Settings"]; dialog “Open” [-25204]
+  ok    PopUpButton “Quality”: menu of 2: 720p (lighter on battery), 1080p
+  ok    CheckBox “Record sound from the microphone”: setting recordAudio=0; value Record sound from the mi=0
+  ok    Button “Show”: front: Finder
+  ok    Button “Choose…”: front: NotchIsland; windows ["", "Open", "NotchIsland Settings"]; dialog “Open” [-25204]
+  ok    CheckBox “Copy each photo to the clipboard”: setting photoCopyToClipboard=1; value Copy each photo to the c=1
+  ok    RadioButton “HEIC”: setting photoFormat=heic; value JPEG=0
+  ok    RadioButton “JPEG”: setting photoFormat=jpeg; value JPEG=1
+  ok    CheckBox “Shutter sounds”: setting cameraSound=0; value Shutter sounds=0
+  ok    CheckBox “Screen flash”: setting cameraFlash=0; value Screen flash=0
+  ok    PopUpButton “Self-timer”: menu of 3: Off, 3 seconds, 10 seconds
+  ok    CheckBox “Ring light”: setting mirrorRingLight=1; value Ring light=1; controls +1 −0; words
+  ok    CheckBox “Accent border”: setting mirrorBorder=0; value Accent border=0
+  ok    CheckBox “Grid”: setting mirrorGrid=1; value Grid=1
+  ok    CheckBox “Mirror the image”: setting mirrorFlip=0; value Mirror the image=0
+  ok    PopUpButton “Filter”: menu of 7: Natural, Mono, Noir, Vivid
+  ok    Slider “Brightness”: setting mirrorExposure=0.2999999999999998; value Brightness=0.299999999999; numbers
+  ok    Slider “Zoom”: setting mirrorZoom=1.1; value Zoom=1.1; numbers
+  ok    Slider “Size in the notch”: setting mirrorSize=198; value Size in the notch=198; numbers
+  ok    Button “Heart”: setting mirrorShape=heart
+  ok    Button “Hexagon”: setting mirrorShape=hexagon
+  ok    Button “Squircle”: setting mirrorShape=squircle
+  ok    Button “Capsule”: setting mirrorShape=capsule
+  ok    Button “Circle”: setting mirrorShape=circle
+  ok    Button “Rounded”: setting mirrorShape=rounded
+  ok    Button “Look for Cameras”: controls +1 −1
+  ok    Button “Done”: controls +1 −1
+  NONE  Button “Video Effects…”: nothing changed
+  ok    Button “Open Camera Window”: setting NSWindow Frame CameraWindow=232 256 560 420 0 ; windows ["", "Camera", "NotchIsland Settings"]
+  ok    PopUpButton “Camera”: menu of 1: No cameras found
+  ok    RadioButton “Teleprompter”: value Camera=0; controls +13 −30; words
+  NONE  RadioButton “Camera”: nothing changed
+  ok    RadioButton “Screen”: value Screen=1; controls +20 −30; words
+== settings: dropSnap: 2 controls
+  ok    CheckBox “Move windows with ⌃⌥ and the arrow keys”: setting windowKeys=0; value Move windows with ⌃⌥ and=0; words
+  ok    CheckBox “Snap windows by dragging them to the top”: setting snapEnabled=1; value Snap windows by dragging=1
+== settings: jobs: 18 controls
+  ok    Slider “Volume”: setting deskSettings={length = 4483, bytes = 0x7b22776; value Volume=0.7; numbers
+  NONE  Button “Play”: nothing changed
+  ok    CheckBox “Chime: Failed”: setting deskSettings={length = 4484, bytes = 0x7b22776; value Chime: Failed=0
+  NONE  Button “Play”: nothing changed
+  ok    CheckBox “Chime: Needs you”: setting deskSettings={length = 4484, bytes = 0x7b22636; value Chime: Needs you=0
+  NONE  Button “Play”: nothing changed
+  ok    CheckBox “Chime: Done”: setting deskSettings={length = 4484, bytes = 0x7b22736; value Chime: Done=0
+  ok    PopUpButton “When one needs you or ends”: menu of 2: Fill the screen with colour, Glow around the edges
+  ok    CheckBox “Battery charging”: setting deskSettings={length = 4484, bytes = 0x7b226c6; value Battery charging=0
+  ok    CheckBox “Time Machine backups”: setting deskSettings={length = 4484, bytes = 0x7b22736; value Time Machine backups=0
+  ok    CheckBox “Downloads”: setting deskSettings={length = 4484, bytes = 0x7b22636; value Downloads=0
+  ok    CheckBox “Renders and exports”: setting deskSettings={length = 4484, bytes = 0x7b22636; value Renders and exports=0
+  ok    CheckBox “Xcode builds”: setting deskSettings={length = 4484, bytes = 0x7b22636; value Xcode builds=0
+  ok    PopUpButton “Once they’ve run for”: menu of 5: 10 seconds, 30 seconds, 1 min, 2 min
+  ok    CheckBox “Terminal commands”: setting deskSettings={length = 4484, bytes = 0x7b22776; value Terminal commands=0; controls +0 −1; words
+  skip  Button “Install”
+  NONE  RadioButton “Jobs”: nothing changed
+  ok    RadioButton “Code & AI”: value Code & AI=1; controls +10 −16; words
+== settings: desk: 48 controls
+  ok    Button “Open a Theme…”: windows ["", "Open", "NotchIsland Settings"]; dialog “Open” [-25204]
+  ok    Button “Save a Theme…”: windows ["", "Save", "NotchIsland Settings"]; dialog “Save” [-25204]
+  skip  PopUpButton “Lock while it’s up”
+  skip  PopUpButton “Lock when I come back”
+  ok    PopUpButton “Turn the display off”: menu of 5: Never, After 1 hour, After 2 hours, After 4 hours
+  ok    CheckBox “Shift the picture slowly against burn-in”: setting deskSettings={length = 4484, bytes = 0x7b226f6; value Shift the picture slowly=0; numbers
+  ok    PopUpButton “Dim red on black”: menu of 4: Off, Sunset to Sunrise, Between Set Times, Always
+  ok    PopUpButton “Show on”: menu of 2: The display with the pointer, Apple Virtual
+  ok    CheckBox “With ⌃⌥⌘D”: setting deskSettings={length = 4484, bytes = 0x7b22626; value With ⌃⌥⌘D=0; numbers
+  ok    CheckBox “When I step away”: setting deskSettings={length = 4482, bytes = 0x7b22666; value When I step away=1; controls +4 −0; words
+  ok    PopUpButton “Backdrop”: menu of 8: Plain, Aurora, Rain on Glass, Soft Lights
+  ok    PopUpButton “Desk friend”: menu of 5: Hidden, Bottom Left, Bottom Right, Top Left
+  ok    CheckBox “Flip Clock ticks”: setting deskSettings={length = 4482, bytes = 0x7b22636; value Flip Clock ticks=1; numbers
+  ok    CheckBox “Seconds”: setting deskSettings={length = 4484, bytes = 0x7b22666; value Seconds=0; words
+  ok    PopUpButton “Hours”: menu of 3: As in System Settings, 12-hour, 24-hour
+  ok    Slider “Size”: setting deskSettings={length = 4486, bytes = 0x7b22776; value Size=1.04; numbers
+  ok    PopUpButton “Typeface”: menu of 7: Rounded, San Francisco, Compressed, New York
+  ok    Button “Give this look a page of its own” (Give this look a page of its own): setting deskSettings={length = 4494, bytes = 0x7b22736; numbers
+  ok    Button “Give this look a page of its own” (Give this look a page of its own): setting deskSettings={length = 4502, bytes = 0x7b22626; numbers
+  ok    Button “Give this look a page of its own” (Give this look a page of its own): setting deskSettings={length = 4512, bytes = 0x7b22706
+  NAME  CheckBox “” has no name at 2518,572
+  ok    CheckBox “”: setting deskSettings={length = 4513, bytes = 0x7b22706; value =0; numbers
+  NAME  CheckBox “” has no name at 2388,572
+  ok    CheckBox “”: setting deskSettings={length = 4511, bytes = 0x7b22706; value =1
+  NAME  CheckBox “” has no name at 2218,572
+  ok    CheckBox “”: setting deskSettings={length = 4511, bytes = 0x7b22706; value =1
+  NAME  CheckBox “” has no name at 2091,572
+  ok    CheckBox “”: setting deskSettings={length = 4511, bytes = 0x7b22776; value =1
+  NAME  CheckBox “” has no name at 1924,572
+  ok    CheckBox “”: setting deskSettings={length = 4511, bytes = 0x7b22706; value =1; numbers
+  NAME  CheckBox “” has no name at 1774,572
+  ok    CheckBox “”: setting deskSettings={length = 4511, bytes = 0x7b22626; value =1; numbers
+  NAME  CheckBox “” has no name at 1628,572
+  ok    CheckBox “”: setting deskSettings={length = 4513, bytes = 0x7b22657; value =0; numbers
+  NAME  CheckBox “” has no name at 1480,572
+  ok    CheckBox “”: setting deskSettings={length = 4511, bytes = 0x7b22706; value =1; numbers
+  NAME  CheckBox “” has no name at 1333,572
+  ok    CheckBox “”: setting deskSettings={length = 4511, bytes = 0x7b22696; value =1; numbers
+  NAME  CheckBox “” has no name at 1183,572
+  ok    CheckBox “”: setting deskSettings={length = 4513, bytes = 0x7b22737; value =0; numbers
+  NAME  CheckBox “” has no name at 1032,572
+  ok    CheckBox “”: setting deskSettings={length = 4513, bytes = 0x7b226f6; value =0; numbers
+  NAME  CheckBox “” has no name at 889,572
+  ok    CheckBox “”: setting deskSettings={length = 4513, bytes = 0x7b22696; value =0; numbers
+  NAME  CheckBox “” has no name at 742,572
+  ok    CheckBox “”: setting deskSettings={length = 4511, bytes = 0x7b22626; value =1; numbers
+  NAME  CheckBox “” has no name at 592,572
+  ok    CheckBox “”: setting deskSettings={length = 4513, bytes = 0x7b22626; value =0; numbers
+  NAME  CheckBox “” has no name at 421,572
+  ok    CheckBox “”: setting deskSettings={length = 4513, bytes = 0x7b226f6; value =0
+  ok    Button “45 min”: controls +2 −4; words
+  ok    Button “Stop”: controls +4 −2; words
+  ok    Button “25 min”: controls +2 −4; words
+  ok    Button “Pause”: controls +1 −1; words
+  ok    Button “Resume”: controls +1 −1; words
+  ok    Button “Stopwatch”: controls +2 −2; numbers
+  skip  Button “Reset”
+  ok    Button “Start”: controls +1 −1
+  ok    Button “Timer”: controls +1 −1; numbers
+  ok    Button “Forward”: numbers
+  ok    Button “Play”: numbers
+  ok    Button “Back”: numbers
+  ok    CheckBox “See it at night”: value See it at night=1; numbers
+  ok    Button “Show Now”: windows ["", "", "NotchIsland Settings"]; words
+  ok    RadioButton “Widgets”: value Display=0; controls +22 −44; words
+  ok    RadioButton “Display”: numbers
+== settings: paper: 29 controls
+  ok    CheckBox “Shortcuts: ⌃⌥P on and off, ⌃⌥⇧P next paper”: setting paperSettings={length = 354, bytes = 0x7b22706; value Shortcuts: ⌃⌥P on and of=0
+  ok    CheckBox “Keep it out of screenshots and recordings”: setting paperSettings={length = 354, bytes = 0x7b22727; value Keep it out of screensho=0
+  ok    CheckBox “Off on battery”: setting paperSettings={length = 352, bytes = 0x7b22686; value Off on battery=1
+  ok    CheckBox “Off during full-screen films”: setting paperSettings={length = 354, bytes = 0x7b22737; value Off during full-screen f=0
+  ok    PopUpButton “Show it”: menu of 3: Everywhere, Except in…, Only in…
+  ok    CheckBox “Another paper at night”: setting paperSettings={length = 352, bytes = 0x7b226e6; value Another paper at night=1; controls +3 −0; words
+  ok    Slider “Softer contrast”: setting paperSettings={length = 355, bytes = 0x7b22666; value Softer contrast=0.1; numbers
+  ok    Slider “Warmth”: value Warmth=0.1; numbers
+  ok    Slider “Grain size”: setting paperSettings={length = 357, bytes = 0x7b226e6; value Grain size=1.175; numbers
+  ok    Slider “Strength in light mode”: setting paperSettings={length = 366, bytes = 0x7b226e6; value Strength in light mode=0.645; numbers
+  ok    Button “Remove from favourites” (Old, warm and a little blotchy.): setting paperSettings={length = 367, bytes = 0x7b22727; controls +1 −1
+  ok    Button “Add to favourites” (Old, warm and a little blotchy.): setting paperSettings={length = 379, bytes = 0x7b22666; controls +1 −1
+  ok    Button “Parchment” (Old, warm and a little blotchy.): setting paperSettings={length = 382, bytes = 0x7b22726; windows ["", "", "", "NotchIsland Settings"]; value Paper over the screen=1; controls +4 −0; w
+  ok    Button “Add to favourites” (Long fibres drifting through.): setting paperSettings={length = 382, bytes = 0x7b22617; controls +2 −2
+  ok    Button “Remove from favourites” (Long fibres drifting through.): setting paperSettings={length = 374, bytes = 0x7b226e6; controls +1 −1
+  ok    Button “Washi” (Long fibres drifting through.): setting paperSettings={length = 370, bytes = 0x7b226e6; words
+  ok    Button “Add to favourites” (Cold-pressed, with tooth.): setting paperSettings={length = 384, bytes = 0x7b226e6; controls +1 −1
+  ok    Button “Remove from favourites” (Cold-pressed, with tooth.): setting paperSettings={length = 370, bytes = 0x7b226e6; controls +1 −1
+  ok    Button “Watercolour” (Cold-pressed, with tooth.): setting paperSettings={length = 376, bytes = 0x7b22686; words
+  ok    Button “Add to favourites” (A painter’s cloth, over and under.): setting paperSettings={length = 385, bytes = 0x7b22706; controls +1 −1
+  ok    Button “Remove from favourites” (A painter’s cloth, over and under.): setting paperSettings={length = 376, bytes = 0x7b22677; controls +1 −1
+  ok    Button “Canvas” (A painter’s cloth, over and under.): setting paperSettings={length = 371, bytes = 0x7b22686; words
+  ok    Button “Remove from favourites” (Uneven threads, warm and calm.): setting paperSettings={length = 363, bytes = 0x7b22666; controls +1 −1
+  ok    Button “Add to favourites” (Uneven threads, warm and calm.): setting paperSettings={length = 371, bytes = 0x7b22666; controls +1 −1
+  ok    Button “Linen” (Uneven threads, warm and calm.): setting paperSettings={length = 370, bytes = 0x7b22726; words
+  ok    Button “Add to favourites” (Threads so fine you feel them more than see them.): setting paperSettings={length = 378, bytes = 0x7b22686; controls +1 −1
+  ok    Button “Remove from favourites” (Threads so fine you feel them more than see them.): setting paperSettings={length = 370, bytes = 0x7b226e6; controls +1 −1
+  ok    Button “Fine Weave” (Threads so fine you feel them more than see them.): setting paperSettings={length = 370, bytes = 0x7b226e6; words
+  ok    Button “Remove from favourites” (Barely there, with a soft cloudiness.): setting paperSettings={length = 361, bytes = 0x7b22677; controls +1 −1
+  ok    Button “Add to favourites” (Barely there, with a soft cloudiness.): setting paperSettings={length = 370, bytes = 0x7b226e6; controls +1 −1
+  ok    Button “Vellum” (Barely there, with a soft cloudiness.): setting paperSettings={length = 371, bytes = 0x7b22686; words
+  ok    Button “Add to favourites” (Fine, even grain. Takes the shine off.): setting paperSettings={length = 379, bytes = 0x7b22666; controls +1 −1
+  ok    Button “Remove from favourites” (Fine, even grain. Takes the shine off.): setting paperSettings={length = 371, bytes = 0x7b22636; controls +1 −1
+  ok    Button “Soft Matte” (Fine, even grain. Takes the shine off.): setting paperSettings={length = 370, bytes = 0x7b22727; value Strength in light mode=0.549999999999; words
+  ok    Button “15 min”: windows ["", "", "NotchIsland Settings"]; controls +1 −4; words
+  ok    Button “Bring It Back”: windows ["", "", "", "NotchIsland Settings"]; controls +4 −1; words
+  ok    Button “10 min”: windows ["", "", "NotchIsland Settings"]; controls +1 −4; words
+  ok    CheckBox “Paper over the screen”: setting paperSettings={length = 371, bytes = 0x7b22737; value Paper over the screen=0; controls +0 −1; words
+  ok    Button “5 min”: windows ["", "", "NotchIsland Settings"]; controls +1 −4; words
+  ok    RadioButton “Breaks”: value Paper=0; controls +10 −28; words
+  NONE  RadioButton “Paper”: nothing changed
+== settings: general: 28 controls
+  skip  Button “Reset All Settings…”
+  skip  Button “Restore…”
+  ok    Button “Save a Backup…”: setting NSWindow Frame NSNavPanelAutosaveName=297 425 ; windows ["", "", "Save", "NotchIsland Settings"]; dialog “Save” [-25204]
+  ok    CheckBox “Float below the edge on screens without a notch” (A free-standing pill, like the Dynamic Island on iPhone, ins): setting floatingPill=0; value Float below the edge on =0
+  ok    CheckBox “On screens without a notch, always show a small pill” (Otherwise the island stays invisible there until something i): setting noNotchPill=1; value On screens without a not=1
+  ok    CheckBox “Show the island in screenshots, recordings & screen sharing”: setting hideFromCapture=1; value Show the island in scree=0
+  ok    CheckBox “Show over full-screen apps”: setting showInFullScreen=0; value Show over full-screen ap=0
+  ok    PopUpButton “Show on”: menu of 4: Built-in Display, Main Display, Display with the Pointer, Every Displa
+  ok    PopUpButton “Hold to reach the menu bar”: menu of 4: Off, ⌘ Command, ⌥ Option, ⌃ Control
+  ok    CheckBox “Tuck live activities away near menu bar items”: setting yieldToMenuBar=0; value Tuck live activities awa=0
+  ok    CheckBox “Open only from the notch itself”: setting openFromNotchOnly=0; value Open only from the notch=0
+  ok    CheckBox “Keep menu bar items usable”: setting menuBarFriendly=0; value Keep menu bar items usab=0; controls +0 −3; words
+  ok    CheckBox “Haptic feedback”: setting haptics=0; value Haptic feedback=0
+  ok    Slider “Close delay”: setting closeDelay=0.49; value Close delay=0.49; numbers
+  ok    Slider “Hover delay”: setting hoverDelay=0.2; value Hover delay=0.2; numbers
+  ok    RadioButton “On Click”: setting openMode=click; value On Hover=0; controls +0 −1; words
+  ok    RadioButton “On Hover”: setting openMode=hover; value On Hover=1; controls +1 −0; words
+  ok    Button “Add App…”: setting NSWindow Frame NSNavPanelAutosaveName=112 235 ; windows ["", "", "Open", "NotchIsland Settings"]; dialog “Open” [-25204]
+  ok    CheckBox “Cards tilt in 3D under the pointer”: setting parallax=0; value Cards tilt in 3D under t=0
+  ok    CheckBox “Shortcuts: ⌃⌥V clipboard · ⌃⌥B baskets · ⌃⌥F shelf”: setting droppyHotKeys=0; value Shortcuts: ⌃⌥V clipboard=0
+  ok    CheckBox “Hide the notch (black menu bar strip)”: setting hideNotch=1; value Hide the notch (black me=1
+  ok    CheckBox “Show icon in menu bar”: setting showMenuBarIcon=0; value Show icon in menu bar=0; words
+  ok    CheckBox “Launch at login”: value Launch at login=1 [-25204]
+  ok    CheckBox “Show the island”: setting islandEnabled=0; windows ["", "?", "NotchIsland Settings"]; value Show the island=0
+  ok    RadioButton “About”: value General=0; controls +4 −24; words
+  ok    RadioButton “Battery”: value General=0; controls +3 −24; words
+  ok    RadioButton “Integrations”: value General=0; controls +13 −24; words
+  NONE  RadioButton “General”: nothing changed
+== settings: performance: 7 controls
+  ok    Slider “Update every”: setting statsInterval=2.4; value Update every=2.4
+  ok    CheckBox “Reduce effects in Low Power Mode”: setting lowPowerReduce=0; value Reduce effects in Low Po=0
+  ok    PopUpButton “Animate the music visualizer”: menu of 3: Always, Only When Charging, Never
+  ok    RadioButton “About”: value Battery=0; controls +4 −3; words
+  ok    Button “Update source”: value Update source=Open; controls +2 −0; words
+  off   Button “Save”
+  ok    Button “Check Now”: words
+  ok    CheckBox “Check for updates automatically”: setting autoCheckUpdates=0; value Check for updates automa=0
+  ok    Link “Licences”: front: TextEdit
+  ok    RadioButton “Battery”: front: loginwindow; value Battery=1; controls +3 −6; words
+  ok    RadioButton “Integrations”: value Integrations=1; controls +13 −3; words
+  ok    CheckBox “Record microphone audio with screen recordings”: setting screenRecordAudio=1; value Record microphone audio =1
+  ok    CheckBox “Show clicks in screen recordings”: setting screenRecordClicks=0; value Show clicks in screen re=0
+  ok    CheckBox “Put finished downloads on the File Shelf”: setting downloadsToShelf=1; value Put finished downloads o=1
+  ok    CheckBox “Show download progress in the notch”: setting downloadActivity=0; value Show download progress i=0
+  ok    CheckBox “AirPods battery levels when they connect”: setting airpodsBattery=0; value AirPods battery levels w=0
+  ok    CheckBox “Show when the microphone is in use (calls, recordings)”: setting micIndicator=0; value Show when the microphone=0
+  ok    Button “Copy “chrome://extensions”” (Paste it into your browser's address bar): clipboard
+  ok    Button “Show Extension Folder”: front: Finder
+  ok    CheckBox “Show browser audio in Now Playing”: setting browserMedia=0; value Show browser audio in No=0
+  ok    Button “Open Settings…”: front: System Settings
+  ok    CheckBox “Alert when Focus turns on or off”: setting focusAlerts=0; front: loginwindow; value Alert when Focus turns o=0
+  ok    CheckBox “Show notifications in the notch”: setting notificationMirror=1; value Show notifications in th=1
+  ok    CheckBox “Also send macOS notifications”: setting systemNotifications=1; front: System Settings; value Also send macOS notifica=1; controls +8 −0; words
+  ok    RadioButton “General”: value General=1; controls +24 −13; words
+334 work · 18 to look at · 3 switched off · 7 left out · 365 s
