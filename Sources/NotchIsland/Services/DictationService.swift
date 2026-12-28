@@ -22,6 +22,7 @@ final class DictationService: ObservableObject {
     private var task: SFSpeechRecognitionTask?
     private lazy var recognizer = SFSpeechRecognizer()
     private var lastLevelUpdate = Date.distantPast
+    private var heard = Stretches<String>()
 
     init(prefs: Preferences) {
         self.prefs = prefs
@@ -62,6 +63,7 @@ final class DictationService: ObservableObject {
             return
         }
         transcript = ""
+        heard = Stretches()
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         if prefs.dictationOnDevice && recognizer.supportsOnDeviceRecognition {
@@ -93,7 +95,9 @@ final class DictationService: ObservableObject {
             DispatchQueue.main.async {
                 guard let self else { return }
                 if let result, self.isRecording {
-                    let text = result.bestTranscription.formattedString
+                    let said = result.bestTranscription.formattedString
+                    self.heard.hear(said, text: said, isOver: result.speechRecognitionMetadata != nil)
+                    let text = self.heard.all.joined(separator: " ")
                     if text != self.transcript {
                         self.transcript = text
                         self.waitForSilence(self.stopsAfterSilence)

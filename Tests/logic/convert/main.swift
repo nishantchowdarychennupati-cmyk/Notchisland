@@ -83,6 +83,20 @@ check("lines of one moment stay together", Subtitles("[00:01.00]Hallo\n[00:01.00
 let spoken = Subtitles(words: [("Hello", 0.0, 0.4), ("there.", 0.5, 0.9), ("Again", 4.0, 4.4)])
 check("speech is cut at the pause", spoken.text(as: .srt).contains("00:00:04,000 --> "))
 
+// MARK: Speech with pauses
+func listened(_ answers: [(String, Bool)]) -> String {
+    var heard = Stretches<String>()
+    for (text, isOver) in answers { heard.hear(text, text: text, isOver: isOver) }
+    return heard.all.joined(separator: " | ")
+}
+check("what came before a pause stays", listened([("Hello", false), ("Hello this", false), ("Hello this is short", true), ("After", false), ("After a pause", true), ("", false)]), "Hello this is short | After a pause")
+check("the same without a word about the end", listened([("Hello this is short", false), ("After", false), ("After a pause", false)]), "Hello this is short | After a pause")
+check("two stretches that begin alike", listened([("I went there", true), ("I", false), ("I like it", true)]), "I went there | I like it")
+check("changing its mind isn't a new beginning", listened([("to", false), ("to day", false), ("today", false), ("two days", false), ("two days ago I", false), ("today's agony", false)]), "today's agony")
+check("signs and capitals added at the end", listened([("hello this is short", false), ("Hello, this is short.", true)]), "Hello, this is short.")
+check("a recogniser that keeps everything", listened([("Hello this is short", true), ("Hello this is short and", false), ("Hello, this is short and after a pause", true)]), "Hello, this is short and after a pause")
+check("the last answer again", listened([("Hello this is short", true), ("After a pause", true), ("After a pause.", true)]), "Hello this is short | After a pause.")
+
 // MARK: MP3
 let rate = 44_100
 var tone = Data()

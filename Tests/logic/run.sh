@@ -22,7 +22,7 @@ open(out,'w').write('import Foundation\nenum Questions {\n'+part(q,'    private 
 P
               ;;
     claude)   for f in AgentMonitor AgentQuestions; do plain $S/Services/$f.swift > $2/$f.swift; done;;
-    convert)  for f in Tree TreeYAML TreeTOML DataTable Spreadsheet MiniZip Subtitles Prose ProseMarkdown ProseHTML ProseWord ProseBook ProsePages OfficePage MP3Encoder MP3Tables; do
+    convert)  for f in Tree TreeYAML TreeTOML DataTable Spreadsheet MiniZip Subtitles Prose ProseMarkdown ProseHTML ProseWord ProseBook ProsePages OfficePage Stretches MP3Encoder MP3Tables; do
                 sed 's/^import Foundation$/import Foundation\n#if canImport(FoundationXML)\nimport FoundationXML\n#endif/' $S/Convert/$f.swift > $2/$f.swift; done
               [ "$(uname)" = Darwin ] && cp $S/Convert/Deflate.swift $2/ ;;
     progress) python3 - "$S" "$2/Bar.swift" <<'P'

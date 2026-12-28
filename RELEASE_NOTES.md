@@ -16,7 +16,7 @@ First launch: the app isn't notarized, so go to **System Settings → Privacy & 
 - **Also new:** the song's title can stay under the notch; notes go to Apple's Notes; changes made with BetterDisplay show in the notch; "Convert with NotchIsland…" in Finder's Services menu; a `convert` command for scripts; a light that follows the pointer over the cards.
 - **Permissions.** NotchIsland no longer asks to hear your Mac's sound in the middle of a song: the moving bars ask when you switch them on. Bluetooth isn't asked for at the first start any more either.
 - **For VoiceOver:** every button that is only a picture has a name, and the row of modules can be used.
-- **Fixed:** Music shown twice for a while after the start; covers missing for songs of your own; a spinner in the Camera page without a camera; "100 %" breaking over two lines; tiles out of line in Controls; links that opened a hidden module doing nothing; macOS's own question windows counted in Screen Time.
+- **Fixed:** the island not answering while a file dialog was open; Music shown twice for a while after the start; covers missing for songs of your own; a spinner in the Camera page without a camera; "100 %" breaking over two lines; tiles out of line in Controls; links that opened a hidden module doing nothing; macOS's own question windows counted in Screen Time.
 
 ## Earlier, in 10.4
 

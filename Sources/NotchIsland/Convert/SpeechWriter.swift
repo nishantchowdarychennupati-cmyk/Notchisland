@@ -61,23 +61,24 @@ enum SpeechWriter {
             try (WaveFile.head(bytes: bytes.count, rate: rate, channels: 1) + bytes).write(to: part)
             let request = SFSpeechURLRecognitionRequest(url: part)
             request.requiresOnDeviceRecognition = true
-            request.shouldReportPartialResults = false
+            request.shouldReportPartialResults = true
             request.addsPunctuation = true
             request.taskHint = .dictation
             let ended = DispatchSemaphore(value: 0)
-            var isOver = false
+            var isOver = false, heard = Stretches<[Word]>()
             let task = recogniser.recognitionTask(with: request) { result, error in
                 guard !isOver else { return }
-                if let result, result.isFinal {
-                    isOver = true
-                    words += result.bestTranscription.segments.map { ($0.substring, offset + $0.timestamp, offset + $0.timestamp + $0.duration) }
-                    ended.signal()
-                } else if let error = error as NSError? {
-                    // (1110: nothing was said in this piece. Anything else is a real reason, and you should hear it.)
-                    if error.code != 1110 { trouble = error }
-                    isOver = true
-                    ended.signal()
+                if let result {
+                    let said: [Word] = result.bestTranscription.segments.map { ($0.substring, offset + $0.timestamp, offset + $0.timestamp + $0.duration) }
+                    NSLog("heard %d words, %.2f to %.2f, over %d, final %d: %@", said.count, said.first?.start ?? -1, said.last?.end ?? -1, result.speechRecognitionMetadata != nil ? 1 : 0, result.isFinal ? 1 : 0, result.bestTranscription.formattedString)
+                    heard.hear(said, text: result.bestTranscription.formattedString, isOver: result.speechRecognitionMetadata != nil)
                 }
+                // (1110: nothing was said in this piece. Anything else is a real reason, and you should hear it.)
+                if let error = error as NSError?, error.code != 1110 { trouble = error }
+                guard error != nil || result?.isFinal == true else { return }
+                isOver = true
+                words += heard.all.flatMap { $0 }
+                ended.signal()
             }
             // (macOS sometimes never answers, so it gets four times as long as the piece is.)
             let latest = Date().addingTimeInterval(30 + 4 * Double(piece.count) / Double(rate))
