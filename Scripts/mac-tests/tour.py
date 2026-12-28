@@ -110,3 +110,12 @@ if part=='dark':
     run('osascript','-e','tell application "System Events" to tell appearance preferences to set dark mode to true'); time.sleep(1); start()
     for p in ('home','appearance','convert','permissions','tabs','lock'): url('notchisland://settings?page='+p); time.sleep(1.5); window('dark-'+p)
     quit(); run('defaults','delete',D); run('open','-a',APP); time.sleep(6); window('dark-welcome'); quit(); run('osascript','-e','tell application "System Events" to tell appearance preferences to set dark mode to false')
+if part=='menus':
+    Z=[os.path.abspath('ci/z/'+f) for f in sorted(os.listdir('ci/z'))]; start(shelfItems=Z[:5]); away()
+    for t in ('some text','https://www.apple.com/mac'): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.1)
+    for tab,label,name in (('controls','More','controls'),('shelf','More','files'),('clipboard','Only from one app|^App','clipboard'),('capture','Screenshot options','capture')):
+        url('notchisland://open?tab='+tab); time.sleep(1.6)
+        rows=[l.split('\t') for l in ui('list').splitlines()]; hit=next((r for r in rows if len(r)>6 and re.search(label,r[3]) and ('Menu' in r[1] or 'PopUp' in r[1])),None)
+        if not hit: say(name,'no menu button among',[r[3] for r in rows if len(r)>3][:40]); continue
+        a,b=hit[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; mouse('move',x+w/2,y+h/2,0.3); time.sleep(0.3); mouse('click'); time.sleep(0.8); shot('menu-'+name,(W//2-520,0,1040,460)); mouse('escape'); time.sleep(0.5); url('notchisland://close'); time.sleep(0.6)
+    url('notchisland://open?tab=agenda'); time.sleep(1.5); say(ui('press','New reminder')); time.sleep(1); shot('new-reminder',TOP); mouse('escape')

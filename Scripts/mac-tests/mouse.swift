@@ -36,6 +36,7 @@ case "key":
 case "type":  // letters, whatever the keyboard's layout
     for letter in CommandLine.arguments[2] { for down in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down)!; var u = Array(String(letter).utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u); e.post(tap: .cghidEventTap); usleep(18_000) } }
 case "click": post(.leftMouseDown, here); usleep(70_000); post(.leftMouseUp, here)
+case "escape": for d in [true, false] { CGEvent(keyboardEventSource: src, virtualKey: 53, keyDown: d)?.post(tap: .cghidEventTap); usleep(30_000) }
 case "paste": for d in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: 9, keyDown: d)!; e.flags = .maskCommand; e.post(tap: .cghidEventTap); usleep(30_000) }
 case "calm": print("reduce motion", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "reduce transparency", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
 case "down": post(.leftMouseDown, here); usleep(120_000)

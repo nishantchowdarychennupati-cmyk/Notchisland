@@ -31,6 +31,8 @@ MKV, WebM, AVI, FLV, OGG, Opus and WMA need [ffmpeg](https://ffmpeg.org) (free).
 
 ## What else it does
 
+![Six of the twenty modules](docs/modules.jpg)
+
 - **Music:** any player and most websites, with covers, synced lyrics, shuffle, a volume for each app, and two players side by side. Also on the lock screen.
 - **Live activities:** timers, downloads, recordings, calls, the next event, live scores and conversions beside the notch; volume and brightness too.
 - **Files:** a shelf for things you carry from one app to another, floating baskets, AirDrop.
