@@ -1,0 +1,43 @@
+== music
+music: pressed Start Listening ·  → 0
+music: pressed Continue ·  → -25202
+music: pressed Continue ·  → 0
+
+artworks 1
+== swap
+running True
+running True
+after the update the island answers: 24
+== new
+running True
+services: ['        NSPortName = NotchIsland', '/Applications/NotchIsland.app', 'Add to NotchIsland Basket', 'Add to NotchIsland Shelf', 'Convert with NotchIsland\\U2026']
+osd 
+none: Send a copy
+notes: 
+pressed Choose several · Choose several: paste them one after the other, or join them → 0
+pressed NotchIsland, one · Click to copy, or drag into another app → 0
+pressed NotchIsland, two · Click to copy, or drag into another app → 0
+pressed NotchIsland, three · Click to copy, or drag into another app → 0
+pressed Paste in Order · Every ⌘V pastes the next one → 0
+pasted in order: onetwothree
+pressed Choose several · Choose several: paste them one after the other, or join them → 0
+pressed Paste in Order · Every ⌘V pastes the next one → 0
+pasted quickly: onetwothree
+pasted again, slowly: onetwothree
+pasted again, very slowly: onetwothree
+pasted again, quickly: onetwothree
+== clicks
+held keys held: 0
+running True
+before ['#19', 'Button', '', 'Keep Awake, Off', 'Turn Keep Awake on', '', '715,114 142x66', '']
+after  None
+nothing called Screenshot options
+nothing called some text
+nothing called Paper
+Include the Pointer: 2026-12-28 08:36:44.026 defaults[6634:26522] 
+The domain/default pair of (local.notchisland.app, shotCursor) does not exist → 1
+zoom ['#27', 'Slider', '', 'Zoom', 'Zoom', '0', '773,115 583x22', '']
+zoom ['#27', 'Slider', '', 'Zoom', 'Zoom', '0.7995428989955355', '773,115 583x22', '']
+windows before and with a basket: 2 3
+after a click on +: 4
+after a click on x: 3

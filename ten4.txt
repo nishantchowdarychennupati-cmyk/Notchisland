@@ -1,0 +1,21 @@
+== 10.4 tabs
+running True
+none: ^Adjust
+== 10.4 oldclicks
+held keys held: 0
+running True
+before ['#7', 'Button', '', 'Keep Awake, Off', 'Turn Keep Awake on', '', '721,105 154x61', '']
+after  None
+nothing called ^More
+nothing called Screenshot options
+nothing called ^More
+nothing called some text
+nothing called photo
+nothing called Paper
+Include the Pointer: 1 → 0
+nothing called Spanish|German|French|English
+nothing called Original size
+nothing called ^Adjust
+windows before and with a basket: 2 3
+after a click on +: 4
+after a click on x: 3
