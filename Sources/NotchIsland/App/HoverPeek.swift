@@ -10,6 +10,11 @@ final class HoverPeek {
     private var pending: DispatchWorkItem?
     private var currentURL: URL?
 
+    private init() {
+        // A menu is what you want to see now, not the preview behind it.
+        NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in self?.hide() }
+    }
+
     /// Files that come to lie under a pointer that hasn't moved since you let something go aren't what you're looking at.
     func rest() {
         pending?.cancel()

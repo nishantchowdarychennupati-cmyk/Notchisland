@@ -50,4 +50,18 @@ do { let t = QuickTimer(); t.start(minutes: 30, name: "Laundry"); eq(t.start(min
   t.pause(); t.bringForward(t.others[0].id); eq(t.name, "Tea", "f2"); eq(t.others.first{$0.name=="Cake"}?.paused != nil, true, "keeps pause")
   t.cancel(); eq(t.name, "Laundry", "next"); t.cancelOther(t.others[0].id); t.cancel(); eq(t.isRunning, false, "empty") }
 do { let t = QuickTimer(); t.start(minutes: 1.2/60, name: "A"); t.start(minutes: 1.2/60, name: "B"); var d: [String] = []; t.onFinish = { d.append($0) }; spin(4); eq(d.sorted(), ["A","B"], "both ring"); eq(t.isRunning, false, "done") }
+// Paste in order: keys at these times, and an app that reads the clipboard a while after each
+func pasted(at keys: [Double], reads late: Double, _ things: [String] = ["one", "two", "three"]) -> [String] {
+  var order = PasteOrder(count: things.count), board = things[0], out: [String] = [], events: [(Double, String)] = []
+  for (i, t) in keys.enumerated() { events += [(t, "key"), (t + late, "read")]; if i + 1 == keys.count || keys[i + 1] > t + 1.5 { events.append((t + 1.5, "rest")) } }
+  for (_, what) in events.sorted(by: { $0.0 < $1.0 }) {
+    switch what {
+    case "key": if !order.isDone, let i = order.press() { board = things[i] }
+    case "rest": if let i = order.rest() { board = things[i] }
+    default: out.append(board) } }
+  return out }
+let three = ["one", "two", "three"]
+for (keys, late) in [([0, 0.6, 1.2], 0.0), ([0, 0.6, 1.2], 0.59), ([0, 0.2, 0.4], 0.01), ([0, 0.2, 0.4], 0.19), ([0, 3, 6], 0.02), ([0, 3, 6], 1.4), ([0, 0.3, 5], 0.25), ([0, 1.6, 1.8], 0.15)] { eq(pasted(at: keys, reads: late), three, "in order \(keys) read after \(late)") }
+eq(pasted(at: [0, 0.4, 0.8, 1.2], reads: 0.1), three + ["three"], "the last one stays")
+do { var o = PasteOrder(count: 2); eq(o.next, 0, "first"); _ = o.press(); eq(o.next, 1, "second is next"); eq(o.isDone, false, "one to go"); _ = o.press(); eq(o.isDone, true, "done") }
 print(bad == 0 ? "ALL \(n) PASS" : "\(bad) of \(n) failed")

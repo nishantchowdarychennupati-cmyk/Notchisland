@@ -260,7 +260,7 @@ final class IslandModel: ObservableObject {
         }
     }
     /// Copied things that wait for their ⌘V, one after the other.
-    lazy var pasteQueue = PasteQueue(put: { [weak self] in self?.clipboard.place($0) }, settled: { [weak self] in self?.clipboard.skipLatest() })
+    lazy var pasteQueue = PasteQueue { [weak self] in self?.clipboard.place($0) }
     /// Tells of changes on monitors that BetterDisplay controls.
     private var betterDisplay: BetterDisplayLink?
     /// The page with every module, over the tab you're on.

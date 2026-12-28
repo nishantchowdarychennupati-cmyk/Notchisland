@@ -99,7 +99,7 @@ struct ClipboardView: View {
                 .font(.system(size: 12, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
             Spacer(minLength: 4)
             Button("Paste in Order") {
-                if PermissionCenter.shared.isAllowed(.accessibility) { model?.pasteQueue.start(chosen); endPicking() } else { PermissionCenter.shared.ask(.accessibility) }
+                if PermissionCenter.shared.isAllowed(.accessibility), model?.pasteQueue.start(chosen) == true { endPicking() } else { PermissionCenter.shared.ask(.accessibility) }
             }
             .buttonStyle(PillButtonStyle(tint: .white, prominent: true))
             .disabled(picked.count < 2)

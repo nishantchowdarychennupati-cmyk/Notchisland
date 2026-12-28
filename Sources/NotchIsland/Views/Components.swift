@@ -724,9 +724,8 @@ struct IslandSlider: View {
             )
         }
         .frame(height: height)
-        .accessibilityElement()
-        .accessibilityValue("\(Int((min(max(shown, 0), 1) * 100).rounded())) percent")
-        .accessibilityAdjustableAction { onChange(min(max(value + ($0 == .increment ? 0.0625 : -0.0625), 0), 1)) }
+        // (For VoiceOver it's a slider like any other.)
+        .accessibilityRepresentation { Slider(value: Binding(get: { min(max(value, 0), 1) }, set: onChange), in: 0...1) }
     }
 }
 
