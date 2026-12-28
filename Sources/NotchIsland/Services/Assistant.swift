@@ -52,10 +52,8 @@ final class Assistant: ObservableObject {
         }
         .store(in: &cancellables)
         ear.$errorMessage.compactMap { $0 }.receive(on: DispatchQueue.main).sink { [weak self] message in
-            let missing = self?.ear.missing
-            self?.answer(Reply(symbol: "mic.slash.fill", color: .orange, title: message, action: missing == nil ? nil : "Open Settings"), for: 8) {
-                if let missing { PermissionCenter.shared.ask(missing) }
-            }
+            guard let self else { return }
+            answer(Reply(symbol: "mic.slash.fill", color: .orange, title: message, action: ear.canBePutRight ? "Open Settings" : nil), for: 8) { self.ear.putRight() }
         }
         .store(in: &cancellables)
     }

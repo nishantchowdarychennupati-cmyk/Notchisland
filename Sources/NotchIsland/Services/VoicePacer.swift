@@ -102,7 +102,7 @@ final class VoicePacer: ObservableObject {
                     self.failures = error != nil && Date().timeIntervalSince(began) < 1 ? self.failures + 1 : 0
                     guard self.failures < 6 else {
                         self.stop()
-                        self.problem = "Speech recognition isn’t working right now."
+                        self.problem = error.map(SpeechWriter.isDictationOff) == true ? SpeechWriter.off + "." : "Speech recognition isn’t working right now."
                         return
                     }
                     // A pause in speaking ends a recognition too; start the next one after a breath.

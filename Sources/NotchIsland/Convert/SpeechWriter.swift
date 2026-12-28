@@ -93,9 +93,12 @@ enum SpeechWriter {
         guard words.isEmpty else { return words }
         guard let trouble else { throw ConvertTrouble("Nobody seems to speak in it") }
         NSLog("The transcriber: %@", trouble.description)
-        // (201: Siri and Dictation are both off, and without them macOS has no ears.)
-        throw ConvertTrouble(trouble.code == 201 || trouble.localizedDescription.contains("Dictation") ? "Dictation is off. Switch it on in System Settings → Keyboard, then try again" : "macOS couldn't write it down: \(trouble.localizedDescription)")
+        throw ConvertTrouble(isDictationOff(trouble) ? "\(off), then try again" : "macOS couldn't write it down: \(trouble.localizedDescription)")
     }
+
+    /// Siri and Dictation are both switched off, and without them macOS doesn't understand a word.
+    static func isDictationOff(_ error: Error) -> Bool { (error as NSError).code == 201 || error.localizedDescription.contains("Dictation") }
+    static let off = "Dictation is off. Switch it on in System Settings → Keyboard"
 }
 
 /// Cuts a recording into pieces of up to 50 seconds, in the quietest moments.

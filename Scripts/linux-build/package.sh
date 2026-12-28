@@ -1,11 +1,11 @@
 #!/bin/bash
-# package.sh <out.dmg> <archs…>: app bundle + signature + disk image.
+# package.sh <out.dmg> <archs…>: app bundle + signature + disk image. KIND=trial takes the trial build.
 set -euo pipefail
-. "$(dirname "$0")/env.sh"; OUT=$1; shift; ARCHS=("$@"); T=$B/tools; W=$M/pkg; rm -rf $W; mkdir -p $W/stage; APP=$W/stage/NotchIsland.app
+. "$(dirname "$0")/env.sh"; OUT=$1; shift; ARCHS=("$@"); T=$B/tools; E=$([ ${KIND:-app} = app ] || echo .$KIND); W=$M/pkg$E; rm -rf $W; mkdir -p $W/stage; APP=$W/stage/NotchIsland.app
 mkdir -p $APP/Contents/MacOS $APP/Contents/Resources
 fat() { # out in…
   python3 -I $L/fat.py "$@"; }
-fat $APP/Contents/MacOS/NotchIsland $(for a in "${ARCHS[@]}"; do echo $M/bin/NotchIsland.$a; done); chmod 755 $APP/Contents/MacOS/NotchIsland
+fat $APP/Contents/MacOS/NotchIsland $(for a in "${ARCHS[@]}"; do echo $M/bin/NotchIsland.$a$E; done); chmod 755 $APP/Contents/MacOS/NotchIsland
 cp $SRC/Info.plist $APP/Contents/Info.plist; printf 'APPL????' > $APP/Contents/PkgInfo
 cp $SRC/Resources/AppIcon.icns $APP/Contents/Resources/; cp $SRC/ThirdParty/LICENSES.md $APP/Contents/Resources/Licences.txt; cp -R $SRC/BrowserExtension $APP/Contents/Resources/; cp -R $SRC/Resources/Scenes $APP/Contents/Resources/
 MRA=$SRC/ThirdParty/mediaremote-adapter; FW=$APP/Contents/Frameworks/MediaRemoteAdapter.framework; mkdir -p $FW/Versions/A/Resources $FW/Versions/A/Headers

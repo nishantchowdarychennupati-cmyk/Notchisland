@@ -9,6 +9,13 @@ final class DictationService: ObservableObject {
     @Published private(set) var errorMessage: String?
     /// What's missing when macOS doesn't let it listen.
     private(set) var missing: Permission?
+    /// macOS could, but Dictation is switched off.
+    private var isOff = false
+    /// There's a switch for what's wrong.
+    var canBePutRight: Bool { missing != nil || isOff }
+    func putRight() {
+        if let missing { PermissionCenter.shared.ask(missing) } else { SystemSettingsLink.openPane("com.apple.Keyboard-Settings.extension") }
+    }
 
     var onFinished: ((String) -> Void)?
     /// Finishes by itself once you've stopped talking for this long.
@@ -23,6 +30,8 @@ final class DictationService: ObservableObject {
     private lazy var recognizer = SFSpeechRecognizer()
     private var lastLevelUpdate = Date.distantPast
     private var heard = Stretches<String>()
+    /// (The last answers of one recording can come when the next has already begun.)
+    private var session = 0
 
     init(prefs: Preferences) {
         self.prefs = prefs
@@ -35,6 +44,7 @@ final class DictationService: ObservableObject {
     func start() {
         errorMessage = nil
         missing = nil
+        isOff = false
         SFSpeechRecognizer.requestAuthorization { [weak self] status in
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -91,9 +101,11 @@ final class DictationService: ObservableObject {
             return
         }
 
+        session += 1
+        let mine = session
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             DispatchQueue.main.async {
-                guard let self else { return }
+                guard let self, self.session == mine else { return }
                 if let result, self.isRecording {
                     let said = result.bestTranscription.formattedString
                     self.heard.hear(said, text: said, isOver: result.speechRecognitionMetadata != nil)
@@ -104,7 +116,12 @@ final class DictationService: ObservableObject {
                     }
                 }
                 if error != nil || result?.isFinal == true {
-                    if self.isRecording { self.stop() }
+                    guard self.isRecording else { return }
+                    self.stop()
+                    if let error, self.transcript.isEmpty, SpeechWriter.isDictationOff(error) {
+                        self.isOff = true
+                        self.errorMessage = SpeechWriter.off
+                    }
                 }
             }
         }
