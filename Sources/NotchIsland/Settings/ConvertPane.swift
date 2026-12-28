@@ -18,7 +18,7 @@ struct ConvertPane: View {
                     Toggle("Bigger ring", isOn: $prefs.bigRing)
                 }
             } footer: {
-                Text("Drag files to the notch, point at a format, let go. The middle keeps them on the shelf. Hold ⌥ to see how small they’d get. Results land beside the originals, which are never touched. The ring was inspired by [flipfile](https://github.com/wcksnrdn/flipfile).")
+                Note("Drag files to the notch, point at a format, let go. The middle keeps them on the shelf. Hold ⌥ to see how small they’d get. Results land beside the originals, which are never touched. The ring was inspired by [flipfile](https://github.com/wcksnrdn/flipfile).")
             }
 
             Section("Results") {
@@ -134,7 +134,7 @@ private struct RingWorkshop: View {
                 .fixedSize()
                 Button("Back to Usual") { prefs.ringLayout[kind.rawValue] = nil; show() }.disabled(prefs.ringLayout[kind.rawValue] == nil)
             }
-        } header: { Text("Ring Workshop") } footer: { Text("Up to twelve slices for each kind of file. Drag them into the order you like. Slices that need several files, or something this Mac doesn’t have, only show when they work.") }
+        } header: { Text("Ring Workshop") } footer: { Note("Up to twelve slices for each kind of file. Drag them into the order you like. Slices that need several files, or something this Mac doesn’t have, only show when they work.") }
         .onAppear { show() }
         .onChange(of: kind) { _, _ in show() }
     }

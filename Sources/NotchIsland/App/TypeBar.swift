@@ -176,7 +176,7 @@ final class TypeBar: NSObject, NSTextFieldDelegate {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
-        let host = NSHostingView(rootView: TypeBarView(state: state, field: field, accent: model.accent))
+        let host = IslandHostingView(rootView: TypeBarView(state: state, field: field, accent: model.accent))
         host.sizingOptions = []
         panel.contentView = host
         // A click anywhere else puts it away.

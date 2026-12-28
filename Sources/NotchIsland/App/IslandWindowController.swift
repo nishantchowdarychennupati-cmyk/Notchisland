@@ -29,7 +29,7 @@ final class IslandPanel: NSPanel {
     }
 }
 
-/// Lets buttons respond to the first click even though the panel is never key.
+/// Lets buttons respond to the first click even though the panel is never key. For every window that floats above others.
 final class IslandHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

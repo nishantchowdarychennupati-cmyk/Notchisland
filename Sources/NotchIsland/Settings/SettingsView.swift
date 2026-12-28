@@ -379,7 +379,7 @@ struct GeneralPane: View {
                 Toggle("Cards tilt in 3D under the pointer", isOn: $prefs.parallax)
             } footer: {
                 if !prefs.showMenuBarIcon {
-                    Text("Open NotchIsland again from Applications, or click the gear in the island, to get back here.")
+                    Note("Open NotchIsland again from Applications, or click the gear in the island, to get back here.")
                 }
             }
 
@@ -388,7 +388,7 @@ struct GeneralPane: View {
             } header: {
                 Text("Autofade")
             } footer: {
-                Text("The island fades away while one of these apps is in front (Keynote, games, video editors…) and comes back when you switch away.")
+                Note("The island fades away while one of these apps is in front (Keynote, games, video editors…) and comes back when you switch away.")
             }
 
             Section("Interaction") {
@@ -415,7 +415,7 @@ struct GeneralPane: View {
             } header: {
                 Text("Menu bar")
             } footer: {
-                Text(prefs.menuBarFriendly
+                Note(prefs.menuBarFriendly
                      ? "Live activities (music, timers) cover a little of the menu bar beside the notch. With this on, clicks there go to the menu bar, the activity tucks into the notch when your pointer moves next to it, and holding the key makes the island ignore the mouse entirely, so you can click or ⌘-drag menu bar items underneath it."
                      : "Off: the whole island, including live activities beside the notch, responds to the pointer as it did before.")
             }
@@ -442,7 +442,7 @@ struct GeneralPane: View {
             } header: {
                 Text("Settings backup")
             } footer: {
-                Text("One small file with all your settings, to keep or to take to another Mac. It leaves out clipboard history, notes, shelf files and access tokens.")
+                Note("One small file with all your settings, to keep or to take to another Mac. It leaves out clipboard history, notes, shelf files and access tokens.")
             }
 
             Section {
@@ -497,7 +497,7 @@ struct AppearancePane: View {
                 Text("Style")
             } footer: {
                 if prefs.islandStyle.isGlass {
-                    Text("Clear Glass shows what's behind the island; Tinted Glass frosts it for easier reading. Both use Apple's Liquid Glass on macOS 26 and later, and a frosted blur on older versions. If text is hard to read over bright windows, darken the glass a little. The closed island stays black to match the notch.")
+                    Note("Clear Glass shows what's behind the island; Tinted Glass frosts it for easier reading. Both use Apple's Liquid Glass on macOS 26 and later, and a frosted blur on older versions. If text is hard to read over bright windows, darken the glass a little. The closed island stays black to match the notch.")
                 }
             }
 
@@ -627,7 +627,7 @@ struct AnimationPane: View {
             } header: {
                 Text("Motion")
             } footer: {
-                Text("When Reduce Motion is on in System Settings, NotchIsland uses simple fades instead.")
+                Note("When Reduce Motion is on in System Settings, NotchIsland uses simple fades instead.")
             }
 
             Section("Transitions") {
@@ -680,7 +680,7 @@ struct GesturesPane: View {
             } header: {
                 Text("Mouse")
             } footer: {
-                Text("The wheel works on whatever is under the pointer: the tab bar, a volume slider, the song’s progress bar, the timer dial, the month in Agenda. Over the closed notch it opens the island. To close it, click or drag up the handle that appears at its bottom edge, or just move away. The pin beside Settings keeps it open.")
+                Note("The wheel works on whatever is under the pointer: the tab bar, a volume slider, the song’s progress bar, the timer dial, the month in Agenda. Over the closed notch it opens the island. To close it, click or drag up the handle that appears at its bottom edge, or just move away. The pin beside Settings keeps it open.")
             }
 
             Section {
@@ -701,7 +701,7 @@ struct GesturesPane: View {
             } header: {
                 Text("Two-finger swipe")
             } footer: {
-                Text("Swipe with two fingers on the trackpad while the cursor is over the open island. Continuous moves through tabs as your fingers travel, like a slider; you can also drag across the tab bar with the mouse. On the Clipboard and File Shelf tabs, swipe over the top row (where the tabs are) so the lists can still scroll.")
+                Note("Swipe with two fingers on the trackpad while the cursor is over the open island. Continuous moves through tabs as your fingers travel, like a slider; you can also drag across the tab bar with the mouse. On the Clipboard and File Shelf tabs, swipe over the top row (where the tabs are) so the lists can still scroll.")
             }
 
             Section {
@@ -709,7 +709,7 @@ struct GesturesPane: View {
                 Toggle("Swipe sideways on the closed notch to change track", isOn: $prefs.swipeTrack)
                 Toggle("Hover the closed notch for a play/pause button (when opening by click)", isOn: $prefs.hoverControls)
             } footer: {
-                Text("Swipe down with two fingers over the notch to open the island; swipe up over the top row to close it.")
+                Note("Swipe down with two fingers over the notch to open the island; swipe up over the top row to close it.")
             }
 
             Section {
@@ -721,7 +721,7 @@ struct GesturesPane: View {
             } header: {
                 Text("Shortcuts from any app")
             } footer: {
-                Text("Optional: turn off any you don’t want. Tab numbers follow the order of your tabs.")
+                Note("Optional: turn off any you don’t want. Tab numbers follow the order of your tabs.")
             }
         }
     }
@@ -741,7 +741,7 @@ struct TeleprompterPane: View {
                 }
                 LabeledContent("Current script", value: Preferences.scriptTitle(prefs.currentScript))
             } footer: {
-                Text("Write, paste and manage your speeches in the Teleprompter editor (also in the menu bar icon's menu). The notch only shows the script and plays it.")
+                Note("Write, paste and manage your speeches in the Teleprompter editor (also in the menu bar icon's menu). The notch only shows the script and plays it.")
             }
 
             Section("Playback") {
@@ -764,7 +764,7 @@ struct TeleprompterPane: View {
             } header: {
                 Text("Display")
             } footer: {
-                Text("While reading: press play, swipe up or down with two fingers to move through the text, and use the tortoise and hare buttons to change speed. Keeping the island open means it stays put even when the cursor is elsewhere; press pause to let it close.")
+                Note("While reading: press play, swipe up or down with two fingers to move through the text, and use the tortoise and hare buttons to change speed. Keeping the island open means it stays put even when the cursor is elsewhere; press pause to let it close.")
             }
         }
     }
@@ -805,7 +805,7 @@ struct MirrorPane: View {
             } header: {
                 Text("Camera")
             } footer: {
-                Text("Includes your iPhone through Continuity Camera and USB webcams. Video Effects opens macOS's Portrait, Studio Light, Center Stage and background controls.")
+                Note("Includes your iPhone through Continuity Camera and USB webcams. Video Effects opens macOS's Portrait, Studio Light, Center Stage and background controls.")
             }
 
             Section {
@@ -864,7 +864,7 @@ struct MirrorPane: View {
             } header: {
                 Text("Photos")
             } footer: {
-                Text("Photos are saved with your filter, zoom, brightness and mirroring applied.")
+                Note("Photos are saved with your filter, zoom, brightness and mirroring applied.")
             }
 
             Section {
@@ -877,13 +877,13 @@ struct MirrorPane: View {
             } header: {
                 Text("Video")
             } footer: {
-                Text("Recording keeps going if the island closes; the notch shows a red timer. Click it to come back and stop. Filters apply to the preview and photos; videos are saved unfiltered.")
+                Note("Recording keeps going if the island closes; the notch shows a red timer. Click it to come back and stop. Filters apply to the preview and photos; videos are saved unfiltered.")
             }
 
             Section {
                 EmptyView()
             } footer: {
-                Text("The camera only runs while the Camera tab or camera window is open, or while recording, and turns off the moment nothing needs it.")
+                Note("The camera only runs while the Camera tab or camera window is open, or while recording, and turns off the moment nothing needs it.")
             }
         }
     }
@@ -947,7 +947,7 @@ struct TabsPane: View {
             } header: {
                 Text("Modules")
             } footer: {
-                Text("Turn modules on or off and use the arrows (or drag) to reorder them; the top bar follows this order. Turning a module off also stops what it does in the background. Right-click a module's icon in the island to hide it, choose which ones show, or open it in its own window.")
+                Note("Turn modules on or off and use the arrows (or drag) to reorder them; the top bar follows this order. Turning a module off also stops what it does in the background. Right-click a module's icon in the island to hide it, choose which ones show, or open it in its own window.")
             }
 
             Section {
@@ -961,7 +961,7 @@ struct TabsPane: View {
                     }
                 }
             } footer: {
-                Text(prefs.rememberTab ? "NotchIsland remembers the tab you were on, even after a restart." : "")
+                Note(prefs.rememberTab ? "NotchIsland remembers the tab you were on, even after a restart." : "")
             }
 
             if prefs.isEnabled(.shelf) {
@@ -1030,7 +1030,7 @@ struct ActivitiesPane: View {
             } header: {
                 Text("Priority when several are running")
             } footer: {
-                Text("The highest one running leads beside the notch and the next sits in the bubble. Click the bubble to step through them all, swipe sideways on the notch, or right-click the notch → Show Activity to pick one.")
+                Note("The highest one running leads beside the notch and the next sits in the bubble. Click the bubble to step through them all, swipe sideways on the notch, or right-click the notch → Show Activity to pick one.")
             }
 
             Section {
@@ -1043,7 +1043,7 @@ struct ActivitiesPane: View {
             } header: {
                 Text("HUDs")
             } footer: {
-                Text("Shows a sleek slider in the notch when you change volume or brightness with the keys. Automatic brightness changes from the light sensor are ignored. With “Replace” on, the island handles the keys itself so the big macOS popup no longer appears (⌥⇧ + key for fine steps; ⌥ + key still opens Sound/Displays settings).")
+                Note("Shows a sleek slider in the notch when you change volume or brightness with the keys. Automatic brightness changes from the light sensor are ignored. With “Replace” on, the island handles the keys itself so the big macOS popup no longer appears (⌥⇧ + key for fine steps; ⌥ + key still opens Sound/Displays settings).")
             }
 
             Section {
@@ -1072,7 +1072,7 @@ struct ActivitiesPane: View {
             } header: {
                 Text("Good to know")
             } footer: {
-                Text("Rain and the morning card use the weather, so they need Weather switched on in Weather, Clocks & Live.")
+                Note("Rain and the morning card use the weather, so they need Weather switched on in Weather, Clocks & Live.")
             }
 
             Section("Battery") {
@@ -1137,7 +1137,7 @@ struct WidgetsPane: View {
             } header: {
                 Text("Focus (Pomodoro)")
             } footer: {
-                Text("Press Start Focus in the Timer tab. NotchIsland alternates focus and breaks and chimes at each switch.")
+                Note("Press Start Focus in the Timer tab. NotchIsland alternates focus and breaks and chimes at each switch.")
             }
 
             Section {
@@ -1146,7 +1146,7 @@ struct WidgetsPane: View {
             } header: {
                 Text("Staying focused")
             } footer: {
-                Text("Hidden apps keep running; they’re only put out of sight if you open them during a focus round. Eye breaks have a page of their own: Breaks.")
+                Note("Hidden apps keep running; they’re only put out of sight if you open them during a focus round. Eye breaks have a page of their own: Breaks.")
             }
         }
     }
@@ -1166,7 +1166,7 @@ struct MediaPane: View {
                 Toggle("Any app (Safari, Chrome, Podcasts, TV, VLC…)", isOn: $prefs.systemMedia)
                 Toggle("Pause when headphones disconnect", isOn: $prefs.pauseOnUnplug)
             } footer: {
-                Text(SystemNowPlaying.isBundled
+                Note(SystemNowPlaying.isBundled
                      ? "Automatic shows whatever is playing. “Any app” reads the system’s Now Playing through MediaRemote, so websites and other players show up with artwork and controls."
                      : "Automatic shows whichever of Music or Spotify is playing. (This build doesn't include the system-wide Now Playing helper.)")
             }
@@ -1191,7 +1191,7 @@ struct MediaPane: View {
             } header: {
                 Text("Lyrics")
             } footer: {
-                Text("Synced lyrics come from LRCLIB (lrclib.net), a free community lyrics database. Only the song's title, artist, album and length are sent, when a song starts, while the Now Playing tab is open or live lyrics are on.")
+                Note("Synced lyrics come from LRCLIB (lrclib.net), a free community lyrics database. Only the song's title, artist, album and length are sent, when a song starts, while the Now Playing tab is open or live lyrics are on.")
             }
 
             if ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0)) {
@@ -1202,14 +1202,14 @@ struct MediaPane: View {
                         }
                     }
                 } footer: {
-                    Text("This version of macOS shows its own Live Activities for Music and Clock in the menu bar. Turn them off there if you only want the island’s.")
+                    Note("This version of macOS shows its own Live Activities for Music and Clock in the menu bar. Turn them off there if you only want the island’s.")
                 }
             }
 
             Section {
                 LabeledContent("Control Music and Spotify") { PermissionButton(permission: .automation) }
             } footer: {
-                Text("NotchIsland asks Music and Spotify for the current track, and reads other apps through the system’s Now Playing. If Music or Spotify don’t show up, make sure NotchIsland is allowed under Privacy & Security → Automation.")
+                Note("NotchIsland asks Music and Spotify for the current track, and reads other apps through the system’s Now Playing. If Music or Spotify don’t show up, make sure NotchIsland is allowed under Privacy & Security → Automation.")
             }
         }
     }
@@ -1247,7 +1247,7 @@ struct ClipboardPane: View {
             } header: {
                 Text("History")
             } footer: {
-                Text("History stays on this Mac. Items copied from password managers are skipped.")
+                Note("History stays on this Mac. Items copied from password managers are skipped.")
             }
 
             Section {
@@ -1267,14 +1267,14 @@ struct ClipboardPane: View {
             } header: {
                 Text("Tags")
             } footer: {
-                Text("Right-click any clipboard item to tag it, star it as a favourite or pin it. Filter by tag, type or app above the list; ⌃⌥V opens a searchable clipboard window.")
+                Note("Right-click any clipboard item to tag it, star it as a favourite or pin it. Filter by tag, type or app above the list; ⌃⌥V opens a searchable clipboard window.")
             }
 
             Section {
                 Toggle("Paste directly into the app you're using", isOn: $prefs.clipboardPasteDirectly)
                 if prefs.clipboardPasteDirectly { PermissionNote(permission: .accessibility) }
             } footer: {
-                Text("Otherwise clicking an item just copies it, ready for ⌘V.")
+                Note("Otherwise clicking an item just copies it, ready for ⌘V.")
             }
 
             Section("Snippets") {
@@ -1327,7 +1327,7 @@ struct ActionsPane: View {
             } header: {
                 Text("Typing")
             } footer: {
-                Text("Opens a line under the notch and shows what Return will do while you type: “tea 4 min timer”, “lunch with Sam tomorrow 1pm”, “18% of 250”, “safari”, “speed test”, or anything you can say. ↑ brings back what you typed before.")
+                Note("Opens a line under the notch and shows what Return will do while you type: “tea 4 min timer”, “lunch with Sam tomorrow 1pm”, “18% of 250”, “safari”, “speed test”, or anything you can say. ↑ brings back what you typed before.")
             }
 
             Section {
@@ -1353,7 +1353,7 @@ struct ActionsPane: View {
             } header: {
                 Text("Voice")
             } footer: {
-                Text("Press the waveform in the island (or hold the notch) and talk; it stops listening when you do. Your voice is recognised on this Mac when possible. Questions go to Apple’s on-device model, so they need Apple Intelligence.")
+                Note("Press the waveform in the island (or hold the notch) and talk; it stops listening when you do. Your voice is recognised on this Mac when possible. Questions go to Apple’s on-device model, so they need Apple Intelligence.")
             }
 
             Section {
@@ -1380,7 +1380,7 @@ struct ActionsPane: View {
             } header: {
                 Text("Pinned shortcuts")
             } footer: {
-                Text("Pinned shortcuts appear as buttons in the Shortcuts & Dictation tab. If none are pinned, the first few are shown.")
+                Note("Pinned shortcuts appear as buttons in the Shortcuts & Dictation tab. If none are pinned, the first few are shown.")
             }
 
             Section {
@@ -1402,7 +1402,7 @@ struct ActionsPane: View {
             } header: {
                 Text("Control the island from the Shortcuts app")
             } footer: {
-                Text("Add an “Open URLs” action with one of these links to any shortcut or automation.")
+                Note("Add an “Open URLs” action with one of these links to any shortcut or automation.")
             }
 
             Section {
@@ -1417,7 +1417,7 @@ struct ActionsPane: View {
             } header: {
                 Text("Focus")
             } footer: {
-                Text("macOS only lets apps switch Focus through Shortcuts. In the Shortcuts app, make two shortcuts with the “Set Focus” action (one turning it on, one off), then choose them here. The moon button in the Shortcuts & Dictation tab runs them.")
+                Note("macOS only lets apps switch Focus through Shortcuts. In the Shortcuts app, make two shortcuts with the “Set Focus” action (one turning it on, one off), then choose them here. The moon button in the Shortcuts & Dictation tab runs them.")
             }
 
             Section {
@@ -1476,7 +1476,7 @@ struct PerformancePane: View {
             } header: {
                 Text("Animations")
             } footer: {
-                Text("NotchIsland is idle whenever nothing on it changes. The visualizer, rainbow glow and spinning art are what keep moving, so these settings have the biggest effect on battery.")
+                Note("NotchIsland is idle whenever nothing on it changes. The visualizer, rainbow glow and spinning art are what keep moving, so these settings have the biggest effect on battery.")
             }
 
             Section("System stats") {
@@ -1543,7 +1543,7 @@ struct AboutPane: View {
             } header: {
                 Text("Updates")
             } footer: {
-                Text("Installing replaces the app and relaunches it; your settings stay.")
+                Note("Installing replaces the app and relaunches it; your settings stay.")
             }
 
             Section {
@@ -1629,4 +1629,14 @@ struct Fold<Content: View>: View {
         .accessibilityValue(isOpen ? "Open" : "Closed")
         if isOpen { content() }
     }
+}
+
+/// What stands under a group of settings. (Before macOS 26, forms push it to the right, ragged lines and all.)
+struct Note: View {
+    private let text: Text
+
+    init(_ words: LocalizedStringKey) { text = Text(words) }
+    @_disfavoredOverload init(_ words: String) { text = Text(words) }
+
+    var body: some View { text.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading) }
 }

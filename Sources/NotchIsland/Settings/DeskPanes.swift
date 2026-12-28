@@ -82,7 +82,7 @@ struct DeskPane: View {
                     }
                     .padding(3)
                 }
-            } header: { Text("Faces") } footer: { Text("Drag to change the order. On the display, swipe sideways for the next face and up or down for another look.") }
+            } header: { Text("Faces") } footer: { Note("Drag to change the order. On the display, swipe sideways for the next face and up or down for another look.") }
 
             if face.looks.count > 1 {
                 Section {
@@ -126,7 +126,7 @@ struct DeskPane: View {
                     SliderRow(title: "Blur", value: $store.s.backdropBlur, range: 0...1) { "\(Int($0 * 100))%" }
                     SliderRow(title: "Dim", value: $store.s.backdropDim, range: 0...0.9) { "\(Int($0 * 100))%" }
                 }
-            } footer: { Text("Moving backdrops hold still at night, in Low Power Mode, below 20% battery and with Reduce Motion.") }
+            } footer: { Note("Moving backdrops hold still at night, in Low Power Mode, below 20% battery and with Reduce Motion.") }
 
             Section {
                 Toggle("When I step away", isOn: $store.s.idleStart)
@@ -138,7 +138,7 @@ struct DeskPane: View {
                 Toggle("With ⌃⌥⌘D", isOn: $store.s.hotKey)
                 Picker("Show on", selection: $store.s.display) { Text("The display with the pointer").tag(0); ForEach(Array(NSScreen.screens.enumerated()), id: \.offset) { Text($1.localizedName).tag($0 + 1) } }
                 if store.s.display > 0 { Toggle("Keep it there while I work", isOn: $store.s.stays) }
-            } header: { Text("Start") } footer: { Text("It waits while a film or a call keeps the screen on. Press any key or click to get back to work.") }
+            } header: { Text("Start") } footer: { Note("It waits while a film or a call keeps the screen on. Press any key or click to get back to work.") }
 
             Section("Night and Screen Care") {
                 Picker("Dim red on black", selection: $store.s.night) { ForEach(NightChoice.allCases) { Text($0.title).tag($0) } }
@@ -155,7 +155,7 @@ struct DeskPane: View {
                     Button("Open a Theme…") { if let path = choose([.json]), let data = try? Data(contentsOf: URL(fileURLWithPath: path)) { packNote = store.apply(themePack: data) ? "Applied" : "That isn’t a NotchIsland theme" } }
                     Text(packNote).foregroundStyle(.secondary)
                 }
-            } header: { Text("Theme") } footer: { Text("Colours, type, faces and widget boards in one small file to share. Your notes, photos, places and this Mac’s own settings stay out of it.") }
+            } header: { Text("Theme") } footer: { Note("Colours, type, faces and widget boards in one small file to share. Your notes, photos, places and this Mac’s own settings stay out of it.") }
         }
         .onAppear { lid.start() }.onDisappear { lid.stop() }
     }
@@ -163,7 +163,7 @@ struct DeskPane: View {
     @ViewBuilder private var options: some View {
         switch face {
         case .music:
-            Section { SliderRow(title: "Lyrics timing", value: $store.s.lyricsShift, range: -1...2) { abs($0) < 0.05 ? "On time" : String(format: "%+.1f s", $0) } } footer: { Text("Later for Bluetooth and AirPlay speakers, which play a little behind.") }
+            Section { SliderRow(title: "Lyrics timing", value: $store.s.lyricsShift, range: -1...2) { abs($0) < 0.05 ? "On time" : String(format: "%+.1f s", $0) } } footer: { Note("Later for Bluetooth and AirPlay speakers, which play a little behind.") }
         case .note: Section { TextField("Note", text: $store.s.note, axis: .vertical) }
         case .photos: PhotoOptions(store: store)
         case .calendar: Section { Toggle("Hide the names of events", isOn: $store.s.hideEventNames) }
@@ -202,7 +202,7 @@ private struct PhotoOptions: View {
         Section {
             LabeledContent(store.s.photoFolder.isEmpty ? "No folder yet" : (store.s.photoFolder as NSString).lastPathComponent) { Button("Choose a Folder…") { if let path = choose([], folder: true) { store.s.photoFolder = path } } }
             Picker("Next photo", selection: $store.s.photoSeconds) { ForEach([10, 30, 60, 300, 900], id: \.self) { Text($0 < 60 ? "Every \($0) seconds" : "Every \($0 / 60) min").tag($0) } }
-        } header: { Text("Photos") } footer: { Text("Photo Depth puts the clock behind whoever or whatever stands out. That’s worked out on this Mac.") }
+        } header: { Text("Photos") } footer: { Note("Photo Depth puts the clock behind whoever or whatever stands out. That’s worked out on this Mac.") }
     }
 }
 
@@ -248,7 +248,7 @@ struct StudioPane: View {
                     Text(note).font(.system(size: 11.5)).foregroundStyle(.secondary)
                     Button { withAnimation(.easeOut(duration: 0.2)) { adding.toggle() } } label: { Label(adding ? "Done" : "Add Widget", systemImage: adding ? "checkmark" : "plus") }.buttonStyle(.borderedProminent)
                 }
-            } footer: { Text("Drag a card to move it; drop it on another to swap them.") }
+            } footer: { Note("Drag a card to move it; drop it on another to swap them.") }
 
             if adding { gallery }
             if let widget { editor(widget) }
@@ -362,7 +362,7 @@ struct BreaksPane: View {
                     if store.s.stretch { Stepper("Every \(store.s.stretchMinutes) minutes", value: $store.s.stretchMinutes, in: 30...120, step: 15); Stepper("For \(store.s.stretchLength) \(store.s.stretchLength == 1 ? "minute" : "minutes")", value: $store.s.stretchLength, in: 1...15) }
                 }
                 Button("Try a Break") { model.breaks.start(trial: true) }
-            } footer: { Text("Ten seconds’ notice under the notch, with one or five more minutes if you need them. Time away from your Mac counts as a break.") }
+            } footer: { Note("Ten seconds’ notice under the notch, with one or five more minutes if you need them. Time away from your Mac counts as a break.") }
             Section {
                 Toggle("Wait for a good moment", isOn: $store.s.smartPause)
                 Toggle("Strict: no skipping, one postponement", isOn: $store.s.strict)
@@ -371,7 +371,7 @@ struct BreaksPane: View {
                     HStack { Text("Days"); Spacer(); ForEach(0..<7, id: \.self) { i in let day = (i + Calendar.current.firstWeekday - 1) % 7 + 1, on = store.s.officeDays.contains(day); Button(Calendar.current.veryShortStandaloneWeekdaySymbols[day - 1]) { if on { store.s.officeDays.removeAll { $0 == day } } else { store.s.officeDays.append(day) } }.buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).foregroundStyle(on ? .white : .secondary).frame(width: 26, height: 26).background(Circle().fill(on ? Color.accentColor : .primary.opacity(0.08))) } }
                     MinuteField(title: "From", minutes: $store.s.officeFrom); MinuteField(title: "Until", minutes: $store.s.officeUntil)
                 }
-            } header: { Text("Manners") } footer: { Text("Breaks wait during calls, screen sharing and recording, full-screen films and games, and while you’re typing or dragging.") }
+            } header: { Text("Manners") } footer: { Note("Breaks wait during calls, screen sharing and recording, full-screen films and games, and while you’re typing or dragging.") }
             Section("The Break") {
                 TextField("Your own message", text: $store.s.breakMessage, prompt: Text("Rest your eyes"))
                 Toggle("A dot to follow with your eyes", isOn: $store.s.eyeExercise)
@@ -381,7 +381,7 @@ struct BreaksPane: View {
             Section {
                 Toggle("Notice slouching and forgetting to blink", isOn: $store.s.posture)
                 if store.s.posture { LabeledContent(store.s.uprightSize > 0 ? "Your upright is set" : "Sit the way you mean to") { Button(posture.isLearning ? "Hold still…" : "Set Upright") { posture.learn() }.disabled(posture.isLearning || !posture.isOn) } }
-            } header: { Text("Posture") } footer: { Text("Off unless you turn it on. The camera is looked at twice a second on this Mac, and each picture is dropped at once: nothing is saved or sent. The green camera light stays on while it watches. It’s a reminder, not medical advice.") }
+            } header: { Text("Posture") } footer: { Note("Off unless you turn it on. The camera is looked at twice a second on this Mac, and each picture is dropped at once: nothing is saved or sent. The green camera light stays on while it watches. It’s a reminder, not medical advice.") }
         }
     }
 }
@@ -403,12 +403,12 @@ struct JobsPane: View {
                     } label: { Label(tool.title, systemImage: tool.isAdded ? "checkmark.circle.fill" : "circle").foregroundStyle(tool.isAdded ? .primary : .secondary) }
                 }
                 if !note.isEmpty { Text(note).font(.callout).foregroundStyle(.secondary) }
-            } header: { Text("Coding agents") } footer: { Text("Adds NotchIsland’s own lines to the agent’s settings file, keeps a copy of it from before, and takes out only those lines again. It hears whether a session is working, waiting or done; your prompts and code stay where they are.") }
+            } header: { Text("Coding agents") } footer: { Note("Adds NotchIsland’s own lines to the agent’s settings file, keeps a copy of it from before, and takes out only those lines again. It hears whether a session is working, waiting or done; your prompts and code stay where they are.") }
             .id(bump)
             Section {
                 LabeledContent("The notch command") { if NotchCommand.installed != nil { Button("Remove") { NotchCommand.remove(); bump += 1 } } else { Button("Install") { note = NotchCommand.install().map { "Installed at \($0)" } ?? "There was no folder it could be put in"; bump += 1; model.updateDeskHelpers() } } }
                 Text("notch run -- make test\nnotch status --progress 0.4 \"Deploying\"").font(.system(size: 11.5, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
-            } footer: { Text("For a terminal or a script: shows a command as running, then done or failed.") }
+            } footer: { Note("For a terminal or a script: shows a command as running, then done or failed.") }
             Section("Noticed by itself") {
                 Toggle("Terminal commands", isOn: $store.s.watchCommands)
                 if store.s.watchCommands { Picker("Once they’ve run for", selection: $store.s.commandSeconds) { ForEach([10, 30, 60, 120, 300], id: \.self) { Text($0 < 60 ? "\($0) seconds" : "\($0 / 60) min").tag($0) } } }
@@ -418,7 +418,7 @@ struct JobsPane: View {
                 Picker("When one needs you or ends", selection: $store.s.fullColor) { Text("Fill the screen with colour").tag(true); Text("Glow around the edges").tag(false) }
                 chime("Done", $store.s.chimeDone, .done); chime("Needs you", $store.s.chimeNeeds, .needs); chime("Failed", $store.s.chimeFailed, .failed)
                 SliderRow(title: "Volume", value: $store.s.chimeVolume, range: 0...1) { "\(Int($0 * 100))%" }
-            } header: { Text("On the desk display") } footer: { Text("Amber needs you, green is done, red has failed, and blue has ended without saying how. Chimes stay quiet during calls and at night.") }
+            } header: { Text("On the desk display") } footer: { Note("Amber needs you, green is done, red has failed, and blue has ended without saying how. Chimes stay quiet during calls and at night.") }
         }
     }
 
@@ -445,7 +445,7 @@ struct RecordOptions: View {
             if prefs.recordScene == .day || prefs.recordScene == .night || prefs.sceneFollows { LabeledContent("Picture on the wall") { HStack { if !prefs.scenePhoto.isEmpty { Button("Remove") { prefs.scenePhoto = "" } }; Button("Choose a Photo…") { if let path = choose([.image]) { prefs.scenePhoto = path } } } } }
             Toggle("Covers with a little wear", isOn: $prefs.sceneWorn)
             Toggle("Turn slowly", isOn: $prefs.sceneCalm)
-        } header: { Text("Record scene") } footer: { Text("Your cover stands beside the turntable and is the label on the record. When the next song starts, it flies over to the last five on the desk. Records turn 33 times a minute, as real ones do, unless you’d like it calmer.") }
+        } header: { Text("Record scene") } footer: { Note("Your cover stands beside the turntable and is the label on the record. When the next song starts, it flies over to the last five on the desk. Records turn 33 times a minute, as real ones do, unless you’d like it calmer.") }
         Section {
             Toggle("On the desktop, behind your icons", isOn: $prefs.desktopBackground)
             if prefs.desktopBackground {
@@ -457,6 +457,6 @@ struct RecordOptions: View {
                 if NSScreen.screens.count > 1 { ForEach(NSScreen.screens, id: \.localizedName) { screen in Toggle(screen.localizedName, isOn: Binding(get: { !prefs.sceneHiddenDisplays.contains(screen.localizedName) }, set: { on in prefs.sceneHiddenDisplays = on ? prefs.sceneHiddenDisplays.filter { $0 != screen.localizedName } : prefs.sceneHiddenDisplays + [screen.localizedName] })) } }
             }
             Toggle("Snow while music plays", isOn: $prefs.snow)
-        } header: { Text("On the desktop") } footer: { Text("It rests while windows cover it. Snow falls behind your windows and settles on their tops; brush it off with the pointer. It pauses in Low Power Mode.") }
+        } header: { Text("On the desktop") } footer: { Note("It rests while windows cover it. Snow falls behind your windows and settles on their tops; brush it off with the pointer. It pauses in Low Power Mode.") }
     }
 }

@@ -24,7 +24,7 @@ struct PermissionsPane: View {
             } header: {
                 Text("For the most")
             } footer: {
-                Text("Press Allow, then switch NotchIsland on in the list that opens. This page notices by itself. macOS asks again after an update.")
+                Note("Press Allow, then switch NotchIsland on in the list that opens. This page notices by itself. macOS asks again after an update.")
             }
             Section("When you use them") {
                 ForEach([Permission.calendars, .reminders, .microphone, .speech, .systemAudio, .camera, .automation, .location, .bluetooth, .notifications, .fullDisk]) { row($0) }

@@ -40,7 +40,7 @@ struct ThemesSection: View {
         } header: {
             Text("Themes")
         } footer: {
-            Text("Click a theme to apply it. Right-click to export it as a file you can share, or to delete your own.")
+            Note("Click a theme to apply it. Right-click to export it as a file you can share, or to delete your own.")
         }
     }
 }
@@ -107,7 +107,7 @@ struct WorldPane: View {
             Section {
                 Toggle("Show weather", isOn: $prefs.weatherEnabled)
             } footer: {
-                Text("Off: no weather anywhere (World tab, top bar or beside the notch), and nothing is fetched.")
+                Note("Off: no weather anywhere (World tab, top bar or beside the notch), and nothing is fetched.")
             }
 
             if prefs.weatherEnabled {
@@ -134,7 +134,7 @@ struct WorldPane: View {
             } header: {
                 Text("Weather")
             } footer: {
-                Text("From Open-Meteo, free and without an account. Your approximate location (or city) is sent to it about every 30 minutes, only while weather is shown somewhere.")
+                Note("From Open-Meteo, free and without an account. Your approximate location (or city) is sent to it about every 30 minutes, only while weather is shown somewhere.")
             }
             }
 
@@ -162,7 +162,7 @@ struct WorldPane: View {
             } header: {
                 Text("World clocks")
             } footer: {
-                Text("The World tab shows the first four.")
+                Note("The World tab shows the first four.")
             }
 
             Section {
@@ -178,7 +178,7 @@ struct WorldPane: View {
             } header: {
                 Text("Live scores & flights")
             } footer: {
-                Text("Scores come from ESPN's public scoreboards; you'll get an alert when your team scores. Flights come from adsb.lol's free, community-run live data and show altitude, speed and route while in the air. Both check every minute while live, every 15 minutes otherwise, and not at all when empty.")
+                Note("Scores come from ESPN's public scoreboards; you'll get an alert when your team scores. Flights come from adsb.lol's free, community-run live data and show altitude, speed and route while in the air. Both check every minute while live, every 15 minutes otherwise, and not at all when empty.")
             }
         }
     }
@@ -220,7 +220,7 @@ struct IntegrationsPane: View {
             } header: {
                 Text("Notifications")
             } footer: {
-                Text("Banners from Messages, Mail, Calendar and other apps also slide out of the notch; click to open them. macOS has no official way to do this, so NotchIsland reads the banners with Accessibility permission. macOS still shows its own banner too.")
+                Note("Banners from Messages, Mail, Calendar and other apps also slide out of the notch; click to open them. macOS has no official way to do this, so NotchIsland reads the banners with Accessibility permission. macOS still shows its own banner too.")
             }
 
             Section {
@@ -237,7 +237,7 @@ struct IntegrationsPane: View {
             } header: {
                 Text("Focus & Do Not Disturb")
             } footer: {
-                Text("macOS keeps the current Focus in a protected file, so seeing it needs Full Disk Access for NotchIsland. To switch Focus from the island, choose shortcuts in Shortcuts & Dictation.")
+                Note("macOS keeps the current Focus in a protected file, so seeing it needs Full Disk Access for NotchIsland. To switch Focus from the island, choose shortcuts in Shortcuts & Dictation.")
             }
 
             Section {
@@ -257,7 +257,7 @@ struct IntegrationsPane: View {
             } header: {
                 Text("Browser (YouTube, SoundCloud, web players)")
             } footer: {
-                Text("Install the NotchIsland extension in Chrome, Arc, Brave or Edge: open chrome://extensions, turn on Developer mode, click “Load unpacked” and choose the BrowserExtension folder. It talks only to NotchIsland on this Mac. (Safari extensions need Apple's paid developer program, so Safari isn't supported.)")
+                Note("Install the NotchIsland extension in Chrome, Arc, Brave or Edge: open chrome://extensions, turn on Developer mode, click “Load unpacked” and choose the BrowserExtension folder. It talks only to NotchIsland on this Mac. (Safari extensions need Apple's paid developer program, so Safari isn't supported.)")
             }
 
             Section {
@@ -266,7 +266,7 @@ struct IntegrationsPane: View {
             } header: {
                 Text("Calls & audio")
             } footer: {
-                Text("While any app uses the mic, the notch shows it; mute every app at once with ⌃⌥M or the mic button in Shortcuts & Dictation.")
+                Note("While any app uses the mic, the notch shows it; mute every app at once with ⌃⌥M or the mic button in Shortcuts & Dictation.")
             }
 
             Section {
@@ -275,7 +275,7 @@ struct IntegrationsPane: View {
             } header: {
                 Text("Downloads")
             } footer: {
-                Text("Works with Safari, Chrome and other apps that report progress in your Downloads folder. macOS may ask once for access to Downloads.")
+                Note("Works with Safari, Chrome and other apps that report progress in your Downloads folder. macOS may ask once for access to Downloads.")
             }
 
             Section {
@@ -284,7 +284,7 @@ struct IntegrationsPane: View {
             } header: {
                 Text("Screenshots & screen recording")
             } footer: {
-                Text("Use the Quick buttons in the Shortcuts & Dictation tab. Screenshots go to your photos folder and recordings to your videos folder (Settings → Camera). macOS asks once for Screen Recording permission.")
+                Note("Use the Quick buttons in the Shortcuts & Dictation tab. Screenshots go to your photos folder and recordings to your videos folder (Settings → Camera). macOS asks once for Screen Recording permission.")
             }
         }
     }
@@ -326,7 +326,7 @@ struct NotificationSettingsSection: View {
         } header: {
             Text("Notifications from NotchIsland")
         } footer: {
-            Text("Important moments also become regular macOS notifications, so they show in Notification Center and on the lock screen (apps can't draw on the lock screen itself). Music on the lock screen is handled by macOS: Music and Spotify already show their controls there.")
+            Note("Important moments also become regular macOS notifications, so they show in Notification Center and on the lock screen (apps can't draw on the lock screen itself). Music on the lock screen is handled by macOS: Music and Spotify already show their controls there.")
         }
         .onAppear { notifier.refreshStatus() }
     }

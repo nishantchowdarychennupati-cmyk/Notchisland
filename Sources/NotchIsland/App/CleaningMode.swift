@@ -19,7 +19,7 @@ final class CleaningMode {
             panel.backgroundColor = .black
             panel.hidesOnDeactivate = false
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-            panel.contentView = NSHostingView(rootView: CleaningView(keyboardLocked: locked) { [weak self] in self?.stop() })
+            panel.contentView = IslandHostingView(rootView: CleaningView(keyboardLocked: locked) { [weak self] in self?.stop() })
             panel.setFrame(screen.frame, display: true)
             panel.alphaValue = 0
             panel.orderFrontRegardless()

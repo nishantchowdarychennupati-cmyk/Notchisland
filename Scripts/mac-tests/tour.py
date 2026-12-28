@@ -55,6 +55,11 @@ if part=='new':
     shot('pick',TOP); say(ui('press','^Paste in Order')); time.sleep(0.8); shot('paste-ready',TOP); url('notchisland://close'); time.sleep(0.8); shot('paste-closed',TOP); run('osascript','-e','tell application "TextEdit" to activate'); time.sleep(1)
     for i in range(3): mouse('paste'); time.sleep(0.6)
     say('pasted in order:',run('osascript','-e','tell application "TextEdit" to get text of document 1'))
+    run('osascript','-e','tell application "TextEdit" to set text of document 1 to ""'); url('notchisland://open?tab=clipboard'); time.sleep(1.4); say(ui('press','^Choose several'))
+    for w in ('one','two','three'): time.sleep(0.3); ui('press','NotchIsland, '+w)
+    say(ui('press','^Paste in Order')); time.sleep(0.5); url('notchisland://close'); run('osascript','-e','tell application "TextEdit" to activate'); time.sleep(1)
+    for i in range(3): mouse('paste'); time.sleep(0.28)
+    time.sleep(0.6); say('pasted quickly:',run('osascript','-e','tell application "TextEdit" to get text of document 1'))
 if part=='first':
     quit(); run('defaults','delete',D); run('open',APP); time.sleep(7); shot('first')
     window('welcome1')
@@ -110,15 +115,6 @@ if part=='dark':
     run('osascript','-e','tell application "System Events" to tell appearance preferences to set dark mode to true'); time.sleep(1); start()
     for p in ('home','appearance','convert','permissions','tabs','lock'): url('notchisland://settings?page='+p); time.sleep(1.5); window('dark-'+p)
     quit(); run('defaults','delete',D); run('open','-a',APP); time.sleep(6); window('dark-welcome'); quit(); run('osascript','-e','tell application "System Events" to tell appearance preferences to set dark mode to false')
-if part=='menus':
-    Z=[os.path.abspath('ci/z/'+f) for f in sorted(os.listdir('ci/z'))]; start(shelfItems=Z[:5]); away()
-    for t in ('some text','https://www.apple.com/mac'): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.1)
-    for tab,label,name in (('controls','More','controls'),('shelf','More','files'),('clipboard','Only from one app|^App','clipboard'),('capture','Screenshot options','capture')):
-        url('notchisland://open?tab='+tab); time.sleep(1.6)
-        rows=[l.split('\t') for l in ui('list').splitlines()]; hit=next((r for r in rows if len(r)>6 and re.search(label,r[3]) and ('Menu' in r[1] or 'PopUp' in r[1])),None)
-        if not hit: say(name,'no menu button among',[r[3] for r in rows if len(r)>3][:40]); continue
-        a,b=hit[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; mouse('move',x+w/2,y+h/2,0.3); time.sleep(0.3); mouse('click'); time.sleep(0.8); shot('menu-'+name,(W//2-520,0,1040,460)); mouse('escape'); time.sleep(0.6); mouse('move',W/2,H-200,0.2); url('notchisland://open?tab='+tab); time.sleep(1.2); say(name,'as VoiceOver does it:',ui('press',label)); time.sleep(0.6); shot('menu-'+name+'-voice',(W//2-520,0,1040,460)); mouse('escape'); time.sleep(0.5); url('notchisland://close'); time.sleep(0.6)
-    url('notchisland://open?tab=agenda'); time.sleep(1.5); say(ui('press','New reminder')); time.sleep(1); shot('new-reminder',TOP); mouse('escape')
 if part=='clicks':
     Z=[os.path.abspath('ci/z/'+f) for f in sorted(os.listdir('ci/z'))]; start(shelfItems=Z[:5]); away()
     for t in ('some text','https://www.apple.com/mac'): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.1)
@@ -131,7 +127,7 @@ if part=='clicks':
     BOX=(W//2-520,0,1040,460)
     url('notchisland://open?tab=controls'); time.sleep(1.6)
     r=go('Keep Awake'); say('before',r); mouse('click'); time.sleep(0.9); say('after ',find('Keep Awake')); shot('click-awake',BOX); mouse('click'); time.sleep(0.5)
-    for tab,label,name in (('controls','^More','more'),('capture','Screenshot options','capture'),('home','Sound output|Sleep','sound'),('shelf','^More','files')):
+    for tab,label,name in (('controls','^More','more'),('capture','Screenshot options','capture'),('shelf','^More','files')):
         url('notchisland://open?tab='+tab); time.sleep(1.5)
         if not go(label): continue
         mouse('down'); time.sleep(0.6); shot('hold-'+name,BOX); mouse('up'); time.sleep(0.4); shot('held-'+name,BOX); mouse('escape'); time.sleep(0.5)
@@ -140,4 +136,20 @@ if part=='clicks':
     for tab,label,name in (('clipboard','some text','clipboard'),('shelf','photo','files'),('controls','Paper','paper')):
         url('notchisland://open?tab='+tab); time.sleep(1.5)
         if go(label): mouse('right'); time.sleep(0.6); shot('right-'+name,BOX); mouse('escape'); time.sleep(0.4)
-    url('notchisland://open?tab=translate'); time.sleep(1.5); say([(r.split('\t')[1],r.split('\t')[3]) for r in ui('list').splitlines() if len(r.split('\t'))>6 and ('Pop' in r or 'Menu' in r)])
+    D2=lambda k: run('defaults','read',D,k)
+    url('notchisland://open?tab=capture'); time.sleep(1.5); was=D2('shotCursor')
+    if go('Screenshot options'):
+        mouse('click'); time.sleep(0.5)
+        for i in range(4): mouse('key',125); time.sleep(0.12)
+        shot('chosen-capture',BOX); mouse('key',36); time.sleep(0.6); say('Include the Pointer:',was,'→',D2('shotCursor'))
+    for tab,label,name in (('translate','Spanish|German|French|English','language'),('home','Sleep timer','sleep'),('home','Sound output','sound')):
+        url('notchisland://open?tab='+tab); time.sleep(1.5)
+        if go(label): mouse('click'); time.sleep(0.6); shot('clicked-'+name,BOX); mouse('escape'); time.sleep(0.4)
+    if go('Sound output'): time.sleep(2.6); shot('tooltip',BOX)
+    away(); url('notchisland://convert?file='+Z[0]); time.sleep(1.6)
+    if go('Original size'): mouse('click'); time.sleep(0.6); shot('clicked-size',BOX); mouse('escape'); time.sleep(0.4)
+    away(); url('notchisland://close'); time.sleep(0.6); url('notchisland://open?tab=mirror'); time.sleep(1.8)
+    if go('^Adjust'):
+        mouse('click'); time.sleep(1); r=go('Zoom'); say('zoom',r)
+        if r: mouse('down'); a,b=r[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; mouse('dragto',x+w*0.8,y+h/2,0.4); shot('drag-zoom',BOX); mouse('up'); time.sleep(0.3); say('zoom',find('Zoom'))
+    away(); url('notchisland://close')

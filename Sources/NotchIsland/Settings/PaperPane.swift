@@ -32,7 +32,7 @@ struct PaperPane: View {
                         .controlSize(.small)
                     }
                 }
-            } footer: { Text("Fine grain takes the glare off and rests your eyes in long hours of reading. It’s a still picture: it uses no power of its own, and clicks go straight through it.") }
+            } footer: { Note("Fine grain takes the glare off and rests your eyes in long hours of reading. It’s a still picture: it uses no power of its own, and clicks go straight through it.") }
 
             Section {
                 if paper.s.hasNight { Picker("Choose for", selection: $pickingNight) { Text("Day").tag(false); Text("Night").tag(true) }.pickerStyle(.segmented) }
@@ -44,14 +44,14 @@ struct PaperPane: View {
                     }
                 }
                 .padding(.vertical, 4)
-            } header: { Text("Paper") } footer: { Text("\(kind.title): \(kind.summary) Star up to four to switch between them from the menu bar, or with ⌃⌥⇧P.") }
+            } header: { Text("Paper") } footer: { Note("\(kind.title): \(kind.summary) Star up to four to switch between them from the menu bar, or with ⌃⌥⇧P.") }
 
             Section {
                 SliderRow(title: dark ? "Strength in dark mode" : "Strength in light mode", value: Binding(get: { paper.s.strength(kind, dark: dark) }, set: { paper.s.set($0, kind, dark: dark) }), range: 0.05...1) { "\(Int($0 * 100))%" }
                 SliderRow(title: "Grain size", value: $paper.s.grain, range: 0.75...2.5) { String(format: "%.1f×", $0) }
                 SliderRow(title: "Warmth", value: $paper.s.warmth, range: 0...1) { "\(Int($0 * 100))%" }
                 SliderRow(title: "Softer contrast", value: $paper.s.softness, range: 0...1) { "\(Int($0 * 100))%" }
-            } header: { Text("Feel") } footer: { Text("Each paper remembers its own strength, once for light mode and once for dark.") }
+            } header: { Text("Feel") } footer: { Note("Each paper remembers its own strength, once for light mode and once for dark.") }
 
             Section("Day and night") {
                 Toggle("Another paper at night", isOn: $paper.s.hasNight)
@@ -73,7 +73,7 @@ struct PaperPane: View {
                 Toggle("Off on battery", isOn: $paper.s.restsOnBattery)
                 Toggle("Keep it out of screenshots and recordings", isOn: $paper.s.hiddenFromPictures)
                 Toggle("Shortcuts: ⌃⌥P on and off, ⌃⌥⇧P next paper", isOn: $paper.s.hotKeys)
-            } header: { Text("Where and when") } footer: { Text("Leave out apps where colours have to be exact, like photo editors. Some newer recording apps may still see the paper.") }
+            } header: { Text("Where and when") } footer: { Note("Leave out apps where colours have to be exact, like photo editors. Some newer recording apps may still see the paper.") }
         }
     }
 

@@ -234,7 +234,7 @@ final class LockScreenController {
         // In a plain view of its own: as the window's content view, SwiftUI resizes the window to fit whatever
         // it shows, which fights with the size set here until AppKit gives up and stops the app.
         let box = NSView(frame: NSRect(origin: .zero, size: frame.size))
-        let host = NSHostingView(rootView: view)
+        let host = IslandHostingView(rootView: view)
         host.sizingOptions = []
         host.safeAreaRegions = []
         host.frame = box.bounds

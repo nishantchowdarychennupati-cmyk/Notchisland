@@ -204,7 +204,7 @@ final class DeskController: ObservableObject {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
-        let box = NSView(frame: NSRect(origin: .zero, size: frame.size)), host = NSHostingView(rootView: view)
+        let box = NSView(frame: NSRect(origin: .zero, size: frame.size)), host = IslandHostingView(rootView: view)
         host.sizingOptions = []
         host.safeAreaRegions = []
         host.frame = box.bounds

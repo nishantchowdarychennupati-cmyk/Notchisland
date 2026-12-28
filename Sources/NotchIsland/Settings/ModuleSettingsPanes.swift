@@ -76,7 +76,7 @@ struct DashboardPane: View {
             } header: {
                 Text("Profiles & widget slots")
             } footer: {
-                Text("Each profile fills the Dashboard's four slots. With automatic switching on, a profile takes over during its hours (for example Work on weekdays 9–18); otherwise the one you pick in the Dashboard's menu is used.")
+                Note("Each profile fills the Dashboard's four slots. With automatic switching on, a profile takes over during its hours (for example Work on weekdays 9–18); otherwise the one you pick in the Dashboard's menu is used.")
             }
 
             Section("Switching") {
@@ -92,7 +92,7 @@ struct DashboardPane: View {
             } header: {
                 Text("Day Progress")
             } footer: {
-                Text("The Day Progress widget shows how far through your work day, the day, week and year you are.")
+                Note("The Day Progress widget shows how far through your work day, the day, week and year you are.")
             }
 
             Section {
@@ -117,7 +117,7 @@ struct DashboardPane: View {
             } header: {
                 Text("Screen Time")
             } footer: {
-                Text("Screen Time is counted by NotchIsland on this Mac only (macOS doesn't share its own Screen Time with apps). When an app has used up its time, the island says so and offers 15 more minutes. You can also right-click an app in the Screen Time module.")
+                Note("Screen Time is counted by NotchIsland on this Mac only (macOS doesn't share its own Screen Time with apps). When an app has used up its time, the island says so and offers 15 more minutes. You can also right-click an app in the Screen Time module.")
             }
 
             Section {
@@ -142,7 +142,7 @@ struct DashboardPane: View {
             } header: {
                 Text("App Shortcuts")
             } footer: {
-                Text("App Shortcuts appear in the App Shortcuts dashboard widget.")
+                Note("App Shortcuts appear in the App Shortcuts dashboard widget.")
             }
         }
     }
@@ -168,7 +168,7 @@ struct DropSnapPane: View {
             } header: {
                 Text("Window Snap")
             } footer: {
-                Text("Drag any window by its title bar to the top of the screen: layouts (halves, thirds, fill) drop down under the notch. Let go over one to snap the window into place.")
+                Note("Drag any window by its title bar to the top of the screen: layouts (halves, thirds, fill) drop down under the notch. Let go over one to snap the window into place.")
             }
         }
     }
@@ -232,7 +232,7 @@ struct CodePane: View {
             } header: {
                 Text("AI Coding (Beta)")
             } footer: {
-                Text("Connect adds small hooks to ~/.claude/settings.json (a backup is kept next to it). Claude Code then tells NotchIsland — on this Mac only — when you send a prompt, when it needs your input and when it's done. Working sessions show beside the notch; you're alerted when one finishes or asks for you.")
+                Note("Connect adds small hooks to ~/.claude/settings.json (a backup is kept next to it). Claude Code then tells NotchIsland — on this Mac only — when you send a prompt, when it needs your input and when it's done. Working sessions show beside the notch; you're alerted when one finishes or asks for you.")
             }
 
             Section {
@@ -243,7 +243,7 @@ struct CodePane: View {
             } header: {
                 Text("Code hosting")
             } footer: {
-                Text("Shows reviews requested from you and your open pull requests with their checks (green, red, running). The token needs read access to pull requests and the repositories you work in. GitLab and Bitbucket aren't supported yet.")
+                Note("Shows reviews requested from you and your open pull requests with their checks (green, red, running). The token needs read access to pull requests and the repositories you work in. GitLab and Bitbucket aren't supported yet.")
             }
         }
         .onAppear { installed = AgentMonitor.isInstalled }
@@ -279,7 +279,7 @@ struct CapturePane: View {
             } header: {
                 Text("Screenshots")
             } footer: {
-                Text("The Capture module also copies text from anything on screen or reads a QR code (drag over it), and picks colours as hex codes. A pinned part of the screen stays above everything: drag it, scroll on it to resize it, double-click it to put it away.")
+                Note("The Capture module also copies text from anything on screen or reads a QR code (drag over it), and picks colours as hex codes. A pinned part of the screen stays above everything: drag it, scroll on it to resize it, double-click it to put it away.")
             }
 
             Section {
@@ -303,7 +303,7 @@ struct CapturePane: View {
             } header: {
                 Text("Screen recording")
             } footer: {
-                Text("Click the red dot in the island to stop. Recording a single window, the Mac's sound and click highlights need macOS 15 or later; on macOS 14 the built-in recorder records the screen or an area.")
+                Note("Click the red dot in the island to stop. Recording a single window, the Mac's sound and click highlights need macOS 15 or later; on macOS 14 the built-in recorder records the screen or an area.")
             }
 
             Section("After capturing") {
@@ -333,7 +333,7 @@ struct CapturePane: View {
             Section {
                 LabeledContent("Screen Recording") { PermissionButton(permission: .screenRecording) }
             } footer: {
-                Text("macOS asks once for Screen Recording permission. If captures come out blank, switch NotchIsland on there and reopen it.")
+                Note("macOS asks once for Screen Recording permission. If captures come out blank, switch NotchIsland on there and reopen it.")
             }
         }
     }

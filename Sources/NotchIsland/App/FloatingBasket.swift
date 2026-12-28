@@ -319,7 +319,7 @@ final class FloatingBasket: ObservableObject {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         if let model {
-            let host = NSHostingView(rootView: BasketView(basket: self, shelf: model.shelf, model: model, manager: manager))
+            let host = IslandHostingView(rootView: BasketView(basket: self, shelf: model.shelf, model: model, manager: manager))
             // The window decides how big it is. Otherwise SwiftUI argues with it while it shrinks to a pill.
             host.sizingOptions = []
             host.frame = panel.contentView?.bounds ?? .zero

@@ -213,7 +213,7 @@ struct LockPane: View {
                 }
             } footer: {
                 if prefs.lockScreenMedia && prefs.lockPlayerSize == .full {
-                    Text("The full-size player shows the whole picture, wide or square. Lyrics appear when the song has them; to find them, its title, artist, album and length are sent to LRCLIB.")
+                    Note("The full-size player shows the whole picture, wide or square. Lyrics appear when the song has them; to find them, its title, artist, album and length are sent to LRCLIB.")
                 }
             }
 
@@ -234,7 +234,7 @@ struct LockPane: View {
                 } header: {
                     Text("Background while music plays")
                 } footer: {
-                    Text("Your wallpaper comes back when the music stops, or half a minute after you pause. The password field always stays clear, and the arrow on the player puts everything away until next time.")
+                    Note("Your wallpaper comes back when the music stops, or half a minute after you pause. The password field always stays clear, and the arrow on the player puts everything away until next time.")
                 }
             }
 

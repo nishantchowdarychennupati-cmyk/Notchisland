@@ -112,6 +112,11 @@ func dismiss() -> String? {
     }
     return found
 }
+/// A menu of the app is on the screen.
+func menuOpen() -> Bool {
+    guard let p = pid(), let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return false }
+    return all.contains { ($0[kCGWindowOwnerPID as String] as? Int32) == p && ($0[kCGWindowLayer as String] as? Int) == 101 }
+}
 func open(_ url: String) { NSWorkspace.shared.open(URL(string: url)!); }
 var header = Set<String>()
 var report: [String] = [], counts = [0, 0, 0, 0]
@@ -154,7 +159,7 @@ for v in views where v.count == 3 {
         let action = item.role == "Slider" || item.role == "Incrementor" ? kAXIncrementAction : kAXPressAction
         let result = AXUIElementPerformAction(item.e, action as CFString)
         var next = now, what: [String] = []
-        for wait in [0.28, 0.35, 0.6] { pause(wait); guard pid() != nil else { break }; next = look(place); what = difference(now, next, was, defaults()); if !what.isEmpty { break } }
+        for wait in [0.28, 0.35, 0.6] { pause(wait); guard pid() != nil else { break }; if menuOpen() { key(53); pause(0.35); what = ["opens a menu"]; next = look(place); break }; next = look(place); what = difference(now, next, was, defaults()); if !what.isEmpty { break } }
         guard pid() != nil else { say("  DIED  \(title)"); counts[1] += 1; NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/Applications/NotchIsland.app"), configuration: .init()); pause(4); enter(); now = look(place); continue }
         if let dialog = dismiss() { what.append(dialog); pause(0.2) }
         let ok = !what.isEmpty
