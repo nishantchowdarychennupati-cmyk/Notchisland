@@ -204,3 +204,48 @@ if part=='sizes':
 if part=='big':
     quit()
     for k,v in (('expandedWidth',1250),('contentHeight',260),('mirrorSize',320)): run('defaults','write',D,k,'-float',v)
+if part in ('flow','oldflow'):
+    old=part=='oldflow'; PRE='old-' if old else ''
+    if old: quit(); run('rm','-rf',APP); say(run('cp','-R','/tmp/old/NotchIsland.app','/Applications/',t=60))
+    say('version',run('defaults','read',APP+'/Contents/Info','CFBundleShortVersionString'))
+    def find(label):
+        rows=[l.split('\t') for l in ui('list').splitlines()]; return next((r for r in rows if len(r)>6 and re.search(label,r[3]+' '+r[4])),None)
+    def middle(label):
+        r=find(label)
+        if not r: say('nothing called',label); return None
+        a,b=r[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; return x+w/2,y+h/2
+    start(visualizerReactive=False,expandedWidth=820,contentHeight=140,mirrorSize=190,tabTransition='depth'); say(mouse('calm'))
+    url('notchisland://open?tab=controls'); time.sleep(1.8)
+    # The icons are 24 points wide or so; their places come from the picture of the row: controls is the second.
+    spots=[middle('^'+n) for n in ('Controls','Files','Agenda','Timer','Capture','System')]; say(spots)
+    spots=[p for p in spots if p] 
+    if len(spots)<3: spots=[(446+25*(i-1),17) for i in (1,2,5,6,8,9)]; say('guessed',spots)
+    mouse('move',*spots[0],0.3); time.sleep(.6)
+    def go():
+        for p in spots[1:]+spots[-2::-1]: mouse('move',*p,0.16); time.sleep(.1); mouse('click'); time.sleep(.75)
+    film(PRE+'flow',15,go)
+    raw=run('./frames','shots/%sflow.mov'%PRE,'changes',t=80).splitlines(); say(len(raw),'lines, first',raw[:2]); rows=[l.split() for l in raw]; rows=[(float(r[0]),float(r[1])) for r in rows if len(r)==2 and r[0].replace('.','',1).isdigit()]
+    runs=[]
+    for t,d in rows:
+        if d<0.12: continue
+        if runs and t-runs[-1][-1][0]<0.15: runs[-1].append((t,d))
+        else: runs.append([(t,d)])
+    for r in runs:
+        if len(r)<4: continue
+        gaps=[b[0]-a[0] for a,b in zip(r,r[1:])]; say('%sswitch at %.2f: %.2f s, %d frames, longest gap %.0f ms, biggest step %.1f, steps %s'%(PRE,r[0][0],r[-1][0]-r[0][0],len(r),max(gaps)*1000,max(d for _,d in r),' '.join('%.1f'%d for _,d in r[:16])))
+    big=[r for r in runs if len(r)>=4]
+    if big:
+        a=big[min(1,len(big)-1)][0][0]; run('./frames','shots/%sflow.mov'%PRE,'shots/film-%sflow.png'%PRE,str(a-0.05),str(a+0.5),'18','3','0.6',t=60)
+    if not old:
+        url('notchisland://open?tab=mirror'); time.sleep(1.8); shot('cam-m',(W//2-620,0,1240,480))
+        for n in ('Small picture','Large picture','Huge picture'):
+            p=middle(n)
+            if p: mouse('move',*p,.2); mouse('click'); time.sleep(1); shot('cam-'+n.split()[0],(W//2-620,0,1240,480))
+        p=middle('Medium picture')
+        if p: mouse('move',*p,.2); mouse('click'); time.sleep(1)
+        p=middle('Effects')
+        if p:
+            mouse('move',*p,.2); mouse('click'); time.sleep(1.2); shot('fx-1'); mouse('move',W-200,250,.4); time.sleep(3); shot('fx-2'); say('open with the pointer away:',bool(find('Effects')))
+            mouse('move',W/2,H*.8,.3); mouse('click'); time.sleep(2.5); shot('fx-3'); say('open after a click elsewhere:',bool(find('Effects')))
+        for style in ('slide','zoom','flip','blur','fade'):
+            start(visualizerReactive=False,tabTransition=style); url('notchisland://open?tab=controls'); time.sleep(1.5); film('s-'+style,3,lambda:url('notchisland://open?tab=agenda')); run('./frames','shots/s-%s.mov'%style,'shots/film-%s.png'%style,'1.2','2.2','15','5','0.35',t=60)

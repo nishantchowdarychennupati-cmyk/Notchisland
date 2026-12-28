@@ -41,18 +41,23 @@ extension IslandModel {
 
     /// Size of the island when open, whatever its current state. The open content is always laid out at
     /// this size, so it keeps still while the island grows or shrinks around it.
-    var openSize: CGSize {
+    var openSize: CGSize { size(of: tab) }
+
+    private func size(of tab: IslandTab) -> CGSize {
+        let isRing = showsRing && tab == self.tab
         var width = liveSize?.width ?? chosen(tab).width
         // (The ring has one size, and the places beside it need room.)
-        if showsRing { width = max(width, RingSpace.outer * 2 + 220) }
+        if isRing { width = max(width, RingSpace.outer * 2 + 220) }
         if tab == .mirror, !showsAllModules { width = max(width, mirrorWidth) }
         width = min(max(width, notchSize.width + 260), maxOpenWidth)
-        return CGSize(width: width, height: notchSize.height + 25 + contentHeight + (isFloating ? 6 : 0))
+        return CGSize(width: width, height: notchSize.height + 25 + height(of: tab) + (isFloating ? 6 : 0))
     }
 
     /// Height of the module's space.
-    var contentHeight: CGFloat {
-        if showsRing { return RingSpace.height }
+    var contentHeight: CGFloat { height(of: tab) }
+
+    private func height(of tab: IslandTab) -> CGFloat {
+        if showsRing, tab == self.tab { return RingSpace.height }
         let height = max(liveSize?.height ?? chosen(tab).height, IslandSize.heights.lowerBound)
         if tab == .home, isShowingAllLyrics { return max(height, 190) }
         return tab == .mirror ? max(height, 130) : height
@@ -60,17 +65,36 @@ extension IslandModel {
 
     /// The camera's picture is as high as the island. Its buttons beside it are never squeezed out.
     private var mirrorWidth: CGFloat {
-        let ring = prefs.mirrorRingLight ? 10 * CGFloat(prefs.mirrorRingIntensity) + 4 : 0, high = contentHeight - 6
-        return (high - 2 * ring) * prefs.mirrorShape.aspect + 2 * ring + MirrorView.gap + 36 + MirrorView.controls.width * min(max(high / MirrorView.controls.height, 0.8), 1.2)
+        let ring = prefs.mirrorRingLight ? 10 * CGFloat(prefs.mirrorRingIntensity) + 4 : 0, high = height(of: .mirror) - 6
+        return (high - 2 * ring) * prefs.mirrorShape.aspect + 2 * ring + MirrorView.gap + 36 + MirrorView.controls.width * min(max(high / MirrorView.controls.height, 0.8), 1.45)
     }
 
     /// The space a module is laid out in, and how much that is then grown.
     func stage(for tab: IslandTab) -> (size: CGSize, zoom: CGFloat) {
-        let space = CGSize(width: openSize.width - 36, height: contentHeight)
+        let space = CGSize(width: size(of: tab).width - 36, height: height(of: tab))
         // (The ring keeps its size: you aim at it. The camera sees to itself.)
-        guard !showsRing, tab != .mirror else { return (space, 1) }
+        guard !(showsRing && tab == self.tab), tab != .mirror else { return (space, 1) }
         let zoom = IslandSize.zoom(space, needs: IslandSize.needs(tab), taste: prefs.contentZoom)
         return (CGSize(width: space.width / zoom, height: space.height / zoom), zoom)
+    }
+
+    /// How much modules are grown at the size you've chosen, whichever is open.
+    var usualZoom: CGFloat {
+        let space = CGSize(width: min(prefs.expandedWidth, maxOpenWidth) - 36, height: prefs.contentHeight)
+        return max(IslandSize.zoom(space, needs: IslandSize.needs(.agenda), taste: prefs.contentZoom), prefs.enabledTabs.contains(.mirror) || tab == .mirror ? prefs.mirrorSize / MirrorView.controls.height : 0)
+    }
+
+    /// How big the camera's picture is.
+    func cameraSize(_ height: Double) {
+        withAnimation(islandSpring) {
+            if prefs.ownSizes, let own = prefs.moduleSizes[IslandTab.mirror.rawValue] { prefs.moduleSizes[IslandTab.mirror.rawValue] = [own[0], height] } else { prefs.mirrorSize = height }
+        }
+    }
+
+    /// Portrait, Studio Light and the rest are in a window of macOS. The island and its camera stay on while you're over there.
+    func openEffects() {
+        effectsHold = .waiting
+        camera.showVideoEffects()
     }
 
     // MARK: Pulling a corner

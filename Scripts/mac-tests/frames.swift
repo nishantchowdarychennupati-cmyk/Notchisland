@@ -15,6 +15,19 @@ if a[2] == "measure" {
     }
     exit(0)
 }
+if a[2] == "changes" {  // how much of the picture changes from one frame to the next, sampled
+    let track = asset.tracks(withMediaType: .video)[0], reader = try! AVAssetReader(asset: asset)
+    let out = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]); reader.add(out); reader.startReading()
+    var last: [UInt8] = []
+    while let s = out.copyNextSampleBuffer(), let b = CMSampleBufferGetImageBuffer(s) {
+        CVPixelBufferLockBaseAddress(b, .readOnly); let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b), r = CVPixelBufferGetBytesPerRow(b), p = CVPixelBufferGetBaseAddress(b)!.assumingMemoryBound(to: UInt8.self)
+        var now: [UInt8] = []; for y in stride(from: h / 6, to: h / 2, by: 5) { for x in stride(from: w / 8, to: w * 7 / 8, by: 5) { now.append(p[y * r + x * 4 + 1]) } }
+        CVPixelBufferUnlockBaseAddress(b, .readOnly)
+        if last.count == now.count { var sum = 0; for i in now.indices { sum += abs(Int(now[i]) - Int(last[i])) }; print(String(format: "%.4f %.3f", CMSampleBufferGetPresentationTimeStamp(s).seconds, Double(sum) / Double(now.count))) }
+        last = now
+    }
+    exit(0)
+}
 let from = Double(a[3])!, to = Double(a[4])!, count = Int(a[5])!, columns = Int(a[6])!, scale = a.count > 7 ? Double(a[7])! : 1
 let make = AVAssetImageGenerator(asset: asset); make.requestedTimeToleranceBefore = .zero; make.requestedTimeToleranceAfter = .zero
 var pictures: [CGImage] = []; for i in 0..<count { let t = from + (to - from) * Double(i) / Double(max(count - 1, 1)); if let c = try? make.copyCGImage(at: CMTime(seconds: t, preferredTimescale: 600), actualTime: nil) { pictures.append(c) } }

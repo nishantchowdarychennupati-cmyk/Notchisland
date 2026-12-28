@@ -13,13 +13,11 @@ struct ExpandedView: View {
     var body: some View {
         VStack(spacing: 6) {
             header
-            let stage = model.stage(for: model.tab), plain = CGSize(width: model.openSize.width - 36, height: model.contentHeight)
+            let plain = CGSize(width: model.openSize.width - 36, height: model.contentHeight)
             let zoom = IslandSize.zoom(plain, needs: CGSize(width: 700, height: 136))
             ZStack(alignment: .top) {
-                ModuleStage(size: stage.size, zoom: stage.zoom) { content(for: model.tab) }
+                PageDeck(model: model, prefs: prefs, hover: hover)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .id(model.tab)
-                    .transition(prefs.tabTransition.transition(forward: model.tabForward))
                     // Steps back while the island is listening to you or answering.
                     .opacity(model.assistant.isBusy || model.showsAllModules ? 0 : 1)
                     .blur(radius: model.assistant.isBusy || model.showsAllModules ? 12 : 0)
@@ -59,10 +57,6 @@ struct ExpandedView: View {
         .overlay(alignment: .bottomLeading) { ResizeCorner(model: model, isRight: false, radius: CGFloat(prefs.cornerRadius)) }
         .overlay(alignment: .bottomTrailing) { ResizeCorner(model: model, isRight: true, radius: CGFloat(prefs.cornerRadius)) }
         .overlay { if let size = model.liveSize { SizeReadout(size: size).allowsHitTesting(false) } }
-    }
-
-    @ViewBuilder private func content(for tab: IslandTab) -> some View {
-        ModuleContent(model: model, prefs: prefs, tab: tab)
     }
 
     /// Header row: tabs on the left of the physical notch; the tab's name, battery and settings on the right.

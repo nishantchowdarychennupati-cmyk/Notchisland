@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Shown once after an update: the one big thing, played out on a notch, and the few others worth knowing about.
 struct WhatsNewView: View {
-    static let version = "11.1"
+    static let version = "11.2"
     static let size = CGSize(width: 660, height: 600)
     let onDone: () -> Void
     @StateObject private var ring = RingModel()

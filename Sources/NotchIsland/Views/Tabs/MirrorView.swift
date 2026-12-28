@@ -55,7 +55,7 @@ struct MirrorView: View {
 
     static let gap: CGFloat = 14
     /// Room the controls want beside the picture, at their normal size.
-    static let controls = CGSize(width: 372, height: 168)
+    static let controls = CGSize(width: 396, height: 168)
     @State private var isLooking = false
     @State private var tries = 0
 }
@@ -66,6 +66,8 @@ struct CameraDesk: View {
     @ObservedObject var prefs: Preferences
     @ObservedObject var camera: CameraController
     let accent: Color
+    static let sizes: [(name: String, help: String, height: Double)] = [("S", "Small picture", 150), ("M", "Medium picture", 190), ("L", "Large picture", 270), ("XL", "Huge picture", 380)]
+    private var nearest: String { Self.sizes.min { abs($0.height - model.contentHeight) < abs($1.height - model.contentHeight) }!.name }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -73,13 +75,13 @@ struct CameraDesk: View {
                 CameraModePicker(prefs: prefs, camera: camera, accent: accent)
                 Spacer(minLength: 4)
                 HStack(spacing: 2) {
-                    Image(systemName: "timer").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6)).padding(.trailing, 2)
-                    ForEach([0, 3, 10], id: \.self) { seconds in
-                        choice(prefs.cameraTimer == seconds, seconds == 0 ? "No self-timer" : "Self-timer: \(seconds) seconds") { prefs.cameraTimer = seconds } label: { Text(seconds == 0 ? "Off" : "\(seconds) s").font(.system(size: 10.5, weight: .bold)) }
+                    Text("Size").font(.system(size: 11, weight: .semibold)).fixedSize().foregroundStyle(.white.opacity(0.6)).padding(.trailing, 3)
+                    ForEach(Self.sizes, id: \.name) { size in
+                        choice(size.name == nearest, size.help) { model.cameraSize(size.height) } label: { Text(size.name).font(.system(size: 10.5, weight: .bold)) }
                     }
                 }
                 Spacer(minLength: 4)
-                Button("Effects") { camera.showVideoEffects() }.buttonStyle(PillButtonStyle()).help("Portrait, Studio Light, Center Stage and backgrounds")
+                Button("Effects") { model.openEffects() }.buttonStyle(PillButtonStyle()).help("Portrait, Studio Light, Center Stage and backgrounds")
                 if camera.devices.count > 1 {
                     MenuButton {
                         camera.devices.map { device in .item(device.localizedName, isOn: device.uniqueID == camera.currentDeviceID) { camera.select(device) } }
@@ -100,6 +102,12 @@ struct CameraDesk: View {
                     Spacer(minLength: 0)
                 } else {
                     CaptureStrip(store: model.captures, folder: prefs.cameraMode == .photo ? prefs.photoFolderURL : prefs.videoFolderURL, thumbSize: 40).frame(height: 40)
+                }
+                HStack(spacing: 2) {
+                    Image(systemName: "timer").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6)).padding(.trailing, 2)
+                    ForEach([0, 3, 10], id: \.self) { seconds in
+                        choice(prefs.cameraTimer == seconds, seconds == 0 ? "No self-timer" : "Self-timer: \(seconds) seconds") { prefs.cameraTimer = seconds } label: { Text(seconds == 0 ? "Off" : "\(seconds) s").font(.system(size: 10.5, weight: .bold)) }
+                    }
                 }
             }
             Spacer(minLength: 4)

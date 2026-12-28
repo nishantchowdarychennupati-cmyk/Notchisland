@@ -3,6 +3,12 @@ Already installed? Drag the new one over it. Or let it update itself: Settings �
 
 First launch: the app isn't notarized, so go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
+## New in 11.2
+
+- **Changing modules is smoother.** The next page is made while you point at its icon, so the change itself is only movement. Pages lie side by side in the order of their icons, and turn round if you change your mind halfway.
+- **The camera's size is on the camera's page:** S, M, L or XL, next to Photo and Video. (Pulling a corner and Settings → Look still work.)
+- **Effects can be used.** The island and its camera stay on while you're in macOS's effects window, and close as always once you click elsewhere or come back.
+
 ## New in 11.1
 
 - **Any size you like.** Pull a lower corner of the open island, or choose Small, Standard, Large or Huge in Settings → Look. The width goes from 460 to 1300 points and the height from 100 to 400; before, the width setting did nothing over most of its range.

@@ -241,7 +241,7 @@ struct CaptureStrip: View {
                 }
                 .buttonStyle(PressableStyle())
                 .hint("Open the captures folder")
-                if store.items.isEmpty, thumbSize > 36 { Text("Your photos and videos land here").font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.5)) }
+                if store.items.isEmpty, thumbSize > 36 { Text("What you take lands here").font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.5)) }
             }
             .animation(islandSpring, value: store.items)
         }

@@ -288,6 +288,9 @@ final class IslandModel: ObservableObject {
     @Published var notchSize = CGSize(width: 200, height: 32)
     /// While you pull a corner of the island: how big it is right now.
     @Published var liveSize: CGSize?
+    /// The window with the video effects is open: you've gone there, or are on your way.
+    enum EffectsHold { case off, waiting, there }
+    var effectsHold = EffectsHold.off
     /// Widest the open island may get on this screen (set when the panel is positioned).
     @Published var maxOpenWidth: CGFloat = 1100
     @Published private(set) var peek: Peek?
@@ -376,6 +379,9 @@ final class IslandModel: ObservableObject {
     var openModuleWindowHandler: ((IslandTab) -> Void)?
 
     private var peekWork: DispatchWorkItem?
+    private var servicesWork: DispatchWorkItem?
+    private var servicesOpen = false
+    private var servicesTab: IslandTab?
     private var lowBatteryShown = false
     var cancellables = Set<AnyCancellable>()
     private var lastLiveKey = ""
@@ -636,7 +642,15 @@ final class IslandModel: ObservableObject {
                 // Where things stand now, not at each step on the way: choosing the Teleprompter and opening
                 // are two changes, and acting on the first alone paused the script that was about to play.
                 guard let self else { return }
-                self.updateVisibleServices(open: self.isOpen || self.isOpening, tab: self.tab)
+                let open = self.isOpen || self.isOpening
+                self.servicesWork?.cancel()
+                guard open, self.servicesOpen, self.servicesTab != self.tab else { return self.startServices() }
+                // From one module to another: what the new one reads (events, sensors, folders) comes once it has slid
+                // into place. In the middle of the movement it cost frames. The camera takes a moment anyway, so it's off at once.
+                self.camera.setDemand("island", self.tab == .mirror)
+                let work = DispatchWorkItem { [weak self] in self?.startServices() }
+                self.servicesWork = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
             }
             .store(in: &cancellables)
 
@@ -829,6 +843,12 @@ final class IslandModel: ObservableObject {
         let wanted = prefs.visualizerReactive && prefs.visualizer != .off && animateVisualizer
             && visualizerShowing && !power.isScreenAsleep && PermissionCenter.shared.isAllowed(.systemAudio)
         if wanted != audioTap.isActive { audioTap.setRunning(wanted) }
+    }
+
+    private func startServices() {
+        servicesOpen = isOpen || isOpening
+        servicesTab = tab
+        updateVisibleServices(open: servicesOpen, tab: tab)
     }
 
     private func updateVisibleServices(open: Bool, tab: IslandTab) {
@@ -1036,6 +1056,7 @@ final class IslandModel: ObservableObject {
 
     func close() {
         keyboardHold = false
+        effectsHold = .off
         if isPinned { isPinned = false }
         if isOpening {
             isOpening = false

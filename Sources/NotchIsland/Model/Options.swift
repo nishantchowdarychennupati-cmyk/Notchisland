@@ -132,50 +132,6 @@ enum TabTransition: String, CaseIterable, Identifiable {
         case .blur: return "Blur"
         }
     }
-
-    func transition(forward: Bool) -> AnyTransition {
-        switch self {
-        case .depth:
-            // The new page glides in from the side while coming into focus; the old one recedes.
-            return .asymmetric(
-                insertion: .modifier(active: DepthModifier(amount: 1, dx: forward ? 26 : -26),
-                                     identity: DepthModifier(amount: 0, dx: 0))
-                    .animation(.spring(response: 0.36, dampingFraction: 0.9).delay(0.07)),
-                // The old page clears out first, so two pages are never readable on top of each other.
-                removal: .modifier(active: DepthModifier(amount: 1, dx: forward ? -14 : 14),
-                                   identity: DepthModifier(amount: 0, dx: 0))
-                    .animation(.easeOut(duration: 0.1))
-            )
-        case .slide:
-            return .asymmetric(
-                insertion: .opacity.combined(with: .move(edge: forward ? .trailing : .leading)),
-                removal: .opacity.combined(with: .move(edge: forward ? .leading : .trailing))
-            )
-        case .fade:
-            return .opacity
-        case .zoom:
-            return .asymmetric(
-                insertion: .opacity.combined(with: .scale(scale: 0.85)),
-                removal: .opacity.combined(with: .scale(scale: 1.1))
-            )
-        case .flip:
-            return .asymmetric(
-                insertion: .modifier(active: FlipModifier(angle: forward ? 70 : -70), identity: FlipModifier(angle: 0))
-                    .combined(with: .opacity),
-                removal: .modifier(active: FlipModifier(angle: forward ? -70 : 70), identity: FlipModifier(angle: 0))
-                    .combined(with: .opacity)
-            )
-        case .blur:
-            return AnyTransition(.blurReplace)
-        }
-    }
-}
-
-struct FlipModifier: ViewModifier {
-    let angle: Double
-    func body(content: Content) -> some View {
-        content.rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
-    }
 }
 
 enum ContentEntrance: String, CaseIterable, Identifiable {
@@ -391,20 +347,6 @@ enum SportsLeague: String, CaseIterable, Identifiable {
         case .mlb: return "baseball/mlb"
         case .nhl: return "hockey/nhl"
         }
-    }
-}
-
-/// Page change with depth: slight blur, scale and sideways drift.
-struct DepthModifier: ViewModifier {
-    let amount: CGFloat
-    let dx: CGFloat
-
-    func body(content: Content) -> some View {
-        // No blur here: blurring whole pages is costly when you flick through tabs quickly.
-        content
-            .scaleEffect(1 - 0.04 * amount)
-            .offset(x: dx * amount)
-            .opacity(1 - Double(amount))
     }
 }
 

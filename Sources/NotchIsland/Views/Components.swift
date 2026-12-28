@@ -1035,10 +1035,10 @@ struct StaggerIn: ViewModifier {
     @Environment(\.islandIsOpen) private var isOpen
     /// Warming up a tab only helps when it's really drawn.
     @Environment(\.isRehearsal) private var isRehearsal
-    @State private var isPlaced = false
 
     func body(content: Content) -> some View {
-        let shown = isPlaced && isOpen || isRehearsal
+        // (A page you change to comes in as a whole. The cards only follow one another when the island opens.)
+        let shown = isOpen || isRehearsal
         let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let delay = still ? 0 : Double(index) * 0.036
         content
@@ -1046,7 +1046,6 @@ struct StaggerIn: ViewModifier {
                 view.offset(y: shown || still ? 0 : 12).scaleEffect(shown || still ? 1 : 0.965, anchor: .top)
             }
             .animation(shown ? .easeOut(duration: 0.18).delay(delay) : Self.reset) { $0.opacity(shown ? 1 : 0) }
-            .onAppear { isPlaced = true }
     }
 
     /// While the island closes the cards leave together with everything else. They're only put back afterwards,

@@ -103,8 +103,8 @@ final class IslandWindowController {
         reposition()
         prefs.$pillWidth.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.reposition() }.store(in: &cancellables)
         // (While it's closed, or when you've let go: never in the middle of a movement.)
-        Publishers.Merge3(model.$isPrimed.map { _ in () }, model.$tab.map { _ in () }, model.$liveSize.map { _ in () })
-            .debounce(for: .milliseconds(30), scheduler: DispatchQueue.main).sink { [weak self] in self?.sharpen() }.store(in: &cancellables)
+        Publishers.Merge5(prefs.$expandedWidth.map { _ in () }, prefs.$contentHeight.map { _ in () }, prefs.$mirrorSize.map { _ in () }, prefs.$contentZoom.map { _ in () }, model.$isOpen.filter { !$0 }.map { _ in () })
+            .debounce(for: .milliseconds(450), scheduler: DispatchQueue.main).sink { [weak self] in self?.sharpen() }.store(in: &cancellables)
 
         prefs.$displayChoice.map { _ in () }
             .merge(with: prefs.$floatingPill.map { _ in () })
@@ -314,7 +314,8 @@ final class IslandWindowController {
 
     private func sharpen() {
         guard UserDefaults.standard.object(forKey: "noSharpen") == nil else { return }
-        let zoom = model.tab == .mirror ? model.contentHeight / MirrorView.controls.height : model.stage(for: model.tab).zoom, wanted: CGFloat = zoom > 1.6 ? 2 : zoom > 1.04 ? 1.5 : 1
+        // (By the size you've chosen, not by module: drawing everything anew while you change tabs is what made that stutter.)
+        let zoom = model.usualZoom, wanted: CGFloat = zoom > 1.9 ? 2 : zoom > 1.2 ? 1.5 : 1
         guard wanted != IslandPanel.sharpness else { return }
         IslandPanel.sharpness = wanted
         func tell(_ view: NSView) { view.viewDidChangeBackingProperties(); view.subviews.forEach(tell) }
@@ -382,6 +383,16 @@ final class IslandWindowController {
 
     // MARK: - Mouse handling
 
+    /// The video effects belong to Control Centre, like everything that drops down from the right of the menu bar.
+    private static func isControlCentre(at point: NSPoint) -> Bool {
+        let place = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.contains { window in
+            guard let box = (window[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }), box.contains(place), let owner = window[kCGWindowOwnerPID as String] as? pid_t else { return false }
+            return NSRunningApplication(processIdentifier: owner)?.bundleIdentifier == "com.apple.controlcenter"
+        }
+    }
+
     private func handle(_ event: NSEvent) {
         // Caps Lock arrives as a modifier change (or is noticed on the next mouse move).
         model.checkCapsLock()
@@ -394,6 +405,8 @@ final class IslandWindowController {
             if model.keyboardHold && !model.isPinned && !islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) {
                 model.close()
             }
+            // Clicks in the effects window keep the island; one anywhere else means you're done with it.
+            if model.effectsHold != .off, !Self.isControlCentre(at: NSEvent.mouseLocation) { model.effectsHold = .off }
             isDragging = false
             // Whatever was being dragged out has landed by now. (Nobody says so when it lands in another app, and
             // with this left on, the next files you dragged in were taken for your own and ignored.)
@@ -875,7 +888,7 @@ final class IslandWindowController {
 
     /// Reasons to stay open with the pointer elsewhere.
     private var isHeldOpen: Bool {
-        teleprompterHoldsOpen || model.keyboardHold || model.isPinned || model.assistant.isBusy
+        teleprompterHoldsOpen || model.effectsHold != .off || model.keyboardHold || model.isPinned || model.assistant.isBusy
             // A menu is open: the pointer is on its way to one of the lines.
             || RunLoop.main.currentMode == .eventTracking
     }
@@ -952,6 +965,8 @@ final class IslandWindowController {
         updateApproach(mouse: mouse, inside: inside)
         // Once the pointer reaches an island opened with a shortcut, it behaves normally again.
         if inside && model.keyboardHold { model.keyboardHold = false }
+        // Back from the effects window: from now on it closes as always.
+        if model.effectsHold == .waiting, !inside { model.effectsHold = .there } else if model.effectsHold == .there, inside { model.effectsHold = .off }
         let hovering = inside && !model.isOpen
         if model.isHovering != hovering { model.isHovering = hovering }
         if waitForExit && !inside && !notchRect().insetBy(dx: -30, dy: -20).contains(mouse) { waitForExit = false }
