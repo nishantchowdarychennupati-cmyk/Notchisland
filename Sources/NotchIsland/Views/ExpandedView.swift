@@ -13,8 +13,10 @@ struct ExpandedView: View {
     var body: some View {
         VStack(spacing: 6) {
             header
+            let stage = model.stage(for: model.tab), plain = CGSize(width: model.openSize.width - 36, height: model.contentHeight)
+            let zoom = IslandSize.zoom(plain, needs: CGSize(width: 700, height: 136))
             ZStack(alignment: .top) {
-                content(for: model.tab)
+                ModuleStage(size: stage.size, zoom: stage.zoom) { content(for: model.tab) }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .id(model.tab)
                     .transition(prefs.tabTransition.transition(forward: model.tabForward))
@@ -25,11 +27,11 @@ struct ExpandedView: View {
                     .allowsHitTesting(!model.assistant.isBusy && !model.showsAllModules)
                     .accessibilityHidden(model.assistant.isBusy || model.showsAllModules)
                 if model.showsAllModules, !model.assistant.isBusy {
-                    AllModules(model: model, prefs: prefs)
+                    ModuleStage(size: CGSize(width: plain.width / zoom, height: plain.height / zoom), zoom: zoom) { AllModules(model: model, prefs: prefs) }
                         .transition(.blurReplace.combined(with: .scale(1.03)))
                 }
                 if model.assistant.isBusy {
-                    AssistantView(model: model)
+                    ModuleStage(size: CGSize(width: plain.width / zoom, height: plain.height / zoom), zoom: zoom) { AssistantView(model: model) }
                         .transition(.blurReplace.combined(with: .scale(1.03)))
                 }
             }
@@ -54,6 +56,9 @@ struct ExpandedView: View {
         .foregroundStyle(.white)
         .environment(\.islandIsOpen, model.isOpen)
         .overlay(alignment: .bottom) { Grabber(model: model) }
+        .overlay(alignment: .bottomLeading) { ResizeCorner(model: model, isRight: false, radius: CGFloat(prefs.cornerRadius)) }
+        .overlay(alignment: .bottomTrailing) { ResizeCorner(model: model, isRight: true, radius: CGFloat(prefs.cornerRadius)) }
+        .overlay { if let size = model.liveSize { SizeReadout(size: size).allowsHitTesting(false) } }
     }
 
     @ViewBuilder private func content(for tab: IslandTab) -> some View {
@@ -98,7 +103,7 @@ struct ExpandedView: View {
                         .foregroundStyle(.indigo)
                         .help(model.focus.modeName ?? "Focus is on")
                 }
-                if prefs.weatherEnabled && prefs.weatherInHeader, let now = model.weather.current {
+                if side > 175, prefs.weatherEnabled && prefs.weatherInHeader, let now = model.weather.current {
                     HStack(spacing: 3) {
                         Image(systemName: WeatherService.symbol(code: now.code, isDay: now.isDay))
                             .symbolRenderingMode(.multicolor)

@@ -52,9 +52,7 @@ struct AgendaView: View {
             } else {
                 let list = calendar.selectedDay == nil ? calendar.upcoming : calendar.dayEvents
                 if list.isEmpty {
-                    Text(calendar.selectedDay == nil ? "Nothing else coming up" : "Nothing planned")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.6))
+                    EmptyHint(symbol: "calendar.badge.checkmark", text: calendar.selectedDay == nil ? "Nothing else coming up" : "Nothing planned", button: onAdd == nil ? "" : "New Event…") { onAdd?(.event) }
                 } else {
                     ScrollView(.vertical, showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 8) {
@@ -87,9 +85,7 @@ struct AgendaView: View {
             if !calendar.hasReminderAccess {
                 accessButton("Tick things off from here.", denied: calendar.reminderDenied, .reminders)
             } else if calendar.reminders.isEmpty {
-                Label("All done", systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.6))
+                EmptyHint(symbol: "checkmark.circle", text: "All done", button: onAdd == nil ? "" : "New Reminder…") { onAdd?(.reminder) }
             } else {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 2) {

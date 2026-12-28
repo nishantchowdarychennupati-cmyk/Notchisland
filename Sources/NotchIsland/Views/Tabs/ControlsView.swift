@@ -24,7 +24,8 @@ struct ControlsView: View {
     }
 
     /// On a smaller screen the sliders and buttons give way first, so the names of the switches always fit.
-    private var isTight: Bool { model.openSize.width < 850 }
+    private var isTight: Bool { stageWidth < 810 }
+    @Environment(\.stageWidth) private var stageWidth
 
     var body: some View {
         HStack(spacing: isTight ? 8 : 10) {

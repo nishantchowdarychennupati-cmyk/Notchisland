@@ -340,7 +340,16 @@ final class Preferences: ObservableObject {
     @Published var glassDim: Double = 0.32 { didSet { save(glassDim, "glassDim") } }
     @Published var accentMode: AccentMode = .artwork { didSet { save(accentMode.rawValue, "accentMode") } }
     @Published var customAccentHex: String = "#FF9F0A" { didSet { save(customAccentHex, "customAccentHex") } }
-    @Published var expandedWidth: Double = 680 { didSet { save(expandedWidth, "expandedWidth") } }
+    @Published var expandedWidth: Double = 820 { didSet { save(expandedWidth, "expandedWidth") } }
+    /// How much of its space a module's text and buttons fill. Less leaves room for more.
+    @Published var contentZoom: Double = 1 { didSet { save(contentZoom, "contentZoom") } }
+    /// Each module keeps the size you give it, instead of one for all.
+    @Published var ownSizes = false { didSet { save(ownSizes, "ownSizes") } }
+    @Published var moduleSizes: [String: [Double]] = [:] { didSet { save(moduleSizes, "moduleSizes") } }
+    /// More room beside the notch for what's going on, on each side.
+    @Published var closedRoom: Double = 0 { didSet { save(closedRoom, "closedRoom") } }
+    /// The pill that stands in for the notch on screens without one.
+    @Published var pillWidth: Double = 180 { didSet { save(pillWidth, "pillWidth") } }
     @Published var cornerRadius: Double = 32 { didSet { save(cornerRadius, "cornerRadius") } }
     @Published var showShadow: Bool = true { didSet { save(showShadow, "showShadow") } }
     @Published var roundedFont: Bool = false { didSet { save(roundedFont, "roundedFont") } }
@@ -815,7 +824,12 @@ final class Preferences: ObservableObject {
         }
         accentMode = e("accentMode", AccentMode.artwork)
         customAccentHex = v("customAccentHex", "#FF9F0A")
-        expandedWidth = v("expandedWidth", 680.0)
+        expandedWidth = v("expandedWidth", 820.0)
+        contentZoom = v("contentZoom", 1.0)
+        ownSizes = v("ownSizes", false)
+        moduleSizes = v("moduleSizes", [String: [Double]]())
+        closedRoom = v("closedRoom", 0.0)
+        pillWidth = v("pillWidth", 180.0)
         cornerRadius = v("cornerRadius", 32.0)
         showShadow = v("showShadow", true)
         roundedFont = v("roundedFont", false)
@@ -860,6 +874,12 @@ final class Preferences: ObservableObject {
                 d.set(enabledTabsRaw, forKey: "enabledTabs")
             }
             d.set(true, forKey: "tidyRow")
+        }
+        // Before 11.1 the island was wider than its setting said, as wide as the row of icons needed. It stays as you know it.
+        if !d.bool(forKey: "sizeIsTrue") {
+            expandedWidth = min(max(expandedWidth, 314 + 52 * Double(enabledTabsRaw.count)), 1000)
+            d.set(expandedWidth, forKey: "expandedWidth")
+            d.set(true, forKey: "sizeIsTrue")
         }
         defaultTab = e("defaultTab", IslandTab.home)
         shelfOpenOnDrag = v("shelfOpenOnDrag", true)

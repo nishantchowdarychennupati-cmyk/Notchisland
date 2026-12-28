@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Shown once after an update: the one big thing, played out on a notch, and the few others worth knowing about.
 struct WhatsNewView: View {
-    static let version = "11.0"
+    static let version = "11.1"
     static let size = CGSize(width: 660, height: 600)
     let onDone: () -> Void
     @StateObject private var ring = RingModel()
@@ -15,10 +15,10 @@ struct WhatsNewView: View {
     private let recheck = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private let items: [(title: String, text: String)] = [
+        ("Any size you like", "Pull a lower corner of the open island. Everything in it grows and shrinks along; more in Settings → Look."),
         ("Edit photos, sort PDFs", "Crop, light, colour and ready-made looks. Put PDF pages in order, merge them, make scans searchable."),
         ("A calmer island", "The row starts with the modules people use most. ⋯ shows all of them by name; right-click one to keep it in the row."),
-        ("Paste in order", "Choose several things you copied. Every ⌘V pastes the next one."),
-        ("Settings by subject", "Eighteen subjects in place of 28 pages, and a search that opens the right one.")
+        ("Paste in order", "Choose several things you copied. Every ⌘V pastes the next one.")
     ]
 
     var body: some View {

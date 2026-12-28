@@ -43,7 +43,7 @@ final class TabWarmer {
         guard !model.isOpen, !model.isHovering, model.peek == nil, !model.power.isScreenAsleep else { return next(in: 1.5) }
         let build = waiting.removeFirst()
         autoreleasepool {
-            let size = CGSize(width: model.openSize.width - 36, height: model.contentHeight)
+            let size = model.stage(for: .controls).size
             let view = build()
                 .frame(width: size.width, height: size.height)
                 .foregroundStyle(.white)

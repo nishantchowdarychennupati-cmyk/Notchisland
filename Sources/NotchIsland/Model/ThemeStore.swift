@@ -84,7 +84,6 @@ final class ThemeStore: ObservableObject {
         prefs.animationStyle = AnimationStyle(rawValue: t.animationStyle) ?? prefs.animationStyle
         prefs.visualizer = VisualizerStyle(rawValue: t.visualizer) ?? prefs.visualizer
         prefs.cornerRadius = t.cornerRadius
-        prefs.expandedWidth = t.expandedWidth
         prefs.tabIndicator = TabIndicator(rawValue: t.tabIndicator) ?? prefs.tabIndicator
         prefs.tabTransition = TabTransition(rawValue: t.tabTransition) ?? prefs.tabTransition
         prefs.contentEntrance = ContentEntrance(rawValue: t.contentEntrance) ?? prefs.contentEntrance

@@ -3,6 +3,14 @@ Already installed? Drag the new one over it. Or let it update itself: Settings �
 
 First launch: the app isn't notarized, so go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
+## New in 11.1
+
+- **Any size you like.** Pull a lower corner of the open island, or choose Small, Standard, Large or Huge in Settings → Look. The width goes from 460 to 1300 points and the height from 100 to 400; before, the width setting did nothing over most of its range.
+- **Everything fits the size.** Each module grows and shrinks as a whole, sharp at any size, so nothing is cut off and nothing stays small in a big island. Want to see more instead of bigger? Lower “Text and buttons”.
+- **More to set:** a size of its own for each module, the height of Camera and Teleprompter, roundness, more room beside the closed notch, and the width of the pill on screens without a notch.
+- **The camera on one page:** shutter, self-timer, zoom, light, shapes, ring light, flash, grid and looks, all beside the picture. Nothing is behind “Adjust” any more.
+- **Fewer empty spots:** a few copied things share the whole row, and empty lists say what belongs there, with a button to start.
+
 ## New in 11.0
 
 - **Drop a file on the notch, pick what it becomes.** A ring of formats opens around the notch: 114 things to do with 181 kinds of files, from HEIC to JPG and PDF to Word to a transcript of a film. It works on your Mac, never touches the original, and Undo is on the result. Hold ⌥ to see how small a file would get. Inspired by [flipfile](https://github.com/wcksnrdn/flipfile).

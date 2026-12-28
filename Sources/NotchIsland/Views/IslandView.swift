@@ -28,8 +28,9 @@ struct IslandView: View {
         // Opening has a soft overshoot; closing is quicker and lands without one. While two fingers pull on
         // the island it simply keeps up with them.
         let follow = Animation.interactiveSpring(response: 0.16, dampingFraction: 0.86)
-        let down = model.pull != 0 ? follow : (expanded ? islandSpring : islandCloseSpring)
-        let across = model.pull != 0 ? follow : (expanded ? islandSpreadSpring : islandCloseSpring)
+        // (Pulled by a corner, it's exactly where the pointer is.)
+        let down: Animation? = model.liveSize != nil ? nil : model.pull != 0 ? follow : (expanded ? islandSpring : islandCloseSpring)
+        let across: Animation? = model.liveSize != nil ? nil : model.pull != 0 ? follow : (expanded ? islandSpreadSpring : islandCloseSpring)
 
         ZStack(alignment: .top) {
             IslandBackground(

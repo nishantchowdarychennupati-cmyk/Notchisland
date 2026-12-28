@@ -5,6 +5,10 @@ import SwiftUI
 /// Borderless, transparent panel that sits over the notch and never steals focus.
 /// (Typing happens in the app's Teleprompter editor window; the island only displays.)
 final class IslandPanel: NSPanel {
+    /// Grown modules are drawn with more pixels first, so their text stays as sharp as any other.
+    static var sharpness: CGFloat = 1
+    override var backingScaleFactor: CGFloat { super.backingScaleFactor * Self.sharpness }
+
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
@@ -97,6 +101,10 @@ final class IslandWindowController {
 
         applyCollectionBehavior()
         reposition()
+        prefs.$pillWidth.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.reposition() }.store(in: &cancellables)
+        // (While it's closed, or when you've let go: never in the middle of a movement.)
+        Publishers.Merge3(model.$isPrimed.map { _ in () }, model.$tab.map { _ in () }, model.$liveSize.map { _ in () })
+            .debounce(for: .milliseconds(30), scheduler: DispatchQueue.main).sink { [weak self] in self?.sharpen() }.store(in: &cancellables)
 
         prefs.$displayChoice.map { _ in () }
             .merge(with: prefs.$floatingPill.map { _ in () })
@@ -291,7 +299,7 @@ final class IslandWindowController {
         // For trying it out on a screen without one: defaults write local.notchisland.app pretendNotch 190x34
         if let pretend = pretendNotch { return (pretend, true) }
         let bar = max(screen.frame.maxY - screen.visibleFrame.maxY, 24)
-        return (CGSize(width: 180, height: inset > 0 ? inset : min(bar, 40)), inset > 0)
+        return (CGSize(width: Preferences.shared.pillWidth, height: inset > 0 ? inset : min(bar, 40)), inset > 0)
     }
 
     private static let pretendNotch: CGSize? = UserDefaults.standard.string(forKey: "pretendNotch").flatMap { words in
@@ -302,6 +310,16 @@ final class IslandWindowController {
     private static func frame(on screen: NSScreen) -> NSRect {
         NSRect(x: screen.frame.midX - panelSize.width / 2, y: screen.frame.maxY - panelSize.height,
                width: panelSize.width, height: panelSize.height)
+    }
+
+    private func sharpen() {
+        guard UserDefaults.standard.object(forKey: "noSharpen") == nil else { return }
+        let zoom = model.stage(for: model.tab).zoom, wanted: CGFloat = zoom > 1.6 ? 2 : zoom > 1.04 ? 1.5 : 1
+        guard wanted != IslandPanel.sharpness else { return }
+        IslandPanel.sharpness = wanted
+        func tell(_ view: NSView) { view.viewDidChangeBackingProperties(); view.subviews.forEach(tell) }
+        panel.contentView.map(tell)
+        NotificationCenter.default.post(name: NSWindow.didChangeBackingPropertiesNotification, object: panel)
     }
 
     /// Places the panel at the top-centre of the chosen display and measures its notch.

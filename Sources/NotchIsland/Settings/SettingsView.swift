@@ -478,6 +478,35 @@ struct AppearancePane: View {
                     .listRowInsets(EdgeInsets())
             }
 
+            Section {
+                LabeledContent("Ready-made") {
+                    HStack(spacing: 6) {
+                        ForEach(IslandSize.presets, id: \.name) { size in
+                            let isOn = Int(prefs.expandedWidth) == Int(size.width) && Int(prefs.contentHeight) == Int(size.height)
+                            Button(size.name) {
+                                withAnimation(islandSpring) {
+                                    (prefs.expandedWidth, prefs.contentHeight) = (size.width, size.height)
+                                    (prefs.mirrorSize, prefs.tpHeight) = (max(size.height * 1.25, 150), max(size.height, 136))
+                                }
+                            }
+                            .buttonStyle(.bordered).tint(isOn ? .accentColor : nil)
+                            .accessibilityAddTraits(isOn ? .isSelected : [])
+                        }
+                    }
+                }
+                SliderRow(title: "Width", value: $prefs.expandedWidth, range: IslandSize.widths) { "\(Int($0)) pt" }
+                SliderRow(title: "Height", value: $prefs.contentHeight, range: IslandSize.heights) { "\(Int($0)) pt" }
+                SliderRow(title: "Height of Camera", value: $prefs.mirrorSize, range: 130...400) { "\(Int($0)) pt" }
+                SliderRow(title: "Height of Teleprompter", value: $prefs.tpHeight, range: 110...400) { "\(Int($0)) pt" }
+                SliderRow(title: "Text and buttons", value: $prefs.contentZoom, range: 0.55...1) { $0 > 0.995 ? "Fill it" : "\(Int(($0 * 100).rounded()))%" }
+                SliderRow(title: "Roundness", value: $prefs.cornerRadius, range: 8...60) { "\(Int($0)) pt" }
+                Toggle("Each module keeps its own size", isOn: $prefs.ownSizes)
+                if prefs.ownSizes, !prefs.moduleSizes.isEmpty { Button("All the Same Again") { prefs.moduleSizes = [:] } }
+                Button("Try It") { model.open(); model.keyboardHold = true }
+            } header: { Text("Size") } footer: {
+                Note("Or pull a lower corner of the open island; double-click the corner for the usual size. Modules grow and shrink with it, so nothing is cut off. With “Text and buttons” below 100% a bigger island shows more instead of showing it larger.")
+            }
+
             ThemesSection(themes: model.themes)
 
             Section {
@@ -523,12 +552,6 @@ struct AppearancePane: View {
                 }
             }
 
-            Section("Size") {
-                SliderRow(title: "Expanded width", value: $prefs.expandedWidth, range: 600...900) { "\(Int($0)) pt" }
-                SliderRow(title: "Corner radius", value: $prefs.cornerRadius, range: 14...44) { "\(Int($0)) pt" }
-                SliderRow(title: "Content height", value: $prefs.contentHeight, range: 110...170) { "\(Int($0)) pt" }
-            }
-
             Section("Top bar") {
                 Toggle("Battery", isOn: $prefs.batteryInHeader)
                 if prefs.batteryInHeader { Toggle("With its percentage", isOn: $prefs.batteryPercent) }
@@ -536,6 +559,8 @@ struct AppearancePane: View {
             }
 
             Section("Closed island") {
+                SliderRow(title: "Extra width", value: $prefs.closedRoom, range: 0...80) { "\(Int($0)) pt" }
+                if !model.hasNotch { SliderRow(title: "Width without a notch", value: $prefs.pillWidth, range: 110...340) { "\(Int($0)) pt" } }
                 Picker("Music visualizer", selection: $prefs.visualizer) {
                     ForEach(VisualizerStyle.allCases) { Text($0.title).tag($0) }
                 }
@@ -556,7 +581,7 @@ struct IslandPreview: View {
     @ObservedObject var prefs: Preferences
 
     var body: some View {
-        let scale: CGFloat = 0.5
+        let scale: CGFloat = 0.42
         let width = CGFloat(prefs.expandedWidth) * scale
         let shape = NotchShape(topRadius: 7, bottomRadius: CGFloat(prefs.cornerRadius) * scale)
 
@@ -585,7 +610,7 @@ struct IslandPreview: View {
                 .padding(.horizontal, 22)
                 .padding(.top, 24)
             }
-            .frame(width: width + 14, height: 80)
+            .frame(width: width + 14, height: min(max((CGFloat(prefs.contentHeight) + 57) * scale, 62), 170))
             .shadow(color: .black.opacity(prefs.showShadow && !prefs.islandStyle.isGlass ? 0.5 : 0), radius: 10, y: 4)
             .fontDesign(prefs.roundedFont ? .rounded : .default)
         }
@@ -757,7 +782,7 @@ struct TeleprompterPane: View {
 
             Section {
                 SliderRow(title: "Text size", value: $prefs.tpFontSize, range: 14...44) { "\(Int($0)) pt" }
-                SliderRow(title: "Height", value: $prefs.tpHeight, range: 110...260) { "\(Int($0)) pt" }
+                SliderRow(title: "Height", value: $prefs.tpHeight, range: 110...400) { "\(Int($0)) pt" }
                 Toggle("Center the text", isOn: $prefs.tpCenter)
                 Toggle("Reading line marker", isOn: $prefs.tpReadingLine)
                 Toggle("Mirror the text (for teleprompter glass)", isOn: $prefs.tpMirror)
@@ -832,7 +857,7 @@ struct MirrorPane: View {
             }
 
             Section("Preview") {
-                SliderRow(title: "Size in the notch", value: $prefs.mirrorSize, range: 100...380) { "\(Int($0)) pt" }
+                SliderRow(title: "Size in the notch", value: $prefs.mirrorSize, range: 130...400) { "\(Int($0)) pt" }
                 SliderRow(title: "Zoom", value: $prefs.mirrorZoom, range: 1...2) { String(format: "%.1f×", $0) }
                 SliderRow(title: "Brightness", value: $prefs.mirrorExposure, range: -1.5...1.5) { String(format: "%+.1f", $0) }
                 Picker("Filter", selection: $prefs.mirrorFilter) {

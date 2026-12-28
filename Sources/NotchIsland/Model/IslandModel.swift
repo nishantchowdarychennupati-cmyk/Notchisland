@@ -286,6 +286,8 @@ final class IslandModel: ObservableObject {
     @Published private(set) var tabForward = true
     @Published var hasNotch = true
     @Published var notchSize = CGSize(width: 200, height: 32)
+    /// While you pull a corner of the island: how big it is right now.
+    @Published var liveSize: CGSize?
     /// Widest the open island may get on this screen (set when the panel is positioned).
     @Published var maxOpenWidth: CGFloat = 1100
     @Published private(set) var peek: Peek?
@@ -1599,6 +1601,11 @@ final class IslandModel: ObservableObject {
 
     /// Width the current live activity wants beside the notch.
     var fullCompactSide: CGFloat {
+        let side = activitySide
+        return side > 0 ? side + CGFloat(prefs.closedRoom) : 0
+    }
+
+    private var activitySide: CGFloat {
         switch compact {
         case .none: return 0
         case .peek(let p): return p.side
@@ -1617,18 +1624,6 @@ final class IslandModel: ObservableObject {
         case .shelf: return 40
         case .weather: return 48
         }
-    }
-
-    /// Size of the island when open, whatever its current state. The open content is always laid out at
-    /// this size, so it keeps still while the island grows or shrinks around it.
-    var openSize: CGSize {
-        var width = max(CGFloat(prefs.expandedWidth), notchSize.width + 300)
-        // Widen just enough for every tab to fit beside the notch.
-        let tabBar = TabSwitcher.idealWidth(tabs: rowTabs.count) + TabSwitcher.sidePadding
-        width = max(width, min(notchSize.width + 2 * tabBar, maxOpenWidth))
-        // The Camera tab widens to fit the preview plus its controls (up to the screen's width).
-        if tab == .mirror { width = min(max(width, cameraContentWidth), maxOpenWidth) }
-        return CGSize(width: width, height: notchSize.height + 25 + contentHeight + (isFloating ? 6 : 0))
     }
 
     /// Size of the island body (excluding the small flares at the top corners).
@@ -1653,43 +1648,6 @@ final class IslandModel: ObservableObject {
         let width = notchSize.width + 2 * compactSide + (grow ? 14 : 0) + stretch * 12 + drawn * 26 + abs(lean) * 12
         let height = notchSize.height + lyric + (grow ? 3 : 0) + stretch * 4 + drawn * 30
         return CGSize(width: width, height: isFloating ? height - 2 : height)
-    }
-
-    /// Height of the tab content area; the Mirror and Teleprompter tabs can be taller.
-    var contentHeight: CGFloat {
-        if showsRing { return RingSpace.height }
-        switch tab {
-        case .mirror: return max(cameraHeight, CGFloat(prefs.contentHeight))
-        case .teleprompter: return CGFloat(max(prefs.tpHeight, prefs.contentHeight))
-        case .home where isShowingAllLyrics: return max(CGFloat(prefs.contentHeight), 190)
-        default: return CGFloat(prefs.contentHeight)
-        }
-    }
-
-    // MARK: Camera tab sizing
-
-    /// Everything beside the preview in the Camera tab: two control columns, gaps and side padding.
-    private static let cameraControlsWidth: CGFloat = MirrorView.controlsWidth + 36
-
-    private var cameraRingInset: CGFloat {
-        prefs.mirrorRingLight ? 10 * CGFloat(prefs.mirrorRingIntensity) + 4 : 0
-    }
-
-    /// Preview height to use: the chosen size, reduced only if it wouldn't fit across the screen.
-    var cameraHeight: CGFloat {
-        let aspect = prefs.mirrorShape.aspect
-        let ring = cameraRingInset
-        let available = maxOpenWidth - Self.cameraControlsWidth
-        // Preview width for height h (the tab draws it 6 pt shorter): (h - 6 - 2·ring) · aspect + 2·ring
-        let fittingHeight = (available - 2 * ring) / aspect + 2 * ring + 6
-        return max(100, min(CGFloat(prefs.mirrorSize), fittingHeight))
-    }
-
-    /// Island width the Camera tab needs at the current preview size.
-    var cameraContentWidth: CGFloat {
-        let ring = cameraRingInset
-        let previewWidth = (cameraHeight - 6 - 2 * ring) * prefs.mirrorShape.aspect + 2 * ring
-        return previewWidth + Self.cameraControlsWidth + 8
     }
 
     /// There's no camera housing on this screen, so the island floats just under the top edge as a pill,

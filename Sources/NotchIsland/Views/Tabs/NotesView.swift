@@ -31,14 +31,16 @@ struct NotesView: View {
                         .buttonStyle(IconButtonStyle(size: 20))
                         .hint("Open the Notes window")
                 }
-                ScrollView(.vertical, showsIndicators: false) {
-                    Text(notes.scratchpad.isEmpty ? "Jot things down in the Notes window." : notes.scratchpad)
+                if notes.scratchpad.isEmpty {
+                    EmptyHint(symbol: "note.text", text: "Ideas, numbers, half a sentence", button: "Write Something…") { model.typeBar.show(for: .note) }
+                } else { ScrollView(.vertical, showsIndicators: false) {
+                    Text(notes.scratchpad)
                         .font(.system(size: 13))
                         .lineSpacing(2)
-                        .foregroundStyle(notes.scratchpad.isEmpty ? Color.white.opacity(0.5) : Color.white.opacity(0.9))
+                        .foregroundStyle(Color.white.opacity(0.9))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
-                }
+                } }
             }
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -60,9 +62,8 @@ struct NotesView: View {
                         .hint("Add a to-do")
                 }
                 if notes.todos.isEmpty {
-                    Text("Press ＋ to add the first one.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
-                }
-                ScrollView(.vertical, showsIndicators: false) {
+                    EmptyHint(symbol: "checklist", text: "Nothing to do yet", button: "Add One…") { model.typeBar.show(for: .todo) }
+                } else { ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 1) {
                         ForEach(notes.todos) { item in
                             Button { withAnimation(islandSpring) { notes.toggle(item) } } label: {
@@ -81,7 +82,7 @@ struct NotesView: View {
                             .buttonStyle(RowButtonStyle())
                         }
                     }
-                }
+                } }
             }
             .padding(12)
             .frame(width: 240)

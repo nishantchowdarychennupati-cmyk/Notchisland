@@ -144,7 +144,7 @@ struct BluetoothView: View {
                     Button("Allow Access") { permissions.ask(.bluetooth) }.buttonStyle(PillButtonStyle())
                 }
             } else if bluetooth.devices.isEmpty {
-                Text("No paired devices yet.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.55))
+                EmptyHint(symbol: "headphones", text: "Headphones, mice and speakers you’ve paired show up here", button: "Pair a Device…") { SystemSettingsLink.openPane("com.apple.BluetoothSettings") }
             }
             // Scrolls up and down — with a mouse wheel, trackpad or the scroll bar.
             ScrollView(.vertical, showsIndicators: true) {
@@ -157,6 +157,7 @@ struct BluetoothView: View {
                 .padding(.bottom, 4)
                 .animation(.spring(response: 0.35, dampingFraction: 0.85), value: sorted.map(\.id))
             }
+            .frame(maxHeight: bluetooth.devices.isEmpty ? 0 : .infinity)
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

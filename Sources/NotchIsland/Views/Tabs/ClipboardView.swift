@@ -6,6 +6,7 @@ struct ClipboardView: View {
     let accent: Color
     var model: IslandModel? = nil
     @Environment(\.inModuleWindow) private var inWindow
+    @Environment(\.stageWidth) private var stageWidth
     @State private var showSnippets = false
     @State private var query = ""
     @State private var filter: Filter = .all
@@ -199,10 +200,11 @@ struct ClipboardView: View {
                 if showSnippets {
                     ForEach(Array(prefs.snippets.enumerated()), id: \.offset) { _, snippet in
                         ClipCard(item: ClipItem(text: snippet, kind: .text), accent: accent, copied: false,
-                                 tags: [], onCopy: { store.copyText(snippet) })
+                                 tags: [], onCopy: { store.copyText(snippet) }, width: cardWidth(prefs.snippets.count))
                     }
                 } else {
-                    ForEach(visible) { item in card(item) }
+                    let width = cardWidth(visible.count)
+                    ForEach(visible) { item in card(item, width: width) }
                 }
             }
             .padding(.vertical, 2)
@@ -219,7 +221,7 @@ struct ClipboardView: View {
     private var grid: some View {
         ScrollView(.vertical, showsIndicators: true) {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 156), spacing: 8)], spacing: 8) {
-                ForEach(visible) { item in card(item, height: 112) }
+                ForEach(visible) { item in card(item, height: 112, width: nil) }
             }
             .padding(.vertical, 2)
             if visible.isEmpty {
@@ -228,7 +230,10 @@ struct ClipboardView: View {
         }
     }
 
-    private func card(_ item: ClipItem, height: CGFloat? = nil) -> some View {
+    /// A few cards share the whole row; many keep their usual width and scroll.
+    private func cardWidth(_ count: Int) -> CGFloat { min(max((stageWidth - 8 * CGFloat(count - 1)) / CGFloat(max(count, 1)), 156), 260) }
+
+    private func card(_ item: ClipItem, height: CGFloat? = nil, width: CGFloat?) -> some View {
         ClipCard(item: item, accent: accent, copied: store.justCopied == item.id, tags: prefs.clipboardTags,
                  onCopy: { if isPicking || model != nil && NSEvent.modifierFlags.contains(.command) { pick(item) } else { store.copy(item) } },
                  onCopyAs: { store.copy(item, as: $0) },
@@ -240,7 +245,7 @@ struct ClipboardView: View {
                  onCode: item.text.utf8.count < 900 && (item.kind == .link || item.kind == .text) ? {
                      withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) { code = item.text }
                  } : nil,
-                 height: height)
+                 height: height, width: width)
             .overlay(alignment: .topTrailing) {
                 if let number = picked.firstIndex(of: item.id) {
                     Text("\(number + 1)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.black)
@@ -346,6 +351,7 @@ struct ClipCard: View {
     var onCode: (() -> Void)? = nil
     /// Nil fills the height it's given (the strip in the island).
     var height: CGFloat? = nil
+    var width: CGFloat? = 156
     @State private var hovering = false
 
     var body: some View {
@@ -382,7 +388,8 @@ struct ClipCard: View {
                 }
             }
             .padding(10)
-            .frame(width: 156, height: height)
+            .frame(width: width, height: height)
+            .frame(maxWidth: width == nil ? .infinity : nil)
             .frame(maxHeight: height == nil ? .infinity : nil)
             .islandCard(cornerRadius: 14)
             .overlay {
