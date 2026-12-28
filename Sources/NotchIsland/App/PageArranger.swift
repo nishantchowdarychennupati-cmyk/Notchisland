@@ -8,7 +8,7 @@ final class PageArranger: ObservableObject {
 
     static func open(_ url: URL) {
         if let window = open[url] { NSApp.activate(ignoringOtherApps: true); return window.makeKeyAndOrderFront(nil) }
-        guard let arranger = PageArranger(url) else { NSSound.beep(); return }
+        guard let arranger = PageArranger(url) else { return Ask.sorry("The PDF can’t be opened", ConvertTrouble("It’s damaged, or it needs a password.")) }
         let window = EditorWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = url.lastPathComponent
         window.titlebarAppearsTransparent = true
@@ -19,10 +19,8 @@ final class PageArranger: ObservableObject {
         window.minSize = NSSize(width: 560, height: 420)
         window.contentView = NSHostingView(rootView: PageArrangerView(arranger: arranger))
         window.onEnd = { open[url] = nil }
-        window.center()
         open[url] = window
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        window.present()
     }
 
     struct Page: Identifiable, Equatable { let id: Int; var turn = 0 }
@@ -72,7 +70,10 @@ final class PageArranger: ObservableObject {
             result.insert(copy, at: result.pageCount)
         }
         let place = Work().place(for: url, name: url.deletingPathExtension().lastPathComponent + " (arranged)", ending: "pdf")
-        if result.write(to: place) { withAnimation { saved = place } } else { NSSound.beep() }
+        do {
+            let made = try Cook.finished(place) { if !result.write(to: $0) { throw ConvertTrouble("The PDF can't be written") } }
+            withAnimation { saved = made }
+        } catch { Ask.sorry("The PDF couldn’t be saved", error) }
     }
 }
 

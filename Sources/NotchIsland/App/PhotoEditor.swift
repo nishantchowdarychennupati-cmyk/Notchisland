@@ -20,10 +20,8 @@ final class PhotoEditor: ObservableObject {
         window.contentView = NSHostingView(rootView: PhotoEditorView(editor: editor))
         window.onClose = { [weak editor] in editor?.mayClose() ?? true }
         window.onEnd = { open[url] = nil }
-        window.center()
         open[url] = window
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        window.present()
     }
 
     let url: URL
@@ -126,11 +124,11 @@ final class PhotoEditor: ObservableObject {
         isSaving = true
         let edits = edits, url = url
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let made = try? Self.write(url, edits)
+            let made = Result { try Self.write(url, edits) }
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isSaving = false
-                guard let made else { NSSound.beep(); return }
+                guard case .success(let made) = made else { if case .failure(let error) = made { Ask.sorry("The photo couldn’t be saved", error) }; return }
                 self.lastSaved = edits
                 self.saved = made
                 then?()
@@ -149,8 +147,7 @@ final class PhotoEditor: ObservableObject {
         if edits.scale < 1 { image = PictureTools.scaled(image, by: max(edits.scale, 0.01)) }
         let own = ["jpeg": "jpg", "heif": "heic", "tif": "tiff"][url.pathExtension.lowercased()] ?? url.pathExtension.lowercased(), keeps = ["jpg", "png", "heic", "webp", "tiff", "avif"].contains(own) && PictureTools.canWrite(own)
         let ending = keeps ? own : PictureTools.isSeeThrough(image) ? "png" : "jpg", place = Work().place(for: url, name: url.deletingPathExtension().lastPathComponent + " (edited)", ending: ending)
-        try PictureTools.data(image, as: ending, quality: 0.94, details: PictureTools.details(of: url)).write(to: place)
-        return place
+        return try Cook.finished(place) { try PictureTools.data(image, as: ending, quality: 0.94, details: PictureTools.details(of: url)).write(to: $0) }
     }
 
     fileprivate func mayClose() -> Bool {
@@ -163,9 +160,10 @@ final class PhotoEditor: ObservableObject {
         alert.addButton(withTitle: "Cancel")
         switch alert.runModal() {
         case .alertFirstButtonReturn:
-            guard let made = try? Self.write(url, edits) else { return false }
-            NSWorkspace.shared.activateFileViewerSelecting([made])
-            return true
+            do {
+                NSWorkspace.shared.activateFileViewerSelecting([try Self.write(url, edits)])
+                return true
+            } catch { Ask.sorry("The photo couldn’t be saved", error); return false }
         case .alertSecondButtonReturn: return true
         default: return false
         }
@@ -181,7 +179,22 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
         delegate = self
     }
     func windowShouldClose(_ sender: NSWindow) -> Bool { onClose() }
-    func windowWillClose(_ notification: Notification) { onEnd(); contentView = nil }
+    func windowWillClose(_ notification: Notification) {
+        onEnd()
+        contentView = nil
+        if !Self.isOpen(besides: self), !Self.othersOpen() { NSApp.setActivationPolicy(.accessory) }
+    }
+
+    /// An app without a Dock icon loses its windows behind those of others. While one of these is open, it has one.
+    func present() {
+        center()
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        makeKeyAndOrderFront(nil)
+    }
+    /// Settings, Notes and the like.
+    static var othersOpen: () -> Bool = { false }
+    static func isOpen(besides closing: NSWindow?) -> Bool { NSApp.windows.contains { $0 is EditorWindow && $0 !== closing && $0.isVisible } }
 }
 
 private struct PhotoEditorView: View {

@@ -106,7 +106,12 @@ final class Converter: ObservableObject {
                         work.part(i).step(1)
                     }
                 }
-                if isQuick, files.count > 1 { DispatchQueue.concurrentPerform(iterations: files.count, execute: handle) } else { files.indices.forEach(handle) }
+                // (Four at a time: ten big photos side by side would fill the memory.)
+                if isQuick, files.count > 1 {
+                    var next = 0
+                    func take() -> Int? { lock.lock(); defer { lock.unlock() }; guard next < files.count else { return nil }; next += 1; return next - 1 }
+                    DispatchQueue.concurrentPerform(iterations: min(4, files.count)) { _ in while let i = take() { handle(i) } }
+                } else { files.indices.forEach(handle) }
                 made = results.flatMap { $0 }
             }
         } catch let said as Cook.Said { return .said(symbol: said.symbol, said.words) } catch { note(error, nil) }

@@ -34,10 +34,8 @@ final class SummaryWindow {
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: SummaryView(summary: summary, file: file))
         window.onEnd = { [weak window] in open.removeAll { $0 === window } }
-        window.center()
         open.append(window)
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        window.present()
     }
 }
 

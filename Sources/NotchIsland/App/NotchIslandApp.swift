@@ -73,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        EditorWindow.othersOpen = { [weak self] in self?.isWindowOpen(besides: nil) ?? false }
         // An app that's busy must never hold up the island for long. (macOS waits six seconds by default.)
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
         PermissionRepair.afterUpdate()
@@ -616,8 +617,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         guard [settingsWindow, editorWindow, notesWindow, welcomeWindow, newsWindow].contains(where: { $0 != nil && $0 === closing }) else { return }
         // Drop the Dock icon once no NotchIsland windows are left open.
-        let othersOpen = [settingsWindow, editorWindow, notesWindow, welcomeWindow, newsWindow].contains { $0 != nil && $0 !== closing && $0?.isVisible == true }
-        if !othersOpen { NSApp.setActivationPolicy(.accessory) }
+        if !isWindowOpen(besides: closing), !EditorWindow.isOpen(besides: nil) { NSApp.setActivationPolicy(.accessory) }
+    }
+
+    private func isWindowOpen(besides closing: NSWindow?) -> Bool {
+        [settingsWindow, editorWindow, notesWindow, welcomeWindow, newsWindow].contains { $0 != nil && $0 !== closing && $0?.isVisible == true }
     }
 }
 

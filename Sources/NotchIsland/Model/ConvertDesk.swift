@@ -173,6 +173,15 @@ enum Ask {
         }
     }
 
+    /// Something you were waiting for didn't work, and why.
+    static func sorry(_ title: String, _ error: Error) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
+
     private static func run(_ title: String, _ text: String, _ view: NSView, first: NSView? = nil, button: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = title
