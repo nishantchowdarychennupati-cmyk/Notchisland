@@ -70,14 +70,13 @@ enum SpeechWriter {
                 guard !isOver else { return }
                 if let result {
                     let said: [Word] = result.bestTranscription.segments.map { ($0.substring, offset + $0.timestamp, offset + $0.timestamp + $0.duration) }
-                    NSLog("heard %d words, %.2f to %.2f, over %d, final %d: %@", said.count, said.first?.start ?? -1, said.last?.end ?? -1, result.speechRecognitionMetadata != nil ? 1 : 0, result.isFinal ? 1 : 0, result.bestTranscription.formattedString)
                     heard.hear(said, text: result.bestTranscription.formattedString, isOver: result.speechRecognitionMetadata != nil)
                 }
                 // (1110: nothing was said in this piece. Anything else is a real reason, and you should hear it.)
                 if let error = error as NSError?, error.code != 1110 { trouble = error }
                 guard error != nil || result?.isFinal == true else { return }
                 isOver = true
-                words += heard.all.flatMap { $0 }
+                words += timed(heard.all, from: offset, to: Double(piece.upperBound) / Double(rate))
                 ended.signal()
             }
             // (macOS sometimes never answers, so it gets four times as long as the piece is.)
@@ -94,6 +93,18 @@ enum SpeechWriter {
         guard let trouble else { throw ConvertTrouble("Nobody seems to speak in it") }
         NSLog("The transcriber: %@", trouble.description)
         throw ConvertTrouble(isDictationOff(trouble) ? "\(off), then try again" : "macOS couldn't write it down: \(trouble.localizedDescription)")
+    }
+
+    /// Until a stretch is over, its words have no times. If it never says so, they're spread over the time that's left for them.
+    static func timed(_ stretches: [[Word]], from start: Double, to end: Double) -> [Word] {
+        var words: [Word] = [], latest = start
+        for (i, stretch) in stretches.enumerated() {
+            if let last = stretch.last, last.end > latest { words += stretch; latest = last.end; continue }
+            let next = stretches[(i + 1)...].lazy.compactMap { $0.first?.start }.first { $0 > latest } ?? end, step = max(next - latest, 0) / Double(max(stretch.count, 1))
+            words += stretch.enumerated().map { ($1.text, latest + step * Double($0), latest + step * Double($0 + 1)) }
+            latest = max(next, latest)
+        }
+        return words
     }
 
     /// Siri and Dictation are both switched off, and without them macOS doesn't understand a word.
