@@ -174,26 +174,4 @@ final class SystemWatch: ObservableObject {
     }
 
     // MARK: Breaks
-
-    private var breakTimer: Timer?
-    private var activeSince = Date()
-
-    /// Every `minutes` of steady use, time to look away for a moment. Being away for two minutes counts as a break.
-    func remindOfBreaks(every minutes: Int?) {
-        breakTimer?.invalidate()
-        breakTimer = nil
-        guard let minutes else { return }
-        activeSince = Date()
-        let t = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            if IdleMonitor.secondsIdle > 120 { self.activeSince = Date() }
-            // Never in the middle of a film or a presentation.
-            guard Date().timeIntervalSince(self.activeSince) >= Double(minutes * 60), !IdleMonitor.somethingKeepsDisplayAwake else { return }
-            self.activeSince = Date()
-            self.onBreakDue?()
-        }
-        t.tolerance = 15
-        RunLoop.main.add(t, forMode: .common)
-        breakTimer = t
-    }
 }

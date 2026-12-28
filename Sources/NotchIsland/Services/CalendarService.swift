@@ -77,12 +77,6 @@ final class CalendarService: ObservableObject {
         }
     }
 
-    func requestReminderAccess() {
-        store.requestFullAccessToReminders { [weak self] _, _ in
-            DispatchQueue.main.async { self?.reload() }
-        }
-    }
-
     func reload() {
         let newEvent = EKEventStore.authorizationStatus(for: .event)
         if newEvent != eventStatus {

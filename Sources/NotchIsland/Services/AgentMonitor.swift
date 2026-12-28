@@ -91,10 +91,6 @@ final class AgentMonitor: ObservableObject {
         expireLater()
     }
 
-    func clearFinished() {
-        sessions.removeAll { $0.state == .done }
-    }
-
     /// Opens the Terminal app (or iTerm/Warp if that's what you use) so you can answer Claude.
     func openTerminal() {
         for id in ["com.mitchellh.ghostty", "dev.warp.Warp-Stable", "com.googlecode.iterm2", "com.apple.Terminal"] {

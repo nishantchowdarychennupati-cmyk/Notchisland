@@ -291,8 +291,6 @@ final class Preferences: ObservableObject {
     @Published var desktopAlerts: Bool = true { didSet { save(desktopAlerts, "desktopAlerts") } }
     @Published var rainAlerts: Bool = true { didSet { save(rainAlerts, "rainAlerts") } }
     @Published var morningBrief: Bool = true { didSet { save(morningBrief, "morningBrief") } }
-    @Published var breakReminders: Bool = false { didSet { save(breakReminders, "breakReminders") } }
-    @Published var breakMinutes: Int = 20 { didSet { save(breakMinutes, "breakMinutes") } }
     /// Hides these apps when you open them during a Focus session.
     @Published var focusShield: Bool = false { didSet { save(focusShield, "focusShield") } }
     @Published var focusBlocked: [String] = [] { didSet { save(focusBlocked, "focusBlocked") } }
@@ -514,9 +512,6 @@ final class Preferences: ObservableObject {
     // Polish
     @Published var hoverStretch: Bool = true { didSet { save(hoverStretch, "hoverStretch") } }
     @Published var alertWobble: Bool = true { didSet { save(alertWobble, "alertWobble") } }
-    @Published var standbyEnabled: Bool = false { didSet { save(standbyEnabled, "standbyEnabled") } }
-    @Published var standbyMinutes: Int = 5 { didSet { save(standbyMinutes, "standbyMinutes") } }
-    @Published var standbyOnlyCharging: Bool = true { didSet { save(standbyOnlyCharging, "standbyOnlyCharging") } }
     @Published var autoCheckUpdates: Bool = true { didSet { save(autoCheckUpdates, "autoCheckUpdates") } }
 
     // MacNotch-style modules
@@ -782,8 +777,6 @@ final class Preferences: ObservableObject {
         desktopAlerts = v("desktopAlerts", true)
         rainAlerts = v("rainAlerts", true)
         morningBrief = v("morningBrief", true)
-        breakReminders = v("breakReminders", false)
-        breakMinutes = v("breakMinutes", 20)
         focusShield = v("focusShield", false)
         focusBlocked = v("focusBlocked", [String]())
         animationSpeed = v("animationSpeed", 1.0)
@@ -1025,9 +1018,6 @@ final class Preferences: ObservableObject {
 
         hoverStretch = v("hoverStretch", true)
         alertWobble = v("alertWobble", true)
-        standbyEnabled = v("standbyEnabled", false)
-        standbyMinutes = v("standbyMinutes", 5)
-        standbyOnlyCharging = v("standbyOnlyCharging", true)
         autoCheckUpdates = v("autoCheckUpdates", true)
         mirrorShape = e("mirrorShape", MirrorShape.rounded)
         mirrorSize = v("mirrorSize", 170.0)

@@ -166,8 +166,6 @@ final class BreakKeeper: ObservableObject {
         return NSEvent.pressedMouseButtons != 0 || CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 1.5
     }
 
-    static var isInCall: ((MicMonitor) -> Bool) = { $0.isInUse || isScreenWatched }
-
     private static let watcher: (@convention(c) () -> Bool)? = {
         guard let library = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY),
               let symbol = dlsym(library, "SLSIsScreenWatcherPresent") ?? dlsym(library, "CGSIsScreenWatcherPresent") else { return nil }

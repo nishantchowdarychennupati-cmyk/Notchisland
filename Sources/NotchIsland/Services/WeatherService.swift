@@ -318,13 +318,5 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
         default: return "—"
         }
     }
-
-    static func symbolColors(code: Int, isDay: Bool) -> [Color] {
-        switch code {
-        case 0, 1, 2: return isDay ? [.yellow, .white] : [.white, .yellow]
-        case 95, 96, 99: return [.white, .yellow]
-        default: return [.white, .cyan]
-        }
-    }
 }
 

@@ -200,9 +200,6 @@ final class MediaController: ObservableObject {
         if on { system.start() } else { system.stop() }
     }
 
-    /// True when the MediaRemote helper is bundled with this build.
-    var systemWideAvailable: Bool { SystemNowPlaying.isBundled }
-
     private func updateSystem(_ told: SystemNowPlaying.Info?) {
         var info = told
         if let now = told, now.isPlaying, Date() < loadingUntil { loadingUntil = .distantPast }

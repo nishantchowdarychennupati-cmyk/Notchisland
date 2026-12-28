@@ -11,8 +11,6 @@ import Vision
 enum FileTools {
     static func isImage(_ url: URL) -> Bool { contentType(of: url)?.conforms(to: .image) ?? false }
     static func isVideo(_ url: URL) -> Bool { contentType(of: url)?.conforms(to: .movie) ?? false }
-    static func isArchive(_ url: URL) -> Bool { url.pathExtension.lowercased() == "zip" }
-    static func isAudio(_ url: URL) -> Bool { contentType(of: url)?.conforms(to: .audio) ?? false }
 
     /// From the file's extension when it has one: menus ask this for every file on each redraw, which is
     /// too often to read the disk.
@@ -109,31 +107,6 @@ enum FileTools {
 
     // MARK: Remove background
 
-    /// Lifts the subject out of a photo (like "Copy Subject" in Photos) and saves it as a transparent PNG.
-    static func removeBackground(_ url: URL, shelf: ShelfStore, done: @escaping (Bool) -> Void) {
-        DropAction.run({ () -> URL? in
-            guard let image = NSImage(contentsOf: url),
-                  let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
-            let request = VNGenerateForegroundInstanceMaskRequest()
-            let handler = VNImageRequestHandler(cgImage: cg, options: [:])
-            guard (try? handler.perform([request])) != nil,
-                  let result = request.results?.first,
-                  let buffer = try? result.generateMaskedImage(ofInstances: result.allInstances, from: handler, croppedToInstancesExtent: true)
-            else { return nil }
-            let ci = CIImage(cvPixelBuffer: buffer)
-            let context = CIContext()
-            let name = url.deletingPathExtension().lastPathComponent + " (cutout)"
-            let destination = DropAction.unique(DropAction.outputFolder(for: url).appendingPathComponent(name).appendingPathExtension("png"))
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  (try? context.writePNGRepresentation(of: ci, to: destination, format: .RGBA8, colorSpace: space)) != nil
-            else { return nil }
-            return destination
-        }, then: { result in
-            if let result { shelf.add([result]) }
-            done(result != nil)
-        })
-    }
-
     // MARK: Convert
 
     enum ImageFormat: String, CaseIterable, Identifiable {
@@ -167,14 +140,6 @@ enum FileTools {
     }
 
     // MARK: Archives
-
-    static func unzip(_ url: URL, shelf: ShelfStore) {
-        DropAction.run({ () -> URL? in
-            let destination = DropAction.unique(DropAction.outputFolder(for: url).appendingPathComponent(url.deletingPathExtension().lastPathComponent))
-            try? FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-            return DropAction.tool("/usr/bin/ditto", ["-x", "-k", url.path, destination.path]) ? destination : nil
-        }, then: { DropAction.finish([$0], shelf: shelf) })
-    }
 
     // MARK: Video
 

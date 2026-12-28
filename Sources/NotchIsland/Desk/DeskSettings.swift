@@ -110,14 +110,6 @@ enum DeskLook: String, Codable, CaseIterable, Identifiable {
         case .jobList, .signal: return .jobs
         }
     }
-
-    /// Draws its own background, so the palette and backdrop stay out of the way.
-    var ownsBackground: Bool {
-        switch self {
-        case .sky, .slideshow, .depth, .overlap, .solar, .captions, .spotlight, .stardust, .vinyl, .disc, .cover, .brief: return true
-        default: return false
-        }
-    }
 }
 
 struct DeskPalette: Identifiable, Equatable {

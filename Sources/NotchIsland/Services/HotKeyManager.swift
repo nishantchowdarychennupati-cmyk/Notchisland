@@ -24,10 +24,6 @@ final class HotKeyManager {
         }, 1, &spec, context, &eventHandler)
     }
 
-    func unregisterAll() {
-        for group in Array(refs.keys) { unregister(group: group) }
-    }
-
     func unregister(group: String) {
         for entry in refs.removeValue(forKey: group) ?? [] {
             UnregisterEventHotKey(entry.ref)

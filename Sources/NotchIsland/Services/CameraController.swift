@@ -48,8 +48,6 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
-    var currentDevice: AVCaptureDevice? { videoInput?.device }
-
     // MARK: - Running only while needed
 
     /// Something ("island", "window", "recording") starts or stops needing the camera.
