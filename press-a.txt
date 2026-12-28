@@ -1,0 +1,346 @@
+== home: 23 controls
+  ok    Button “Sound output” (Sound output: Apple Virtual Sound Device): opens a menu
+  skip  Button “Sleep timer” (Sleep timer)
+  ok    Button “Next” (Next): numbers
+  ok    Button “Pause”: controls +1 −1
+  ok    Button “Play”: controls +1 −1; numbers
+  ok    Button “Previous” (Previous): numbers
+  ok    Button “Favourite this song” (Favourite this song): controls +1 −1
+  ok    Button “Unfavourite” (Unfavourite): controls +1 −1; numbers
+  ok    Button “Repeat” (Repeat: Off): controls +1 −1
+  ok    Button “Repeat” (Repeat: All): controls +1 −1
+  ok    Button “Repeat” (Repeat: One): controls +1 −1; numbers
+  ok    Button “Shuffle” (Shuffle): numbers
+  ok    Button “Open Music” (Open Music): front: Music; controls +0 −23; words
+  ok    Button “NotchIsland Settings” (NotchIsland Settings): windows ["", "NotchIsland Settings"]; controls +0 −23; words
+  ok    Button “Keep the island open” (Keep the island open): controls +1 −1; numbers
+  ok    Button “Let it close again” (Let it close again): controls +1 −1
+  ok    Button “Speak to the island” (Speak to the island: timers, reminders, apps, questions…): controls +2 −0; words
+  ok    Button “Open Settings”: front: System Settings; controls +0 −2; words
+  ok    Button “All modules” (All modules): front: Music; controls +20 −0
+  ok    Button “Terminal” (Terminal. Right-click to keep it in the row): setting lastTab=terminal; controls +7 −29; words
+  ok    Button “System”: setting lastTab=system; controls +4 −9; words
+  ok    Button “0 KB/s, 0 KB/s” (What’s coming in and going out. Click to test how fast your ): controls +1 −0; words
+  ok    Button “Never mind” (Never mind): controls +0 −1; words
+  ok    Button “14.7 MB/s, 4.1 MB/s” (What’s coming in and going out. Click to test how fast your ): controls +1 −0; words
+  ok    Button “App Volume”: setting systemPage=mixer; controls +0 −1; words
+  ok    Button “Busy Apps”: setting systemPage=apps; words
+  ok    Button “Gauges”: setting systemPage=gauges; controls +1 −0; words
+  ok    Button “Capture”: setting lastTab=capture; controls +14 −5; words
+  ok    Button “The microphone” (The microphone (off)): setting screenRecordAudio=1; controls +1 −1
+  ok    Button “The microphone” (The microphone (on)): setting screenRecordAudio=0; controls +1 −1
+  ok    Button “The Mac's sound” (The Mac's sound (on)): setting recSystemAudio=0; controls +1 −1
+  ok    Button “The Mac's sound” (The Mac's sound (off)): setting recSystemAudio=1; controls +1 −1
+  ok    Button “Window”: setting recSource=window; words
+  ok    Button “Area”: setting recSource=area; words
+  ok    Button “Screen”: setting recSource=display; words
+  skip  Button “Start recording” (Start recording (⌃⌥R))
+  ok    Button “Recording options” (Recording options): opens a menu
+  ok    Button “Pin” (A part of the screen that stays there, above everything (⌃⌥⇧): controls +0 −28; words
+  ok    Button “Notes”: setting lastTab=notes; controls +5 −9; words
+  ok    Button “Book the restaurant”: numbers
+  ok    Button “Add a to-do” (Add a to-do): windows ["", "", ""]; controls +1 −19; words
+  ok    Button “Timer”: setting lastTab=timer; controls +8 −9; words
+  ok    Button “Start Focus”: controls +4 −5; words
+  ok    Button “Start another timer beside this one” (Start another timer beside this one): opens a menu
+  ok    Button “Stop”: controls +5 −4; words
+  ok    Button “25m” (Change these in Settings → Timer & Calendar): controls +5 −5; words
+  ok    Button “+5 min”: numbers
+  ok    Button “+1 min”: numbers
+  ok    Button “Sounds”: controls +4 −5; words
+  ok    Button “Waves, Play” (Play waves): controls +1 −1
+  ok    Button “Waves, Playing” (Stop): controls +1 −1
+  ok    Button “Rain, Play” (Play rain): controls +1 −1
+  ok    Button “Rain, Playing” (Stop): controls +1 −1
+  ok    Button “Soft Noise, Play” (Play soft noise): controls +1 −1
+  ok    Button “Soft Noise, Playing” (Stop): controls +1 −1
+  ok    Button “Deep Noise, Play” (Play deep noise): controls +1 −1
+  ok    Button “Deep Noise, Playing” (Stop): controls +1 −1
+  ok    Button “Stopwatch”: controls +1 −4; words
+  ok    Button “Start”: controls +2 −1; numbers
+  ok    Button “Lap”: words
+  ok    Button “Timer”: controls +4 −1; words
+  ok    Button “Agenda”: setting lastTab=agenda; controls +35 −8; words
+  NONE  Button “New reminder” (New reminder: just type “Call mum at six”): nothing changed
+  NONE  Button “New event” (New event: just type “Lunch with Sam tomorrow 1pm”): nothing changed
+  ok    Button “31”: controls +1 −0; words
+  ok    Button “Next” (Back to what's coming up): controls +0 −1; words
+  ok    Button “30”: controls +1 −0; words
+  ok    Button “29”: words
+  ok    Button “28”: words
+  ok    Button “27”: words
+== controls: 27 controls
+  ok    Button “More” (Rest your eyes, clean the keyboard and more): opens a menu
+  ok    Button “Paper” (Paper over the screen: grain instead of glare): setting paperSettings={length = 352, bytes = 0x7b22666; windows ["", "", "", ""]; controls +1 −1
+  ok    Button “Paper” (Soft Matte paper is on. Click to put it away): setting paperSettings={length = 353, bytes = 0x7b226e6; windows ["", "", ""]; controls +1 −1
+  skip  Button “Desk” (Desk Display: clocks, music and widgets on the whole screen)
+  ok    Button “Focus” (Opens Focus settings. To switch it from here, pick a shortcu): front: System Settings; windows ["", ""]; controls +0 −1
+  skip  Button “Display Off” (Turn the display off)
+  skip  Button “Lock” (Lock the screen)
+  ok    Button “Microphone, On” (Turn Microphone on): controls +1 −1
+  ok    Button “Microphone, Muted” (Turn Microphone off): controls +1 −1
+  ok    Button “Keep Awake, Off” (Turn Keep Awake on): controls +2 −1
+  ok    Button “Keep Awake, On” (Turn Keep Awake off): controls +1 −2
+  ok    Button “Night Shift, Off” (Turn Night Shift on): controls +1 −1
+  ok    Button “Night Shift, On” (Turn Night Shift off): controls +1 −1
+  ok    Button “Dark Mode, Off” (Turn Dark Mode on): controls +1 −1
+  ok    Button “Dark Mode, On” (Turn Dark Mode off): controls +1 −1
+  NONE  Button “Bluetooth, Off” (Turn Bluetooth on): nothing changed
+  off   Button “Wi-Fi, Off” (Wi-Fi can’t be changed on this Mac)
+  ok    Button “Clipboard”: setting lastTab=clipboard; controls +14 −12
+  ok    Button “Finder, first text” (Click to copy, or drag into another app): clipboard; controls +1 −1
+  ok    Button “Finder, first text, Copied” (Click to copy, or drag into another app): clipboard
+  ok    Button “Finder, apple.com, https://www.apple.com” (Click to copy, or drag into another app): clipboard; controls +2 −2
+  ok    Button “Finder, apple.com, https://www.apple.com, Copied” (Click to copy, or drag into another app): clipboard
+  ok    Button “Finder, #FF6A3D” (Click to copy, or drag into another app): clipboard; controls +2 −2
+  ok    Button “Finder, #FF6A3D, Copied” (Click to copy, or drag into another app): clipboard
+  ok    Button “Further right”: controls +1 −1
+  NONE  Button “Further left”: nothing changed
+  ok    Button “Clear history” (Clear history (favourites and pins stay)): controls +0 −9; words
+  ok    Button “Search everything you've copied” (Search everything you've copied): setting NSWindow Frame Module-clipboard=172 382 680 24; windows ["", "", "Clipboard"]; controls +0 −19; words
+  ok    Button “Convert”: setting lastTab=convert; controls +2 −12; words
+  ok    Button “Paste”: words
+  ok    Button “Choose…”: setting NSNavPanelExpandedSizeForOpenMode={880, 448}; windows ["", "", "Open"]; words; dialog “Open” [-25204]
+  ok    Button “Files”: setting lastTab=shelf; controls +7 −2; words
+  ok    Button “More” (Copy, combine, clear (pinned files stay)): opens a menu
+  ok    Button “AirDrop” (Send them all to a device nearby): screen
+  NONE  Button “Controls”: nothing changed
+  ok    Button “Now Playing”: setting lastTab=home; controls +9 −12; words
+  ok    Button “Sound output” (Sound output: Apple Virtual Sound Device): opens a menu
+  skip  Button “Sleep timer” (Sleep timer)
+  ok    Button “Next” (Next): screen
+  ok    Button “Play”: controls +1 −1; numbers
+  ok    Button “Pause”: controls +1 −1; numbers
+  NONE  Button “Previous” (Previous): nothing changed
+  ok    Button “Favourite this song” (Favourite this song): controls +1 −1
+  ok    Button “Unfavourite” (Unfavourite): controls +1 −1
+  ok    Button “Repeat” (Repeat: Off): controls +1 −1
+  ok    Button “Repeat” (Repeat: All): controls +1 −1
+  ok    Button “Repeat” (Repeat: One): controls +1 −1
+  NONE  Button “Shuffle” (Shuffle): nothing changed
+  ok    Button “Open Music” (Open Music): front: Music; controls +0 −23; words
+== shelf: 21 controls
+  ok    Button “More” (Copy, combine, clear (pinned files stay)): opens a menu
+  ok    Button “AirDrop” (Send them all to a device nearby): windows ["", "", "AirDrop", "", "", "", "AirDrop", "", "", ""]
+  ok    Button “Convert” (Turn them all into something else): setting lastTab=convert; controls +7 −7; words
+  ok    Button “More” (More): controls +5 −6; words
+  ok    Button “Back” (Back): controls +6 −5; words
+  ok    Button “TAR.XZ” (For Linux, smaller): controls +1 −7; words
+  ok    Button “Cancel”: controls +2 −1; words
+  ok    Button “Paste”: words
+  ok    Button “Choose…”: windows ["", "", "Open", "AirDrop", "", "", "", "AirDrop", "", "", ""]; words; dialog “Open” [-25204]
+== convert: 16 controls
+  ok    Button “Paste”: words
+  ok    Button “Choose…”: windows ["", "", "Open", "AirDrop", "", "", "", "AirDrop", "", "", ""]; words; dialog “Open” [-25204]
+== clipboard: 19 controls
+  NONE  Button “Further right”: nothing changed
+  NONE  Button “Further left”: nothing changed
+  ok    Button “Search everything you've copied” (Search everything you've copied): windows ["", "", "Clipboard", "AirDrop", "", "", "", "AirDrop", "", "", ""]; controls +0 −19; words
+  ok    Button “Snippets”: controls +2 −0; words
+  ok    Button “Text, Let me get back to you on this.” (Click to copy, or drag into another app): clipboard
+  ok    Button “Text, Thanks so much!” (Click to copy, or drag into another app): clipboard
+  ok    Button “All”: controls +0 −2; words
+== agenda: 50 controls
+  ok    Button “New reminder” (New reminder: just type “Call mum at six”): windows ["", "", "", "AirDrop", "", "", "", "AirDrop", "", "", ""]; controls +1 −50; words
+  NONE  Button “New event” (New event: just type “Lunch with Sam tomorrow 1pm”): nothing changed
+  ok    Button “Next” (Back to what's coming up): controls +0 −1; words
+  ok    Button “31”: controls +1 −0; words
+  ok    Button “30”: words
+  ok    Button “29”: words
+  ok    Button “28”: words
+  ok    Button “27”: words
+  ok    Button “26”: words
+  ok    Button “25”: words
+  ok    Button “24”: words
+  ok    Button “23”: words
+  ok    Button “22”: words
+  ok    Button “21”: words
+  ok    Button “20”: words
+  ok    Button “19”: words
+  ok    Button “18”: words
+  ok    Button “17”: words
+  ok    Button “16”: words
+  ok    Button “15”: words
+  ok    Button “14”: words
+  ok    Button “13”: words
+  ok    Button “12”: words
+  ok    Button “11”: words
+  ok    Button “10”: words
+  ok    Button “9”: words
+  ok    Button “8”: words
+  ok    Button “7”: words
+  ok    Button “6”: words
+  ok    Button “5”: words
+  ok    Button “4”: words
+  ok    Button “3”: words
+  ok    Button “2”: words
+  ok    Button “1”: words
+  ok    Button “Forward”: words
+  ok    Button “Back”: words
+== timer: 23 controls
+  ok    Button “Start another timer beside this one” (Start another timer beside this one): opens a menu
+  ok    Button “Stop”: controls +5 −5; words
+  ok    Button “Start Focus”: controls +4 −5; words
+  ok    Button “Skip”: words
+  ok    Button “Pause”: controls +1 −1; words
+  ok    Button “Resume”: controls +1 −1; words
+  ok    Button “Sounds”: controls +4 −4; words
+  ok    Button “Waves, Play” (Play waves): controls +1 −1
+  ok    Button “Waves, Playing” (Stop): controls +1 −1
+  ok    Button “Rain, Play” (Play rain): controls +1 −1; words
+  ok    Button “Rain, Playing” (Stop): controls +1 −1
+  ok    Button “Soft Noise, Play” (Play soft noise): controls +1 −1
+  ok    Button “Soft Noise, Playing” (Stop): controls +1 −1
+  ok    Button “Deep Noise, Play” (Play deep noise): controls +1 −1
+  ok    Button “Deep Noise, Playing” (Stop): controls +1 −1
+  ok    Button “Stopwatch”: controls +2 −4; words
+  ok    Button “Lap”: words
+  ok    Button “Timer”: controls +3 −1; words
+== notes: 20 controls
+  ok    Button “Book the restaurant”: numbers
+  NONE  Button “Add a to-do” (Add a to-do): nothing changed
+  ok    Button “Open the Notes window” (Open the Notes window): setting NSWindow Frame NotesWindow=152 199 720 492 0 0; windows ["", "", "AirDrop", "", "", "", "AirDrop", "", "", "", "Notes"]; controls +0 −20; word
+  NONE  Button “Send a copy to Apple’s Notes” (Send a copy to Apple’s Notes): nothing changed
+  ok    Button “Add a line” (Add a line): windows ["", "", "", "AirDrop", "", "", "", "AirDrop", "", "", "", "Notes"]; controls +1 −19; words
+== capture: 29 controls
+  ok    Button “The microphone” (The microphone (off)): setting screenRecordAudio=1; controls +1 −1
+  ok    Button “The microphone” (The microphone (on)): setting screenRecordAudio=0; controls +1 −1
+  ok    Button “The Mac's sound” (The Mac's sound (on)): setting recSystemAudio=0; controls +1 −1
+  ok    Button “The Mac's sound” (The Mac's sound (off)): setting recSystemAudio=1; controls +1 −1
+  ok    Button “Window”: setting recSource=window; words
+  ok    Button “Area”: setting recSource=area; words
+  ok    Button “Screen”: setting recSource=display; words
+  skip  Button “Start recording” (Start recording (⌃⌥R))
+  ok    Button “Recording options” (Recording options): opens a menu
+  ok    Button “Pin” (A part of the screen that stays there, above everything (⌃⌥⇧): controls +0 −29; words
+  ok    Button “Colour” (Pick a colour from the screen (⌃⌥C)): controls +0 −28; words
+  ok    Button “Text” (Copy text from the screen, or read a QR code: drag over it (): controls +0 −28; words
+  skip  Button “Screen” (The whole screen)
+  ok    Button “Window” (One window): controls +0 −28; words
+  ok    Button “Area” (A part of the screen (⌃⌥S)): controls +0 −28; words
+  ok    Button “Screenshot options” (Screenshot options): opens a menu
+== system: 28 controls
+  ok    Button “The microphone” (The microphone (off)): opens a menu
+  ok    Button “0 KB/s, 0 KB/s” (What’s coming in and going out. Click to test how fast your ): controls +1 −0; words
+  ok    Button “Never mind” (Never mind): controls +0 −1; words
+  ok    Button “App Volume”: setting systemPage=mixer; controls +0 −1; words
+  ok    Button “Busy Apps”: setting systemPage=apps; words
+  ok    Button “Gauges”: setting systemPage=gauges; controls +1 −0; words
+  ok    Button “313.1 MB/s, 85.8 MB/s” (What’s coming in and going out. Click to test how fast your ): controls +2 −1; words
+== dashboard: 16 controls
+  ok    Button “Book the restaurant”: controls +0 −1; words
+  NONE  Button “Dashboard”: nothing changed
+== world: 15 controls
+  NONE  Button “World”: nothing changed
+== mirror: 28 controls
+  ok    Button “Fade”: setting mirrorFilter=fade
+  ok    Button “Cool”: setting mirrorFilter=cool
+  ok    Button “Warm”: setting mirrorFilter=warm
+  ok    Button “Vivid”: setting mirrorFilter=chrome
+  ok    Button “Noir”: setting mirrorFilter=noir
+  ok    Button “Mono”: setting mirrorFilter=mono
+  ok    Button “Natural”: setting mirrorFilter=none
+  ok    Button “Open the captures folder” (Open the captures folder): front: Finder
+  off   Button “” (Take a photo)
+  ok    Button “A bigger camera window” (A bigger camera window): setting NSWindow Frame CameraWindow=232 253 560 420 0 ; front: NotchIsland; windows ["", "", "Camera", "AirDrop", "", "", "", "AirDrop", "", "", "", "
+  ok    Button “Adjust” (Shape, size, zoom, light and which camera): controls +18 −13
+  ok    Button “No timer”: setting cameraTimer=3; controls +1 −1
+  ok    Button “3 s timer”: setting cameraTimer=10; labels
+  ok    Button “Grid”: setting mirrorGrid=1
+  ok    Button “Flash”: setting cameraFlash=0
+  ok    Button “Ring light”: setting mirrorRingLight=1
+  off   Button “Put it back” (Put it back)
+  off   Button “Put it back” (Put it back)
+  ok    Button “Huge” (Huge): setting mirrorSize=340
+  ok    Button “Large” (Large): setting mirrorSize=250
+  ok    Button “Medium” (Medium): setting mirrorSize=180
+  ok    Button “Small” (Small): setting mirrorSize=130
+  ok    Button “Heart” (Heart): setting mirrorShape=heart
+  ok    Button “Hexagon” (Hexagon): setting mirrorShape=hexagon
+  ok    Button “Squircle” (Squircle): setting mirrorShape=squircle
+  ok    Button “Capsule” (Capsule): setting mirrorShape=capsule
+  ok    Button “Circle” (Circle): setting mirrorShape=circle
+  ok    Button “Rounded” (Rounded): setting mirrorShape=rounded
+  ok    Button “Done”: controls +13 −18
+  ok    Button “Video”: setting cameraMode=video; controls +1 −1
+  off   Button “” (Start recording)
+  ok    Button “Photo”: setting cameraMode=photo; controls +1 −1
+  NONE  Button “Camera”: nothing changed
+== teleprompter: 24 controls
+  ok    Button “Open the Teleprompter editor to write or paste your speech” (Open the Teleprompter editor to write or paste your speech): setting NSWindow Frame TeleprompterEditor=102 161 820 ; windows ["", "", "AirDrop", "", "", "", "AirDrop", "", "", "", "Welcome to the NotchIsland tel
+  ok    Button “Bigger letters” (Bigger letters): setting tpFontSize=24
+  ok    Button “Smaller letters” (Smaller letters): setting tpFontSize=22
+  ok    Button “Increase Speed”: setting tpSpeed=45; numbers
+  ok    Button “Decrease Speed”: setting tpSpeed=40; numbers
+  ok    Button “Follow Voice” (Scrolls as you speak: slows down, pauses and catches up with): setting tpFollowVoice=1; controls +1 −1
+  ok    Button “Mirror text” (Mirror text (for teleprompter glass)): setting tpMirror=1
+  ok    Button “Microphone”: controls +2 −2
+  ok    Button “Back to the start” (Back to the start): screen
+  NONE  Button “Teleprompter”: nothing changed
+== actions: 18 controls
+  ok    Button “Microphone” (Start dictation): controls +1 −0; words
+  ok    Button “Open Settings”: front: System Settings
+  ok    Button “Open Shortcuts”: front: NotchIsland
+  ok    Button “Open the Shortcuts app” (Open the Shortcuts app): front: Shortcuts
+  ok    Button “Shortcuts & Dictation”: front: NotchIsland
+== screenTime: 15 controls
+  NONE  Button “Screen Time”: nothing changed
+== bluetooth: 17 controls
+  ok    Button “Bluetooth settings” (Bluetooth settings): front: System Settings
+  ok    Button “Look for devices again” (Look for devices again): front: NotchIsland
+  NONE  Button “Bluetooth”: nothing changed
+== translate: 19 controls
+  ok    Button “Download…” (Opens Translate in its own window to download the language): setting NSWindow Frame Module-translate=172 381 680 24; windows ["", "", "Translate", "AirDrop", "", "", "", "AirDrop", "", "", "", "Welcome to the No
+  off   Button “Copy the translation” (Copy the translation)
+  ok    Button “Spanish” (The language it becomes): opens a menu
+  NONE  Button “Use what's on the clipboard now” (Use what's on the clipboard now): nothing changed
+  NONE  Button “Translate”: nothing changed
+== code: 18 controls
+  ok    Button “Connect GitHub…”: windows ["", "", "Translate", "AirDrop", "", "", "", "AirDrop", "", "", "", "NotchIsland Settings", "Welcome to the NotchIsland teleprompter.", "Notes
+  ok    Button “Connect Claude Code…”: controls +0 −18; words
+  ok    Button “Open your terminal” (Open your terminal): front: Terminal
+  ok    Button “Code & AI”: front: NotchIsland
+== terminal: 21 controls
+  ok    Button “Type a command…”: setting NSWindow Frame Module-terminal=172 381 680 248; windows ["", "", "Terminal", "Translate", "AirDrop", "", "", "", "AirDrop", "", "", "", "Notch
+  ok    Button “pmset -g batt”: controls +1 −0; words
+  ok    Button “Clear”: controls +0 −1; words
+  ok    Button “brew update && brew upgrade”: controls +1 −0; words
+  ok    Button “Stop”: controls +1 −1
+  ok    Button “ipconfig getifaddr en0”: words
+  ok    Button “df -h /”: words
+  ok    Button “uptime”: words
+  NONE  Button “Terminal”: nothing changed
+== modules: 43 controls
+  ok    Button “Sound output” (Sound output: Apple Virtual Sound Device): opens a menu
+  skip  Button “Sleep timer” (Sleep timer)
+  NONE  Button “Next” (Next): nothing changed
+  ok    Button “Play”: controls +1 −1; numbers
+  ok    Button “Pause”: numbers
+  ok    Button “Previous” (Previous): controls +2 −1; words
+  ok    Button “Favourite this song” (Favourite this song): controls +1 −1
+  ok    Button “Unfavourite” (Unfavourite): controls +1 −1
+  ok    Button “Repeat” (Repeat: Off): controls +1 −1
+  ok    Button “Repeat” (Repeat: All): controls +1 −1
+  ok    Button “Repeat” (Repeat: One): controls +1 −1
+  NONE  Button “Shuffle” (Shuffle): nothing changed
+  ok    Button “Open It”: front: Music; controls +0 −1; words
+  ok    Button “Open Music” (Open Music): controls +0 −43; words
+  ok    Button “Terminal” (Terminal. Right-click to keep it in the row): setting lastTab=terminal; controls +8 −29; words
+  ok    Button “Code” (Code & AI. Right-click to keep it in the row): setting lastTab=code; controls +4 −29; words
+  ok    Button “Translate” (Translate. Right-click to keep it in the row): setting lastTab=translate; controls +5 −29; words
+  ok    Button “Bluetooth” (Bluetooth. Right-click to keep it in the row): setting lastTab=bluetooth; controls +3 −29; words
+  ok    Button “Screen Time” (Screen Time. Right-click to keep it in the row): setting lastTab=screenTime; controls +1 −29; words
+  ok    Button “Shortcuts” (Shortcuts & Dictation. Right-click to keep it in the row): setting lastTab=actions; controls +5 −29; words
+  ok    Button “Prompter” (Teleprompter. Right-click to keep it in the row): setting lastTab=teleprompter; controls +10 −29; words
+  ok    Button “Camera” (Camera. Right-click to keep it in the row): setting lastTab=mirror; controls +14 −29; words
+  ok    Button “World” (World. Right-click to keep it in the row): setting lastTab=world; controls +1 −29; words
+  ok    Button “Dashboard” (Dashboard. Right-click to keep it in the row): setting lastTab=dashboard; controls +1 −29; words
+  ok    Button “System” (System): setting lastTab=system; controls +4 −29; words
+  ok    Button “0 KB/s, 0 KB/s” (What’s coming in and going out. Click to test how fast your ): controls +1 −20; words
+  ok    Button “Never mind” (Never mind): controls +21 −2; words
+  ok    Button “82.1 MB/s, 51.8 MB/s” (What’s coming in and going out. Click to test how fast your ): controls +1 −20; words
+  ok    Button “15.6 MB/s, 51 MB/s” (What’s coming in and going out. Click to test how fast your ): numbers; labels
+  ok    Button “App Volume”: setting systemPage=mixer; controls +0 −1; words
+  ok    Button “Busy Apps”: setting systemPage=apps; words
+  ok    Button “Gauges”: setting systemPage=gauges; controls +1 −0; words
+286 work · 23 to look at · 6 switched off · 9 left out · 554 s

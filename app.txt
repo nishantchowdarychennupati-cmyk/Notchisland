@@ -1,0 +1,2 @@
+screencapture: cannot run two interactive screen captures at a time
+screencapture: cannot run two interactive screen captures at a time
