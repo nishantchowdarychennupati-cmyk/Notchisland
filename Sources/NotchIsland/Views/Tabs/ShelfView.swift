@@ -67,28 +67,7 @@ struct ShelfView: View {
                     }
                 }
 
-                VStack(spacing: 6) {
-                    // Not a button: press and drag from here to drop every file into another app at once.
-                    Label("Drag All", systemImage: "hand.draw.fill")
-                        .font(.system(size: 11, weight: .semibold))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .islandCard(cornerRadius: 12)
-                        .overlay(DragAllHandle(urls: shelf.items))
-                        .help("Drag from here to drop all \(shelf.items.count) files into another app at once")
-                    HStack(spacing: 2) {
-                        recentsButton
-                        Button { shelf.airDropAll() } label: { Image(systemName: "dot.radiowaves.left.and.right") }
-                            .hint("AirDrop everything")
-                        Button { FileDrag.copy(shelf.items) } label: { Image(systemName: "doc.on.doc") }
-                            .hint("Copy the files, then paste them with ⌘V (WhatsApp, Mail, Finder…)")
-                        Button { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { shelf.clear() } } label: {
-                            Image(systemName: "trash")
-                        }
-                        .hint("Clear the shelf (pinned files stay). Right-click the shelf to add a folder.")
-                    }
-                    .buttonStyle(IconButtonStyle(size: 26))
-                }
-                .frame(width: 112)
+                tools
             }
         }
         .animation(islandSpring, value: fileDragActive)
@@ -96,6 +75,48 @@ struct ShelfView: View {
         .onAppear { if !isRehearsal && prefs.shelfRecents { recents.start() } }
         .onChange(of: prefs.shelfRecents) { _, on in on ? recents.start() : recents.stop() }
         .onDisappear { recents.stop() }
+    }
+
+    /// What can happen to everything on the shelf.
+    private var tools: some View {
+        Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            GridRow {
+                // Not a button: press and drag from here to drop every file into another app at once.
+                ControlFace(symbol: "hand.draw.fill", name: "Drag All", isOn: false, tint: .white)
+                    .overlay(DragAllHandle(urls: shelf.items))
+                    .help("Drag from here to drop all \(shelf.items.count) files into another app at once")
+                if let model {
+                    Button { model.pickFormat(for: shelf.items) } label: { ControlFace(symbol: "arrow.2.squarepath", name: "Convert", isOn: false, tint: .white) }
+                        .help("Turn them all into something else")
+                }
+            }
+            GridRow {
+                Button { shelf.airDropAll() } label: { ControlFace(symbol: "dot.radiowaves.left.and.right", name: "AirDrop", isOn: false, tint: .white) }
+                    .help("Send them all to a device nearby")
+                Menu {
+                    Button("Copy the Files") { FileDrag.copy(shelf.items) }
+                    if shelf.items.filter(DropAction.canBePage).count > 1 {
+                        Button("Combine Pictures and PDFs into One PDF") { DropAction.perform(.pdf, urls: shelf.items.filter(DropAction.canBePage), prefs: Preferences.shared, shelf: shelf) }
+                    }
+                    Button("New Folder") { withAnimation(islandSpring) { _ = shelf.newFolder() } }
+                    Divider()
+                    Button("Recent Files") {
+                        if !prefs.shelfRecents { prefs.shelfRecents = true }
+                        withAnimation(islandSpring) { showRecents = true }
+                    }
+                    Divider()
+                    Button("Clear the Shelf") { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { shelf.clear() } }
+                } label: { ControlFace(symbol: "ellipsis", name: "More", isOn: false, tint: .white) }
+                    .menuStyle(.button)
+                    .menuIndicator(.hidden)
+                    .help("Copy, combine, clear (pinned files stay)")
+            }
+        }
+        .buttonStyle(TileStyle())
+        .padding(7)
+        .frame(width: 176)
+        .frame(maxHeight: .infinity)
+        .islandCard()
     }
 
     private var recentsButton: some View {

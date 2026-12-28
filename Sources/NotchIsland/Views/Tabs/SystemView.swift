@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// Volume and brightness sliders, output device, and live system stats.
+/// How busy the Mac is, what keeps it busy, and how loud each app may be.
 struct SystemView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var audio: SystemAudio
-    @ObservedObject var brightness: BrightnessController
     @ObservedObject var stats: SystemStats
     @ObservedObject var battery: BatteryMonitor
 
@@ -19,11 +18,11 @@ struct SystemView: View {
             }
         }
 
-        var help: String {
+        var name: String {
             switch self {
             case .gauges: return "Gauges"
-            case .apps: return "The apps using the most CPU, GPU and memory"
-            case .mixer: return "A volume for each app"
+            case .apps: return "Busy Apps"
+            case .mixer: return "App Volume"
             }
         }
     }
@@ -33,72 +32,24 @@ struct SystemView: View {
     init(model: IslandModel) {
         self.model = model
         audio = model.audio
-        brightness = model.brightness
         stats = model.stats
         battery = model.battery
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 8) {
-                IslandSlider(
-                    value: audio.isMuted ? 0 : Double(audio.volume),
-                    symbol: CompactView.volumeSymbol(audio.volume, muted: audio.isMuted),
-                    color: .white
-                ) { audio.setVolume(Float($0)) }
-                .wheelTarget(.volume) { steps in audio.setVolume(audio.volume + Float(steps) / 32) }
-                if brightness.isAvailable {
-                    IslandSlider(value: Double(brightness.brightness),
-                                 symbol: brightness.brightness < 0.5 ? "sun.min.fill" : "sun.max.fill",
-                                 color: .yellow) { brightness.set(Float($0)) }
-                        .wheelTarget(.brightness) { steps in brightness.set(min(max(brightness.brightness + Float(steps) / 32, 0), 1)) }
-                }
-                HStack(spacing: 6) {
-                    Image(systemName: audio.outputSymbol).font(.system(size: 11))
-                    Text(audio.outputName)
-                        .font(.system(size: 11, weight: .medium))
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    Button { audio.toggleMute() } label: {
-                        Image(systemName: audio.isMuted ? "speaker.slash.fill" : "speaker.fill")
-                    }
-                    .buttonStyle(IconButtonStyle(size: 20))
-                }
-                .foregroundStyle(.white.opacity(0.7))
-            }
-            .padding(10)
-            .frame(width: 200)
-            .frame(maxHeight: .infinity)
-            .islandCard()
-            .staggerIn(0)
-
-            HStack(spacing: 6) {
-                ZStack {
-                    switch page {
-                    case .gauges: overview.transition(.blurReplace)
-                    case .apps: topApps.transition(.blurReplace)
-                    case .mixer: MixerPage(mixer: model.mixer).transition(.blurReplace)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
-                VStack(spacing: 6) {
-                    ForEach(Page.allCases, id: \.self) { item in
-                        Button { withAnimation(islandSpring) { page = item } } label: {
-                            Image(systemName: item.symbol)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.white.opacity(page == item ? 1 : 0.5))
-                                .frame(width: 28, height: 28)
-                                .background(Circle().fill(.white.opacity(page == item ? 0.18 : 0)))
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(PressableStyle())
-                        .hint(item.help)
-                    }
+        HStack(spacing: 12) {
+            SideMenu(entries: Page.allCases.map { .init(item: $0, name: $0.name, symbol: $0.symbol) }, selection: $page)
+                .staggerIn(0)
+            ZStack {
+                switch page {
+                case .gauges: overview.transition(.blurReplace)
+                case .apps: topApps.transition(.blurReplace)
+                case .mixer: MixerPage(mixer: model.mixer, audio: audio).transition(.blurReplace)
                 }
             }
-            .padding(10)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
             .staggerIn(1)
         }
@@ -320,15 +271,23 @@ private struct TopRow: View {
 /// A volume slider for each app that's playing sound.
 private struct MixerPage: View {
     @ObservedObject var mixer: AppMixer
+    @ObservedObject var audio: SystemAudio
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            CardTitle("App Volume", symbol: "slider.vertical.3", color: .cyan)
+            // All of it together, and where it comes out.
+            HStack(spacing: 8) {
+                Image(systemName: audio.outputSymbol).font(.system(size: 13, weight: .semibold)).frame(width: 22)
+                Text(audio.outputName).font(.system(size: 12, weight: .semibold)).lineLimit(1).frame(width: 128, alignment: .leading)
+                IslandSlider(value: audio.isMuted ? 0 : Double(audio.volume), symbol: CompactView.volumeSymbol(audio.volume, muted: audio.isMuted)) { audio.setVolume(Float($0)) }
+                    .wheelTarget(.volume) { steps in audio.setVolume(audio.volume + Float(steps) / 32) }
+                Text("\(Int(((audio.isMuted ? 0 : audio.volume) * 100).rounded()))%").font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(.white.opacity(0.7)).frame(width: 36, alignment: .trailing)
+            }
             if !mixer.isAvailable {
                 hint("This needs macOS 14.2 or later.")
             } else if let problem = mixer.problem {
                 hint(problem)
-                Button("Open Settings") { Permission.screenRecording.openSettings() }.buttonStyle(PillButtonStyle())
+                Button("Allow…") { PermissionCenter.shared.ask(.systemAudio) }.buttonStyle(PillButtonStyle(tint: .white, prominent: true))
             } else if mixer.apps.isEmpty {
                 hint("Apps appear here while they play sound. Turn one down without touching the others.")
             } else {
@@ -359,7 +318,7 @@ private struct MixerRow: View {
     var body: some View {
         HStack(spacing: 8) {
             AppIcon(bundleID: app.id).frame(width: 22, height: 22)
-            Text(app.name).font(.system(size: 12, weight: .medium)).lineLimit(1).frame(width: 84, alignment: .leading)
+            Text(app.name).font(.system(size: 12, weight: .medium)).lineLimit(1).frame(width: 128, alignment: .leading)
             IslandSlider(value: level, symbol: CompactView.volumeSymbol(Float(level), muted: false), onChange: set)
                 .wheelTarget(.app(app.id)) { steps in set(min(max(level + steps / 32, 0), 1)) }
             Text("\(Int((level * 100).rounded()))%")

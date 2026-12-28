@@ -10,38 +10,18 @@ struct TimerTabView: View {
         stopwatch = model.stopwatch
     }
 
+    /// It goes on while you're looking at something else.
+    private func dot(_ mode: TimerMode) -> Color? {
+        switch mode {
+        case .timer: return model.timer.isRunning ? .orange : nil
+        case .stopwatch: return stopwatch.isRunning ? .orange : nil
+        case .sounds: return model.sounds.playing != nil ? .teal : nil
+        }
+    }
+
     var body: some View {
         HStack(spacing: 12) {
-            VStack(spacing: 6) {
-                ForEach(TimerMode.allCases) { mode in
-                    Button { withAnimation(islandSpring) { model.timerMode = mode } } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: mode.symbol)
-                            Text(mode.title).lineLimit(1).fixedSize()
-                            Spacer(minLength: 0)
-                            if mode == .stopwatch && stopwatch.isRunning && model.timerMode != .stopwatch {
-                                Circle().fill(Color.orange).frame(width: 5, height: 5)
-                            }
-                            if mode == .timer && model.timer.isRunning && model.timerMode != .timer {
-                                Circle().fill(Color.orange).frame(width: 5, height: 5)
-                            }
-                            if mode == .sounds && model.sounds.playing != nil && model.timerMode != .sounds {
-                                Circle().fill(Color.teal).frame(width: 5, height: 5)
-                            }
-                        }
-                        .font(.system(size: 11, weight: .semibold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 7)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(.white.opacity(model.timerMode == mode ? 0.15 : 0)))
-                        .foregroundStyle(model.timerMode == mode ? Color.white : Color.white.opacity(0.55))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(width: 112)
+            SideMenu(entries: TimerMode.allCases.map { .init(item: $0, name: $0.title, symbol: $0.symbol, dot: dot($0)) }, selection: $model.timerMode)
 
             ZStack {
                 switch model.timerMode {

@@ -972,6 +972,41 @@ struct EmptyHint: View {
     }
 }
 
+// MARK: - The parts of a page
+
+/// The parts of a page by name, down its left side. A dot says that something is going on in one you're not looking at.
+struct SideMenu<Item: Hashable>: View {
+    struct Entry { let item: Item, name: String, symbol: String; var dot: Color? = nil }
+    let entries: [Entry]
+    @Binding var selection: Item
+    @Namespace private var mark
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ForEach(entries, id: \.item) { entry in
+                let isOn = selection == entry.item
+                Button { withAnimation(islandSpring) { selection = entry.item } } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: entry.symbol).font(.system(size: 11.5, weight: .semibold)).frame(width: 16)
+                        Text(entry.name).font(.system(size: 11.5, weight: .semibold)).lineLimit(1).fixedSize()
+                        Spacer(minLength: 0)
+                        if let dot = entry.dot, !isOn { Circle().fill(dot).frame(width: 5, height: 5).transition(.scale.combined(with: .opacity)) }
+                    }
+                    .foregroundStyle(.white.opacity(isOn ? 1 : 0.6))
+                    .padding(.horizontal, 9)
+                    .frame(height: 30)
+                    .background { if isOn { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.15)).matchedGeometryEffect(id: "mark", in: mark) } }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(width: 116)
+    }
+}
+
 // MARK: - Staggered entrance
 
 /// Cards cascade in one after another (a few hundredths of a second apart) when the island opens and when you

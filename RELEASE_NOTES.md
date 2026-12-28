@@ -7,14 +7,15 @@ First launch: the app isn't notarized, so go to **System Settings → Privacy & 
 
 - **Drop a file on the notch, pick what it becomes.** A ring of formats opens around the notch: 114 things to do with 181 kinds of files, from HEIC to JPG and PDF to Word to a transcript of a film. It works on your Mac, never touches the original, and Undo is on the result. Hold ⌥ to see how small a file would get. Inspired by [flipfile](https://github.com/wcksnrdn/flipfile).
 - **A photo editor and a page arranger.** Light, colour, ready-made looks, crop, turn and size for pictures. Move, turn and leave out pages of a PDF.
-- **PDF tools:** merge, split, number, stamp, translate, unlock printing, take the pictures out, make scans searchable.
+- **PDF tools:** merge, split, number, stamp, translate, take the pictures out, make scans searchable, and make a copy without its password (if you know it) or without “no printing”.
 - **Your own ring.** Settings → Files & Convert: up to twelve slices for each kind of file, with ready-made sets for design, office, code and film.
-- **A calmer island.** The row starts with the ten modules people use most. ⋯ shows all of them with their names, and the one you open stands at the end of the row while you use it. Controls, Capture and Camera have fewer buttons, with names on them.
+- **A calmer island.** The row starts with the ten modules people use most. ⋯ shows all of them with their names, and the one you open stands at the end of the row while you use it. Controls, Files, Capture, System and Camera have fewer buttons, with names on them, and nothing is in two places any more.
 - **Settings by subject.** Eighteen subjects in place of 28 pages, and a search that opens the right one.
 - **Paste in order.** Choose several things you copied; every ⌘V pastes the next one. Or join them into one text.
 - **Your day when nothing plays.** The Music page shows the time, the weather and what's next.
 - **Also new:** the song's title can stay under the notch; notes go to Apple's Notes; changes made with BetterDisplay show in the notch; "Convert with NotchIsland…" in Finder's Services menu; a `convert` command for scripts; a light that follows the pointer over the cards.
 - **Permissions.** NotchIsland no longer asks to hear your Mac's sound in the middle of a song: the moving bars ask when you switch them on. Bluetooth isn't asked for at the first start any more either.
+- **For VoiceOver:** every button that is only a picture has a name, and the row of modules can be used.
 - **Fixed:** Music shown twice for a while after the start; covers missing for songs of your own; a spinner in the Camera page without a camera; "100 %" breaking over two lines; tiles out of line in Controls; links that opened a hidden module doing nothing; macOS's own question windows counted in Screen Time.
 
 ## Earlier, in 10.4

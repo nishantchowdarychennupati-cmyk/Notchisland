@@ -247,7 +247,7 @@ enum Cook {
             case "turn.left": return try make("turned", "pdf") { try PDFTools.turn(file, by: -90, to: $0) }
             case "turn.half": return try make("turned", "pdf") { try PDFTools.turn(file, by: 180, to: $0) }
             case "pdf.search": return try make("searchable", "pdf") { try PDFTools.searchable(file, to: $0, step: work.step) }
-            case "pdf.unlock": return try make("unlocked", "pdf") { try PDFTools.unlock(file, to: $0) }
+            case "pdf.unlock": return try make("unlocked", "pdf") { try PDFTools.unlock(file, to: $0, password: work.options.password) }
             case "pdf.numbers": return try make("numbered", "pdf") { try PDFTools.number(file, to: $0) }
             case "pdf.stamp":
                 let words = work.options.words.trimmingCharacters(in: .whitespacesAndNewlines)

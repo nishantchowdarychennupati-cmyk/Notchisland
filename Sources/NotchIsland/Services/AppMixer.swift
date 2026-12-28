@@ -60,7 +60,7 @@ final class AppMixer: ObservableObject {
                 DispatchQueue.main.async {
                     self?.taps[app.id] = nil
                     self?.levels[app.id] = nil
-                    self?.problem = "Allow NotchIsland under Privacy & Security → Screen & System Audio Recording."
+                    self?.problem = "macOS has to allow NotchIsland to handle the sound of other apps."
                 }
             }
         }

@@ -7,7 +7,7 @@ import Vision
 enum PDFTools {
     static func open(_ url: URL) throws -> PDFDocument {
         guard let pdf = PDFDocument(url: url) else { throw ConvertTrouble("The PDF can't be read") }
-        guard !pdf.isLocked else { throw ConvertTrouble("The PDF is locked with a password") }
+        guard !pdf.isLocked else { throw ConvertTrouble("It needs a password. Tools → Unlock makes a copy without one") }
         guard pdf.pageCount > 0 else { throw ConvertTrouble("The PDF is empty") }
         return pdf
     }
@@ -105,8 +105,8 @@ enum PDFTools {
     // MARK: Drawn on
 
     /// Copies every page as it is and lets something be drawn on it. Links, forms and bookmarks come along.
-    static func redraw(_ url: URL, to result: URL, _ paint: (CGContext, CGRect, Int, Int) -> Void) throws {
-        let pdf = try open(url), out = NSMutableData()
+    static func redraw(_ url: URL, _ opened: PDFDocument? = nil, to result: URL, _ paint: (CGContext, CGRect, Int, Int) -> Void) throws {
+        let pdf = try opened ?? open(url), out = NSMutableData()
         guard let consumer = CGDataConsumer(data: out), let context = CGContext(consumer: consumer, mediaBox: nil, nil) else { throw ConvertTrouble("The PDF can't be written") }
         for i in 0..<pdf.pageCount {
             try autoreleasepool {
@@ -188,9 +188,16 @@ enum PDFTools {
     }
 
     /// Without "no printing" and "no copying". A password to open it can't be got around, and shouldn't be.
-    static func unlock(_ url: URL, to result: URL) throws {
-        guard try open(url).isEncrypted else { throw ConvertTrouble("Nothing is forbidden in it") }
-        try redraw(url, to: result) { _, _, _, _ in }
+    /// A copy that anyone can open, print and copy from. If it needs a password, you're asked for it.
+    static func unlock(_ url: URL, to result: URL, password: (Bool) -> String?) throws {
+        guard let pdf = PDFDocument(url: url) else { throw ConvertTrouble("The PDF can't be read") }
+        guard pdf.isEncrypted else { throw ConvertTrouble("Nothing is forbidden in it") }
+        for attempt in 0..<3 where pdf.isLocked {
+            guard let words = password(attempt > 0) else { throw CancellationError() }
+            _ = pdf.unlock(withPassword: words)
+        }
+        guard !pdf.isLocked else { throw ConvertTrouble("That isn't the password") }
+        try redraw(url, pdf, to: result) { _, _, _, _ in }
     }
 
     // MARK: Smaller

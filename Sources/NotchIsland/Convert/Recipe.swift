@@ -190,7 +190,7 @@ struct Recipe: Identifiable, Hashable {
         tool("pdf.arrange", "Pages", "arrange", "rectangle.stack", [.pdf], .one, "Move, turn and leave out pages"),
         tool("pdf.images", "Pictures", "inside", "photo.on.rectangle", [.pdf], "Takes the pictures out, just as they are in there"),
         tool("pdf.search", "Searchable", "read scans", "text.magnifyingglass", [.pdf, .photo], "A scan whose words you can search, select and copy"),
-        tool("pdf.unlock", "Unlock", "print, copy", "lock.open", [.pdf], "Takes away “no printing” and “no copying”"),
+        tool("pdf.unlock", "Unlock", "", "lock.open", [.pdf], "Takes away the password, “no printing” and “no copying”"),
         tool("pdf.numbers", "Numbers", "1, 2, 3", "number.square", [.pdf], "A number at the bottom of every page"),
         tool("pdf.stamp", "Watermark", "", "signature", [.pdf], "Your words across every page"),
         tool("pdf.translate", "Translate", "", "character.bubble", [.pdf], "The same pages in your language"),
