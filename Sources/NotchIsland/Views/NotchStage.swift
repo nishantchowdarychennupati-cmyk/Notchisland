@@ -41,7 +41,7 @@ struct NotchStage: View {
         ZStack(alignment: .top) {
             Dusk()
             menuBar
-            if let flight { SamplePhoto(width: 58).rotationEffect(.degrees(-7 + 7 * flight)).shadow(color: .black.opacity(0.35), radius: 8, y: 5).modifier(Flight(at: flight)).opacity(flight > 0.98 ? 0 : 1) }
+            if let flight { SamplePhoto(width: 58).rotationEffect(.degrees(Double(flight) * 7 - 7)).shadow(color: .black.opacity(0.35), radius: 8, y: 5).modifier(Flight(at: flight)).opacity(flight > 0.98 ? 0 : 1) }
             ZStack(alignment: .top) {
                 IslandBackground(shape: shape, style: style, dim: 0.34, isOpen: isOpen, notchHeight: Self.notch.height, accent: accent, dropTargeted: false)
                 content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).padding(.horizontal, 11)

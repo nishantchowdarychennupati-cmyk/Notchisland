@@ -450,10 +450,23 @@ struct Tags {
         guard first <= data.count else { return nil }
         func little(_ n: Int) -> Data { Data([0, 8, 16, 24].map { UInt8(truncatingIfNeeded: n >> $0) }) }
         func big(_ n: Int) -> Data { Data([24, 16, 8, 0].map { UInt8(truncatingIfNeeded: n >> $0) }) }
-        let words = [("TITLE", title), ("ARTIST", artist), ("ALBUM", album)].filter { !$0.1.isEmpty }.map { Data("\($0.0)=\($0.1)".utf8) }
-        let notes = little(11) + "NotchIsland".utf8 + little(words.count) + words.reduce(Data()) { $0 + little($1.count) + $1 }
+        let named: [(String, String)] = [("TITLE", title), ("ARTIST", artist), ("ALBUM", album)]
+        let words: [Data] = named.filter { !$0.1.isEmpty }.map { Data("\($0.0)=\($0.1)".utf8) }
+        var notes = little(11)
+        notes += Data("NotchIsland".utf8)
+        notes += little(words.count)
+        for word in words { notes += little(word.count); notes += word }
         var blocks: [(UInt8, Data)] = [(4, notes)]
-        if let cover { blocks.append((6, big(3) + big(coverType.utf8.count) + coverType.utf8 + big(0) + big(0) + big(0) + big(0) + big(0) + big(cover.count) + cover)) }
+        if let cover {
+            // A front cover: its type, no words about it, and four sizes left open.
+            var picture = big(3)
+            picture += big(coverType.utf8.count)
+            picture += Data(coverType.utf8)
+            for _ in 0..<5 { picture += big(0) }
+            picture += big(cover.count)
+            picture += cover
+            blocks.append((6, picture))
+        }
         var out = data.prefix(first)
         out[out.startIndex + 4] = b[4] & 127
         for (i, block) in blocks.enumerated() where block.1.count < 1 << 24 {

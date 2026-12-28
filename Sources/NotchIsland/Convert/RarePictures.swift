@@ -62,7 +62,7 @@ enum RarePictures {
                 seen[place] = now
                 if now.3 == last.3 {
                     let r = Int(Int8(bitPattern: now.0 &- last.0)), g = Int(Int8(bitPattern: now.1 &- last.1)), b = Int(Int8(bitPattern: now.2 &- last.2)), rg = r - g, bg = b - g
-                    if (-2...1).contains(r), (-2...1).contains(g), (-2...1).contains(b) { out.append(UInt8(0x40 | (r + 2) << 4 | (g + 2) << 2 | (b + 2))) } else if (-32...31).contains(g), (-8...7).contains(rg), (-8...7).contains(bg) {
+                    if (-2...1).contains(r), (-2...1).contains(g), (-2...1).contains(b) { let low: Int = (g + 2) << 2 | (b + 2), high: Int = 0x40 | (r + 2) << 4; out.append(UInt8(high | low)) } else if (-32...31).contains(g), (-8...7).contains(rg), (-8...7).contains(bg) {
                         out.append(UInt8(0x80 | (g + 32)))
                         out.append(UInt8((rg + 8) << 4 | (bg + 8)))
                     } else { out += [0xFE, now.0, now.1, now.2] }

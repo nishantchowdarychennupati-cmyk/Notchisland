@@ -101,7 +101,8 @@ struct DataTable: Equatable {
         for mark: Character in [",", ";", "\t", "|"] {
             let counts = lines.map { parts($0, mark) }
             guard let first = counts.first, first > 0 else { continue }
-            let score = Double(counts.filter { $0 == first }.count) / Double(counts.count) * 10 + min(Double(first), 9) / 10
+            let same = Double(counts.filter { $0 == first }.count) / Double(counts.count), many = min(Double(first), 9)
+            let score: Double = same * 10 + many / 10
             if score > most { (best, most) = (mark, score) }
         }
         return best
@@ -218,8 +219,9 @@ struct DataTable: Equatable {
         let lines = text.components(separatedBy: .newlines)
         for i in lines.indices.dropLast() {
             guard let head = cells(lines[i]), let rule = cells(lines[i + 1]), rule.count == head.count, rule.allSatisfy({ $0.contains("-") && $0.allSatisfy { "-: ".contains($0) } }) else { continue }
-            let body = lines[(i + 2)...].map(cells).prefix { $0 != nil }.map { row in (0..<head.count).map { $0 < row!.count ? Self.cell(row![$0]) : .nothing } }
-            self.init(name: name, columns: Self.distinct(head), rows: Array(body))
+            let later: [[String]] = lines[(i + 2)...].map(cells).prefix { $0 != nil }.compactMap { $0 }
+            let body: [[Tree]] = later.map { (row: [String]) -> [Tree] in (0..<head.count).map { (k: Int) -> Tree in k < row.count ? Self.cell(row[k]) : .nothing } }
+            self.init(name: name, columns: Self.distinct(head), rows: body)
             return
         }
         return nil

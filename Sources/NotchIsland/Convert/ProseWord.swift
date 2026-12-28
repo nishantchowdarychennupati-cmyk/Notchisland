@@ -275,7 +275,14 @@ private final class WordReader: NSObject, XMLParserDelegate {
         case "w:tbl":
             guard let done = tables.popLast(), !done.rows.isEmpty else { return }
             // A table in a cell: its words, line by line.
-            if !tables.isEmpty { tables[tables.count - 1].cell += done.rows.flatMap { row in [Prose.Span(text: "\n")] + row.enumerated().flatMap { [Prose.Span(text: $0 > 0 ? "  " : "")] + $1 } } } else {
+            if !tables.isEmpty {
+                var words: [Prose.Span] = []
+                for row in done.rows {
+                    words.append(Prose.Span(text: "\n"))
+                    for (i, cell) in row.enumerated() { words.append(Prose.Span(text: i > 0 ? "  " : "")); words += cell }
+                }
+                tables[tables.count - 1].cell += words
+            } else {
                 let hasHead = done.hasHead || done.rows.count > 1
                 // (The names on top are bold anyway.)
                 let rows = done.rows.enumerated().map { r, row in r > 0 || !hasHead ? row : row.map { $0.map { span in var span = span; span.style.remove(.bold); return span } } }

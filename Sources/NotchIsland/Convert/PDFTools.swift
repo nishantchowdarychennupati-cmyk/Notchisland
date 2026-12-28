@@ -379,7 +379,7 @@ enum PDFTools {
                             if traits.contains(.italicFontMask) { style.insert(.italic) }
                             if traits.contains(.fixedPitchFontMask) { style.insert(.code) }
                             spans.append(Prose.Span(text: (words.string as NSString).substring(with: range).replacingOccurrences(of: "\n", with: ""), style: style, link: (look[.link] as? URL)?.absoluteString))
-                            if let font { sizes[(font.pointSize * 2).rounded() / 2, default: 0] += range.length }
+                            if let font { let half: CGFloat = (font.pointSize * 2).rounded(), size: CGFloat = half / 2; sizes[size, default: 0] += range.length }
                         }
                         let place = line.bounds(for: page)
                         lines.append(PageLine(spans: spans, size: sizes.max { $0.value < $1.value }?.key ?? Double(place.height * 0.8), left: Double(place.minX - box.minX), right: Double(place.maxX - box.minX), top: Double(box.maxY - place.maxY), bottom: Double(box.maxY - place.minY), page: i, pageWidth: Double(box.width), pageHeight: Double(box.height)))

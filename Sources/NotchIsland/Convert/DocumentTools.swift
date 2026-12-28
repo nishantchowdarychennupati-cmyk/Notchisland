@@ -133,10 +133,15 @@ enum DocumentTools {
     /// Tables as a PDF, wide ones on their side.
     static func pdf(_ tables: [DataTable], to result: URL) throws {
         let widest = tables.map(\.columns.count).max() ?? 1, size = widest > 14 ? 6.5 : widest > 9 ? 8 : 9.5
-        let body = tables.map { table in
-            (tables.count > 1 ? "<h2>\(Tree.escaped(table.name))</h2>" : "") + "<table><thead><tr>" + table.columns.map { "<th>\(Tree.escaped($0))</th>" }.joined() + "</tr></thead><tbody>"
-                + table.rows.map { "<tr>" + $0.map { cell in if case .number(let n) = cell { return "<td class=\"n\">\(n)</td>" } else { return "<td>\(Tree.escaped(cell.plain))</td>" } }.joined() + "</tr>" }.joined() + "</tbody></table>"
-        }.joined(separator: "\n")
+        // (In small steps: long sums of texts are more than some versions of the compiler can take.)
+        func shown(_ cell: Tree) -> String { if case .number(let n) = cell { return "<td class=\"n\">\(n)</td>" } else { return "<td>\(Tree.escaped(cell.plain))</td>" } }
+        func page(_ table: DataTable) -> String {
+            let title: String = tables.count > 1 ? "<h2>\(Tree.escaped(table.name))</h2>" : ""
+            let head: String = table.columns.map { "<th>\(Tree.escaped($0))</th>" }.joined()
+            let rows: String = table.rows.map { (row: [Tree]) -> String in "<tr>\(row.map(shown).joined())</tr>" }.joined()
+            return "\(title)<table><thead><tr>\(head)</tr></thead><tbody>\(rows)</tbody></table>"
+        }
+        let body: String = tables.map(page).joined(separator: "\n")
         try pdf("<!doctype html><html><head><meta charset=\"utf-8\"><style>\(Prose.look)body{font-size:\(size)pt!important}td.n{text-align:right;font-variant-numeric:tabular-nums}h2{margin-top:1.4em}</style></head><body>\(body)</body></html>", isWide: widest > 6, to: result)
     }
 
