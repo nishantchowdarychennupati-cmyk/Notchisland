@@ -1,0 +1,918 @@
+== settings: home: 9 controls
+  ok    CheckBox “Show the island”: setting islandEnabled=0; windows ["NotchIsland Settings"]; value Show the island=0
+  ok    Button “Appearance, Clear Glass”: controls +30 −9; words
+  ok    Button “Modules, 10 in the row”: controls +91 −9; words
+  ok    Button “Files & Convert, Drag a file to the notch”: controls +29 −9; words
+  ok    Button “Music, Nothing playing”: controls +13 −9; words
+  ok    Button “Voice & Shortcuts, Hold the notch and speak”: controls +15 −9; words
+  skip  Button “Lock Screen, Full Size · Wallpaper”
+  ok    Button “Desk Display, Press ⌃⌥⌘D”: controls +48 −9; words
+  ok    Button “Breaks, Off”: controls +12 −9; words
+== settings: permissions: 4 controls
+  ok    Button “Allow…”: front: System Settings; controls +1 −1
+  ok    Button “Open Settings…”: screen
+  ok    Button “Open Settings…”: screen
+  ok    Button “Allow…”: controls +1 −1
+  ok    Button “Open Settings…”: screen
+== settings: appearance: 30 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0; controls +33 −28; words
+  ok    Button “Classic” (Apply Classic): setting glowIntensity=1; value Notch Black=1; controls +0 −1; words
+  ok    Button “Liquid” (Apply Liquid): setting expandedWidth=700; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting contentEntrance=zoom; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting accentMode=system; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting idleBreathing=1; value Drop shadow=1; controls +8 −0; words
+  ok    Button “Save Current Look”: setting customThemes={length = 407, bytes = 0x5b7b2269; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: setting NSWindow Frame NSNavPanelAutosaveName=112 236 ; windows ["", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: animation: 38 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting tabTransition=depth; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting customAccentHex=#64D2FF; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting contentEntrance=zoom; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting glowStyle=off; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting glowIntensity=1.2; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 813, bytes = 0x5b7b226e; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: tabs: 39 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting animationStyle=dynamic; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting islandStyle=clear; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting animationStyle=bouncy; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting tabTransition=fade; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting glowIntensity=1.2; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 1219, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: dashboard: 40 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting roundedFont=0; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting islandStyle=clear; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting glowIntensity=1.4; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting showShadow=0; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting showShadow=1; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 1625, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: activities: 41 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting accentMode=artwork; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting islandStyle=clear; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting islandStyle=black; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting glowIntensity=1; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting tabTransition=zoom; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 2031, bytes = 0x5b7b227; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: gestures: 42 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting idleBreathing=0; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting visualizer=wave; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting customAccentHex=#FF2D95; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting expandedWidth=640; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting accentMode=custom; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 2437, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: media: 43 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting customAccentHex=#FF9F0A; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting idleBreathing=1; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting cornerRadius=28; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting animationStyle=snappy; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting glowIntensity=1.2; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 2843, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: convert: 44 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting tabTransition=depth; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting cornerRadius=38; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting contentEntrance=zoom; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting showShadow=0; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting contentEntrance=drop; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 3249, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: clipboard: 45 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting idleBreathing=0; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting customAccentHex=#64D2FF; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting tabIndicator=underline; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting showShadow=0; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting roundedFont=1; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 3655, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: widgets: 46 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting visualizer=bars; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting islandStyle=clear; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting customAccentHex=#FF2D95; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting contentEntrance=fade; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting idleBreathing=1; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 4061, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: world: 47 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting animationStyle=dynamic; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting roundedFont=1; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting glowStyle=rainbow; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting idleBreathing=0; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting accentMode=custom; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 4467, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: actions: 48 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting idleBreathing=0; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting customAccentHex=#64D2FF; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting customAccentHex=#FF2D95; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting visualizer=off; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting accentMode=custom; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 4873, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: capture: 49 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting tabTransition=depth; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting expandedWidth=700; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting glowStyle=rainbow; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting idleBreathing=0; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting roundedFont=1; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 5279, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: mirror: 50 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting tabTransition=depth; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting expandedWidth=700; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting animationStyle=bouncy; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting glowIntensity=1; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting idleBreathing=1; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 5685, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Settings"] [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: teleprompter: 51 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting idleBreathing=0; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting visualizer=wave; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting tabIndicator=underline; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting animationStyle=snappy; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting glowIntensity=1.2; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 6091, bytes = 0x5b7b227; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsland Sett [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: dropSnap: 52 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting tabIndicator=glass; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting glowIntensity=0.8; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting glowIntensity=1.4; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting roundedFont=0; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting glowIntensity=1.2; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 6497, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "NotchIsl [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: code: 53 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting tabTransition=depth; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting cornerRadius=38; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting tabTransition=flip; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting idleBreathing=0; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting tabTransition=zoom; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 6903, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", " [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: jobs: 54 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting glowIntensity=1; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting idleBreathing=1; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting customAccentHex=#FF2D95; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting visualizer=off; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting roundedFont=1; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 7309, bytes = 0x5b7b226; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", " [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: lock: 55 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting contentEntrance=materialize; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting animationStyle=smooth; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting animationStyle=bouncy; value Notch Black=1; controls +8 −1; words
+  ok    Button “Minimal” (Apply Minimal): setting tabTransition=fade; value Drop shadow=0; controls +0 −8; words
+  ok    Button “Sunset” (Apply Sunset): setting tabIndicator=pill; value Drop shadow=1; controls +8 −0; words
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Save Current Look”: setting customThemes={length = 7715, bytes = 0x5b7b227; controls +1 −0
+  NONE  Button “My Theme” (Apply My Theme): nothing changed
+  ok    Button “Import…”: windows ["", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", "Open", " [-25204]
+  NONE  RadioButton “Notch Black”: nothing changed
+  ok    RadioButton “Clear Glass”: value Notch Black=0
+  ok    RadioButton “Tinted Glass”: value Clear Glass=0
+  NONE  CheckBox “Drop shadow”: nothing changed
+  NONE  CheckBox “Ambient light from the album art”: nothing changed
+  NONE  CheckBox “Rounded font”: nothing changed
+  ok    PopUpButton “Accent color”: menu of 3: From Album Art, System Accent, Custom
+  ok    Button “Presets”: value Notch Black=1
+  ok    Button “Presets”: setting customAccentHex=#FF375F
+  ok    Button “Presets”: setting customAccentHex=#BF5AF2
+  ok    Button “Presets”: setting customAccentHex=#0A84FF
+  ok    Button “Presets”: setting customAccentHex=#64D2FF
+  ok    Button “Presets”: setting customAccentHex=#30D158
+  ok    Button “Presets”: setting customAccentHex=#FFD60A
+  ok    Button “Presets”: setting customAccentHex=#FFFFFF
+  ok    Slider “Expanded width”: setting expandedWidth=710; value Expanded width=710; numbers
+  ok    Slider “Corner radius”: setting cornerRadius=39; value Corner radius=39; numbers
+  ok    Slider “Content height”: setting contentHeight=146; value Content height=146; numbers
+  NONE  CheckBox “Battery”: nothing changed
+  NONE  CheckBox “With its percentage”: nothing changed
+  NONE  CheckBox “Temperature”: nothing changed
+  ok    RadioButton “Bars”: value Bars=1
+  ok    RadioButton “Wave”: value Bars=0
+  ok    RadioButton “Pulse”: value Wave=0
+  ok    RadioButton “Static”: value Pulse=0
+  NONE  CheckBox “Bars follow the actual music” (The sound is only turned into bar heights, while music plays): nothing changed
+  NONE  CheckBox “Show album art”: nothing changed
+== settings: desk: 56 controls
+  NONE  RadioButton “Appearance”: nothing changed
+  ok    RadioButton “Animation”: value Appearance=0
+  ok    Button “Classic” (Apply Classic): setting idleBreathing=0; value Appearance=1; controls +0 −8; words
+  ok    Button “Liquid” (Apply Liquid): setting expandedWidth=700; value Notch Black=0; controls +1 −0; words
+  ok    Button “Neon” (Apply Neon): setting customAccentHex=#FF2D95; value Notch Black=1; controls +8 −1; words
+== out of time in settings: desk
+== out of time before settings: studio
+511 work · 381 to look at · 0 switched off · 1 left out · 1080 s
