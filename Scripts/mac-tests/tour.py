@@ -12,7 +12,7 @@ def pid(): return run('pgrep','-x','NotchIsland').split('\n')[0]
 def ui(*a): return run('./ui',a[0],pid(),*a[1:])
 def away(): mouse('move',W*0.5+30,H*0.85,0.12); time.sleep(0.7)
 def quit(): run('pkill','-x','NotchIsland'); time.sleep(1)
-BASE=dict(hasLaunchedBefore=True,sizeIsTrue=True,whatsNewSeen='11.1',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True,pretendCamera=True)
+BASE=dict(hasLaunchedBefore=True,sizeIsTrue=True,whatsNewSeen='11.2',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True,pretendCamera=True)
 def start(**d):
     quit()
     for k,v in {**BASE,**d}.items(): run('defaults','write',D,k,*(['-bool','YES' if v else 'NO'] if isinstance(v,bool) else ['-int',v] if isinstance(v,int) else ['-array',*v] if isinstance(v,list) else ['-string',v]))
@@ -214,7 +214,7 @@ if part in ('flow','oldflow'):
         r=find(label)
         if not r: say('nothing called',label); return None
         a,b=r[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; return x+w/2,y+h/2
-    start(visualizerReactive=False,expandedWidth=820,contentHeight=140,mirrorSize=190,tabTransition='depth'); say(mouse('calm'))
+    start(whatsNewSeen='11.1' if old else '11.2',visualizerReactive=False,expandedWidth=820,contentHeight=140,mirrorSize=190,tabTransition='depth'); say(mouse('calm'))
     url('notchisland://open?tab=controls'); time.sleep(1.8)
     # The icons are 24 points wide or so; their places come from the picture of the row: controls is the second.
     spots=[middle('^'+n) for n in ('Controls','Files','Agenda','Timer','Capture','System')]; say(spots)
@@ -233,10 +233,10 @@ if part in ('flow','oldflow'):
     for r in runs:
         if len(r)<4: continue
         gaps=[b[0]-a[0] for a,b in zip(r,r[1:])]; say('%sswitch at %.2f: %.2f s, %d frames, longest gap %.0f ms, biggest step %.1f, steps %s'%(PRE,r[0][0],r[-1][0]-r[0][0],len(r),max(gaps)*1000,max(d for _,d in r),' '.join('%.1f'%d for _,d in r[:16])))
-    big=[r for r in runs if len(r)>=4]
+    big=[r for r in runs if len(r)>=4]; g=sorted(b[0]-a[0] for r in big for a,b in zip(r,r[1:])); say(PRE+'ALL: %d changes, %.0f frames a second, gaps over 40 ms: %d of %d, longest %.0f'%(len(big),len(g)/max(sum(g),.01),sum(x>.04 for x in g),len(g),1000*max(g or [0])))
     if big:
         a=big[min(1,len(big)-1)][0][0]; run('./frames','shots/%sflow.mov'%PRE,'shots/film-%sflow.png'%PRE,str(a-0.05),str(a+0.5),'18','3','0.6',t=60)
-    if not old:
+    if part=='flow':
         url('notchisland://open?tab=mirror'); time.sleep(1.8); shot('cam-m',(W//2-620,0,1240,480))
         for n in ('Small picture','Large picture','Huge picture'):
             p=middle(n)

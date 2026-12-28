@@ -17,7 +17,8 @@ struct PageDeck: View {
     var body: some View {
         let order = model.rowTabs, now = order.firstIndex(of: model.tab) ?? order.count
         ZStack(alignment: .top) {
-            ForEach([model.tab] + kept.filter { $0 != model.tab }, id: \.self) { tab in
+            // (Always in the same order: pages that change places in the list are work, and they'd do it just as they start to move.)
+            ForEach(IslandTab.allCases.filter { $0 == model.tab || kept.contains($0) }, id: \.self) { tab in
                 let isOn = tab == model.tab, stage = model.stage(for: tab)
                 // Pages lie beside each other in the order of their icons.
                 let side: CGFloat = isOn ? 0 : (order.firstIndex(of: tab) ?? order.count) > now ? 1 : -1
@@ -35,7 +36,7 @@ struct PageDeck: View {
         }
         .onAppear { kept = [model.tab] }
         .onChange(of: model.tab) { old, new in
-            kept = [new, old]
+            if Set(kept) != [new, old] { kept = [new, old] }
             tidying?.cancel()
             tidying = Task {
                 try? await Task.sleep(for: .seconds(0.6))
@@ -77,17 +78,25 @@ struct PageMotion: ViewModifier {
     let style: TabTransition
     let side: CGFloat
 
+    private var away: Bool { side != 0 }
+    private var calm: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
     func body(content: Content) -> some View {
-        let away = side != 0, calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let glide = Animation.spring(response: style == .slide ? 0.46 : 0.42, dampingFraction: 0.9)
-        content
-            .animation(glide) { view in
-                view.scaleEffect(calm ? 1 : style == .zoom && away ? 0.86 : style == .depth && away ? 0.97 : 1)
-                    .rotation3DEffect(.degrees(!calm && style == .flip ? Double(side) * 55 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
-                    .offset(x: calm ? 0 : side * (style == .slide ? 420 : style == .depth ? 46 : 0))
-            }
+        moved(content)
             // The two meet halfway, so the island is never empty in between.
-            .animation(away ? .easeOut(duration: 0.16) : .easeInOut(duration: 0.24)) { $0.opacity(away ? 0 : 1) }
-            .animation(.easeOut(duration: 0.2)) { $0.blur(radius: style == .blur && away && !calm ? 9 : 0) }
+            .animation(away ? .easeOut(duration: 0.12) : .easeInOut(duration: 0.24)) { $0.opacity(away ? 0 : 1) }
+    }
+
+    /// Each style only has what it needs: a blur or a turn of nothing at all is still drawn, on every frame.
+    @ViewBuilder private func moved(_ content: Content) -> some View {
+        let glide = Animation.spring(response: 0.42, dampingFraction: 0.9)
+        switch calm ? .fade : style {
+        case .depth: content.animation(glide) { $0.offset(x: side * 46) }
+        case .slide: content.animation(glide) { $0.offset(x: side * 420) }
+        case .zoom: content.animation(glide) { $0.scaleEffect(away ? 0.86 : 1) }
+        case .flip: content.animation(glide) { $0.rotation3DEffect(.degrees(Double(side) * 55), axis: (x: 0, y: 1, z: 0), perspective: 0.6) }
+        case .blur: content.animation(.easeOut(duration: 0.2)) { $0.blur(radius: away ? 9 : 0) }
+        case .fade: content
+        }
     }
 }
