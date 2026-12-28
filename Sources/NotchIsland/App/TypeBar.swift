@@ -68,12 +68,13 @@ final class TypeBar: NSObject, NSTextFieldDelegate {
     func toggle() { state.isShown ? hide() : show() }
 
     func show(for purpose: Purpose = .anything) {
-        guard !state.isShown else { return }
         self.purpose = purpose
         field.placeholderAttributedString = NSAttributedString(string: purpose.prompt, attributes: [
             .font: NSFont.systemFont(ofSize: 21, weight: .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.35)
         ])
         if model.isOpen { model.close() }
+        // It's open already: what you've typed stays, and only what it's for changes.
+        guard !state.isShown else { return look() }
         let panel = self.panel ?? makePanel()
         let mouse = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main else { return }
