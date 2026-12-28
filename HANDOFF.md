@@ -11,15 +11,15 @@ You are taking over a finished, working codebase. Read this before changing anyt
 NotchIsland is a Dynamic-Island-style app for Macs with a notch (built around a 15" MacBook Air; other Macs and displays get a virtual notch). It sits over the notch, opens with spring animations, shows live activities (music, timers, calls, downloads, conversions, Claude Code…) and holds twenty modules. Files dragged to the notch meet a ring of formats and come out as something else. It also has a full-screen "desk display", a lock-screen player, paper over the screen, and a browser extension for web players.
 
 - Swift 5 mode, SwiftUI plus AppKit, macOS 14 or later, Apple silicon and Intel. No Xcode project: Swift Package Manager, `build.sh`, one package (SkyLightWindow), Google's WebP encoder in C (`ThirdParty/libwebp`, target `CWebP`), and a small Objective-C helper (`ThirdParty/mediaremote-adapter`).
-- 192 Swift files, about 52,300 lines. Bundle id `local.notchisland.app`. Menu-bar app without a Dock icon.
+- 193 Swift files, about 52,300 lines. Bundle id `local.notchisland.app`. Menu-bar app without a Dock icon.
 
 The owner's standing wishes, in order: **no glitches; very smooth animations; every button and every permission works; nothing cluttered, a premium look; more useful features; a DMG they can download.** Nothing may run on the owner's own Mac: "run everything somewhere else". Section 6 shows how.
 
 ## 2. Where things stand
 
-- Version **11.0 (build 47)**, branch **`release11`** of the owner's GitHub repository, which is public. `main` is still at 10.2.
+- Version **11.0 (build 48)**, branch **`release11`** of the owner's GitHub repository, which is public. `main` is still at 10.2.
 - **Do not push to `main` or push a tag unless the owner wants a public release.** The workflow there publishes one, and the app's own updater offers it to everyone who has it installed.
-- 11.0 is finished and delivered as a DMG. It was built on Linux (`Scripts/linux-build`); Apple's own tools build the same source (GitHub's `build.yml`, Xcode 26.3). **Tried on GitHub's Macs (macOS 26, much of it on 15 too):** welcome and What's New, all twenty modules, the ring under a real drag, 972 controls pressed one by one (286 in the island, 686 in the settings) without a crash, menus with a real click, light and dark mode, 211 of 219 conversions (the other eight are refusals that are right, such as "It's JPG already"), and the island opening at 50 to 60 frames a second. The finished DMG was also installed over 10.4 on a virtual Intel Mac with music playing: the update, menus, baskets and pasting in order worked; Apple's own drawing code (RenderBox, Metal: "Target device architecture is nil") aborted there seven times, because that machine has no real graphics chip. None of our code is in those crash reports. **Not tried, because those Macs are virtual:** a real notch, camera, speakers, microphone, trackpad, Bluetooth, battery, the lock screen, live dictation; the BetterDisplay link only with an imitated message. On GitHub, the branches `look*`, `press*`, `probe*`, `zoo*`, `clicks` and `intel` only hold test material and can be deleted.
+- 11.0 (build 48) is finished and delivered as a DMG. It was built on Linux (`Scripts/linux-build`); Apple's own tools build the same source (GitHub's `build.yml`, Xcode 26.3, last tried a few small changes before the end). **Tried on GitHub's Macs (macOS 26, much of it on 15 too):** the finished DMG installed over 10.4 while music plays, welcome and What's New, all twenty modules, the ring under a real drag, 972 controls pressed one by one (286 in the island, 686 in the settings) without a crash, menus, sliders and baskets with the real mouse, light and dark mode, 211 of 219 conversions (the other eight are refusals that are right, such as "It's JPG already"), and the island opening at 50 to 60 frames a second. Pasting in order was right in nine of ten rounds; the miss was the first paste into an app that had just started and took longer than the next ⌘V. **Not tried, because those Macs are virtual:** a real notch, camera, speakers, microphone, trackpad, Bluetooth, battery, the lock screen, live dictation; the BetterDisplay link only with an imitated message. **On a virtual Intel Mac** it runs too, but Apple's own drawing code aborts there now and then (RenderBox, Metal: "Target device architecture is nil"), because that machine has no real graphics chip; none of our code is in those crash reports, and 10.4 fails there the same way. On GitHub, the branches `look*`, `press*`, `probe*`, `zoo*`, `clicks` and `intel` only hold test material and can be deleted.
 
 ## 3. How it's put together
 
@@ -76,7 +76,7 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 
 - **On a Mac with Xcode 26 or later:** `./build.sh` makes `build/NotchIsland.app` and `build/NotchIsland.dmg`.
 - **On Linux, without a Mac** (how 10.4 and 11.0 were made): `Scripts/linux-build/setup.sh` once, then `Scripts/linux-build/build.sh`. After every edit `check.sh arm64` (10 to 20 seconds), and `sil.sh File.swift` for mistakes the first one can't see. `trial.sh out.dmg` builds one for trying things out in about two minutes. `slow.sh` lists long expressions: Apple's own compiler is older than the one here and gives up on them, so keep sums of texts and numbers short, or give the parts a type. Apple's licence only allows its SDK on Apple computers; that's the owner's call.
-- **Logic tests:** `Tests/logic/run.sh`, on Linux or a Mac, about a quarter of a minute, 304 checks.
+- **Logic tests:** `Tests/logic/run.sh`, on Linux or a Mac, about a quarter of a minute, 317 checks.
 - **On a real Mac, free of charge:** `Scripts/mac-tests/` holds what was used. GitHub gives public repositories Macs with macOS 15 and 26. Its README explains how to push a temporary branch and get pictures back: a tour of every window, the ring under a real drag, a film of the island opening with its frame rate, every conversion, and a tool that presses every button and reports the ones that do nothing. Set `pretendNotch` (see below) and it looks like a MacBook.
 - `defaults write local.notchisland.app pretendNotch 190x34` gives any screen a notch, for pictures and tests.
 
@@ -87,7 +87,7 @@ New, with the file to look in:
 - **Photo editor** `App/PhotoEditor.swift`, **page arranger** `App/PageArranger.swift`, **summaries** `App/SummaryWindow.swift`, **PDF translation** `Convert/PDFTranslator.swift`
 - **Your own ring**: `Settings/ConvertPane.swift` (`RingWorkshop`), kept in `prefs.ringLayout`
 - **Fewer things at once**: ten modules in the row and ⋯ for all (`AllModules` in `ExpandedView.swift`); Controls, Capture and Camera rebuilt with named buttons (`ControlFace`); settings by subject (`Subject` in `SettingsView.swift`), `SettingsDoor` opens a page from anywhere
-- **Paste in order**: `Services/PasteQueue.swift`, `pickBar` in `ClipboardView.swift`
+- **Paste in order**: `Services/PasteQueue.swift`, `Model/PasteOrder.swift`, `pickBar` in `ClipboardView.swift`
 - **Apple's Notes and BetterDisplay**: `Services/Neighbours.swift`
 - **The day when nothing plays**: `DayGlance` in `NowPlayingView.swift`; a title that stays: `closedTitle` in `IslandModel`
 - **Welcome and What's New** with a living notch: `Views/NotchStage.swift`
@@ -118,7 +118,7 @@ New, with the file to look in:
 | Light on the cards in the wrong place | `CardLight` in `Components.swift` | Remove `.overlay(CardLight(…))` |
 | Progress bar empty or stuck | `GlidingBar.BarView` in `Components.swift` | |
 | A transcript or dictation misses its beginning | `Stretches.swift`; `SpeechWriter`, `DictationService` | |
-| Every ⌘V pastes the same thing | `PasteQueue`: the 0.22 s it waits for the app to read the clipboard | Make it longer |
+| ⌘V pastes the wrong one of several | `PasteQueue`: it hears ⌘V before the app does (an event tap, which needs Accessibility) and puts the next one on the clipboard first; `PasteOrder` decides which | Copy something else: that ends it |
 | Arrow keys do nothing | Accessibility isn't allowed, or another window app is running (`otherManager`) | Settings → Permissions |
 | Captures say "Allow Screen Recording" again and again | `ScreenCaptureService.isAllowed` | Quit and reopen the app |
 | The app won't open at all | `python3 Scripts/linux-build/sigcheck.py NotchIsland.app`; Console, filter "NotchIsland" | Build with `build.sh` on a Mac |
@@ -138,12 +138,12 @@ The source also comes as text files, one for each part:
 
 | File | What's in it | Lines |
 |---|---|---|
-| `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 8,210 |
-| `02-island-views.txt` | How the island, its alerts, the ring and the welcome look and move | 6,412 |
+| `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 8,215 |
+| `02-island-views.txt` | How the island, its alerts, the ring and the welcome look and move | 6,411 |
 | `03-modules.txt` | The twenty modules | 5,648 |
-| `04-model.txt` | Timers, words and sums, notes, the ring's state, conversions as the island sees them | 2,230 |
-| `05-services.txt` | Music, calendar, clipboard, capture, sound, system, everything that talks to macOS or the internet | 10,965 |
+| `04-model.txt` | Timers, words and sums, notes, the ring's state, conversions as the island sees them | 2,261 |
+| `05-services.txt` | Music, calendar, clipboard, capture, sound, system, everything that talks to macOS or the internet | 10,949 |
 | `06-converter.txt` | Formats, pictures, PDFs, documents, films, MP3, speech, archives, fonts | 8,178 |
 | `07-settings.txt` | The settings window | 3,807 |
 | `08-desk.txt` | Desk display, widgets, record rooms, paper, breaks, jobs | 6,880 |
-| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 929 |
+| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 937 |

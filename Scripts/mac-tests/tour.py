@@ -61,6 +61,14 @@ if part=='new':
     say(ui('press','^Paste in Order')); time.sleep(0.5); url('notchisland://close'); run('osascript','-e','tell application "TextEdit" to activate'); time.sleep(1)
     for i in range(3): mouse('paste'); time.sleep(0.28)
     time.sleep(0.6); say('pasted quickly:',run('osascript','-e','tell application "TextEdit" to get text of document 1'))
+    for name,gap in (('again, slowly',0.7),('again, very slowly',2.4),('again, quickly',0.18)):
+        run('osascript','-e','tell application "TextEdit" to set text of document 1 to ""'); url('notchisland://open?tab=clipboard'); time.sleep(1.4); ui('press','^Choose several')
+        for w in ('one','two','three'): time.sleep(0.3); ui('press','NotchIsland, '+w)
+        ui('press','^Paste in Order'); time.sleep(0.5); url('notchisland://close'); run('osascript','-e','tell application "TextEdit" to activate'); time.sleep(1)
+        for i in range(3):
+            mouse('paste'); time.sleep(gap)
+            if gap>2: shot('paste-count-%d'%i,TOP)
+        time.sleep(2); say('pasted',name+':',run('osascript','-e','tell application "TextEdit" to get text of document 1'))
 if part=='first':
     quit(); run('defaults','delete',D); run('open',APP); time.sleep(7); shot('first')
     window('welcome1')
