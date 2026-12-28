@@ -104,7 +104,7 @@ private struct RingWorkshop: View {
             Picker("For", selection: $kind) { ForEach(FileKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) } }
             ZStack(alignment: .top) {
                 RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(white: 0.07))
-                ConvertRing(ring: ring).environment(\.colorScheme, .dark).scaleEffect(0.82, anchor: .top).allowsHitTesting(false).padding(.top, 10)
+                ConvertRing(ring: ring).environment(\.colorScheme, .dark).scaleEffect(0.82, anchor: .top).allowsHitTesting(false).accessibilityHidden(true).padding(.top, 10)
             }
             .frame(height: 220)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))

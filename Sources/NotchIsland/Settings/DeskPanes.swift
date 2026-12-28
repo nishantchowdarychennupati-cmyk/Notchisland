@@ -75,7 +75,7 @@ struct DeskPane: View {
                                     .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { face = item.face } }
                                     .draggable(item.face.rawValue)
                                     .dropDestination(for: String.self) { dropped, _ in move(dropped.first, to: item.face) }
-                                HStack(spacing: 5) { Text(item.face.title).font(.system(size: 11.5, weight: .medium)).lineLimit(1); Toggle("", isOn: bind(item.face, \.on)).labelsHidden().controlSize(.mini).disabled(item.on && store.s.faces.filter(\.on).count == 1) }
+                                HStack(spacing: 5) { Text(item.face.title).font(.system(size: 11.5, weight: .medium)).lineLimit(1); Toggle(item.face.title, isOn: bind(item.face, \.on)).labelsHidden().controlSize(.mini).disabled(item.on && store.s.faces.filter(\.on).count == 1) }
                             }
                             .contextMenu { Button("Move Earlier") { shift(item.face, -1) }; Button("Move Later") { shift(item.face, 1) } }
                         }
@@ -283,7 +283,7 @@ struct StudioPane: View {
                     }
                     ForEach(store.s.boards[board].widgets) { w in
                         let cells = w.size.cells, moving = dragging?.id == w.id
-                        WidgetBox(c: c, board: store.s.boards[board], widget: w, now: time.date, cell: l.cell).allowsHitTesting(false)
+                        WidgetBox(c: c, board: store.s.boards[board], widget: w, now: time.date, cell: l.cell).allowsHitTesting(false).accessibilityElement(children: .ignore).accessibilityLabel(w.kind.info.title)
                             .frame(width: CGFloat(cells.w) * l.cell - l.gap, height: CGFloat(cells.h) * l.cell - l.gap)
                             .overlay { if chosen == w.id { RoundedRectangle(cornerRadius: l.cell * 0.3, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 5) } }
                             .contentShape(Rectangle())
