@@ -12,7 +12,7 @@ struct CameraSurface: View {
     var body: some View {
         ZStack {
             Color(white: 0.06)
-            CameraPreview(session: camera.session, filter: prefs.mirrorFilter, exposure: prefs.mirrorExposure)
+            CameraPreview(camera: camera, filter: prefs.mirrorFilter, exposure: prefs.mirrorExposure)
                 .scaleEffect(x: (prefs.mirrorFlip ? -1 : 1) * prefs.mirrorZoom, y: prefs.mirrorZoom)
                 .opacity(camera.isRunning ? 1 : 0)
             if !camera.isRunning {

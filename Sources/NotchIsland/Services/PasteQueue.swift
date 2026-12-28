@@ -37,7 +37,7 @@ final class PasteQueue: ObservableObject {
         pause?.cancel()
         patience?.cancel()
         if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
-        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        if let source { TapThread.shared.remove(source) }
         (tap, source) = (nil, nil)
         if !items.isEmpty { items = [] }
         if index != 0 { index = 0 }
@@ -84,7 +84,7 @@ final class PasteQueue: ObservableObject {
         guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: CGEventMask(1) << CGEventType.keyDown.rawValue,
                                           callback: callback, userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return false }
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        TapThread.shared.add(source)
         CGEvent.tapEnable(tap: tap, enable: true)
         (self.tap, self.source) = (tap, source)
         return true
@@ -93,8 +93,14 @@ final class PasteQueue: ObservableObject {
     private func heard(_ type: CGEventType, _ event: CGEvent) {
         // macOS switches a tap off when it has been slow once. Straight back on.
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-        } else if type == .keyDown, Self.isPaste(event) { pasting() }
+            DispatchQueue.main.async { [weak self] in if let tap = self?.tap { CGEvent.tapEnable(tap: tap, enable: true) } }
+        } else if type == .keyDown, event.flags.contains(.maskCommand) {
+            // The key waits until the next thing is on the clipboard. (What letter it is can only be asked on the main thread.)
+            _ = TapThread.ask(within: 0.4) { [weak self] in
+                if Self.isPaste(event) { self?.pasting() }
+                return true
+            }
+        }
     }
 
     /// By its letter, because V isn't in the same place on every keyboard. Without Latin letters it's the usual place.

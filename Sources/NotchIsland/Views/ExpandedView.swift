@@ -65,7 +65,7 @@ struct ExpandedView: View {
         let side = max((model.openSize.width - model.notchSize.width) / 2, 60)
         return HStack(spacing: 0) {
             HStack(spacing: 2) {
-                TabSwitcher(model: model, swipe: model.tabSwipe, hover: hover, tabs: model.rowTabs, style: prefs.tabIndicator,
+                TabSwitcher(model: model, cursor: model.cursor, swipe: model.tabSwipe, hover: hover, tabs: model.rowTabs, style: prefs.tabIndicator,
                             shelfCount: model.shelf.items.count, accent: model.accent,
                             maxWidth: side - TabSwitcher.sidePadding - 27)
                 headerButton("ellipsis", "All modules", active: model.showsAllModules) { model.showsAllModules.toggle() }
@@ -78,7 +78,7 @@ struct ExpandedView: View {
             Color.clear.frame(width: model.notchSize.width)
 
             HStack(spacing: 8) {
-                if side > 190 { HeaderTitle(model: model, hover: hover) }
+                if side > 190 { HeaderTitle(model: model, cursor: model.cursor, hover: hover) }
                 Spacer(minLength: 0)
                 if model.keepAwake.isOn {
                     Button { model.keepAwake.stop() } label: {
@@ -212,10 +212,12 @@ private struct Grabber: View {
 /// The name of the tab you're on, or of the one under the pointer.
 private struct HeaderTitle: View {
     @ObservedObject var model: IslandModel
+    @ObservedObject var cursor: TabCursor
     @ObservedObject var hover: TabHover
 
     var body: some View {
-        let tab = hover.tab ?? model.tab
+        // (Running along the row, the name goes with the marker, not with the pointer.)
+        let tab = cursor.isPassing ? cursor.tab : hover.tab ?? cursor.tab
         let title = model.assistant.isBusy && hover.tab == nil ? "Voice" : model.showsAllModules && hover.tab == nil ? "All Modules" : tab.title
         ZStack(alignment: .leading) {
             Text(title)
@@ -224,9 +226,12 @@ private struct HeaderTitle: View {
                 .lineLimit(1)
                 .fixedSize()
                 .id(title)
-                .transition(.blurReplace)
+                // One soft change is lovely; ten blurs on top of each other are a smudge that costs frames.
+                .transition(cursor.isPassing ? .identity : AnyTransition(.blurReplace))
         }
-        .animation(.spring(response: 0.28, dampingFraction: 0.9), value: title)
+        .animation(cursor.isPassing ? nil : .spring(response: 0.28, dampingFraction: 0.9), value: title)
+        // You've gone somewhere: that's the name to show, until the pointer moves to another icon.
+        .onChange(of: cursor.tab) { if hover.tab != nil { hover.tab = nil } }
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -236,6 +241,7 @@ private struct HeaderTitle: View {
 /// stretches with speed, magnifies the icon beneath it, and springs into the nearest tab when released.
 struct TabSwitcher: View {
     @ObservedObject var model: IslandModel
+    @ObservedObject var cursor: TabCursor
     @ObservedObject var swipe: TabSwipe
     let hover: TabHover
     let tabs: [IslandTab]
@@ -311,7 +317,7 @@ struct TabSwitcher: View {
                     let lensScale = moving && style == .glass ? 1 + 0.3 * max(0, 1 - distance) : 1
                     let lit = distance < 0.5
                     let pointed = hovered == tab && !moving
-                    TabIcon(symbol: tab.symbol, selected: model.tab == tab, hops: !model.reduceEffects)
+                    TabIcon(symbol: tab.symbol, selected: model.page == tab, hops: !model.reduceEffects)
                         .font(.system(size: iconSize, weight: .semibold))
                         .foregroundStyle(lit ? (style == .underline || style == .dot ? accent : Color.white)
                                          : Color.white.opacity(pointed ? 0.95 : 0.55))

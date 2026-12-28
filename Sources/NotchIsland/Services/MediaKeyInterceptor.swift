@@ -38,7 +38,7 @@ final class MediaKeyInterceptor {
             userInfo: Unmanaged.passUnretained(self).toOpaque()
         ) else { return false }
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        TapThread.shared.add(source)
         CGEvent.tapEnable(tap: tap, enable: true)
         self.tap = tap
         self.source = source
@@ -48,16 +48,17 @@ final class MediaKeyInterceptor {
 
     func stop() {
         if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
-        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        if let source { TapThread.shared.remove(source) }
         tap = nil
         source = nil
         isRunning = false
     }
 
+    /// (On the taps' own thread. Every click of the mouse passes here as well.)
     private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         // macOS disables a tap that is slow or when input is secure; turn it straight back on.
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            DispatchQueue.main.async { [weak self] in if let tap = self?.tap { CGEvent.tapEnable(tap: tap, enable: true) } }
             return Unmanaged.passUnretained(event)
         }
         guard type.rawValue == 14, let ns = NSEvent(cgEvent: event), ns.subtype.rawValue == 8 else {
@@ -83,6 +84,7 @@ final class MediaKeyInterceptor {
         }
         if key == .mute, (ns.data1 & 0x1) != 0 { return nil }   // ignore auto-repeat on mute
         let fine = flags.contains(.option) && flags.contains(.shift)
-        return handler?(key, fine) == true ? nil : Unmanaged.passUnretained(event)
+        // Busy: then macOS sees to the key itself.
+        return TapThread.ask(within: 0.25, { [weak self] in self?.handler?(key, fine) ?? false }) == true ? nil : Unmanaged.passUnretained(event)
     }
 }

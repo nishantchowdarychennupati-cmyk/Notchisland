@@ -218,7 +218,23 @@ final class IslandMotion: ObservableObject {
 
 /// How far a swipe is between two tabs. Only the tab bar follows it.
 final class TabSwipe: ObservableObject {
-    @Published var progress: Double = 0
+    @Published var progress: Double = 0 {
+        didSet {
+            let way = progress == 0 ? 0 : progress > 0 ? 1 : -1
+            if way != self.way { self.way = way; towards.send(way) }
+        }
+    }
+    private var way = 0
+    /// The fingers have set off towards the next tab (1) or the one before (-1).
+    let towards = PassthroughSubject<Int, Never>()
+}
+
+/// The tab you've chosen. By itself, because it moves with every notch of the wheel: only the marker, the name and the
+/// page's dimming follow it. If the model announced it, the whole island would be redrawn for every icon you pass.
+final class TabCursor: ObservableObject {
+    @Published var tab: IslandTab = .home
+    /// You're running along the row, and the page hasn't followed yet.
+    @Published var isPassing = false
 }
 
 final class IslandModel: ObservableObject {
@@ -244,8 +260,46 @@ final class IslandModel: ObservableObject {
     let wheelTargets = WheelTargets()
     /// The press on the closed island turned into a drag, so letting go isn't a click.
     var wasDragged = false
-    @Published var tab: IslandTab = .home {
-        didSet { UserDefaults.standard.set(tab.rawValue, forKey: "lastTab") }
+    let cursor = TabCursor()
+    var tab: IslandTab {
+        get { cursor.tab }
+        set {
+            if cursor.tab != newValue { cursor.tab = newValue }
+            turnPage()
+        }
+    }
+    /// The module you see. It's the tab you chose, except while you run along the row: then the marker and the name go
+    /// with you, and the page follows once you rest. Building (and starting) everything you pass by froze the island.
+    @Published private(set) var page: IslandTab = .home {
+        didSet { if page != oldValue { UserDefaults.standard.set(page.rawValue, forKey: "lastTab") } }
+    }
+    private var pageWork: DispatchWorkItem?
+    private var lastTabChange: TimeInterval = 0
+
+    private func turnPage() {
+        pageWork?.cancel()
+        let now = ProcessInfo.processInfo.systemUptime, isPassing = now - lastTabChange < 0.32
+        lastTabChange = now
+        guard isOpen, isPassing else {
+            arrive()
+            return
+        }
+        if page != tab, !cursor.isPassing { cursor.isPassing = true }
+        let work = DispatchWorkItem { [weak self] in
+            withAnimation(Self.pageSpring) { self?.arrive() }
+        }
+        pageWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
+    }
+
+    private func arrive() {
+        if cursor.isPassing { cursor.isPassing = false }
+        if page != tab { page = tab }
+    }
+
+    /// A quick, well-damped spring for tab changes so fast switching never piles up animations.
+    private static var pageSpring: Animation {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.26, dampingFraction: 0.9)
     }
     /// The live activity you chose to keep in front (by key), when several are running.
     @Published var chosenActivity: String?
@@ -349,7 +403,7 @@ final class IslandModel: ObservableObject {
     var openDesk: (() -> Void)?
     func updateDeskHelpers() { updateBackgroundServices() }
     /// The desk display has gone and taken its feeds with it: whatever else shows them needs them back.
-    func deskClosed() { updateVisibleServices(open: isOpen || isOpening, tab: tab) }
+    func deskClosed() { updateVisibleServices(open: isOpen || isOpening, tab: page) }
     let mixer = AppMixer()
     let sounds = FocusSounds()
     let codeUsage = CodeUsageReader()
@@ -406,6 +460,7 @@ final class IslandModel: ObservableObject {
         } else {
             tab = prefs.defaultTab
         }
+        page = tab
 
         wireEvents()
         wireServices()
@@ -636,7 +691,7 @@ final class IslandModel: ObservableObject {
 
     /// Starts and stops services so that only what's on screen (or switched on) uses power.
     private func wireServices() {
-        Publishers.CombineLatest3($isOpen, $tab, $moduleWindows)
+        Publishers.CombineLatest3($isOpen, $page, $moduleWindows)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 // Where things stand now, not at each step on the way: choosing the Teleprompter and opening
@@ -644,10 +699,10 @@ final class IslandModel: ObservableObject {
                 guard let self else { return }
                 let open = self.isOpen || self.isOpening
                 self.servicesWork?.cancel()
-                guard open, self.servicesOpen, self.servicesTab != self.tab else { return self.startServices() }
+                guard open, self.servicesOpen, self.servicesTab != self.page else { return self.startServices() }
                 // From one module to another: what the new one reads (events, sensors, folders) comes once it has slid
                 // into place. In the middle of the movement it cost frames. The camera takes a moment anyway, so it's off at once.
-                self.camera.setDemand("island", self.tab == .mirror)
+                self.camera.setDemand("island", self.page == .mirror)
                 let work = DispatchWorkItem { [weak self] in self?.startServices() }
                 self.servicesWork = work
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
@@ -839,7 +894,7 @@ final class IslandModel: ObservableObject {
     }
 
     private func updateAudioTap() {
-        let visualizerShowing = (!isOpen && (compact == .media || card?.key == "track")) || (isOpen && tab == .home)
+        let visualizerShowing = (!isOpen && (compact == .media || card?.key == "track")) || (isOpen && page == .home)
         let wanted = prefs.visualizerReactive && prefs.visualizer != .off && animateVisualizer
             && visualizerShowing && !power.isScreenAsleep && PermissionCenter.shared.isAllowed(.systemAudio)
         if wanted != audioTap.isActive { audioTap.setRunning(wanted) }
@@ -847,8 +902,8 @@ final class IslandModel: ObservableObject {
 
     private func startServices() {
         servicesOpen = isOpen || isOpening
-        servicesTab = tab
-        updateVisibleServices(open: servicesOpen, tab: tab)
+        servicesTab = page
+        updateVisibleServices(open: servicesOpen, tab: page)
     }
 
     private func updateVisibleServices(open: Bool, tab: IslandTab) {
@@ -1137,9 +1192,7 @@ final class IslandModel: ObservableObject {
         let all = prefs.enabledTabs.contains(tab) ? prefs.enabledTabs : IslandTab.allCases
         tabForward = (all.firstIndex(of: newTab) ?? 0) > (all.firstIndex(of: tab) ?? 0)
         landArtwork()
-        // A quick, well-damped spring for tab changes so fast switching never piles up animations.
-        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        withAnimation(reduce ? .easeInOut(duration: 0.15) : .spring(response: 0.26, dampingFraction: 0.9)) { tab = newTab }
+        withAnimation(Self.pageSpring) { tab = newTab }
         if prefs.tabHaptics {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }

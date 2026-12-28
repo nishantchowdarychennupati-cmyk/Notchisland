@@ -296,7 +296,7 @@ final class JobCenter: ObservableObject {
         if job.id.hasPrefix("down-") { NSWorkspace.shared.open(FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]); return }
         if let tty = job.tty, NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Terminal").first != nil {
             let device = (tty.hasPrefix("/dev/") ? tty : "/dev/" + tty).filter { $0.isLetter || $0.isNumber || $0 == "/" }
-            let script = "tell application \"Terminal\"\nrepeat with w in windows\nrepeat with t in tabs of w\nif tty of t is \"\(device)\" then\nset selected of t to true\nset index of w to 1\nactivate\nreturn true\nend if\nend repeat\nend repeat\nreturn false\nend tell"
+            let script = "with timeout of 3 seconds\ntell application \"Terminal\"\nrepeat with w in windows\nrepeat with t in tabs of w\nif tty of t is \"\(device)\" then\nset selected of t to true\nset index of w to 1\nactivate\nreturn true\nend if\nend repeat\nend repeat\nreturn false\nend tell\nend timeout"
             var error: NSDictionary?
             if NSAppleScript(source: script)?.executeAndReturnError(&error).booleanValue == true { return }
         }

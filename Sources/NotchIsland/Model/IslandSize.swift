@@ -41,10 +41,10 @@ extension IslandModel {
 
     /// Size of the island when open, whatever its current state. The open content is always laid out at
     /// this size, so it keeps still while the island grows or shrinks around it.
-    var openSize: CGSize { size(of: tab) }
+    var openSize: CGSize { size(of: page) }
 
     private func size(of tab: IslandTab) -> CGSize {
-        let isRing = showsRing && tab == self.tab
+        let isRing = showsRing && tab == page
         var width = liveSize?.width ?? chosen(tab).width
         // (The ring has one size, and the places beside it need room.)
         if isRing { width = max(width, RingSpace.outer * 2 + 220) }
@@ -54,10 +54,10 @@ extension IslandModel {
     }
 
     /// Height of the module's space.
-    var contentHeight: CGFloat { height(of: tab) }
+    var contentHeight: CGFloat { height(of: page) }
 
     private func height(of tab: IslandTab) -> CGFloat {
-        if showsRing, tab == self.tab { return RingSpace.height }
+        if showsRing, tab == page { return RingSpace.height }
         let height = max(liveSize?.height ?? chosen(tab).height, IslandSize.heights.lowerBound)
         if tab == .home, isShowingAllLyrics { return max(height, 190) }
         return tab == .mirror ? max(height, 130) : height
@@ -73,7 +73,7 @@ extension IslandModel {
     func stage(for tab: IslandTab) -> (size: CGSize, zoom: CGFloat) {
         let space = CGSize(width: size(of: tab).width - 36, height: height(of: tab))
         // (The ring keeps its size: you aim at it. The camera sees to itself.)
-        guard !(showsRing && tab == self.tab), tab != .mirror else { return (space, 1) }
+        guard !(showsRing && tab == page), tab != .mirror else { return (space, 1) }
         let zoom = IslandSize.zoom(space, needs: IslandSize.needs(tab), taste: prefs.contentZoom)
         return (CGSize(width: space.width / zoom, height: space.height / zoom), zoom)
     }

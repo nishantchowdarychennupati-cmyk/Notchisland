@@ -271,7 +271,7 @@ struct IslandView: View {
                 if model.isPrimed || model.isOpen {
                     ExpandedView(model: model, prefs: prefs)
                         .frame(width: open.width, height: open.height, alignment: .top)
-                        .modifier(GlassLegibility(active: glass && model.tab != .mirror))
+                        .modifier(GlassLegibility(active: glass && model.page != .mirror))
                         .modifier(ContentReveal(style: prefs.contentEntrance, shown: model.isOpen))
                         .padding(.top, model.isFloating ? 6 : 0)
                         .allowsHitTesting(model.isOpen)

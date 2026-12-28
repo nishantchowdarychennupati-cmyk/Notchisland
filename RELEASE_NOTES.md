@@ -3,6 +3,14 @@ Already installed? Drag the new one over it. Or let it update itself: Settings â
 
 First launch: the app isn't notarized, so go to **System Settings â†’ Privacy & Security** and click **Open Anyway**.
 
+## New in 11.3
+
+- **Fixed: the island could freeze while you scrolled past the tabs, and take the Mac's keys with it.** Every module you passed was built and started, the camera too. Now only the marker and the name run along, and the module comes once you rest on it.
+- **The camera can't hold up the island any more.** While it starts or stops, everything else carries on.
+- **Your keys never wait for the island.** What listens for the volume and brightness keys and for Paste in Order works on its own.
+- **A guard.** Should the island ever get stuck, it writes down why (`~/Library/Logs/NotchIsland/frozen.txt`, only on your Mac) and starts afresh by itself.
+- **Smoother along the row:** the page leans with your fingers, steps back while you run past others and comes in once from the right side. Icons hop only where you land.
+
 ## New in 11.2
 
 - **Changing modules is smoother.** The next page is made while you point at its icon, so the change itself is only movement. Pages lie side by side in the order of their icons, and turn round if you change your mind halfway.

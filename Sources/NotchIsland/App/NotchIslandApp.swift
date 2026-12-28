@@ -77,6 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // An app that's busy must never hold up the island for long. (macOS waits six seconds by default.)
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
         PermissionRepair.afterUpdate()
+        Watchdog.shared.start()
 
         model.openSettingsHandler = { [weak self] in self?.openSettings() }
         model.openTeleprompterEditorHandler = { [weak self] in self?.openTeleprompterEditor() }

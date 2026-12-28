@@ -12,7 +12,7 @@ def pid(): return run('pgrep','-x','NotchIsland').split('\n')[0]
 def ui(*a): return run('./ui',a[0],pid(),*a[1:])
 def away(): mouse('move',W*0.5+30,H*0.85,0.12); time.sleep(0.7)
 def quit(): run('pkill','-x','NotchIsland'); time.sleep(1)
-BASE=dict(hasLaunchedBefore=True,sizeIsTrue=True,whatsNewSeen='11.2',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True,pretendCamera=True)
+BASE=dict(hasLaunchedBefore=True,sizeIsTrue=True,whatsNewSeen='11.3',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True,pretendCamera=True)
 def start(**d):
     quit()
     for k,v in {**BASE,**d}.items(): run('defaults','write',D,k,*(['-bool','YES' if v else 'NO'] if isinstance(v,bool) else ['-int',v] if isinstance(v,int) else ['-array',*v] if isinstance(v,list) else ['-string',v]))
@@ -214,7 +214,7 @@ if part in ('flow','oldflow'):
         r=find(label)
         if not r: say('nothing called',label); return None
         a,b=r[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; return x+w/2,y+h/2
-    start(whatsNewSeen='11.1' if old else '11.2',visualizerReactive=False,expandedWidth=820,contentHeight=140,mirrorSize=190,tabTransition='depth'); say(mouse('calm'))
+    start(whatsNewSeen='11.1' if old else '11.3',visualizerReactive=False,expandedWidth=820,contentHeight=140,mirrorSize=190,tabTransition='depth'); say(mouse('calm'))
     url('notchisland://open?tab=controls'); time.sleep(1.8)
     # The icons are 24 points wide or so; their places come from the picture of the row: controls is the second.
     spots=[middle('^'+n) for n in ('Controls','Files','Agenda','Timer','Capture','System')]; say(spots)
@@ -249,3 +249,34 @@ if part in ('flow','oldflow'):
             mouse('move',W/2,H*.8,.3); mouse('click'); time.sleep(2.5); shot('fx-3'); say('open after a click elsewhere:',bool(find('Effects')))
         for style in ('slide','zoom','flip','blur','fade'):
             start(visualizerReactive=False,tabTransition=style); url('notchisland://open?tab=controls'); time.sleep(1.5); film('s-'+style,3,lambda:url('notchisland://open?tab=agenda')); run('./frames','shots/s-%s.mov'%style,'shots/film-%s.png'%style,'1.2','2.2','15','5','0.35',t=60)
+
+if part in ('scroll','oldscroll'):
+    old=part=='oldscroll'; PRE='old-' if old else ''
+    quit()
+    if old: run('rm','-rf',APP); run('cp','-R','/tmp/old/NotchIsland.app','/Applications/',t=60)
+    say('version',run('defaults','read',APP+'/Contents/Info','CFBundleShortVersionString'))
+    every=['home','controls','shelf','convert','clipboard','agenda','timer','notes','capture','system','dashboard','world','mirror','teleprompter','actions','screenTime','bluetooth','translate','code','terminal']
+    start(whatsNewSeen='11.3',visualizerReactive=False,enabledTabs=every,tabRow=every,expandedWidth=1000,contentHeight=160)
+    def beat(name,act,sec):
+        p=subprocess.Popen(['./beat',pid(),str(sec)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); time.sleep(.3); act()
+        try: say(PRE+name,p.communicate(timeout=sec+45)[0].strip())
+        except subprocess.TimeoutExpired: p.kill(); say(PRE+name,'NO ANSWER AT ALL')
+    url('notchisland://open?tab=home'); time.sleep(2); mouse('move',W/2-300,15,.3); time.sleep(.5)
+    beat('resting',lambda:None,2)
+    def swipes():
+        for i in range(8): mouse('fingers',-700 if i%2==0 else 700,0,0.45)
+    beat('fast swipes',swipes,9); shot(PRE+'after-swipes',TOP)
+    if not old:
+        q=subprocess.Popen(['sample',pid(),'4','1','-mayDie','-file','shots/sample.txt'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(.4); swipes(); q.wait(90)
+    def wheel():
+        for i in range(4): mouse('wheel',-1 if i%2==0 else 1,18)
+    beat('mouse wheel',wheel,7); shot(PRE+'after-wheel',TOP)
+    def slow():
+        for i in range(6): mouse('fingers',-90,0,0.5); time.sleep(.5)
+    beat('slow swipes',slow,8)
+    def drag(): mouse('move',W/2-430,15,.2); mouse('down'); mouse('dragto',W/2-140,15,.5); mouse('dragto',W/2-430,15,.5); mouse('up')
+    beat('dragging along the row',drag,4)
+    film(PRE+'pass',4,lambda:(mouse('move',W/2-300,15,.1),mouse('fingers',-420,0,0.5))); run('./frames','shots/%spass.mov'%PRE,'shots/film-%spass.png'%PRE,'1.2','2.6','24','4','0.5',t=60)
+    say('processor after it',run('ps','-o','%cpu=','-p',pid()),'running',bool(pid())); time.sleep(5); say('five seconds later',run('ps','-o','%cpu=','-p',pid()))
+if part=='freeze':
+    start(whatsNewSeen='11.3',pretendFreeze=True,hudVolume=True); a=pid(); time.sleep(12); t=time.time(); subprocess.run('pbcopy',input='x',text=True); run('osascript','-e','tell application "System Events" to key code 53',t=30); say('a key while frozen took %.2f s'%(time.time()-t)); time.sleep(8); say('written down:',run('ls','-la',HOME+'/Library/Logs/NotchIsland/')); time.sleep(20); say('written down later:',run('ls','-la',HOME+'/Library/Logs/NotchIsland/')); b=pid(); say('before',a,'after',b,'started afresh:',a!=b and bool(b))

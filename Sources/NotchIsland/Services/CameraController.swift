@@ -110,8 +110,9 @@ final class CameraController: NSObject, ObservableObject {
             }
             guard !self.session.isRunning, self.videoInput != nil else { return }
             self.session.startRunning()
+            let isOn = self.session.isRunning
             DispatchQueue.main.async {
-                self.isRunning = self.session.isRunning
+                self.isRunning = isOn
                 // Everyone may have stopped needing it while it was starting.
                 if self.demands.isEmpty { self.stopSession() }
             }
@@ -169,7 +170,33 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     func refreshDevices() {
-        devices = Self.discover()
+        queue.async { [weak self] in
+            let found = Self.discover()
+            DispatchQueue.main.async { if let self, self.devices != found { self.devices = found } }
+        }
+    }
+
+    // MARK: - Pictures
+
+    /// While a camera starts or stops, everything that touches the session waits, for a second or more. So the main
+    /// thread never does: pictures are joined to it on the camera's own queue, once, and kept for the next time.
+    private var spare: [CameraPreview.PreviewView] = []
+
+    func borrowPreview() -> CameraPreview.PreviewView {
+        if let view = spare.popLast() { return view }
+        let view = CameraPreview.PreviewView(), layer = view.previewLayer
+        queue.async { [session] in
+            CATransaction.begin()
+            layer.session = session
+            CATransaction.commit()
+            CATransaction.flush()
+        }
+        return view
+    }
+
+    func giveBack(_ view: CameraPreview.PreviewView) {
+        view.removeFromSuperview()
+        spare.append(view)
     }
 
     /// Switches to another camera (built-in, iPhone Continuity Camera or an external webcam).
@@ -416,16 +443,15 @@ extension CameraController: AVCaptureFileOutputRecordingDelegate {
 
 /// Hosts an AVCaptureVideoPreviewLayer, with brightness and a Core Image filter applied on the GPU.
 struct CameraPreview: NSViewRepresentable {
-    let session: AVCaptureSession
+    let camera: CameraController
     var filter: MirrorFilter = .none
     var exposure: Double = 0
 
     final class PreviewView: NSView {
-        let previewLayer: AVCaptureVideoPreviewLayer
+        let previewLayer = AVCaptureVideoPreviewLayer()
         private var applied: (MirrorFilter, Double)?
 
-        init(session: AVCaptureSession) {
-            previewLayer = AVCaptureVideoPreviewLayer(session: session)
+        init() {
             previewLayer.videoGravity = .resizeAspectFill
             super.init(frame: .zero)
             layerUsesCoreImageFilters = true
@@ -453,13 +479,34 @@ struct CameraPreview: NSViewRepresentable {
         }
     }
 
-    func makeNSView(context: Context) -> PreviewView {
-        let view = PreviewView(session: session)
-        view.apply(filter: filter, exposure: exposure)
+    /// Where a borrowed picture hangs for as long as this view exists.
+    final class Frame: NSView {
+        let picture: PreviewView
+        init(_ picture: PreviewView) {
+            self.picture = picture
+            super.init(frame: .zero)
+            addSubview(picture)
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+        override func layout() {
+            super.layout()
+            picture.frame = bounds
+        }
+    }
+
+    func makeCoordinator() -> CameraController { camera }
+
+    func makeNSView(context: Context) -> Frame {
+        let view = Frame(camera.borrowPreview())
+        view.picture.apply(filter: filter, exposure: exposure)
         return view
     }
 
-    func updateNSView(_ view: PreviewView, context: Context) {
-        view.apply(filter: filter, exposure: exposure)
+    func updateNSView(_ view: Frame, context: Context) {
+        view.picture.apply(filter: filter, exposure: exposure)
     }
+
+    static func dismantleNSView(_ view: Frame, coordinator: CameraController) { coordinator.giveBack(view.picture) }
 }
