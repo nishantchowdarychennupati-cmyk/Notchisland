@@ -17,17 +17,17 @@ Drag files to the notch and a ring of formats opens around it. Let go on one, an
 
 | You drop | You get |
 |---|---|
-| **Pictures** (JPG, HEIC, RAW, WebP, AVIF, SVG, PSD and 48 more) | 18 formats, a 2× or 4× bigger picture, the subject without its background, "at most 500 KB", no hidden GPS, an icon in every size, one GIF or PDF of all |
+| **Pictures** (55 kinds, from JPG and HEIC to camera RAW, SVG and PSD) | 18 formats, a 2× or 4× bigger picture, the subject without its background, "at most 500 KB", no hidden GPS, an icon in every size, one GIF or PDF of all |
 | **PDFs** | Word, Markdown, pictures or slides; pages moved, turned, merged, split, numbered, stamped, translated; scans whose words can be searched |
 | **Documents and slides** (Word, Pages-friendly RTF and ODT, Markdown, web pages, EPUB, PowerPoint) | PDF, Word, Markdown, EPUB, HTML, plain text, a summary |
 | **Tables and data** (Excel, CSV, JSON, YAML, TOML, XML) | each other, SQL, or a PDF |
 | **Films and sound** | MP4, MOV, GIF, MP3, FLAC, WAV and more; smaller, muted, 1080p; subtitles or a transcript of what's said |
 | **Archives** (ZIP, RAR, 7Z, TAR…) | unpacked, or packed another way, with a password if you like |
-| **Subtitles and fonts** | SRT, VTT, ASS, LRC, TTML; TTF, OTF, WOFF, WOFF2 |
+| **Subtitles and fonts** | SRT, VTT, ASS, LRC, TTML; TTF, OTF, WOFF, WOFF2, EOT |
 
 Photos open in an editor (light, colour, looks, crop, size) and PDFs in a page arranger. Change the ring for every kind of file in **Settings → Files & Convert**. For scripts: `NotchIsland.app/Contents/MacOS/NotchIsland convert webp photo.jpg`.
 
-MKV, WebM, AVI, OGG and Opus need [ffmpeg](https://ffmpeg.org) (free). AVIF, translation and summaries need macOS 26.
+MKV, WebM, AVI, FLV, OGG, Opus and WMA need [ffmpeg](https://ffmpeg.org) (free). AVIF, translation and summaries need macOS 26.
 
 ## What else it does
 

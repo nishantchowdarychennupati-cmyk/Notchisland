@@ -38,7 +38,9 @@ func look(_ place: String) -> Look {
         if role == "AXOutline" || role == "AXScrollBar" || role == "AXToolbar" { return }   // the settings' sidebar and the like
         if wanted.contains(role) {
             let own = ["AXDescription", "AXTitle"].compactMap { get(e, $0) as? String }.filter { !$0.isEmpty }
-            let label = (own.isEmpty ? text(e, 0) : own).joined(separator: " ").prefix(64).description, help = (get(e, kAXHelpAttribute) as? String ?? "").prefix(90).description
+            // (A switch in a form is named by the words beside it.)
+            let beside = own.isEmpty ? (get(e, "AXTitleUIElement").map { text($0 as! AXUIElement, 0) } ?? []) : []
+            let label = (own.isEmpty ? beside.isEmpty ? text(e, 0).filter { Double($0) == nil } : beside : own).joined(separator: " ").prefix(64).description, help = (get(e, kAXHelpAttribute) as? String ?? "").prefix(90).description
             let sub = get(e, kAXSubroleAttribute) as? String ?? ""
             if !["AXCloseButton", "AXMinimizeButton", "AXFullScreenButton", "AXZoomButton", "AXSearchField"].contains(sub) {
                 let base = String(role.dropFirst(2)) + "|" + label.filter { !$0.isNumber } + "|" + help.prefix(24); names[base, default: 0] += 1
@@ -77,6 +79,23 @@ let runningBefore = Set(NSWorkspace.shared.runningApplications.compactMap(\.bund
 func tidy() {
     for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular { if let id = app.bundleIdentifier, !runningBefore.contains(id), id != "local.notchisland.app" { app.forceTerminate() } }
 }
+/// File dialogs, alerts and sheets hold the whole app up: away with them. Says what they were.
+func dismiss() -> String? {
+    guard let p = pid() else { return nil }
+    let app = AXUIElementCreateApplication(p); AXUIElementSetMessagingTimeout(app, 1); var found: String?
+    for _ in 0..<3 {
+        var closed = false
+        for w in get(app, kAXWindowsAttribute) as? [AXUIElement] ?? [] {
+            for one in [w] + ((get(w, "AXSheets") as? [AXUIElement]) ?? []) {
+                let title = get(one, kAXTitleAttribute) as? String ?? "", sub = get(one, kAXSubroleAttribute) as? String ?? "", role = get(one, kAXRoleAttribute) as? String ?? ""
+                guard let cancel = get(one, kAXCancelButtonAttribute), !title.contains("NotchIsland"), role == "AXSheet" || sub == "AXDialog" || ["Open", "Save", "Choose"].contains(title) || get(one, "AXModal") as? Bool == true else { continue }
+                found = "dialog “\(title)”"; AXUIElementSetMessagingTimeout(cancel as! AXUIElement, 1); AXUIElementPerformAction(cancel as! AXUIElement, kAXPressAction as CFString); pause(0.35); closed = true
+            }
+        }
+        if !closed { break }
+    }
+    return found
+}
 func open(_ url: String) { NSWorkspace.shared.open(URL(string: url)!); }
 var report: [String] = [], counts = [0, 0, 0, 0]
 func say(_ s: String) { print(s); report.append(s) }
@@ -84,7 +103,7 @@ let views = try! String(contentsOfFile: a[1], encoding: .utf8).split(separator: 
 for v in views where v.count == 3 {
     guard Date().timeIntervalSince(begin) < most else { say("== out of time before \(v[0])"); break }
     let (name, url, place) = (v[0], v[1], v[2])
-    func enter() { open(url); pause(place == "window" ? 1.1 : 1.3) }
+    func enter() { _ = dismiss(); open(url); pause(place == "window" ? 1.1 : 1.3) }
     enter()
     var now = look(place), done = Set<String>()
     if now.items.isEmpty { pause(1.5); enter(); now = look(place) }
@@ -107,7 +126,7 @@ for v in views where v.count == 3 {
             func menu(_ e: AXUIElement, _ d: Int) { if d > 4 { return }; for c in get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { if (get(c, kAXRoleAttribute) as? String) == "AXMenuItem" { if let t = get(c, kAXTitleAttribute) as? String, !t.isEmpty { names.append(t) } }; menu(c, d + 1) } }
             menu(item.e, 0)
             if names.isEmpty, let p = pid() { let app = AXUIElementCreateApplication(p); for c in get(app, kAXChildrenAttribute) as? [AXUIElement] ?? [] where (get(c, kAXRoleAttribute) as? String) == "AXMenu" { menu(c, 0) } }
-            key(53); pause(0.3)
+            key(53); pause(0.3); _ = dismiss()
             say(names.isEmpty ? "  NONE  \(title): no menu" : "  ok    \(title): menu of \(names.count): \(names.prefix(4).joined(separator: ", ").prefix(70))"); counts[names.isEmpty ? 1 : 0] += 1
             now = look(place)
             if now.items.isEmpty { enter(); now = look(place) }
@@ -118,6 +137,7 @@ for v in views where v.count == 3 {
         var next = now, what: [String] = []
         for wait in [0.28, 0.35, 0.6] { pause(wait); guard pid() != nil else { break }; next = look(place); what = difference(now, next, was, defaults()); if !what.isEmpty { break } }
         guard pid() != nil else { say("  DIED  \(title)"); counts[1] += 1; NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/Applications/NotchIsland.app"), configuration: .init()); pause(4); enter(); now = look(place); continue }
+        if let dialog = dismiss() { what.append(dialog); pause(0.2) }
         let ok = !what.isEmpty
         say((ok ? "  ok    " : "  NONE  ") + title + ": " + (ok ? what.joined(separator: "; ").prefix(150).description : "nothing changed") + (result == .success ? "" : " [\(result.rawValue)]")); counts[ok ? 0 : 1] += 1
         // Switches go back to how they were.

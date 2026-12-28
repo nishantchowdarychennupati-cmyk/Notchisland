@@ -105,7 +105,7 @@ struct CountdownView: View {
                 startOptions
             }
         }
-        .padding(.horizontal, 8)
+        .padding(.leading, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .animation(islandSpring, value: timer.isRunning)
         .animation(islandSpring, value: timer.others.map(\.id))

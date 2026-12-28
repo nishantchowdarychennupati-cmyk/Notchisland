@@ -138,7 +138,8 @@ final class CameraController: NSObject, ObservableObject {
         if let videoInput { session.removeInput(videoInput) }
         videoInput = nil
         guard let device, let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
-            DispatchQueue.main.async { self.hasCamera = false }
+            // (For pictures and tests on a Mac without one: defaults write local.notchisland.app pretendCamera -bool YES)
+            DispatchQueue.main.async { self.hasCamera = UserDefaults.standard.bool(forKey: "pretendCamera") }
             return
         }
         session.addInput(input)

@@ -209,7 +209,12 @@ enum Cook {
         let draft = folder.appendingPathComponent(place.lastPathComponent)
         try write(draft)
         guard FileManager.default.fileExists(atPath: draft.path) else { throw ConvertTrouble("Nothing came out of it") }
-        try FileManager.default.moveItem(at: draft, to: place)
+        do { try FileManager.default.moveItem(at: draft, to: place) } catch {
+            // macOS asks before an app may write into Desktop, Documents or Downloads. If you said no, the work isn't lost.
+            let shelf = ShelfStore.inbox, other = DropAction.unique(shelf.appendingPathComponent(place.lastPathComponent))
+            guard place.deletingLastPathComponent().path != shelf.path, (try? FileManager.default.moveItem(at: draft, to: other)) != nil else { throw error }
+            return other
+        }
         return place
     }
 

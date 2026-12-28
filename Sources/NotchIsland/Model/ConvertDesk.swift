@@ -101,9 +101,11 @@ extension IslandModel {
     private func converted(_ outcome: Converter.Outcome) {
         switch outcome {
         case .made(let record, let troubles):
-            if prefs.convertToShelf { shelf.add(record.urls) }
+            let isOnShelf = record.urls.contains { $0.path.hasPrefix(ShelfStore.inbox.path) }
+            if prefs.convertToShelf || isOnShelf { shelf.add(record.urls) }
             var detail = record.sizes ?? ""
             if let saved = record.saved, saved >= 5 { detail = "\(record.sizes ?? "") · \(saved)% smaller" }
+            if isOnShelf { detail = "On the shelf · \(detail)" }
             if let trouble = troubles.first { detail = troubles.count == 1 ? trouble : "\(troubles.count) didn’t work: \(trouble)" }
             let tint = FileKind.of(record.urls).tint
             notify(Notice(id: "convert", symbol: Recipe.named(record.recipe)?.symbol ?? "checkmark", color: tint, title: record.urls.count == 1 ? record.urls[0].lastPathComponent : record.title,

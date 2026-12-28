@@ -50,13 +50,22 @@ struct MirrorView: View {
     @State private var isAdjusting = false
 
     private var controls: some View {
+        ZStack {
+            if isAdjusting {
+                CameraAdjustments(prefs: prefs, camera: camera) { isAdjusting = false }.transition(.opacity.combined(with: .offset(x: 14)))
+            } else { shooting.transition(.opacity.combined(with: .offset(x: -14))) }
+        }
+        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: isAdjusting)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var shooting: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 CameraModePicker(prefs: prefs, camera: camera, accent: accent)
                 Spacer(minLength: 4)
-                Button { isAdjusting.toggle() } label: { Label("Adjust", systemImage: "slider.horizontal.3") }
+                Button { isAdjusting = true } label: { Label("Adjust", systemImage: "slider.horizontal.3") }
                     .buttonStyle(PillButtonStyle())
-                    .popover(isPresented: $isAdjusting, arrowEdge: .bottom) { CameraAdjustments(prefs: prefs, camera: camera).environment(\.colorScheme, .dark) }
                     .help("Shape, size, zoom, light and which camera")
                 Button { model.openCameraWindow() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                     .buttonStyle(IconButtonStyle(size: 26))
@@ -87,34 +96,78 @@ struct MirrorView: View {
     }
 }
 
-/// Everything about the camera you set once and then leave alone.
+/// Everything about the camera you set once and then leave alone. It takes the place of the shutter while you're at it, so
+/// you see what it does.
 struct CameraAdjustments: View {
     @ObservedObject var prefs: Preferences
     @ObservedObject var camera: CameraController
-    private static let sizes: [(String, Double)] = [("Small", 130), ("Medium", 180), ("Large", 250), ("Huge", 340)]
+    let done: () -> Void
+    private static let sizes: [(name: String, help: String, value: Double)] = [("S", "Small", 130), ("M", "Medium", 180), ("L", "Large", 250), ("XL", "Huge", 340)]
+    private var size: Double { Self.sizes.map(\.value).min { abs($0 - prefs.mirrorSize) < abs($1 - prefs.mirrorSize) }! }
 
     var body: some View {
-        Form {
-            if camera.devices.count > 1 {
-                Picker("Camera", selection: Binding(get: { camera.currentDeviceID ?? "" }, set: { id in if let device = camera.devices.first(where: { $0.uniqueID == id }) { camera.select(device) } })) {
-                    ForEach(camera.devices, id: \.uniqueID) { Text($0.localizedName).tag($0.uniqueID) }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                if camera.devices.count > 1 {
+                    Menu(camera.devices.first { $0.uniqueID == camera.currentDeviceID }?.localizedName ?? "Camera") {
+                        ForEach(camera.devices, id: \.uniqueID) { device in Button(device.localizedName) { camera.select(device) } }
+                    }
+                    .fixedSize()
+                    .disabled(camera.isRecording)
                 }
-                .disabled(camera.isRecording)
+                Button("Effects…") { camera.showVideoEffects() }.buttonStyle(PillButtonStyle()).help("Portrait, Studio Light, Center Stage and backgrounds")
+                Spacer(minLength: 4)
+                Button("Done", action: done).buttonStyle(PillButtonStyle(tint: .white, prominent: true))
             }
-            Picker("Size", selection: Binding(get: { Self.sizes.min { abs($0.1 - prefs.mirrorSize) < abs($1.1 - prefs.mirrorSize) }!.1 }, set: { new in withAnimation(islandSpring) { prefs.mirrorSize = new } })) { ForEach(Self.sizes, id: \.1) { Text($0.0).tag($0.1) } }
-            Picker("Shape", selection: $prefs.mirrorShape) { ForEach(MirrorShape.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) } }
-            Picker("Self-timer", selection: $prefs.cameraTimer) { Text("Off").tag(0); Text("3 seconds").tag(3); Text("10 seconds").tag(10) }
-            Slider(value: $prefs.mirrorZoom, in: 1...2) { Text("Zoom") }
-            Slider(value: $prefs.mirrorExposure, in: -1.5...1.5) { Text("Brightness") }
-            Toggle("Ring light", isOn: $prefs.mirrorRingLight)
-            Toggle("Screen flash", isOn: $prefs.cameraFlash)
-            Toggle("Grid", isOn: $prefs.mirrorGrid)
-            Button("Portrait, Studio Light…") { camera.showVideoEffects() }
+            Spacer(minLength: 5)
+            HStack(spacing: 3) {
+                ForEach(MirrorShape.allCases) { shape in
+                    choice(prefs.mirrorShape == shape, shape.title) { withAnimation(islandSpring) { prefs.mirrorShape = shape } } label: { Image(systemName: shape.symbol).font(.system(size: 12, weight: .semibold)) }
+                }
+                Spacer(minLength: 6)
+                ForEach(Self.sizes, id: \.value) { item in
+                    choice(size == item.value, item.help) { withAnimation(islandSpring) { prefs.mirrorSize = item.value } } label: { Text(item.name).font(.system(size: 11, weight: .bold)) }
+                }
+            }
+            Spacer(minLength: 5)
+            slider("plus.magnifyingglass", "Zoom", $prefs.mirrorZoom, 1...2)
+            Spacer(minLength: 4)
+            slider("sun.max.fill", "Brightness", $prefs.mirrorExposure, -1.5...1.5)
+            Spacer(minLength: 5)
+            HStack(spacing: 5) {
+                toggle("Ring light", $prefs.mirrorRingLight)
+                toggle("Flash", $prefs.cameraFlash)
+                toggle("Grid", $prefs.mirrorGrid)
+                Spacer(minLength: 0)
+                Button(prefs.cameraTimer == 0 ? "No timer" : "\(prefs.cameraTimer) s timer") { prefs.cameraTimer = prefs.cameraTimer == 0 ? 3 : prefs.cameraTimer == 3 ? 10 : 0 }
+                    .buttonStyle(PillButtonStyle(tint: prefs.cameraTimer > 0 ? .white : .white.opacity(0.8), prominent: prefs.cameraTimer > 0))
+            }
         }
-        .formStyle(.grouped)
-        .scrollDisabled(true)
-        .frame(width: 330)
-        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 3)
+    }
+
+    private func choice<L: View>(_ isOn: Bool, _ help: String, _ run: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
+        Button(action: run) {
+            label().foregroundStyle(isOn ? .black : .white.opacity(0.75)).frame(width: 27, height: 24)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(isOn ? 0.92 : 0.08)))
+        }
+        .buttonStyle(PressableStyle())
+        .hint(help)
+    }
+
+    private func toggle(_ name: String, _ value: Binding<Bool>) -> some View {
+        Button(name) { withAnimation(islandSpring) { value.wrappedValue.toggle() } }
+            .buttonStyle(PillButtonStyle(tint: value.wrappedValue ? .white : .white.opacity(0.8), prominent: value.wrappedValue))
+            .accessibilityAddTraits(value.wrappedValue ? .isSelected : [])
+    }
+
+    private func slider(_ symbol: String, _ name: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6)).frame(width: 18)
+            Slider(value: value, in: range).controlSize(.small).accessibilityLabel(name)
+        }
+        .help(name + ". Double-click the sign to put it back")
+        .onTapGesture(count: 2) { value.wrappedValue = range.contains(0) ? 0 : range.lowerBound }
     }
 }
 

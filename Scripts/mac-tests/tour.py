@@ -12,7 +12,7 @@ def pid(): return run('pgrep','-x','NotchIsland').split('\n')[0]
 def ui(*a): return run('./ui',a[0],pid(),*a[1:])
 def away(): mouse('move',W*0.5+30,H*0.85,0.12); time.sleep(0.7)
 def quit(): run('pkill','-x','NotchIsland'); time.sleep(1)
-BASE=dict(hasLaunchedBefore=True,whatsNewSeen='11.0',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True)
+BASE=dict(hasLaunchedBefore=True,whatsNewSeen='11.0',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True,pretendCamera=True)
 def start(**d):
     quit()
     for k,v in {**BASE,**d}.items(): run('defaults','write',D,k,*(['-bool','YES' if v else 'NO'] if isinstance(v,bool) else ['-int',v] if isinstance(v,int) else ['-array',*v] if isinstance(v,list) else ['-string',v]))
@@ -80,6 +80,7 @@ if part=='tabs':
     for tab in 'home controls shelf convert clipboard agenda timer notes capture system dashboard world mirror teleprompter actions screenTime bluetooth translate code terminal'.split():
         url('notchisland://open?tab='+tab); time.sleep(1.7); shot('tab-'+tab,TOP); url('notchisland://close'); time.sleep(0.6)
         if not pid(): say('DIED on',tab); start()
+    url('notchisland://open?tab=mirror'); time.sleep(1.5); say(ui('press','^Adjust')); time.sleep(0.8); shot('tab-mirror-adjust',TOP); url('notchisland://close'); time.sleep(.6)
     url('notchisland://modules'); time.sleep(1.5); shot('modules',TOP); url('notchisland://close'); time.sleep(.6)
     open('shots/ui-home.txt','w').write(run('./ui','list',pid()))
 if part=='ring':

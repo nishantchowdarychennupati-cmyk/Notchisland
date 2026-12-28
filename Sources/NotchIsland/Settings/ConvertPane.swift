@@ -40,7 +40,7 @@ struct ConvertPane: View {
                     }
                 } label: {
                     Text("ffmpeg")
-                    Text(hasHelper ? "MKV, WebM, AVI, OGG and Opus are in the ring." : "Free. Adds MKV, WebM, AVI, OGG and Opus. With Homebrew: brew install ffmpeg").font(.caption).foregroundStyle(.secondary)
+                    Text(hasHelper ? "MKV, WebM, AVI, FLV, OGG, Opus and WMA are in the ring." : "Free. Adds MKV, WebM, AVI, FLV, OGG, Opus and WMA. With Homebrew: brew install ffmpeg").font(.caption).foregroundStyle(.secondary)
                 }
             } header: { Text("More film and sound formats") }
         }
