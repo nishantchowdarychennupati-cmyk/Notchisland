@@ -133,9 +133,7 @@ struct BluetoothView: View {
                         .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.55))
                 }
                 Spacer()
-                Button { bluetooth.refresh() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(IconButtonStyle(size: 20))
-                    .hint("Refresh")
+                RefreshButton(help: "Look for devices again") { bluetooth.refresh() }
                 Button { SystemSettingsLink.openPane("com.apple.BluetoothSettings") } label: { Image(systemName: "gearshape") }
                     .buttonStyle(IconButtonStyle(size: 20))
                     .hint("Bluetooth settings")
@@ -258,9 +256,7 @@ struct TranslatePanel: View {
                 HStack {
                     CardTitle("Copied Text", symbol: "doc.on.clipboard", color: .white.opacity(0.8))
                     Spacer()
-                    Button { loadClipboard() } label: { Image(systemName: "arrow.clockwise") }
-                        .buttonStyle(IconButtonStyle(size: 20))
-                        .hint("Use what's on the clipboard now")
+                    RefreshButton(help: "Use what's on the clipboard now") { loadClipboard() }
                 }
                 ScrollView { Text(source.isEmpty ? "Copy some text, then open this tab." : source)
                     .font(.system(size: 13)).frame(maxWidth: .infinity, alignment: .leading)
@@ -552,7 +548,7 @@ struct CodeView: View {
                 HStack {
                     CardTitle("Pull Requests", symbol: "arrow.triangle.pull", color: .purple)
                     Spacer()
-                    Button { code.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(IconButtonStyle(size: 20))
+                    if prefs.codeHostingEnabled { RefreshButton(help: "Look for news on GitHub") { code.refresh() } }
                 }
                 if !prefs.codeHostingEnabled {
                     EmptyHint(symbol: "arrow.triangle.pull", text: "Reviews that wait for you, and your own", button: "Connect GitHub…") { model.openSettings(at: .code) }

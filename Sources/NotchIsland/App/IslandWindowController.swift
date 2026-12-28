@@ -904,7 +904,7 @@ final class IslandWindowController {
         }
 
         // Files coming in from other apps (not ones being dragged out of the island).
-        let draggingToShelf = isDragging && !FileDrag.outgoing && prefs.shelfOpenOnDrag && prefs.isEnabled(.shelf)
+        let draggingToShelf = isDragging && !FileDrag.outgoing && prefs.shelfOpenOnDrag && (prefs.isEnabled(.shelf) || prefs.dropRing)
         let inside: Bool
         var onBubble = false
         if model.isOpen || draggingToShelf {

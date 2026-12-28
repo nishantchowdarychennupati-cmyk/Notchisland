@@ -28,9 +28,15 @@ struct MirrorView: View {
                     PermissionCenter.shared.ask(.camera)
                 }
             } else if !camera.hasCamera {
-                PermissionPrompt(symbol: "video.slash.fill", title: "No camera found",
+                PermissionPrompt(symbol: "video.slash.fill", title: isLooking ? "Looking for a camera…" : tries > 0 ? "Still no camera" : "No camera found",
                                  message: "Connect a camera, use your iPhone with Continuity Camera, or open your MacBook's lid.",
-                                 buttonTitle: "Try Again") { camera.reconnect() }
+                                 buttonTitle: "Try Again") {
+                    // (It takes a moment, and you should see that something happens.)
+                    isLooking = true
+                    tries += 1
+                    camera.reconnect()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { isLooking = false }
+                }
             } else {
                 GeometryReader { geo in
                     HStack(spacing: 14) {
@@ -48,6 +54,8 @@ struct MirrorView: View {
     /// Room the controls want beside the picture.
     static let controlsWidth: CGFloat = 330 + 14
     @State private var isAdjusting = false
+    @State private var isLooking = false
+    @State private var tries = 0
 
     private var controls: some View {
         ZStack {

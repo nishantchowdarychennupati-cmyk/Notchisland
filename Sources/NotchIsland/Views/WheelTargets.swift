@@ -101,15 +101,15 @@ struct SideScroller<Content: View>: View {
                 })
         }
         .overlay(alignment: .leading) {
-            arrow("chevron.left", shown: offset > 4) { scroller.scroll(by: -page) }.padding(.leading, 4)
+            arrow("chevron.left", "Further left", shown: offset > 4) { scroller.scroll(by: -page) }.padding(.leading, 4)
         }
         .overlay(alignment: .trailing) {
-            arrow("chevron.right", shown: offset < contentWidth - viewWidth - 4) { scroller.scroll(by: page) }.padding(.trailing, 4)
+            arrow("chevron.right", "Further right", shown: offset < contentWidth - viewWidth - 4) { scroller.scroll(by: page) }.padding(.trailing, 4)
         }
         .onHover { hovering = $0 }
     }
 
-    private func arrow(_ symbol: String, shown: Bool, action: @escaping () -> Void) -> some View {
+    private func arrow(_ symbol: String, _ name: String, shown: Bool, action: @escaping () -> Void) -> some View {
         let visible = shown && hovering
         return Button(action: action) {
             Image(systemName: symbol)
@@ -122,6 +122,8 @@ struct SideScroller<Content: View>: View {
         .opacity(visible ? 1 : 0)
         .scaleEffect(visible ? 1 : 0.7)
         .allowsHitTesting(visible)
+        .accessibilityLabel(name)
+        .accessibilityHidden(!shown)
         .animation(.spring(response: 0.26, dampingFraction: 0.75), value: visible)
     }
 }

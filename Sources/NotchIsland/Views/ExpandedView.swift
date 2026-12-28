@@ -23,6 +23,7 @@ struct ExpandedView: View {
                     .blur(radius: model.assistant.isBusy || model.showsAllModules ? 12 : 0)
                     .scaleEffect(model.assistant.isBusy || model.showsAllModules ? 0.96 : 1)
                     .allowsHitTesting(!model.assistant.isBusy && !model.showsAllModules)
+                    .accessibilityHidden(model.assistant.isBusy || model.showsAllModules)
                 if model.showsAllModules, !model.assistant.isBusy {
                     AllModules(model: model, prefs: prefs)
                         .transition(.blurReplace.combined(with: .scale(1.03)))

@@ -36,7 +36,7 @@ struct NowPlayingView: View {
             } label: { artwork }
                 .buttonStyle(CoverStyle())
                 .disabled(media.current?.appID == nil)
-                .help(media.current.map { "Open \($0.sourceLabel)" } ?? "")
+                .hint(media.current.map { "Open \($0.sourceLabel)" } ?? "")
             ZStack(alignment: .topLeading) {
                 if let lines = allLines {
                     wordsPage(lines).transition(.blurReplace)
@@ -494,7 +494,7 @@ struct ModeButton: View {
             .frame(width: 26, height: 30)
         }
         .buttonStyle(PressableStyle())
-        .help(help)
+        .hint(help)
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isOn)
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: symbol)
     }
@@ -749,6 +749,7 @@ struct OutputPicker: View {
         .frame(width: 24, height: 24)
         // (The list keeps itself up to date. Reading it here held up the player just as it slid in.)
         .help("Sound output: \(audio.outputName)")
+        .accessibilityLabel("Sound output")
     }
 }
 

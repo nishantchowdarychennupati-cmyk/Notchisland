@@ -44,9 +44,11 @@ struct NotchStage: View {
             if let flight { SamplePhoto(width: 58).rotationEffect(.degrees(-7 + 7 * flight)).shadow(color: .black.opacity(0.35), radius: 8, y: 5).modifier(Flight(at: flight)).opacity(flight > 0.98 ? 0 : 1) }
             ZStack(alignment: .top) {
                 IslandBackground(shape: shape, style: style, dim: 0.34, isOpen: isOpen, notchHeight: Self.notch.height, accent: accent, dropTargeted: false)
-                content.frame(width: size.width, height: size.height, alignment: .top).clipShape(shape)
+                content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).padding(.horizontal, 11)
             }
-            .frame(width: size.width + 22, height: size.height)
+            .frame(width: size.width + 22, height: size.height, alignment: .top)
+            // (One outline for both, so nothing shows outside it while it grows.)
+            .clipShape(shape)
             .shadow(color: .black.opacity(isOpen ? 0.38 : 0), radius: 22, y: 12)
             // The camera housing itself never moves.
             NotchShape(topRadius: 6, bottomRadius: 10).fill(.black).frame(width: Self.notch.width + 12, height: Self.notch.height)

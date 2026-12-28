@@ -950,6 +950,19 @@ extension View {
     }
 }
 
+/// Reads something again. The arrow goes round once, so you see that it did, even when nothing is new.
+struct RefreshButton: View {
+    let help: String
+    let action: () -> Void
+    @State private var turns = 0.0
+
+    var body: some View {
+        Button { withAnimation(.spring(response: 0.7, dampingFraction: 0.8)) { turns += 1 }; action() } label: { Image(systemName: "arrow.clockwise").rotationEffect(.degrees(turns * 360)) }
+            .buttonStyle(IconButtonStyle(size: 20))
+            .hint(help)
+    }
+}
+
 struct EmptyHint: View {
     let symbol: String
     let text: String

@@ -206,8 +206,8 @@ struct TeleprompterView: View {
             .opacity(prefs.tpFollowVoice ? 0.35 : 1)
 
             HStack(spacing: 2) {
-                Button { prefs.tpFontSize = max(14, prefs.tpFontSize - 2) } label: { Image(systemName: "textformat.size.smaller") }
-                Button { prefs.tpFontSize = min(44, prefs.tpFontSize + 2) } label: { Image(systemName: "textformat.size.larger") }
+                Button { prefs.tpFontSize = max(14, prefs.tpFontSize - 2) } label: { Image(systemName: "textformat.size.smaller") }.hint("Smaller letters")
+                Button { prefs.tpFontSize = min(44, prefs.tpFontSize + 2) } label: { Image(systemName: "textformat.size.larger") }.hint("Bigger letters")
                 Button { model.openTeleprompterEditor() } label: { Image(systemName: "square.and.pencil") }
                     .hint("Open the Teleprompter editor to write or paste your speech")
             }

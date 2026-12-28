@@ -124,7 +124,7 @@ struct CaptureView: View {
                     .animation(islandSpring, value: capture.isRecording)
                 }
                 .buttonStyle(PressableStyle())
-                .help(capture.isRecording ? "Stop recording" : "Start recording (⌃⌥R)")
+                .hint(capture.isRecording ? "Stop recording" : "Start recording (⌃⌥R)")
 
                 VStack(alignment: .leading, spacing: 2) {
                     if capture.isRecording, let start = capture.recordingStartedAt {

@@ -97,6 +97,7 @@ func dismiss() -> String? {
     return found
 }
 func open(_ url: String) { NSWorkspace.shared.open(URL(string: url)!); }
+var header = Set<String>()
 var report: [String] = [], counts = [0, 0, 0, 0]
 func say(_ s: String) { print(s); report.append(s) }
 let views = try! String(contentsOfFile: a[1], encoding: .utf8).split(separator: "\n").map { $0.components(separatedBy: "\t") }
@@ -109,9 +110,11 @@ for v in views where v.count == 3 {
     if now.items.isEmpty { pause(1.5); enter(); now = look(place) }
     say("== \(name): \(now.items.count) controls")
     if now.items.isEmpty { say("   windows: \(now.windows) front: \(now.front)") }
-    while let item = now.items.first(where: { !done.contains($0.key) && done.count < 60 }) {
+    // From the last to the first: what leads away from a page stands at its beginning. The row of modules is pressed on the first page only.
+    while let item = now.items.last(where: { !done.contains($0.key) && !(place != "window" && header.contains($0.label) && $0.box.midY < 34) && done.count < 70 }) {
         guard Date().timeIntervalSince(begin) < most else { say("== out of time in \(name)"); break }
         done.insert(item.key)
+        if place != "window", item.box.midY < 34 { header.insert(item.label) }
         let title = "\(item.role) “\(item.label)”" + (item.help.isEmpty ? "" : " (\(item.help.prefix(60)))")
         let words = item.label + " " + item.help
         if ["TextField", "TextArea"].contains(item.role) { continue }
