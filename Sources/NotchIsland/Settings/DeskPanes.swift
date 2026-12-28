@@ -6,7 +6,7 @@ private func choose(_ types: [UTType], folder: Bool = false) -> String? {
     panel.canChooseDirectories = folder
     panel.canChooseFiles = !folder
     if !folder { panel.allowedContentTypes = types }
-    return panel.runModal() == .OK ? panel.url?.path : nil
+    return panel.isAnswered() ? panel.url?.path : nil
 }
 
 /// Minutes since midnight as a time to pick.
@@ -192,7 +192,7 @@ struct DeskPane: View {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "My Desk.json"
         panel.allowedContentTypes = [.json]
-        if panel.runModal() == .OK, let url = panel.url, let data = store.themePack() { packNote = (try? data.write(to: url)) != nil ? "Saved" : "It couldn’t be saved there" }
+        if panel.isAnswered(), let url = panel.url, let data = store.themePack() { packNote = (try? data.write(to: url)) != nil ? "Saved" : "It couldn’t be saved there" }
     }
 }
 

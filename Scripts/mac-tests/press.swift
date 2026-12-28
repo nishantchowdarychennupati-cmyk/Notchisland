@@ -79,6 +79,18 @@ let runningBefore = Set(NSWorkspace.shared.runningApplications.compactMap(\.bund
 func tidy() {
     for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular { if let id = app.bundleIdentifier, !runningBefore.contains(id), id != "local.notchisland.app" { app.forceTerminate() } }
 }
+/// The Cancel button of a dialog. (macOS 15 doesn't name it on the window, so it's looked for inside as well.)
+func cancelButton(_ w: AXUIElement) -> AXUIElement? {
+    if let b = get(w, kAXCancelButtonAttribute) { return (b as! AXUIElement) }
+    var found: AXUIElement?
+    func search(_ e: AXUIElement, _ depth: Int) {
+        for c in get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] where found == nil && depth < 7 {
+            if get(c, kAXRoleAttribute) as? String == "AXButton", get(c, kAXTitleAttribute) as? String == "Cancel" { found = c } else { search(c, depth + 1) }
+        }
+    }
+    search(w, 0)
+    return found
+}
 /// File dialogs, alerts and sheets hold the whole app up: away with them. Says what they were.
 func dismiss() -> String? {
     guard let p = pid() else { return nil }
@@ -88,8 +100,12 @@ func dismiss() -> String? {
         for w in get(app, kAXWindowsAttribute) as? [AXUIElement] ?? [] {
             for one in [w] + ((get(w, "AXSheets") as? [AXUIElement]) ?? []) {
                 let title = get(one, kAXTitleAttribute) as? String ?? "", sub = get(one, kAXSubroleAttribute) as? String ?? "", role = get(one, kAXRoleAttribute) as? String ?? ""
-                guard let cancel = get(one, kAXCancelButtonAttribute), !title.contains("NotchIsland"), role == "AXSheet" || sub == "AXDialog" || ["Open", "Save", "Choose"].contains(title) || get(one, "AXModal") as? Bool == true else { continue }
-                found = "dialog “\(title)”"; AXUIElementSetMessagingTimeout(cancel as! AXUIElement, 1); AXUIElementPerformAction(cancel as! AXUIElement, kAXPressAction as CFString); pause(0.35); closed = true
+                guard !title.contains("NotchIsland"), role == "AXSheet" || sub == "AXDialog" || ["Open", "Save", "Choose"].contains(title) || get(one, "AXModal") as? Bool == true else { continue }
+                found = "dialog “\(title)”"
+                if let cancel = cancelButton(one) { AXUIElementSetMessagingTimeout(cancel, 1); AXUIElementPerformAction(cancel, kAXPressAction as CFString) } else if ["Open", "Save", "Choose"].contains(title) {
+                    NSRunningApplication(processIdentifier: p)?.activate(); pause(0.2); key(53)
+                } else { continue }
+                pause(0.35); closed = true
             }
         }
         if !closed { break }

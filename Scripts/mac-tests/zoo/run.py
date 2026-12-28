@@ -27,6 +27,7 @@ def run(n):
     got=[(os.path.relpath(os.path.join(a,x),d),os.path.getsize(os.path.join(a,x))) for a,_,b in os.walk(d) for x in b]
     noise=('IOServiceMatching','CoreText','AddInstance','WebContent','[C:','objc[')
     return '%s %-22s %-17s %5.1fs %s %s %s'%('ok ' if code==0 and (got or out.strip()) else '✗✗✗',files[0]+('+' if len(files)>1 else ''),i,time.time()-t,' '.join('%s=%d'%(a,b) for a,b in got[:4])+(' …%d'%len(got) if len(got)>4 else ''),(out.strip()[:90].replace('\n',' / ') if not got else ''),' '.join(l for l in err.splitlines() if not any(x in l for x in noise))[:230])
+if os.environ.get('ONLY'): jobs=[x for x in jobs if x[0][0].startswith(os.environ['ONLY'])]
 t=time.time(); lines=[]
 with F.ThreadPoolExecutor(3) as ex:
     for l in ex.map(run,range(len(jobs))): lines.append(l); print(l,flush=True)

@@ -311,6 +311,7 @@ final class FloatingBasket: ObservableObject {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.level = .statusBar
+        panel.worksWhenModal = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         // Not movable by background: that would steal drags meant to pull files out (use the handle).
         panel.isMovableByWindowBackground = false

@@ -428,3 +428,12 @@ private final class TargetSizeEncoder {
         return writer.status == .completed ? destination : nil
     }
 }
+
+extension NSSavePanel {
+    /// Shows the dialog and waits for the answer. One at a time: with one open already, that one comes to the front instead of a second on top of it.
+    func isAnswered() -> Bool {
+        if let open = NSApp.modalWindow { open.orderFrontRegardless(); return false }
+        NSApp.activate(ignoringOtherApps: true)
+        return runModal() == .OK
+    }
+}

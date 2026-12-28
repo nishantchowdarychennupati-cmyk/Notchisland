@@ -357,14 +357,14 @@ struct GeneralPane: View {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "NotchIsland Settings.plist"
         panel.allowedContentTypes = [.propertyList]
-        guard panel.runModal() == .OK, let url = panel.url, let data = prefs.export() else { return }
+        guard panel.isAnswered(), let url = panel.url, let data = prefs.export() else { return }
         backupNote = (try? data.write(to: url)) != nil ? "Saved" : "It couldn’t be saved there"
     }
 
     private func restoreBackup() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.propertyList]
-        guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return }
+        guard panel.isAnswered(), let url = panel.url, let data = try? Data(contentsOf: url) else { return }
         backupNote = prefs.restore(from: data) ? "Restored" : "That isn’t a NotchIsland backup"
     }
 
@@ -901,7 +901,7 @@ struct MirrorPane: View {
                     panel.canChooseFiles = false
                     panel.canCreateDirectories = true
                     panel.directoryURL = url
-                    if panel.runModal() == .OK, let chosen = panel.url { set(chosen.path) }
+                    if panel.isAnswered(), let chosen = panel.url { set(chosen.path) }
                 }
                 Button("Show") {
                     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -987,7 +987,7 @@ struct TabsPane: View {
                                 panel.canChooseDirectories = true
                                 panel.canChooseFiles = false
                                 panel.prompt = "Watch"
-                                if panel.runModal() == .OK, let url = panel.url { prefs.shelfWatchFolder = url.path }
+                                if panel.isAnswered(), let url = panel.url { prefs.shelfWatchFolder = url.path }
                             }
                             if !prefs.shelfWatchFolder.isEmpty {
                                 Button("Stop") { prefs.shelfWatchFolder = "" }
@@ -1451,7 +1451,7 @@ struct AppPickerList: View {
             panel.directoryURL = URL(fileURLWithPath: "/Applications")
             panel.allowedContentTypes = [.application]
             panel.allowsMultipleSelection = true
-            guard panel.runModal() == .OK else { return }
+            guard panel.isAnswered() else { return }
             for url in panel.urls {
                 if let id = Bundle(url: url)?.bundleIdentifier, !apps.contains(id), id != Bundle.main.bundleIdentifier { apps.append(id) }
             }

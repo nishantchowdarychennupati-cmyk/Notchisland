@@ -33,8 +33,7 @@ extension IslandModel {
         panel.canChooseDirectories = true
         panel.message = "Pick files to convert"
         panel.prompt = "Continue"
-        NSApp.activate(ignoringOtherApps: true)
-        guard panel.runModal() == .OK else { return }
+        guard panel.isAnswered() else { return }
         pickFormat(for: panel.urls)
     }
 

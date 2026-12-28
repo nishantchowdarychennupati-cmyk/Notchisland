@@ -10,7 +10,12 @@ enum SpeechWriter {
         defer { try? FileManager.default.removeItem(at: folder) }
         try MovieTools.plain(url, to: wave, rate: 16_000, channels: 1, work: work)
         // (Apple's newer transcriber is made for long recordings.)
-        if #available(macOS 26.0, *), let words = try? MovieTools.wait({ try await transcribe(wave, work: work) }), !words.isEmpty { return words }
+        if #available(macOS 26.0, *) {
+            do {
+                let words = try MovieTools.wait { try await transcribe(wave, work: work) }
+                if !words.isEmpty { return words }
+            } catch { NSLog("The new transcriber: %@", String(describing: error)) }
+        }
         try work.check()
         return try recognise(wave, folder: folder, work: work)
     }
@@ -49,7 +54,7 @@ enum SpeechWriter {
         let data = try Data(contentsOf: wave, options: .alwaysMapped)
         guard let (rate, _, range) = WaveFile.read(data) else { throw ConvertTrouble("The sound can't be read") }
         let pieces = SpeechPieces.cut(data.subdata(in: range), rate: rate)
-        var words: [Word] = []
+        var words: [Word] = [], trouble: NSError?
         for (i, piece) in pieces.enumerated() {
             try work.check()
             let part = folder.appendingPathComponent("part\(i).wav"), bytes = data.subdata(in: (range.lowerBound + piece.lowerBound * 2)..<(range.lowerBound + piece.upperBound * 2)), offset = Double(piece.lowerBound) / Double(rate)
@@ -67,7 +72,12 @@ enum SpeechWriter {
                     isOver = true
                     words += result.bestTranscription.segments.map { ($0.substring, offset + $0.timestamp, offset + $0.timestamp + $0.duration) }
                     ended.signal()
-                } else if error != nil { isOver = true; ended.signal() }  // (Nothing was said in this piece.)
+                } else if let error = error as NSError? {
+                    // (1110: nothing was said in this piece. Anything else is a real reason, and you should hear it.)
+                    if error.code != 1110 { trouble = error }
+                    isOver = true
+                    ended.signal()
+                }
             }
             // (macOS sometimes never answers, so it gets four times as long as the piece is.)
             let latest = Date().addingTimeInterval(30 + 4 * Double(piece.count) / Double(rate))
@@ -79,8 +89,11 @@ enum SpeechWriter {
             work.step(0.5 + Double(i + 1) / Double(pieces.count) / 2)
         }
         try work.check()
-        guard !words.isEmpty else { throw ConvertTrouble("Nobody seems to speak in it") }
-        return words
+        guard words.isEmpty else { return words }
+        guard let trouble else { throw ConvertTrouble("Nobody seems to speak in it") }
+        NSLog("The transcriber: %@", trouble.description)
+        // (201: Siri and Dictation are both off, and without them macOS has no ears.)
+        throw ConvertTrouble(trouble.code == 201 || trouble.localizedDescription.contains("Dictation") ? "Dictation is off. Switch it on in System Settings → Keyboard, then try again" : "macOS couldn't write it down: \(trouble.localizedDescription)")
     }
 }
 

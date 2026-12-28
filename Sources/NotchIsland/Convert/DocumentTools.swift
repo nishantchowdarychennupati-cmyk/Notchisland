@@ -110,8 +110,8 @@ enum DocumentTools {
         // LibreOffice lays them out best, for those who have it.
         if isOffice, let office = Shell.libreOffice, (try? libreOffice(office, url, to: result)) != nil { return }
         switch ending {
-        case "pptx", "ppt", "pptm", "ppsx", "pps", "potx", "pot": try PagePrinter.slides(try quickLook(url), to: result)
-        case "docx", "docm", "dotx", "doc", "dot": try PagePrinter.print(try quickLook(url), as: .word, paper: paper, to: result)
+        case "pptx", "ppt", "pptm", "ppsx", "pps", "potx", "pot": try PagePrinter.slides(try officePage(url), to: result)
+        case "docx", "docm", "dotx", "doc", "dot": try PagePrinter.print(try officePage(url), as: .word, paper: paper, to: result)
         case "html", "htm", "xhtml": try PagePrinter.print(url, as: .page, paper: paper, to: result)
         case "rtf", "rtfd", "odt", "webarchive", "wordml":
             let folder = try temporaryFolder(), page = folder.appendingPathComponent("page.html")
@@ -160,6 +160,15 @@ enum DocumentTools {
         guard Shell.run("/usr/bin/qlmanage", ["-p", "-o", folder.path, url.path], limit: 90) else { throw ConvertTrouble("The document can't be read") }
         let page = folder.appendingPathComponent(url.lastPathComponent + ".qlpreview").appendingPathComponent("Preview.html")
         guard FileManager.default.fileExists(atPath: page.path) else { throw ConvertTrouble("The document can't be read") }
+        return page
+    }
+
+    /// The same, made to look the way Office shows it.
+    private static func officePage(_ url: URL) throws -> URL {
+        let page = try quickLook(url), fonts = Set(CTFontManagerCopyAvailableFontFamilyNames() as? [String] ?? [])
+        if let html = try? String(contentsOf: page, encoding: .utf8) {
+            try? OfficePage.mended(html, font: (try? Data(contentsOf: url)).flatMap(OfficePage.font), isInstalled: fonts.contains).write(to: page, atomically: true, encoding: .utf8)
+        }
         return page
     }
 

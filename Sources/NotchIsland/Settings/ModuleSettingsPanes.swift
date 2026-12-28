@@ -111,7 +111,7 @@ struct DashboardPane: View {
                     let panel = NSOpenPanel()
                     panel.directoryURL = URL(fileURLWithPath: "/Applications")
                     panel.allowedContentTypes = [.application]
-                    if panel.runModal() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier, prefs.appLimits[id] == nil { prefs.appLimits[id] = 60 }
+                    if panel.isAnswered(), let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier, prefs.appLimits[id] == nil { prefs.appLimits[id] = 60 }
                 }
                 .disabled(!prefs.screenTimeEnabled)
             } header: {
@@ -137,7 +137,7 @@ struct DashboardPane: View {
                     panel.directoryURL = URL(fileURLWithPath: "/Applications")
                     panel.allowedContentTypes = [.application]
                     panel.allowsMultipleSelection = true
-                    if panel.runModal() == .OK { prefs.pinnedApps.append(contentsOf: panel.urls.map(\.path)) }
+                    if panel.isAnswered() { prefs.pinnedApps.append(contentsOf: panel.urls.map(\.path)) }
                 }
             } header: {
                 Text("App Shortcuts")

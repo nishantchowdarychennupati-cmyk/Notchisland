@@ -54,6 +54,24 @@ var slides = Prose(html: "<p>•First</p><p>•Second</p><p>Words</p>")
 slides.gatherBullets()
 check("bullets that are letters", slides.markdown(), "- First\n- Second\n\nWords\n")
 
+// MARK: What Quick Look leaves out of Office files
+let look = "<html><head></head><style>.a {font-family:\"Calibri\"} .b {font-family:\"Arial\"}</style><table><tr><td><div style=\"max-width:144px;\"><p>x</p></div></td></tr></table>"
+let mended = OfficePage.mended(look, font: "Aptos") { $0 == "Arial" }
+check("columns keep their width", mended.contains("<td><div style=\"width:144px;max-width:144px;"))
+check("a missing font gets something close", mended.contains("font-family:\"Calibri\",\"Helvetica Neue\",sans-serif"))
+check("a font that's there stays", mended.contains("font-family:\"Arial\"}"))
+check("the page has the font of the file", mended.contains("body{font-family:\"Aptos\",\"Helvetica Neue\",sans-serif}</style></head>"))
+check("serifs stay serifs", OfficePage.standIn(for: "Cambria") + OfficePage.standIn(for: "MS Sans Serif"), "\"Times New Roman\",serif\"Helvetica Neue\",sans-serif")
+let theme = "<a:theme xmlns:a=\"a\"><a:themeElements><a:fontScheme><a:majorFont><a:latin typeface=\"Aptos Display\"/></a:majorFont><a:minorFont><a:latin typeface=\"Aptos\"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>"
+func word(_ fonts: String, _ normal: String = "") -> Data {
+    let styles = "<w:styles xmlns:w=\"w\"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts \(fonts)/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/>\(normal)</w:style><w:style w:type=\"paragraph\" w:styleId=\"B\"/></w:styles>"
+    return MiniZip.write([MiniZip.Entry(name: "word/styles.xml", data: Data(styles.utf8)), MiniZip.Entry(name: "word/theme/theme1.xml", data: Data(theme.utf8))])
+}
+check("the font of the theme", OfficePage.font(of: word("w:asciiTheme=\"minorHAnsi\"")) ?? "none", "Aptos")
+check("the font by name", OfficePage.font(of: word("w:ascii=\"Garamond\"")) ?? "none", "Garamond")
+check("the font of the Normal style", OfficePage.font(of: word("w:ascii=\"Garamond\"", "<w:rPr><w:rFonts w:ascii=\"Verdana\"/></w:rPr>")) ?? "none", "Verdana")
+check("old files have none", OfficePage.font(of: Data([0xD0, 0xCF])) == nil)
+
 // MARK: Subtitles
 let srt = "1\n00:00:01,000 --> 00:00:02,500\nHello & <i>there</i>\nSecond line\n\n2\n01:00:03,250 --> 01:00:05,000\nBye\n\n"
 let first = Subtitles(srt, type: "srt")!.text(as: .srt)

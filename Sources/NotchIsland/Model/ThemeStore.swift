@@ -97,7 +97,7 @@ final class ThemeStore: ObservableObject {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "\(theme.name).notchtheme"
         panel.allowedContentTypes = [.json]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.isAnswered(), let url = panel.url else { return }
         var copy = theme
         copy.builtIn = false
         if let data = try? JSONEncoder().encode(copy) { try? data.write(to: url) }
@@ -106,7 +106,7 @@ final class ThemeStore: ObservableObject {
     func importTheme() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json, UTType(filenameExtension: "notchtheme") ?? .json]
-        guard panel.runModal() == .OK, let url = panel.url,
+        guard panel.isAnswered(), let url = panel.url,
               let data = try? Data(contentsOf: url),
               var theme = try? JSONDecoder().decode(Theme.self, from: data) else { return }
         theme.id = UUID()

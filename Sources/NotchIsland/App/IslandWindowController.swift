@@ -19,6 +19,8 @@ final class IslandPanel: NSPanel {
         panel.hidesOnDeactivate = false
         panel.ignoresMouseEvents = true
         panel.animationBehavior = .none
+        // The island keeps answering while a file dialog is open.
+        panel.worksWhenModal = true
         return panel
     }
 }

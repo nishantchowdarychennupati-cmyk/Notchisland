@@ -67,7 +67,7 @@ private struct DropPlaces: View {
                         panel.canChooseDirectories = true
                         panel.canChooseFiles = false
                         panel.canCreateDirectories = true
-                        if panel.runModal() == .OK, let url = panel.url { prefs.moveFolder = url.path }
+                        if panel.isAnswered(), let url = panel.url { prefs.moveFolder = url.path }
                     }
                 }
             }
