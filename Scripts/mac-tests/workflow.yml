@@ -14,7 +14,7 @@ jobs:
       - name: Tour
         run: |
           set +e
-          for p in first music motion tabs ring new windows settings; do echo "== $p"; python3 -u ci/tour.py $p; done 2>&1 | tee shots/run.txt
+          for p in first music motion tabs ring new windows settings dark; do echo "== $p"; python3 -u ci/tour.py $p; done 2>&1 | tee shots/run.txt
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i notch && cp ~/Library/Logs/DiagnosticReports/NotchIsland* shots/ || true
       - name: Bring it back
         if: always()

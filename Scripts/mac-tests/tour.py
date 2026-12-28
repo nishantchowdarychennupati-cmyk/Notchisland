@@ -45,6 +45,7 @@ if part=='motion':
     url('notchisland://open?tab=home'); time.sleep(1.2); film('tabs',4,lambda:[(url('notchisland://open?tab='+t),time.sleep(0.6)) for t in ('controls','shelf','convert')]); run('./frames','shots/tabs.mov','shots/film-tabs.png','1.2','2.6','24','4','0.5',t=60); url('notchisland://close')
 if part=='new':
     start(closedTitle=True); away(); time.sleep(1); shot('title',TOP)
+    say('services:',sorted(set(re.findall(r'[^"\n]*NotchIsland[^"\n;]*',run('/System/Library/CoreServices/pbs','-dump_pboard',t=40))))[:12])
     J='ObjC.import("Foundation"); $.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately("pro.betterdisplay.BetterDisplay.osd", JSON.stringify({displayID:1,value:0.6,maxValue:1,controlTarget:"combinedBrightness"}), $(), true)'
     say('osd',run('osascript','-l','JavaScript','-e',J)); time.sleep(0.5); shot('betterdisplay',TOP); time.sleep(2)
     url('notchisland://open?tab=notes'); time.sleep(1.5); say(ui('press','Send a copy')); time.sleep(8); shot('notes-sent',TOP); say('notes:',run('osascript','-e','tell application "Notes" to get name of every note',t=40)); url('notchisland://close'); time.sleep(1)
@@ -105,3 +106,7 @@ if part=='settings':
     for p in 'home permissions appearance animation tabs dashboard activities gestures media convert clipboard widgets world actions capture mirror teleprompter dropSnap code jobs lock desk studio paper breaks general integrations performance about'.split():
         url('notchisland://settings?page='+p); time.sleep(1.5); window('set-'+p)
     quit()
+if part=='dark':
+    run('osascript','-e','tell application "System Events" to tell appearance preferences to set dark mode to true'); time.sleep(1); start()
+    for p in ('home','appearance','convert','permissions','tabs','lock'): url('notchisland://settings?page='+p); time.sleep(1.5); window('dark-'+p)
+    quit(); run('defaults','delete',D); run('open','-a',APP); time.sleep(6); window('dark-welcome'); quit(); run('osascript','-e','tell application "System Events" to tell appearance preferences to set dark mode to false')

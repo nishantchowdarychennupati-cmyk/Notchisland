@@ -13,7 +13,7 @@ j('film.mp4','mov','gif','m4a','mp3','wav','film.mute','film.720','squeeze.light
 j('song.mp3','m4a','wav','flac','alac','aiff','caf','aac','squeeze.light','squeeze.extreme'); j('song.wav','mp3','m4a','flac'); j('hires.flac','mp3','m4a','wav'); j('song.ogg','m4a','mp3')
 j('film.srt','vtt','ass','lrc','txt','md','docx','sbv','ttml')
 j('stuff.zip','unpack','7z','tar.gz','tar.xz'); j('stuff.7z','unpack','zip'); j('stuff.tar.gz','unpack','zip'); j('locked-old.zip','unpack'); j('locked-aes.zip','unpack','zip'); j('a.txt.gz','unpack'); j('folder','zip','zip.lock','7z','tar.gz','tar.xz','tar.zst','tar.bz2','tar','cbz')
-j('font.ttf','woff','woff2'); j('post.otf','woff2'); j('web.woff2','desktop.font','woff')
+j('hdr.mov','squeeze.balanced','film.720','mp3','film.mute'); j('font.ttf','woff','woff2','eot'); j('post.otf','woff2'); j('web.woff2','desktop.font','woff')
 def run(n):
     files,i,o=jobs[n]; d='w/%03d-%s-%s'%(n,files[0].replace('.','_'),i); os.makedirs(d); t=time.time()
     for f in files: (shutil.copytree if os.path.isdir('z/'+f) else shutil.copy)('z/'+f,d+'/'+f)

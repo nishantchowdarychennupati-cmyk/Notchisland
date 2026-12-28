@@ -144,7 +144,12 @@ enum MovieTools {
             try work.check()
             let i = n % frames.images.count
             try autoreleasepool {
-                while !input.isReadyForMoreMediaData { Thread.sleep(forTimeInterval: 0.005) }
+                while !input.isReadyForMoreMediaData {
+                    // (It never will be again once the writer has given up: a full disk, for instance.)
+                    guard writer.status == .writing else { throw ConvertTrouble("The film can't be written") }
+                    try work.check()
+                    Thread.sleep(forTimeInterval: 0.005)
+                }
                 var buffer: CVPixelBuffer?
                 guard let pool = adaptor.pixelBufferPool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) == kCVReturnSuccess, let buffer else { throw ConvertTrouble("The film can't be written") }
                 CVPixelBufferLockBaseAddress(buffer, [])
@@ -324,54 +329,85 @@ final class FilmEncoder {
 
     func run() throws {
         let asset = AVURLAsset(url: url)
-        let (picture, sound, length, size, turn): (AVAssetTrack, AVAssetTrack?, Double, CGSize, CGAffineTransform) = try MovieTools.wait {
+        let (picture, sound, length, size, turn, isHDR): (AVAssetTrack, AVAssetTrack?, Double, CGSize, CGAffineTransform, Bool) = try MovieTools.wait {
             guard let picture = try await asset.loadTracks(withMediaType: .video).first else { throw ConvertTrouble("There's no picture in it") }
-            let (size, turn) = try await picture.load(.naturalSize, .preferredTransform)
-            return (picture, try? await asset.loadTracks(withMediaType: .audio).first, try await asset.load(.duration).seconds, size, turn)
+            let (size, turn, kinds) = try await picture.load(.naturalSize, .preferredTransform, .mediaCharacteristics)
+            return (picture, try? await asset.loadTracks(withMediaType: .audio).first, try await asset.load(.duration).seconds, size, turn, kinds.contains(.containsHDRVideo))
         }
-        let scale = min(1, Double(short) / Double(max(min(size.width, size.height), 1))), width = Int((size.width * scale / 2).rounded()) * 2, height = Int((size.height * scale / 2).rounded()) * 2
         let reader = try AVAssetReader(asset: asset), writer = try AVAssetWriter(outputURL: result, fileType: .mp4)
         writer.shouldOptimizeForNetworkUse = true
-        let from = AVAssetReaderTrackOutput(track: picture, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
+        let pixels = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
+        let from: AVAssetReaderOutput, shown: CGSize
+        if isHDR {
+            // Films in HDR, as iPhones make them, get ordinary colours here. Without that they'd look grey.
+            let plain = try MovieTools.wait { try await AVMutableVideoComposition.videoComposition(withPropertiesOf: asset) }
+            (plain.colorPrimaries, plain.colorTransferFunction, plain.colorYCbCrMatrix) = (AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrix_ITU_R_709_2)
+            let output = AVAssetReaderVideoCompositionOutput(videoTracks: [picture], videoSettings: pixels)
+            output.videoComposition = plain
+            // (It comes out the right way up already.)
+            (from, shown) = (output, plain.renderSize)
+        } else { (from, shown) = (AVAssetReaderTrackOutput(track: picture, outputSettings: pixels), size) }
         from.alwaysCopiesSampleData = false
+        let scale = min(1, Double(short) / Double(max(min(shown.width, shown.height), 1))), width = max(Int((shown.width * scale / 2).rounded()) * 2, 2), height = max(Int((shown.height * scale / 2).rounded()) * 2, 2)
         let to = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height, AVVideoScalingModeKey: AVVideoScalingModeResizeAspect,
             AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: Int(bits), AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel, AVVideoMaxKeyFrameIntervalDurationKey: 4]
         ])
-        to.transform = turn
+        if !isHDR { to.transform = turn }
         guard reader.canAdd(from), writer.canAdd(to) else { throw ConvertTrouble("macOS can't convert this film") }
         reader.add(from)
         writer.add(to)
-        var pairs: [(AVAssetReaderTrackOutput, AVAssetWriterInput)] = [(from, to)]
+        var pairs: [(AVAssetReaderOutput, AVAssetWriterInput)] = [(from, to)]
         if let sound {
-            let out = AVAssetReaderTrackOutput(track: sound, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM])
+            // (Surround sound is mixed while it's read.)
+            let out = AVAssetReaderTrackOutput(track: sound, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVNumberOfChannelsKey: isMono ? 1 : 2, AVSampleRateKey: 44_100, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false])
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: isMono ? 1 : 2, AVSampleRateKey: 44_100, AVEncoderBitRateKey: Int(soundBits)])
             if reader.canAdd(out), writer.canAdd(input) { reader.add(out); writer.add(input); pairs.append((out, input)) }
         }
         guard reader.startReading(), writer.startWriting() else { throw ConvertTrouble("macOS can't convert this film") }
         writer.startSession(atSourceTime: .zero)
-        let group = DispatchGroup()
+        let group = DispatchGroup(), ends = Ends(pairs.count, group)
         for (i, (out, input)) in pairs.enumerated() {
             group.enter()
-            var isOver = false
             input.requestMediaDataWhenReady(on: DispatchQueue(label: "notchisland.film.\(i)")) { [work] in
-                while input.isReadyForMoreMediaData, !isOver {
+                while input.isReadyForMoreMediaData, !ends.isOver(i) {
                     guard !work.isCancelled, let buffer = out.copyNextSampleBuffer(), input.append(buffer) else {
-                        isOver = true
-                        input.markAsFinished()
-                        group.leave()
-                        return
+                        if writer.status == .writing { input.markAsFinished() }
+                        return ends.end(i)
                     }
                     if i == 0, length > 0 { work.step(CMSampleBufferGetPresentationTimeStamp(buffer).seconds / length) }
                 }
             }
         }
-        group.wait()
-        if work.isCancelled || reader.status == .failed { reader.cancelReading(); writer.cancelWriting(); try work.check(); throw ConvertTrouble("The film can't be read to its end") }
+        // A writer that has given up never asks for more, so somebody has to look.
+        while group.wait(timeout: .now() + 0.3) == .timedOut {
+            if writer.status != .writing || reader.status == .failed || work.isCancelled { pairs.indices.forEach(ends.end) }
+        }
+        if work.isCancelled || reader.status == .failed || writer.status != .writing {
+            reader.cancelReading()
+            writer.cancelWriting()
+            try work.check()
+            throw ConvertTrouble(writer.status == .failed ? writer.error?.localizedDescription ?? "The film can't be written" : "The film can't be read to its end")
+        }
         let ended = DispatchSemaphore(value: 0)
         writer.finishWriting { ended.signal() }
         ended.wait()
         guard writer.status == .completed else { throw ConvertTrouble("The film can't be written") }
+    }
+
+    /// Picture and sound each come to their end once, whoever says so first.
+    private final class Ends {
+        private let lock = NSLock(), group: DispatchGroup
+        private var over: [Bool]
+        init(_ count: Int, _ group: DispatchGroup) { (over, self.group) = (Array(repeating: false, count: count), group) }
+        func isOver(_ i: Int) -> Bool { lock.lock(); defer { lock.unlock() }; return over[i] }
+        func end(_ i: Int) {
+            lock.lock()
+            let was = over[i]
+            over[i] = true
+            lock.unlock()
+            if !was { group.leave() }
+        }
     }
 }
 
