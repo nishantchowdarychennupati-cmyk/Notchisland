@@ -119,7 +119,7 @@ if part=='clicks':
     Z=[os.path.abspath('ci/z/'+f) for f in sorted(os.listdir('ci/z'))]; start(shelfItems=Z[:5]); away()
     for t in ('some text','https://www.apple.com/mac'): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.1)
     def find(label):
-        rows=[l.split('\t') for l in ui('list').splitlines()]; return next((r for r in rows if len(r)>6 and re.search(label,r[3])),None)
+        rows=[l.split('\t') for l in ui('list').splitlines()]; return next((r for r in rows if len(r)>6 and re.search(label,r[3]+' '+r[4])),None)
     def go(label):
         r=find(label)
         if not r: say('nothing called',label); return None
@@ -153,3 +153,7 @@ if part=='clicks':
         mouse('click'); time.sleep(1); r=go('Zoom'); say('zoom',r)
         if r: mouse('down'); a,b=r[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; mouse('dragto',x+w*0.8,y+h/2,0.4); shot('drag-zoom',BOX); mouse('up'); time.sleep(0.3); say('zoom',find('Zoom'))
     away(); url('notchisland://close')
+    wins=lambda: [l.split('\t')[2] for l in run('./ui','windows',pid()).splitlines() if l.count('\t')>2]
+    time.sleep(1); before=wins(); mouse('key',11,'co'); time.sleep(1.6); shot('basket'); one=wins(); say('windows before and with a basket:',len(before),len(one))
+    if go('Another basket'): mouse('click'); time.sleep(1.4); shot('basket-two'); two=wins(); say('after a click on +:',len(two))
+    if go('Close and empty'): mouse('click'); time.sleep(1.2); say('after a click on x:',len(wins())); shot('basket-closed')
