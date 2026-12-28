@@ -5,4 +5,4 @@ SDK=$B/sdk26/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk; SDKV=26.5;
 TC=$B/sw63/usr/bin                       # Swift 6.3.3 for Linux: it can also make code for the Mac
 # LLVM's linker for Mac files. Swift's own copy refuses macOS; the one that comes with Rust doesn't.
 LD=${LD64:-$(ls "$HOME"/.rustup/toolchains/*/lib/rustlib/*/bin/gcc-ld/ld64.lld /usr/bin/ld64.lld 2>/dev/null | head -1 || true)}
-common() { echo "-target $1-apple-macosx$MIN -sdk $SDK -resource-dir $M/res -module-cache-path $M/cache -swift-version 5 -target-sdk-version $SDKV -enable-cross-import-overlays -I $M/mod/$1"; }
+common() { echo "-target $1-apple-macosx$MIN -sdk $SDK -resource-dir $M/res -module-cache-path $M/cache -swift-version 5 -target-sdk-version $SDKV -enable-cross-import-overlays -I $M/mod/$1 -I $SRC/ThirdParty/libwebp/include"; }

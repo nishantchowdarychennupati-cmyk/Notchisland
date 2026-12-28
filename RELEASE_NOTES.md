@@ -1,11 +1,11 @@
 Download **NotchIsland.dmg** below, open it and drag NotchIsland into Applications.
-Already installed? Settings → General → About → Check Now.
+Already installed? Drag the new one over it. Or let it update itself: Settings → General → About, with the name of this repository under Update source.
 
 First launch: the app isn't notarized, so go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
 ## New in 11.0
 
-- **Drop a file on the notch, pick what it becomes.** A ring of formats opens around the notch: 111 things to do with 180 kinds of files, from HEIC to JPG and PDF to Word to a transcript of a film. It works on your Mac, never touches the original, and Undo is on the result. Hold ⌥ to see how small a file would get. Inspired by [flipfile](https://github.com/wcksnrdn/flipfile).
+- **Drop a file on the notch, pick what it becomes.** A ring of formats opens around the notch: 114 things to do with 181 kinds of files, from HEIC to JPG and PDF to Word to a transcript of a film. It works on your Mac, never touches the original, and Undo is on the result. Hold ⌥ to see how small a file would get. Inspired by [flipfile](https://github.com/wcksnrdn/flipfile).
 - **A photo editor and a page arranger.** Light, colour, ready-made looks, crop, turn and size for pictures. Move, turn and leave out pages of a PDF.
 - **PDF tools:** merge, split, number, stamp, translate, unlock printing, take the pictures out, make scans searchable.
 - **Your own ring.** Settings → Files & Convert: up to twelve slices for each kind of file, with ready-made sets for design, office, code and film.

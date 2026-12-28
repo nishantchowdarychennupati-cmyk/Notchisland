@@ -278,7 +278,7 @@ enum Cook {
             return [try finished(work.place(for: file, name: ArchiveTools.name(file), ending: id)) { try ArchiveTools.repack(file, as: id, to: $0, password: work.options.password, work: work) }]
         case .font:
             let fonts = try FontFile.read(try Data(contentsOf: file))
-            func write(_ font: FontFile) throws -> Data { id == "woff" ? font.woff() : id == "woff2" ? try font.woff2() ?? { throw ConvertTrouble("The font can't be written") }() : font.desktop() }
+            func write(_ font: FontFile) throws -> Data { id == "eot" ? font.eot() : id == "woff" ? font.woff() : id == "woff2" ? try font.woff2() ?? { throw ConvertTrouble("The font can't be written") }() : font.desktop() }
             func ending(_ font: FontFile) -> String { id == "desktop.font" ? font.ending : id }
             if fonts.count == 1 { return file.pathExtension.lowercased() == ending(fonts[0]) ? [file] : try make(nil, ending(fonts[0])) { try write(fonts[0]).write(to: $0) } }
             return try folder("fonts") { place in for (i, font) in fonts.enumerated() { try write(font).write(to: DropAction.unique(place.appendingPathComponent((font.name ?? "Font \(i + 1)").replacingOccurrences(of: "/", with: "-")).appendingPathExtension(ending(font)))) } }
@@ -367,7 +367,7 @@ enum Cook {
 
     private static func film(_ id: String, _ file: URL, _ kind: FileKind, _ work: Work, _ make: Make) throws -> [URL] {
         switch id {
-        case "mp4", "mov", "webm", "mkv", "avi": return file.pathExtension.lowercased() == id ? [file] : try make(nil, id) { try MovieTools.film(file, to: id, result: $0, work: work) }
+        case "mp4", "mov", "webm", "mkv", "avi", "flv": return file.pathExtension.lowercased() == id ? [file] : try make(nil, id) { try MovieTools.film(file, to: id, result: $0, work: work) }
         case "gif": return try make(nil, id) { try MovieTools.gif(file, to: $0, work: work) }
         case "film.mute": return try make("no sound", file.pathExtension.lowercased() == "mov" ? "mov" : "mp4") { try MovieTools.mute(file, to: $0, work: work) }
         case "film.1080", "film.720":
@@ -378,7 +378,7 @@ enum Cook {
             let words = Subtitles(words: try SpeechWriter.words(in: file, work: work)), format = id.replacingOccurrences(of: "words.", with: "")
             guard !words.cues.isEmpty else { throw ConvertTrouble("Nobody seems to speak in it") }
             return try write(words, as: format, named: file.deletingPathExtension().lastPathComponent) { try make(id.hasPrefix("words.") ? "transcript" : nil, $1, $2) }
-        case "m4a", "mp3", "wav", "aiff", "flac", "alac", "caf", "aac", "ogg", "opus":
+        case "m4a", "mp3", "wav", "aiff", "flac", "alac", "caf", "aac", "ogg", "opus", "wma":
             let ending = id == "alac" ? "m4a" : id
             if file.pathExtension.lowercased() == id { return [file] }
             return try make(id == "alac" && file.pathExtension.lowercased() == "m4a" ? "lossless" : nil, ending) { try MovieTools.sound(file, to: id, result: $0, work: work) }

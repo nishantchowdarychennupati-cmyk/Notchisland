@@ -19,6 +19,20 @@ extension FileKind {
     }
 }
 
+/// What the slice you point at lights up in.
+enum RingTint: String, CaseIterable, Identifiable {
+    case kind, accent, graphite
+    var id: Self { self }
+    var title: String { ["kind": "By kind of file", "accent": "The accent colour", "graphite": "Graphite"][rawValue]! }
+    static func colour(_ kind: FileKind) -> Color {
+        switch Preferences.shared.ringTint {
+        case .kind: return kind.tint
+        case .accent: return Preferences.shared.accentMode == .custom ? Color(hex: Preferences.shared.customAccentHex) ?? .accentColor : .accentColor
+        case .graphite: return Color(white: 0.5)
+        }
+    }
+}
+
 /// A slice with round corners, hanging from the middle of its top edge. Angles in degrees: 0 is right, 90 straight down.
 struct RingSlice: Shape {
     var from: Double
@@ -53,9 +67,11 @@ struct RingSlice: Shape {
 
 /// Where things are in the ring.
 enum RingSpace {
-    static let inner: CGFloat = 86
-    static let outer: CGFloat = 232
-    static let height: CGFloat = 244
+    /// Bigger, for those who like more room to aim. (Settings → Files & Convert.)
+    static var scale: CGFloat { Preferences.shared.bigRing ? 1.16 : 1 }
+    static var inner: CGFloat { (86 * scale).rounded() }
+    static var outer: CGFloat { (232 * scale).rounded() }
+    static var height: CGFloat { outer + 12 }
     static let edge = 3.0
 
     /// From the left (180°) to the right (0°).
@@ -104,7 +120,7 @@ private struct RingFan: View {
         let now = shown ?? ring.ring, isCurrent = now == ring.ring
         ZStack {
             ForEach(Array(now.slices.enumerated()), id: \.offset) { index, slice in
-                RingPiece(slice: slice, index: index, count: now.slices.count, isPointed: isCurrent && ring.pointed == slice, isOpen: isOpen, entry: entry, tint: ring.kind.tint, bytes: bytes(slice)) {
+                RingPiece(slice: slice, index: index, count: now.slices.count, isPointed: isCurrent && ring.pointed == slice, isOpen: isOpen, entry: entry, tint: RingTint.colour(ring.kind), bytes: bytes(slice)) {
                     let (a, b) = RingSpace.angles(index, of: now.slices.count)
                     if case .make(let id) = slice { if let recipe = Recipe.named(id) { onChoose(recipe) } } else { ring.go(slice, at: (180 - (a + b) / 2) / 180) }
                 }

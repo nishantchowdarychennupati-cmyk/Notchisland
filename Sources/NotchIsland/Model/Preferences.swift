@@ -544,6 +544,8 @@ final class Preferences: ObservableObject {
     /// The ring of formats while files are dragged to the notch.
     @Published var dropRing: Bool = true { didSet { save(dropRing, "dropRing") } }
     /// Your own first rings, by kind of file. A kind that isn't in here has the usual one.
+    @Published var ringTint: RingTint = .kind { didSet { save(ringTint.rawValue, "ringTint") } }
+    @Published var bigRing: Bool = false { didSet { save(bigRing, "bigRing") } }
     @Published var ringLayout: [String: [String]] = [:] { didSet { save(ringLayout, "ringLayout") } }
     @Published var convertQuality: Double = 0.9 { didSet { save(convertQuality, "convertQuality") } }
     /// 0: pictures keep their size.
@@ -962,6 +964,8 @@ final class Preferences: ObservableObject {
         dropActions = v("dropActions", ["shelf", "airdrop", "zip", "jpeg"])
         dropRing = v("dropRing", true)
         ringLayout = v("ringLayout", [String: [String]]())
+        ringTint = e("ringTint", .kind)
+        bigRing = v("bigRing", false)
         convertQuality = v("convertQuality", 0.9)
         convertLongSide = v("convertLongSide", 0)
         convertToShelf = v("convertToShelf", false)

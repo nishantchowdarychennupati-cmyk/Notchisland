@@ -13,6 +13,10 @@ struct ConvertPane: View {
             Section {
                 Toggle("Show the ring when files are dragged to the notch", isOn: $prefs.dropRing)
                 Toggle("Open the island for dragged files", isOn: $prefs.shelfOpenOnDrag)
+                if prefs.dropRing {
+                    Picker("What you point at lights up in", selection: $prefs.ringTint) { ForEach(RingTint.allCases) { Text($0.title).tag($0) } }
+                    Toggle("Bigger ring", isOn: $prefs.bigRing)
+                }
             } footer: {
                 Text("Drag files to the notch, point at a format, let go. The middle keeps them on the shelf. Hold ⌥ to see how small they’d get. Results land beside the originals, which are never touched. The ring was inspired by [flipfile](https://github.com/wcksnrdn/flipfile).")
             }

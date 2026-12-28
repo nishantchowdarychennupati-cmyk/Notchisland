@@ -22,6 +22,9 @@ open(out,'w').write('import Foundation\nenum Questions {\n'+part(q,'    private 
 P
               ;;
     claude)   for f in AgentMonitor AgentQuestions; do plain $S/Services/$f.swift > $2/$f.swift; done;;
+    convert)  for f in Tree TreeYAML TreeTOML DataTable Spreadsheet MiniZip Subtitles Prose ProseMarkdown ProseHTML ProseWord ProseBook ProsePages MP3Encoder MP3Tables; do
+                sed 's/^import Foundation$/import Foundation\n#if canImport(FoundationXML)\nimport FoundationXML\n#endif/' $S/Convert/$f.swift > $2/$f.swift; done
+              [ "$(uname)" = Darwin ] && cp $S/Convert/Deflate.swift $2/ ;;
     progress) python3 - "$S" "$2/Bar.swift" <<'P'
 import sys
 S,out=sys.argv[1:]; s=open(S+'/Views/Components.swift').read(); b=s[s.index('    final class BarView: NSView {'):s.index('// MARK: - HUD bar and meters')].rstrip()
@@ -35,4 +38,4 @@ one() {
   "$SWIFTC" -swift-version 5 -suppress-warnings $d/*.swift -o $d/run > $log 2>&1 || { grep 'error:' $log | head -5; echo "✗ $1: doesn't compile"; return 1; }
   HOME=$d/home CFFIXED_USER_HOME=$d/home $d/run $d/home > $log 2>&1; local code=$?
   if [ $code = 0 ] && ! grep -q '✗\|failed' $log; then echo "✓ $1: $(tail -1 $log)"; else tail -8 $log; echo "✗ $1"; return 1; fi; }
-P=(); for s in "${@:-words players typing claude progress}"; do for n in $s; do one $n & P+=($!); done; done; bad=0; for p in "${P[@]}"; do wait $p || bad=1; done; exit $bad
+P=(); for s in "${@:-words players typing claude progress convert}"; do for n in $s; do one $n & P+=($!); done; done; bad=0; for p in "${P[@]}"; do wait $p || bad=1; done; exit $bad

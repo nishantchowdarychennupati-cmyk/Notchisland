@@ -1,6 +1,6 @@
 import Foundation
 
-/// Fonts for computers (TTF, OTF) and for websites (WOFF, WOFF2), there and back, with every table as it was.
+/// Fonts for computers (TTF, OTF) and for websites (WOFF, WOFF2, EOT), there and back, with every table as it was.
 struct FontFile {
     struct Table { var tag: String; var data: Data }
 
@@ -11,6 +11,20 @@ struct FontFile {
     var ending: String { flavour == Data("OTTO".utf8) ? "otf" : "ttf" }
 
     subscript(_ tag: String) -> Data? { tables.first { $0.tag == tag }?.data }
+
+    /// One of its names, as Windows has them: 1 family, 2 style, 4 all of it, 5 version. Two bytes a letter, small end first.
+    private func windowsName(_ id: Int) -> Data {
+        guard let names = self["name"], names.count > 6 else { return Data() }
+        let r = Reader(names), start = r.u16(4)
+        for i in 0..<r.u16(2) {
+            let at = 6 + i * 12, length = r.u16(at + 8), offset = start + r.u16(at + 10)
+            guard r.u16(at) == 3, r.u16(at + 6) == id, offset + length <= names.count else { continue }
+            var out = Data()
+            for k in stride(from: 0, to: length - 1, by: 2) { out += [UInt8(r.u8(offset + k + 1)), UInt8(r.u8(offset + k))] }
+            return out
+        }
+        return Data()
+    }
 
     /// What it's called, for the files of a collection.
     var name: String? {
@@ -48,6 +62,14 @@ struct FontFile {
         case "wOFF": return [try woff(data, r)]
         case "wOF2": return [try WOFF2.read(data)]
         case "ttcf": return try (0..<min(r.u32(8), 256)).map { try plain(data, r, at: r.u32(12 + $0 * 4)) }
+        case _ where data.count > 82 && data[34] == 0x4C && data[35] == 0x50 && data[8] <= 2 && data[9] == 0:
+            // Internet Explorer's: a desktop font behind a head of its own.
+            func small(_ at: Int) -> Int { r.u8(at) | r.u8(at + 1) << 8 | r.u8(at + 2) << 16 | r.u8(at + 3) << 24 }
+            let length = small(4), flags = small(12)
+            guard flags & 4 == 0 else { throw Tree.Trouble(words: "This EOT font is packed in a way only Internet Explorer knows") }
+            guard length > 12, length <= data.count else { throw broken }
+            let inside = data.suffix(length)
+            return try read(flags & 0x1000_0000 == 0 ? Data(inside) : Data(inside.map { $0 ^ 0x50 }))
         default:
             guard mark == Data([0, 1, 0, 0]) || ["OTTO", "true", "typ1"].contains(String(decoding: mark, as: UTF8.self)) else { throw Tree.Trouble(words: "It isn't a font") }
             return [try plain(data, r, at: 0)]
@@ -132,6 +154,22 @@ struct FontFile {
     }
 
     func woff2() -> Data? { WOFF2.write(self) }
+
+    /// For Internet Explorer 6 to 11 (Embedded OpenType, as Microsoft gave it to the W3C).
+    func eot() -> Data {
+        let font = desktop(), look = Reader(self["OS/2"] ?? Data()), head = Reader(Data(font))
+        func small(_ value: Int, _ size: Int) -> Data { Data((0..<size).map { UInt8(truncatingIfNeeded: value >> (8 * $0)) }) }
+        var sum = 0
+        for i in 0..<head.u16(4) where head.u32(12 + i * 16) == 0x6865_6164 { sum = head.u32(head.u32(12 + i * 16 + 8) + 8) }
+        var rest = small(font.count, 4) + small(0x0002_0001, 4) + small(0, 4)
+        rest += Data((0..<10).map { UInt8(look.u8(32 + $0)) }) + [1, look.u16(62) & 1 == 1 ? 1 : 0]
+        rest += small(look.u16(4), 4) + small(look.u16(8), 2) + small(0x504C, 2)
+        for at in [42, 46, 50, 54, 78, 82] { rest += small(look.u32(at), 4) }
+        rest += small(sum, 4) + Data(count: 16)
+        for id in [1, 2, 5, 4] { let name = windowsName(id); rest += Data(count: 2) + small(name.count, 2) + name }
+        rest += Data(count: 4) + font  // (No list of websites it's meant for.)
+        return small(rest.count + 4, 4) + rest
+    }
 
     // MARK: WOFF2
 

@@ -7,7 +7,7 @@ fat() { # out in…
   python3 -I $L/fat.py "$@"; }
 fat $APP/Contents/MacOS/NotchIsland $(for a in "${ARCHS[@]}"; do echo $M/bin/NotchIsland.$a; done); chmod 755 $APP/Contents/MacOS/NotchIsland
 cp $SRC/Info.plist $APP/Contents/Info.plist; printf 'APPL????' > $APP/Contents/PkgInfo
-cp $SRC/Resources/AppIcon.icns $APP/Contents/Resources/; cp -R $SRC/BrowserExtension $APP/Contents/Resources/; cp -R $SRC/Resources/Scenes $APP/Contents/Resources/
+cp $SRC/Resources/AppIcon.icns $APP/Contents/Resources/; cp $SRC/ThirdParty/LICENSES.md $APP/Contents/Resources/Licences.txt; cp -R $SRC/BrowserExtension $APP/Contents/Resources/; cp -R $SRC/Resources/Scenes $APP/Contents/Resources/
 MRA=$SRC/ThirdParty/mediaremote-adapter; FW=$APP/Contents/Frameworks/MediaRemoteAdapter.framework; mkdir -p $FW/Versions/A/Resources $FW/Versions/A/Headers
 fat $FW/Versions/A/MediaRemoteAdapter $(for a in "${ARCHS[@]}"; do echo $M/bin/MediaRemoteAdapter.$a; done); chmod 755 $FW/Versions/A/MediaRemoteAdapter
 cp $MRA/include/MediaRemoteAdapter.h $FW/Versions/A/Headers/

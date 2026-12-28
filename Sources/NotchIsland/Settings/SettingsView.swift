@@ -1513,8 +1513,11 @@ struct AboutPane: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("NotchIsland").font(.system(size: 22, weight: .bold, design: .rounded))
                         Text("Version \(updater.currentVersion)").foregroundStyle(.secondary)
-                        Text("Turns the MacBook notch into a live, interactive island.")
-                            .font(.callout).foregroundStyle(.secondary)
+                        HStack(spacing: 14) {
+                            if let page = URL(string: "https://github.com/" + Updater.repository), !Updater.repository.isEmpty { Link("Releases", destination: page) }
+                            Button("Licences") { if let file = Bundle.main.url(forResource: "Licences", withExtension: "txt") { NSWorkspace.shared.open(file) } }.buttonStyle(.link)
+                        }
+                        .font(.callout)
                     }
                 }
                 .padding(.vertical, 6)

@@ -176,7 +176,7 @@ enum MovieTools {
     ]
 
     static func sound(_ url: URL, to format: String, result: URL, work: Work) throws {
-        if ["ogg", "opus"].contains(format) { return try helper(url, soundArguments(format), to: result, work: work) }
+        if ["ogg", "opus", "wma"].contains(format) { return try helper(url, soundArguments(format), to: result, work: work) }
         let folder = try DocumentTools.temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         // Tags and cover come along where macOS writes them.
@@ -273,7 +273,7 @@ enum MovieTools {
     }
 
     private static func soundArguments(_ format: String) -> [String] {
-        ["-vn"] + (["ogg": ["-c:a", "libvorbis", "-q:a", "6"], "opus": ["-c:a", "libopus", "-b:a", "128k"], "mp3": ["-c:a", "libmp3lame", "-q:a", "2"], "flac": ["-c:a", "flac"], "wav": ["-c:a", "pcm_s16le"], "aiff": ["-c:a", "pcm_s16be"], "alac": ["-c:a", "alac"], "aac": ["-c:a", "aac", "-b:a", "256k"]][format] ?? ["-c:a", "aac", "-b:a", "256k"])
+        ["-vn"] + (["ogg": ["-c:a", "libvorbis", "-q:a", "6"], "opus": ["-c:a", "libopus", "-b:a", "128k"], "wma": ["-c:a", "wmav2", "-b:a", "192k"], "mp3": ["-c:a", "libmp3lame", "-q:a", "2"], "flac": ["-c:a", "flac"], "wav": ["-c:a", "pcm_s16le"], "aiff": ["-c:a", "pcm_s16be"], "alac": ["-c:a", "alac"], "aac": ["-c:a", "aac", "-b:a", "256k"]][format] ?? ["-c:a", "aac", "-b:a", "256k"])
     }
 
     private static func helper(_ url: URL, _ arguments: [String], to result: URL, work: Work) throws {

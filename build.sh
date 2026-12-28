@@ -27,6 +27,7 @@ if ! xcrun vtool -show-build "${APP}/Contents/MacOS/NotchIsland" | grep -q "sdk 
 fi
 cp Info.plist "${APP}/Contents/Info.plist"
 cp Resources/AppIcon.icns "${APP}/Contents/Resources/AppIcon.icns"
+cp ThirdParty/LICENSES.md "${APP}/Contents/Resources/Licences.txt"
 cp -R BrowserExtension "${APP}/Contents/Resources/BrowserExtension"
 # The rooms the record plays in (rendered for NotchIsland).
 cp -R Resources/Scenes "${APP}/Contents/Resources/Scenes"

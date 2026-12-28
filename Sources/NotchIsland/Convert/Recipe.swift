@@ -66,7 +66,7 @@ enum FileKind: String, CaseIterable, Identifiable, Codable {
         .audio: "mp3 m4a m4b m4r aac wav aif aiff aifc flac caf ogg oga opus wma amr au ac3 eac3",
         .subtitles: "srt vtt ass ssa lrc sbv ttml dfxp smi sami",
         .archive: "zip zipx 7z rar tar gz tgz bz2 tbz tbz2 xz txz zst tzst lz lzma z cbz cbr cb7 cbt iso cab cpio xar deb jar lha lzh",
-        .font: "ttf otf ttc otc woff woff2"
+        .font: "ttf otf ttc otc woff woff2 eot"
     ]
     private static let byEnding: [String: FileKind] = {
         var all: [String: FileKind] = [:]
@@ -211,6 +211,7 @@ struct Recipe: Identifiable, Hashable {
         format("webm", "WebM", "", "film", [.video], helper: true, "For websites"),
         format("mkv", "MKV", "", "film", [.video], helper: true, "Holds any film and its subtitles"),
         format("avi", "AVI", "", "film", [.video], helper: true, "For old players"),
+        format("flv", "FLV", "", "film", [.video], helper: true, "For websites from the days of Flash"),
         tool("film.mute", "Mute", "no sound", "speaker.slash", [.video], "The picture isn't touched"),
         tool("film.1080", "1080p", "", "tv", [.video], "At most Full HD"),
         tool("film.720", "720p", "", "tv", [.video], "At most HD, for sending"),
@@ -224,6 +225,7 @@ struct Recipe: Identifiable, Hashable {
         format("aac", "AAC", "", "waveform", [.audio, .video], "Bare AAC, for devices that ask for it"),
         format("ogg", "OGG", "", "waveform", [.audio, .video], helper: true, "For games and Linux"),
         format("opus", "Opus", "", "waveform", [.audio, .video], helper: true, "The best sound for its size"),
+        format("wma", "WMA", "", "waveform", [.audio, .video], helper: true, "For old Windows programs"),
         // Words with times
         format("srt", "SRT", "subtitles", "captions.bubble", [.audio, .video, .subtitles], "Subtitles for any player. Speech is written down on this Mac"),
         format("vtt", "VTT", "web", "captions.bubble", [.audio, .video, .subtitles], "Subtitles for websites"),
@@ -248,7 +250,8 @@ struct Recipe: Identifiable, Hashable {
         // Letters
         format("desktop.font", "TTF / OTF", "to install", "textformat", [.font], "To install on a computer"),
         format("woff2", "WOFF2", "web", "globe", [.font], "For websites, the smallest"),
-        format("woff", "WOFF", "web", "globe", [.font], "For websites, older browsers too")
+        format("woff", "WOFF", "web", "globe", [.font], "For websites, older browsers too"),
+        format("eot", "EOT", "old web", "globe", [.font], "For websites in Internet Explorer")
     ]
 }
 
@@ -290,7 +293,7 @@ struct Ring: Identifiable, Equatable {
         .audio: "mp3 m4a wav flac aiff >smaller >words >audio.more",
         .subtitles: "srt vtt ass lrc txt md docx sbv ttml",
         .archive: "unpack zip 7z tar.gz tar.xz cbz",
-        .font: "woff2 woff desktop.font zip",
+        .font: "woff2 woff desktop.font eot zip",
         .other: "zip zip.lock 7z tar.gz tar.xz >pack.more"
     ]
 
@@ -302,8 +305,8 @@ struct Ring: Identifiable, Equatable {
         Ring("turn", "Turn", "rotate.right", "turn.right turn.left turn.half flip.across flip.down grey <"),
         Ring("pdf.tools", "Tools", "wand.and.stars", "pdf.split pdf.images turn.right pdf.numbers pdf.stamp pdf.unlock pdf.translate pptx text <"),
         Ring("data.more", "More", "ellipsis", "tsv jsonl toml html <"),
-        Ring("film.more", "More", "ellipsis", "film.1080 webm mkv avi wav flac <"),
-        Ring("audio.more", "More", "ellipsis", "alac aac caf ogg opus <"),
+        Ring("film.more", "More", "ellipsis", "film.1080 webm mkv avi flv wav flac <"),
+        Ring("audio.more", "More", "ellipsis", "alac aac caf ogg opus wma <"),
         Ring("words", "Words", "captions.bubble", "words.txt words.md words.docx srt vtt lrc ass <"),
         Ring("pack.more", "More", "ellipsis", "tar.zst tar.bz2 tar cbz <")
     ].map { ($0.id, $0) })
