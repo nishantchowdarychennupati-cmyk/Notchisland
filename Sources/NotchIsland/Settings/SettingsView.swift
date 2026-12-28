@@ -241,7 +241,7 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 if pane != .home { PaneHeader(pane: pane, title: subject.title) }
                 if subject.pages.count > 1 {
-                    Picker("", selection: $pane) { ForEach(subject.pages, id: \.pane) { Text($0.name).tag($0.pane) } }
+                    Picker("Page", selection: $pane) { ForEach(subject.pages, id: \.pane) { Text($0.name).tag($0.pane) } }
                         .pickerStyle(.segmented).labelsHidden().fixedSize().padding(.top, 8).padding(.bottom, 2)
                 }
                 detail(pane)
@@ -800,7 +800,7 @@ struct MirrorPane: View {
                 HStack {
                     Button("Open Camera Window") { model.openCameraWindow() }
                     Button("Video Effects…") { camera.showVideoEffects() }
-                    Button("Refresh") { camera.refreshDevices() }
+                    DoneButton(title: "Look for Cameras") { camera.refreshDevices() }
                 }
             } header: {
                 Text("Camera")
@@ -1300,7 +1300,7 @@ struct ClipboardPane: View {
             }
 
             Section {
-                Button("Clear History", role: .destructive) { store.clear() }
+                Button("Clear History", role: .destructive) { store.clear() }.disabled(store.items.allSatisfy { $0.pinned || $0.isFlagged })
             }
         }
     }
@@ -1342,7 +1342,7 @@ struct ActionsPane: View {
                         }
                     }
                     .task { intelligence = await Task.detached { Intelligence.problem }.value }
-                    DisclosureGroup("What you can say") {
+                    Fold(title: "What you can say") {
                         ForEach(["“Timer ten minutes for the pasta” · “Start a focus session”", "“Remind me to call mum at six” · “Schedule lunch tomorrow at one”",
                                  "“Add milk to my to-dos” · “Take a note…”", "“Next song” · “Volume to 40” · “Stop the music in half an hour”",
                                  "“Open Safari” · “Quit Mail” · “Put this window on the left”", "“Turn on dark mode” · “Turn Wi-Fi off” · “Keep the Mac awake”",
@@ -1374,7 +1374,7 @@ struct ActionsPane: View {
                     }
                 }
                 HStack {
-                    Button("Refresh") { shortcuts.reload() }
+                    DoneButton(title: "Read Them Again") { shortcuts.reload() }
                     Button("Open Shortcuts") { shortcuts.openApp() }
                 }
             } header: {
@@ -1547,7 +1547,7 @@ struct AboutPane: View {
             }
 
             Section {
-                DisclosureGroup("Update source") {
+                Fold(title: "Update source") {
                     TextField("owner/repository", text: $updateSource).onSubmit { Updater.repository = updateSource }
                     Button("Save") { Updater.repository = updateSource }.disabled(updateSource == Updater.repository)
                     Text("The GitHub repository whose releases this copy updates from. Leave it empty to turn update checks off. A private one needs a token: see Code & AI.").font(.callout).foregroundStyle(.secondary)
@@ -1581,5 +1581,52 @@ struct AboutPane: View {
         case .installing: return "Installing…"
         case .failed(let message): return message
         }
+    }
+}
+
+/// A button for something you can't watch happen: it says so for a moment when it's done.
+struct DoneButton: View {
+    let title: String
+    var done = "Done"
+    /// Whether it went well.
+    var worked: () -> Bool = { true }
+    let action: () -> Void
+    @State private var isDone = false
+
+    var body: some View {
+        Button {
+            action()
+            guard worked() else { return }
+            isDone = true
+            Task { try? await Task.sleep(for: .seconds(1.6)); isDone = false }
+        } label: {
+            ZStack {
+                Text(title).opacity(isDone ? 0 : 1)
+                Label(done, systemImage: "checkmark").opacity(isDone ? 1 : 0)
+            }
+            .animation(.easeOut(duration: 0.15), value: isDone)
+        }
+        .accessibilityLabel(isDone ? done : title)
+    }
+}
+
+/// A line in a form that opens to show more. All of it can be clicked, not only the arrow.
+struct Fold<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: () -> Content
+    @State private var isOpen = false
+
+    var body: some View {
+        Button { withAnimation(.easeOut(duration: 0.2)) { isOpen.toggle() } } label: {
+            HStack {
+                Text(title)
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).rotationEffect(.degrees(isOpen ? 90 : 0))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(isOpen ? "Open" : "Closed")
+        if isOpen { content() }
     }
 }

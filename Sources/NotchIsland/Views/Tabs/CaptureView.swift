@@ -68,33 +68,20 @@ struct CaptureView: View {
     }
 
     private var shotOptions: some View {
-        Menu {
-            Picker("Delay", selection: $prefs.shotDelay) {
-                Text("No Delay").tag(0)
-                Text("3 Seconds").tag(3)
-                Text("5 Seconds").tag(5)
-                Text("10 Seconds").tag(10)
-            }
-            Picker("After Taking", selection: $prefs.shotDestination) {
-                Text("Save to Folder").tag("file")
-                Text("Copy to Clipboard").tag("clipboard")
-                Text("Save and Copy").tag("both")
-            }
-            Picker("Format", selection: $prefs.shotFormat) {
-                ForEach(ScreenCaptureService.formats, id: \.self) { Text($0.uppercased()).tag($0) }
-            }
-            Divider()
-            Toggle("Include the Pointer", isOn: $prefs.shotCursor)
-            Toggle("Window Shadow", isOn: $prefs.shotShadow)
-            Toggle("Shutter Sound", isOn: $prefs.shotSound)
-            Toggle("Add to File Shelf", isOn: $prefs.captureToShelf)
-            Toggle("Open After Capturing", isOn: $prefs.captureOpenAfter)
-            Divider()
-            Button("macOS Screenshot Toolbar") { afterClosing { capture.openScreenshotToolbar() } }
-        } label: { Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).frame(width: 22, height: 18).contentShape(Rectangle()) }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        MenuButton { [
+            .menu("Delay", MenuLine.choice($prefs.shotDelay, [(0, "No Delay"), (3, "3 Seconds"), (5, "5 Seconds"), (10, "10 Seconds")])),
+            .menu("After Taking", MenuLine.choice($prefs.shotDestination, [("file", "Save to Folder"), ("clipboard", "Copy to Clipboard"), ("both", "Save and Copy")])),
+            .menu("Format", MenuLine.choice($prefs.shotFormat, ScreenCaptureService.formats.map { ($0, $0.uppercased()) })),
+            .divider,
+            .toggle("Include the Pointer", $prefs.shotCursor),
+            .toggle("Window Shadow", $prefs.shotShadow),
+            .toggle("Shutter Sound", $prefs.shotSound),
+            .toggle("Add to File Shelf", $prefs.captureToShelf),
+            .toggle("Open After Capturing", $prefs.captureOpenAfter),
+            .divider,
+            .item("macOS Screenshot Toolbar") { afterClosing { capture.openScreenshotToolbar() } },
+        ] } label: { Image(systemName: "ellipsis") }
+        .buttonStyle(IconButtonStyle(size: 20))
         .hint("Screenshot options")
     }
 
@@ -174,21 +161,19 @@ struct CaptureView: View {
     }
 
     private var recordOptions: some View {
-        Menu {
-            Toggle("Highlight Clicks", isOn: $prefs.screenRecordClicks)
-            Toggle("Show the Pointer", isOn: $prefs.recCursor)
-            Toggle("3-Second Countdown", isOn: $prefs.recCountdown)
-            Toggle("Leave NotchIsland Out of the Video", isOn: $prefs.recExcludeIsland)
-            Divider()
-            Picker("Frame Rate", selection: $prefs.recFPS) { Text("30 fps").tag(30); Text("60 fps").tag(60) }
-            Picker("Format", selection: $prefs.recHEVC) { Text("HEVC (smaller files)").tag(true); Text("H.264 (plays everywhere)").tag(false) }
-            Divider()
-            Toggle("Add to File Shelf", isOn: $prefs.captureToShelf)
-            Toggle("Open After Recording", isOn: $prefs.captureOpenAfter)
-        } label: { Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).frame(width: 22, height: 18).contentShape(Rectangle()) }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
+        MenuButton { [
+            .toggle("Highlight Clicks", $prefs.screenRecordClicks),
+            .toggle("Show the Pointer", $prefs.recCursor),
+            .toggle("3-Second Countdown", $prefs.recCountdown),
+            .toggle("Leave NotchIsland Out of the Video", $prefs.recExcludeIsland),
+            .divider,
+            .menu("Frame Rate", MenuLine.choice($prefs.recFPS, [(30, "30 fps"), (60, "60 fps")])),
+            .menu("Format", MenuLine.choice($prefs.recHEVC, [(true, "HEVC (smaller files)"), (false, "H.264 (plays everywhere)")])),
+            .divider,
+            .toggle("Add to File Shelf", $prefs.captureToShelf),
+            .toggle("Open After Recording", $prefs.captureOpenAfter),
+        ] } label: { Image(systemName: "ellipsis") }
+            .buttonStyle(IconButtonStyle(size: 20))
             .disabled(capture.isRecording)
             .hint("Recording options")
     }

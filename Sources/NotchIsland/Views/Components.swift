@@ -691,6 +691,7 @@ struct IslandSlider: View {
     let value: Double
     let symbol: String
     var color: Color = .white
+    var height: CGFloat = 26
     let onChange: (Double) -> Void
 
     @State private var dragValue: Double?
@@ -722,7 +723,10 @@ struct IslandSlider: View {
                     .onEnded { _ in dragValue = nil }
             )
         }
-        .frame(height: 26)
+        .frame(height: height)
+        .accessibilityElement()
+        .accessibilityValue("\(Int((min(max(shown, 0), 1) * 100).rounded())) percent")
+        .accessibilityAdjustableAction { onChange(min(max(value + ($0 == .increment ? 0.0625 : -0.0625), 0), 1)) }
     }
 }
 

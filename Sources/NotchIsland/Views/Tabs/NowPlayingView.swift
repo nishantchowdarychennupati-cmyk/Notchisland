@@ -207,6 +207,7 @@ struct NowPlayingView: View {
                     .disabled(!audio.canSetVolume)
                     .opacity(audio.canSetVolume ? 1 : 0.35)
                     .help(audio.canSetVolume ? "Volume" : "This output has no volume of its own to change")
+                    .accessibilityLabel("Volume")
                     SleepMenu(sleep: model.sleepTimer, media: media, accent: accent)
                     OutputPicker(audio: audio, accent: accent)
                 }
@@ -432,33 +433,21 @@ private struct SleepMenu: View {
     let accent: Color
 
     var body: some View {
-        Menu {
-            Section("Stop the Music") {
-                ForEach([15, 30, 45, 60], id: \.self) { minutes in
-                    Button("In \(minutes) Minutes") { sleep.start(after: Double(minutes * 60)) }
-                }
-                if let track = media.current, track.duration > 0 {
-                    Button("When This Song Ends") { sleep.start(after: max(track.duration - media.position(at: Date()) - 8, 1)) }
-                }
-            }
-            if sleep.isFading {
-                Divider()
-                Button("Keep Playing") { sleep.cancel() }
-            }
-            if let end = sleep.endsAt {
-                Divider()
-                Button("Turn Off (stops at \(end.formatted(date: .omitted, time: .shortened)))") { sleep.cancel() }
-            }
-        } label: {
-            Image(systemName: sleep.endsAt == nil ? "moon.zzz" : "moon.zzz.fill")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(sleep.endsAt == nil ? Color.white.opacity(0.7) : accent)
-                .frame(width: 24, height: 24)
+        MenuButton { lines } label: {
+            Image(systemName: sleep.endsAt == nil ? "moon.zzz" : "moon.zzz.fill").foregroundStyle(sleep.endsAt == nil ? Color.white.opacity(0.7) : accent)
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .buttonStyle(IconButtonStyle(size: 24))
         .hint(sleep.endsAt.map { "The music stops at \($0.formatted(date: .omitted, time: .shortened))" } ?? "Sleep timer")
+    }
+
+    private var lines: [MenuLine] {
+        var lines: [MenuLine] = [.title("Stop the Music")] + [15, 30, 45, 60].map { minutes in .item("In \(minutes) Minutes") { sleep.start(after: Double(minutes * 60)) } }
+        if let track = media.current, track.duration > 0 {
+            lines.append(.item("When This Song Ends") { sleep.start(after: max(track.duration - media.position(at: Date()) - 8, 1)) })
+        }
+        if sleep.isFading { lines += [.divider, .item("Keep Playing") { sleep.cancel() }] }
+        if let end = sleep.endsAt { lines += [.divider, .item("Turn Off (stops at \(end.formatted(date: .omitted, time: .shortened)))") { sleep.cancel() }] }
+        return lines
     }
 }
 
@@ -718,35 +707,12 @@ struct OutputPicker: View {
     let accent: Color
 
     var body: some View {
-        Menu {
-            Section("Play Sound Through") {
-                ForEach(audio.outputs) { device in
-                    Button {
-                        audio.selectOutput(device.id)
-                    } label: {
-                        if device.id == audio.currentOutputID {
-                            Label(device.name, systemImage: "checkmark")
-                        } else {
-                            Label(device.name, systemImage: device.symbol)
-                        }
-                    }
-                }
-            }
-            Divider()
-            Button("Sound Settings…") {
-                if let url = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension") {
-                    NSWorkspace.shared.open(url)
-                }
-            }
-        } label: {
-            Image(systemName: audio.outputSymbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.85))
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .frame(width: 24, height: 24)
+        MenuButton {
+            [.title("Play Sound Through")]
+                + audio.outputs.map { device in .item(device.name, symbol: device.symbol, isOn: device.id == audio.currentOutputID) { audio.selectOutput(device.id) } }
+                + [.divider, .item("Sound Settings…") { SystemSettingsLink.openPane("com.apple.Sound-Settings.extension") }]
+        } label: { Image(systemName: audio.outputSymbol) }
+        .buttonStyle(IconButtonStyle(size: 24))
         // (The list keeps itself up to date. Reading it here held up the player just as it slid in.)
         .help("Sound output: \(audio.outputName)")
         .accessibilityLabel("Sound output")

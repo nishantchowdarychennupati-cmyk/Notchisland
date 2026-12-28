@@ -21,6 +21,10 @@ final class IslandPanel: NSPanel {
         panel.animationBehavior = .none
         // The island keeps answering while a file dialog is open.
         panel.worksWhenModal = true
+        // Another app is nearly always the active one, and without this no button would ever say what it does.
+        panel.allowsToolTipsWhenApplicationIsInactive = true
+        // The island is dark in light mode, too, and so are the menus that come out of it.
+        panel.appearance = NSAppearance(named: .darkAqua)
         return panel
     }
 }
@@ -854,6 +858,8 @@ final class IslandWindowController {
     /// Reasons to stay open with the pointer elsewhere.
     private var isHeldOpen: Bool {
         teleprompterHoldsOpen || model.keyboardHold || model.isPinned || model.assistant.isBusy
+            // A menu is open: the pointer is on its way to one of the lines.
+            || RunLoop.main.currentMode == .eventTracking
     }
 
     /// The island is closed and at rest and the pointer is nowhere near it. This is the case for nearly every

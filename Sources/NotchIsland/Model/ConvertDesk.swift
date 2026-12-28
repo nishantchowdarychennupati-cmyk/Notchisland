@@ -102,9 +102,11 @@ extension IslandModel {
         case .made(let record, let troubles):
             let isOnShelf = record.urls.contains { $0.path.hasPrefix(ShelfStore.inbox.path) }
             if prefs.convertToShelf || isOnShelf { shelf.add(record.urls) }
+            // (Short enough to stand beside the two buttons.)
+            let size = record.sizes?.components(separatedBy: " → ").last ?? ""
             var detail = record.sizes ?? ""
-            if let saved = record.saved, saved >= 5 { detail = "\(record.sizes ?? "") · \(saved)% smaller" }
-            if isOnShelf { detail = "On the shelf · \(detail)" }
+            if let saved = record.saved, saved >= 5 { detail = "\(size), \(saved)% smaller" }
+            if isOnShelf { detail = size.isEmpty ? "On the shelf" : "On the shelf, \(size)" }
             if let trouble = troubles.first { detail = troubles.count == 1 ? trouble : "\(troubles.count) didn’t work: \(trouble)" }
             let tint = FileKind.of(record.urls).tint
             notify(Notice(id: "convert", symbol: Recipe.named(record.recipe)?.symbol ?? "checkmark", color: tint, title: record.urls.count == 1 ? record.urls[0].lastPathComponent : record.title,

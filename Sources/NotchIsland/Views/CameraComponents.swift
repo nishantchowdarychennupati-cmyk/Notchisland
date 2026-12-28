@@ -181,26 +181,9 @@ struct CameraToolbar: View {
             Button { camera.showVideoEffects() } label: { Image(systemName: "wand.and.stars") }
                 .hint("Video Effects: Portrait, Studio Light, Center Stage, backgrounds")
 
-            Menu {
-                ForEach(camera.devices, id: \.uniqueID) { device in
-                    Button {
-                        camera.select(device)
-                    } label: {
-                        if device.uniqueID == camera.currentDeviceID {
-                            Label(device.localizedName, systemImage: "checkmark")
-                        } else {
-                            Text(device.localizedName)
-                        }
-                    }
-                }
-                if camera.devices.isEmpty { Text("No cameras found") }
-            } label: {
-                Image(systemName: "arrow.triangle.2.circlepath.camera")
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .frame(width: size, height: size)
+            MenuButton {
+                camera.devices.isEmpty ? [.title("No cameras found")] : camera.devices.map { device in .item(device.localizedName, isOn: device.uniqueID == camera.currentDeviceID) { camera.select(device) } }
+            } label: { Image(systemName: "arrow.triangle.2.circlepath.camera") }
             .hint("Choose camera (built-in, iPhone or external)")
             .disabled(camera.isRecording)
         }

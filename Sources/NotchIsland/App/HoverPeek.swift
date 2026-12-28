@@ -11,7 +11,10 @@ final class HoverPeek {
     private var currentURL: URL?
 
     /// Files that come to lie under a pointer that hasn't moved since you let something go aren't what you're looking at.
-    func rest() { (restingPlace, pending) = (NSEvent.mouseLocation, nil) }
+    func rest() {
+        pending?.cancel()
+        restingPlace = NSEvent.mouseLocation
+    }
     private var restingPlace: NSPoint?
 
     /// Shows the preview for `url` after a short rest (so moving across items doesn't flash previews).

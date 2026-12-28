@@ -117,5 +117,27 @@ if part=='menus':
         url('notchisland://open?tab='+tab); time.sleep(1.6)
         rows=[l.split('\t') for l in ui('list').splitlines()]; hit=next((r for r in rows if len(r)>6 and re.search(label,r[3]) and ('Menu' in r[1] or 'PopUp' in r[1])),None)
         if not hit: say(name,'no menu button among',[r[3] for r in rows if len(r)>3][:40]); continue
-        a,b=hit[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; mouse('move',x+w/2,y+h/2,0.3); time.sleep(0.3); mouse('click'); time.sleep(0.8); shot('menu-'+name,(W//2-520,0,1040,460)); mouse('escape'); time.sleep(0.5); url('notchisland://close'); time.sleep(0.6)
+        a,b=hit[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; mouse('move',x+w/2,y+h/2,0.3); time.sleep(0.3); mouse('click'); time.sleep(0.8); shot('menu-'+name,(W//2-520,0,1040,460)); mouse('escape'); time.sleep(0.6); mouse('move',W/2,H-200,0.2); url('notchisland://open?tab='+tab); time.sleep(1.2); say(name,'as VoiceOver does it:',ui('press',label)); time.sleep(0.6); shot('menu-'+name+'-voice',(W//2-520,0,1040,460)); mouse('escape'); time.sleep(0.5); url('notchisland://close'); time.sleep(0.6)
     url('notchisland://open?tab=agenda'); time.sleep(1.5); say(ui('press','New reminder')); time.sleep(1); shot('new-reminder',TOP); mouse('escape')
+if part=='clicks':
+    Z=[os.path.abspath('ci/z/'+f) for f in sorted(os.listdir('ci/z'))]; start(shelfItems=Z[:5]); away()
+    for t in ('some text','https://www.apple.com/mac'): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.1)
+    def find(label):
+        rows=[l.split('\t') for l in ui('list').splitlines()]; return next((r for r in rows if len(r)>6 and re.search(label,r[3])),None)
+    def go(label):
+        r=find(label)
+        if not r: say('nothing called',label); return None
+        a,b=r[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; mouse('move',x+w/2,y+h/2,0.3); time.sleep(0.35); return r
+    BOX=(W//2-520,0,1040,460)
+    url('notchisland://open?tab=controls'); time.sleep(1.6)
+    r=go('Keep Awake'); say('before',r); mouse('click'); time.sleep(0.9); say('after ',find('Keep Awake')); shot('click-awake',BOX); mouse('click'); time.sleep(0.5)
+    for tab,label,name in (('controls','^More','more'),('capture','Screenshot options','capture'),('home','Sound output|Sleep','sound'),('shelf','^More','files')):
+        url('notchisland://open?tab='+tab); time.sleep(1.5)
+        if not go(label): continue
+        mouse('down'); time.sleep(0.6); shot('hold-'+name,BOX); mouse('up'); time.sleep(0.4); shot('held-'+name,BOX); mouse('escape'); time.sleep(0.5)
+        if not go(label): continue
+        mouse('click'); time.sleep(0.1); shot('click-'+name,BOX); time.sleep(0.5); shot('clicked-'+name,BOX); mouse('escape'); time.sleep(0.4)
+    for tab,label,name in (('clipboard','some text','clipboard'),('shelf','photo','files'),('controls','Paper','paper')):
+        url('notchisland://open?tab='+tab); time.sleep(1.5)
+        if go(label): mouse('right'); time.sleep(0.6); shot('right-'+name,BOX); mouse('escape'); time.sleep(0.4)
+    url('notchisland://open?tab=translate'); time.sleep(1.5); say([(r.split('\t')[1],r.split('\t')[3]) for r in ui('list').splitlines() if len(r.split('\t'))>6 and ('Pop' in r or 'Menu' in r)])

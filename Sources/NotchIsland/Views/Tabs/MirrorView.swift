@@ -117,11 +117,10 @@ struct CameraAdjustments: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 if camera.devices.count > 1 {
-                    Menu(camera.devices.first { $0.uniqueID == camera.currentDeviceID }?.localizedName ?? "Camera") {
-                        ForEach(camera.devices, id: \.uniqueID) { device in Button(device.localizedName) { camera.select(device) } }
-                    }
-                    .fixedSize()
-                    .disabled(camera.isRecording)
+                    ChoiceButton(value: Binding(get: { camera.currentDeviceID ?? "" }, set: { id in if let device = camera.devices.first(where: { $0.uniqueID == id }) { camera.select(device) } }),
+                                 options: camera.devices.map { ($0.uniqueID, $0.localizedName) })
+                        .disabled(camera.isRecording)
+                        .help("Which camera")
                 }
                 Button("Effects…") { camera.showVideoEffects() }.buttonStyle(PillButtonStyle()).help("Portrait, Studio Light, Center Stage and backgrounds")
                 Spacer(minLength: 4)
@@ -170,12 +169,17 @@ struct CameraAdjustments: View {
     }
 
     private func slider(_ symbol: String, _ name: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View {
-        HStack(spacing: 9) {
-            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6)).frame(width: 18)
-            Slider(value: value, in: range).controlSize(.small).accessibilityLabel(name)
+        let start = range.contains(0) ? 0 : range.lowerBound, length = range.upperBound - range.lowerBound, isMoved = abs(value.wrappedValue - start) > 0.01
+        return HStack(spacing: 4) {
+            IslandSlider(value: (value.wrappedValue - range.lowerBound) / length, symbol: symbol, height: 22) { value.wrappedValue = range.lowerBound + $0 * length }
+                .help(name)
+                .accessibilityLabel(name)
+            Button { withAnimation(islandSpring) { value.wrappedValue = start } } label: { Image(systemName: "arrow.uturn.backward") }
+                .buttonStyle(IconButtonStyle(size: 20))
+                .hint("Put it back")
+                .opacity(isMoved ? 1 : 0)
+                .disabled(!isMoved)
         }
-        .help(name + ". Double-click the sign to put it back")
-        .onTapGesture(count: 2) { value.wrappedValue = range.contains(0) ? 0 : range.lowerBound }
     }
 }
 

@@ -250,6 +250,9 @@ final class ClipboardStore: ObservableObject {
         lastChangeCount = pasteboard.changeCount
     }
 
+    /// What's on the clipboard now came from here, so it isn't something new you've copied.
+    func skipLatest() { lastChangeCount = NSPasteboard.general.changeCount }
+
     /// Copies an item in another form.
     func copy(_ item: ClipItem, as text: String) {
         copyText(text)

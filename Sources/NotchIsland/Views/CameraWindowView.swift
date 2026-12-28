@@ -48,22 +48,8 @@ struct CameraWindowView: View {
             CameraModePicker(prefs: prefs, camera: camera, accent: model.accent)
             CameraToolbar(prefs: prefs, camera: camera, accent: model.accent, size: 26)
             ShutterButton(camera: camera, mode: prefs.cameraMode, size: 52)
-            Menu {
-                ForEach(MirrorFilter.allCases) { filter in
-                    Button {
-                        prefs.mirrorFilter = filter
-                    } label: {
-                        if prefs.mirrorFilter == filter { Label(filter.title, systemImage: "checkmark") } else { Text(filter.title) }
-                    }
-                }
-                Divider()
-                Toggle("Mirror Image", isOn: $prefs.mirrorFlip)
-            } label: {
-                Image(systemName: "camera.filters")
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
+            MenuButton { MenuLine.choice($prefs.mirrorFilter, MirrorFilter.allCases.map { ($0, $0.title) }) + [.divider, .toggle("Mirror Image", $prefs.mirrorFlip)] } label: { Image(systemName: "camera.filters") }
+            .buttonStyle(IconButtonStyle(size: 26))
             .hint("Filter")
             CaptureStrip(store: model.captures,
                          folder: prefs.cameraMode == .photo ? prefs.photoFolderURL : prefs.videoFolderURL,

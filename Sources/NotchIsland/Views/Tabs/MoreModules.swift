@@ -269,12 +269,8 @@ struct TranslatePanel: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Picker("", selection: $prefs.translateTarget) {
-                        ForEach(TranslateView.languages, id: \.code) { Text($0.name).tag($0.code) }
-                    }
-                    .labelsHidden()
-                    .controlSize(.small)
-                    .frame(width: 120)
+                    ChoiceButton(value: $prefs.translateTarget, options: TranslateView.languages.map { ($0.code, $0.name) })
+                        .help("The language it becomes")
                     if working || downloading { ProgressView().controlSize(.mini) }
                     Spacer()
                     Button { model.clipboard.copyText(result) } label: { Image(systemName: "doc.on.doc") }

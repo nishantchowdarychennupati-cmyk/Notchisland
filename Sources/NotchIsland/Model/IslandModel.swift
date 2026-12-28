@@ -260,7 +260,7 @@ final class IslandModel: ObservableObject {
         }
     }
     /// Copied things that wait for their ⌘V, one after the other.
-    lazy var pasteQueue = PasteQueue { [weak self] in self?.clipboard.place($0) }
+    lazy var pasteQueue = PasteQueue(put: { [weak self] in self?.clipboard.place($0) }, settled: { [weak self] in self?.clipboard.skipLatest() })
     /// Tells of changes on monitors that BetterDisplay controls.
     private var betterDisplay: BetterDisplayLink?
     /// The page with every module, over the tab you're on.
@@ -1043,6 +1043,7 @@ final class IslandModel: ObservableObject {
         if assistant.isBusy { assistant.dismiss() }
         if ring.isPicking { ring.letGo() }
         guard isOpen else { return }
+        HoverPeek.shared.hovering(nil)
         isOpen = false
         if showsAllModules { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if self?.isOpen == false { self?.showsAllModules = false } } }
         pull = 0

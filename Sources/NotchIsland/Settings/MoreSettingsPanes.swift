@@ -128,7 +128,7 @@ struct WorldPane: View {
                         } else {
                             Text(statusText).foregroundStyle(.secondary)
                         }
-                        Button("Refresh") { weather.refresh() }
+                        DoneButton(title: "Refresh") { weather.refresh() }
                     }
                 }
             } header: {

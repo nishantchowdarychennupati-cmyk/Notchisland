@@ -146,6 +146,7 @@ struct ControlsView: View {
             .disabled(!available)
             .opacity(available ? 1 : 0.35)
             .help(available ? name : "\(name) can’t be changed on this screen")
+            .accessibilityLabel(name)
     }
 
     /// Paper over the screen, with the starred papers behind a right click.
@@ -158,17 +159,15 @@ struct ControlsView: View {
 
     /// What's needed less often, with its name.
     private var more: some View {
-        Menu {
-            Button { away { model.breaks.start(trial: true) } } label: { Label("Rest Your Eyes", systemImage: "eye") }
-            Button { away { model.startCleaning() } } label: { Label("Clean the Keyboard", systemImage: "sparkles") }
-            Button { away { SystemSwitches.startScreenSaver() } } label: { Label("Screen Saver", systemImage: "sparkles.tv") }
-            Divider()
-            Button { away { SystemSwitches.missionControl() } } label: { Label("Mission Control", systemImage: "rectangle.3.group") }
-            Button { away { SystemSwitches.showDesktop() } } label: { Label("Show Desktop", systemImage: "menubar.dock.rectangle") }
-        } label: { ControlFace(symbol: "ellipsis", name: "More", isOn: false, tint: .white) }
-            .menuStyle(.button)
+        MenuButton { [
+            .item("Rest Your Eyes", symbol: "eye") { away { model.breaks.start(trial: true) } },
+            .item("Clean the Keyboard", symbol: "sparkles") { away { model.startCleaning() } },
+            .item("Screen Saver", symbol: "sparkles.tv") { away { SystemSwitches.startScreenSaver() } },
+            .divider,
+            .item("Mission Control", symbol: "rectangle.3.group") { away { SystemSwitches.missionControl() } },
+            .item("Show Desktop", symbol: "menubar.dock.rectangle") { away { SystemSwitches.showDesktop() } },
+        ] } label: { ControlFace(symbol: "ellipsis", name: "More", isOn: false, tint: .white) }
             .buttonStyle(TileStyle())
-            .menuIndicator(.hidden)
             .help("Rest your eyes, clean the keyboard and more")
     }
 

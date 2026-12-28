@@ -196,16 +196,12 @@ struct CountdownView: View {
                     Button { timer.add(minutes: 5) } label: { Label("+5 min", systemImage: "plus") }
                 }
                 Button { timer.cancel() } label: { Label("Stop", systemImage: "xmark") }
-                Menu {
-                    ForEach(Array(Set([1, 3, 5, 10, 15, 30, 60] + prefs.timerPresets)).sorted(), id: \.self) { minutes in
-                        Button("\(minutes) min") { withAnimation(islandSpring) { _ = timer.start(minutes: Double(minutes)) } }
+                MenuButton {
+                    Set([1, 3, 5, 10, 15, 30, 60] + prefs.timerPresets).sorted().map { minutes in
+                        .item("\(minutes) min") { withAnimation(islandSpring) { _ = timer.start(minutes: Double(minutes)) } }
                     }
-                } label: {
-                    Image(systemName: "plus.circle").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
+                } label: { Image(systemName: "timer") }
+                .buttonStyle(IconButtonStyle(size: 26))
                 .hint("Start another timer beside this one")
             }
             .buttonStyle(PillButtonStyle())

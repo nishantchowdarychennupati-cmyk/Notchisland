@@ -94,9 +94,9 @@ struct PictureChoices: View {
     static let qualities: [(Double, String)] = [(0.95, "Best"), (0.9, "High"), (0.8, "Balanced"), (0.65, "Small file")]
 
     var body: some View {
-        Menu(Self.sides.first { $0.0 == prefs.convertLongSide }?.1 ?? "\(prefs.convertLongSide) px") { Picker("", selection: $prefs.convertLongSide) { ForEach(Self.sides, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.inline).labelsHidden() }
+        ChoiceButton(value: $prefs.convertLongSide, options: Self.sides.contains { $0.0 == prefs.convertLongSide } ? Self.sides : Self.sides + [(prefs.convertLongSide, "\(prefs.convertLongSide) px")])
             .help("The longest side a picture may have")
-        Menu((Self.qualities.min { abs($0.0 - prefs.convertQuality) < abs($1.0 - prefs.convertQuality) }?.1 ?? "") + " quality") { Picker("", selection: $prefs.convertQuality) { ForEach(Self.qualities, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.inline).labelsHidden() }
+        ChoiceButton(value: Binding(get: { Self.qualities.min { abs($0.0 - prefs.convertQuality) < abs($1.0 - prefs.convertQuality) }?.0 ?? 0.9 }, set: { prefs.convertQuality = $0 }), options: Self.qualities.map { ($0.0, $0.0 > 0.85 ? "\($0.1) quality" : $0.1) })
             .help("For JPG, HEIC, AVIF and WebP")
     }
 }

@@ -77,6 +77,20 @@ struct ShelfView: View {
         .onDisappear { recents.stop() }
     }
 
+    private var moreLines: [MenuLine] {
+        let pages = shelf.items.filter(DropAction.canBePage)
+        return [.item("Copy the Files") { FileDrag.copy(shelf.items) }]
+            + (pages.count > 1 ? [.item("Combine Pictures and PDFs into One PDF") { DropAction.perform(.pdf, urls: pages, prefs: Preferences.shared, shelf: shelf) }] : [])
+            + [.item("New Folder") { withAnimation(islandSpring) { _ = shelf.newFolder() } },
+               .divider,
+               .item("Recent Files") {
+                   if !prefs.shelfRecents { prefs.shelfRecents = true }
+                   withAnimation(islandSpring) { showRecents = true }
+               },
+               .divider,
+               .item("Clear the Shelf") { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { shelf.clear() } }]
+    }
+
     /// What can happen to everything on the shelf.
     private var tools: some View {
         Grid(horizontalSpacing: 6, verticalSpacing: 6) {
@@ -93,22 +107,7 @@ struct ShelfView: View {
             GridRow {
                 Button { shelf.airDropAll() } label: { ControlFace(symbol: "dot.radiowaves.left.and.right", name: "AirDrop", isOn: false, tint: .white) }
                     .help("Send them all to a device nearby")
-                Menu {
-                    Button("Copy the Files") { FileDrag.copy(shelf.items) }
-                    if shelf.items.filter(DropAction.canBePage).count > 1 {
-                        Button("Combine Pictures and PDFs into One PDF") { DropAction.perform(.pdf, urls: shelf.items.filter(DropAction.canBePage), prefs: Preferences.shared, shelf: shelf) }
-                    }
-                    Button("New Folder") { withAnimation(islandSpring) { _ = shelf.newFolder() } }
-                    Divider()
-                    Button("Recent Files") {
-                        if !prefs.shelfRecents { prefs.shelfRecents = true }
-                        withAnimation(islandSpring) { showRecents = true }
-                    }
-                    Divider()
-                    Button("Clear the Shelf") { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { shelf.clear() } }
-                } label: { ControlFace(symbol: "ellipsis", name: "More", isOn: false, tint: .white) }
-                    .menuStyle(.button)
-                    .menuIndicator(.hidden)
+                MenuButton { moreLines } label: { ControlFace(symbol: "ellipsis", name: "More", isOn: false, tint: .white) }
                     .help("Copy, combine, clear (pinned files stay)")
             }
         }
@@ -275,6 +274,11 @@ struct ShelfItemView: View {
         }
         .onDisappear { HoverPeek.shared.hovering(nil) }
         .help(url.path)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(url.lastPathComponent)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { NSWorkspace.shared.open(url) }
+        .accessibilityAction(named: "Remove from the Shelf") { onRemove() }
     }
 }
 

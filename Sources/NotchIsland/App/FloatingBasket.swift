@@ -312,6 +312,7 @@ final class FloatingBasket: ObservableObject {
         panel.hasShadow = true
         panel.level = .statusBar
         panel.worksWhenModal = true
+        panel.allowsToolTipsWhenApplicationIsInactive = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         // Not movable by background: that would steal drags meant to pull files out (use the handle).
         panel.isMovableByWindowBackground = false
@@ -442,21 +443,20 @@ private struct BasketView: View {
                     .background(Capsule().strokeBorder(.white.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
                     .overlay(DragAllHandle(urls: basket.items))
                     .help("Drag from here to drop every file at once")
-                Menu {
-                    Button("Move All to Shelf") { basket.moveAllToShelf() }
-                    Button("Copy All (paste with ⌘V)") { FileDrag.copy(basket.items) }
-                    Button("AirDrop All") { shelf.airDrop(basket.items) }
-                    Button("Compress All to Zip") {
-                        DropAction.perform(.zip, urls: basket.items, prefs: Preferences.shared, shelf: shelf)
-                    }
-                    Divider()
-                    Button("New Basket") { manager?.newBasket() }
-                    Button("Clear Basket") { basket.clear() }
-                } label: {
+                MenuButton { [
+                    .item("Move All to Shelf") { basket.moveAllToShelf() },
+                    .item("Copy All (paste with ⌘V)") { FileDrag.copy(basket.items) },
+                    .item("AirDrop All") { shelf.airDrop(basket.items) },
+                    .item("Compress All to Zip") { DropAction.perform(.zip, urls: basket.items, prefs: Preferences.shared, shelf: shelf) },
+                    .divider,
+                    .item("New Basket") { manager?.newBasket() },
+                    .item("Clear Basket") { basket.clear() },
+                ] } label: {
                     Image(systemName: "ellipsis").font(.system(size: 10, weight: .bold))
                         .frame(width: 22, height: 22).background(Circle().fill(.white.opacity(0.12)))
                 }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .buttonStyle(PressableStyle())
+                .hint("What to do with all of them")
             } else {
                 headerButton("plus", help: "Another basket in a new colour") { manager?.newBasket() }
             }

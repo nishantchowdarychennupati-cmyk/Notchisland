@@ -260,9 +260,9 @@ struct StudioPane: View {
             }
             Section("Words and Dates on Cards") {
                 TextField("Note", text: $store.s.note, axis: .vertical)
-                HStack { TextField("Status", text: $store.s.noteStatus); Picker("", selection: $store.s.noteColor) { Text("Green").tag(0); Text("Orange").tag(1); Text("Red").tag(2) }.labelsHidden().fixedSize() }
-                HStack { TextField("Countdown to", text: $store.s.countdownTitle); DatePicker("", selection: $store.s.countdownDate).labelsHidden() }
-                HStack { TextField("Days since", text: $store.s.sinceTitle); DatePicker("", selection: $store.s.sinceDate, displayedComponents: .date).labelsHidden() }
+                HStack { TextField("Status", text: $store.s.noteStatus); Picker("Colour of the status", selection: $store.s.noteColor) { Text("Green").tag(0); Text("Orange").tag(1); Text("Red").tag(2) }.labelsHidden().fixedSize() }
+                HStack { TextField("Countdown to", text: $store.s.countdownTitle); DatePicker("The day it counts down to", selection: $store.s.countdownDate).labelsHidden() }
+                HStack { TextField("Days since", text: $store.s.sinceTitle); DatePicker("The day it counts from", selection: $store.s.sinceDate, displayedComponents: .date).labelsHidden() }
                 Toggle("Hide the names of events", isOn: $store.s.hideEventNames)
             }
             PhotoOptions(store: store)
@@ -310,7 +310,7 @@ struct StudioPane: View {
 
     private var gallery: some View {
         Section {
-            HStack { TextField("Search widgets", text: $query).textFieldStyle(.roundedBorder).labelsHidden(); Picker("", selection: $group) { Text("All").tag(DeskWidgetGroup?.none); ForEach(DeskWidgetGroup.allCases) { Text($0.rawValue).tag(Optional($0)) } }.labelsHidden().fixedSize(); Picker("", selection: $addSize) { ForEach(WidgetSize.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize() }
+            HStack { TextField("Search widgets", text: $query).textFieldStyle(.roundedBorder).labelsHidden(); Picker("Kind of widget", selection: $group) { Text("All").tag(DeskWidgetGroup?.none); ForEach(DeskWidgetGroup.allCases) { Text($0.rawValue).tag(Optional($0)) } }.labelsHidden().fixedSize(); Picker("", selection: $addSize) { ForEach(WidgetSize.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize() }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 10)], spacing: 10) {
                 ForEach(WidgetKind.allCases.filter { (group == nil || $0.group == group) && (query.isEmpty || $0.info.title.localizedCaseInsensitiveContains(query) || $0.info.text.localizedCaseInsensitiveContains(query)) }) { kind in
                     Button { add(kind) } label: {

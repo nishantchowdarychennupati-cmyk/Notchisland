@@ -151,12 +151,12 @@ struct ClipboardView: View {
                 }
                 let apps = store.sourceApps
                 if !apps.isEmpty {
-                    Menu {
-                        ForEach(apps, id: \.self) { app in Button(app) { withAnimation(islandSpring) { showSnippets = false; filter = .app(app) } } }
+                    MenuButton {
+                        apps.map { app in .item(app, isOn: filter == .app(app)) { withAnimation(islandSpring) { showSnippets = false; filter = .app(app) } } }
                     } label: {
                         chipLabel(isAppFilter ? filter.title : "App", symbol: "app.dashed", selected: isAppFilter)
                     }
-                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().accessibilityLabel("Only from one app")
+                    .buttonStyle(.plain).fixedSize().hint("Only from one app")
                 }
                 ForEach(prefs.clipboardTags, id: \.self) { tag in
                     if store.items.contains(where: { $0.tags.contains(tag) }) { chip(.tag(tag)) }

@@ -211,7 +211,7 @@ struct CodePane: View {
                 LabeledContent("Claude Code") {
                     HStack {
                         Text(installed ? "Connected" : "Not connected").foregroundStyle(installed ? .green : .secondary)
-                        Button(installed ? "Reconnect" : "Connect") {
+                        DoneButton(title: installed ? "Reconnect" : "Connect", done: "Connected", worked: { message == nil }) {
                             message = AgentMonitor.installHooks()
                             installed = AgentMonitor.isInstalled
                         }
