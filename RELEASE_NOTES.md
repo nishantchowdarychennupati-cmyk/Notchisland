@@ -1,9 +1,23 @@
 Download **NotchIsland.dmg** below, open it and drag NotchIsland into Applications.
-Already installed? NotchIsland updates itself from here (Settings → About → Check Now; while this repository is private that needs a GitHub token there).
+Already installed? Settings → General → About → Check Now.
 
 First launch: the app isn't notarized, so go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
-## New in 10.4
+## New in 11.0
+
+- **Drop a file on the notch, pick what it becomes.** A ring of formats opens around the notch: 111 things to do with 180 kinds of files, from HEIC to JPG and PDF to Word to a transcript of a film. It works on your Mac, never touches the original, and Undo is on the result. Hold ⌥ to see how small a file would get. Inspired by [flipfile](https://github.com/wcksnrdn/flipfile).
+- **A photo editor and a page arranger.** Light, colour, ready-made looks, crop, turn and size for pictures. Move, turn and leave out pages of a PDF.
+- **PDF tools:** merge, split, number, stamp, translate, unlock printing, take the pictures out, make scans searchable.
+- **Your own ring.** Settings → Files & Convert: up to twelve slices for each kind of file, with ready-made sets for design, office, code and film.
+- **A calmer island.** The row starts with the ten modules people use most. ⋯ shows all of them with their names, and the one you open stands at the end of the row while you use it. Controls, Capture and Camera have fewer buttons, with names on them.
+- **Settings by subject.** Eighteen subjects in place of 28 pages, and a search that opens the right one.
+- **Paste in order.** Choose several things you copied; every ⌘V pastes the next one. Or join them into one text.
+- **Your day when nothing plays.** The Music page shows the time, the weather and what's next.
+- **Also new:** the song's title can stay under the notch; notes go to Apple's Notes; changes made with BetterDisplay show in the notch; "Convert with NotchIsland…" in Finder's Services menu; a `convert` command for scripts; a light that follows the pointer over the cards.
+- **Permissions.** NotchIsland no longer asks to hear your Mac's sound in the middle of a song: the moving bars ask when you switch them on. Bluetooth isn't asked for at the first start any more either.
+- **Fixed:** Music shown twice for a while after the start; covers missing for songs of your own; a spinner in the Camera page without a camera; "100 %" breaking over two lines; tiles out of line in Controls; links that opened a hidden module doing nothing; macOS's own question windows counted in Screen Time.
+
+## Earlier, in 10.4
 
 - **Two players at once.** A film and a song? The second one sits in the bubble beside the island: click it and they change places. The player shows an icon for each; click one to control it, or press ① to play only that one.
 - **Permissions that work.** Every Allow button now leads to the right switch in System Settings, even when macOS no longer shows its own question. Entries left over from an earlier build are cleared, the app notices by itself when you've allowed something, and Settings has a Permissions page with all of them.

@@ -115,7 +115,90 @@ struct IslandCardSurface: View {
                     lineWidth: 0.75
                 )
             )
+            .overlay(CardLight(cornerRadius: cornerRadius))
             .onHover { inside in withAnimation(.easeOut(duration: 0.18)) { hovering = inside } }
+    }
+}
+
+/// A soft light under the pointer that catches the edge of the card. Core Animation moves it, so nothing in the
+/// island is laid out or drawn again while the pointer travels.
+private struct CardLight: NSViewRepresentable {
+    let cornerRadius: CGFloat
+
+    func makeNSView(context: Context) -> LightView { LightView() }
+    func updateNSView(_ view: LightView, context: Context) { view.radius = cornerRadius }
+
+    final class LightView: NSView {
+        private let glow = CAGradientLayer(), rim = CAGradientLayer(), edge = CAShapeLayer()
+        private static let reach: CGFloat = 300
+        var radius: CGFloat = 16 { didSet { if radius != oldValue { needsLayout = true } } }
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            layer?.masksToBounds = true
+            layer?.cornerCurve = .continuous
+            for (light, strength) in [(glow, CGFloat(0.09)), (rim, CGFloat(0.55))] {
+                light.type = .radial
+                light.colors = [CGColor(gray: 1, alpha: strength), CGColor(gray: 1, alpha: strength * 0.42), CGColor(gray: 1, alpha: 0)]
+                light.locations = [0, 0.45, 1]
+                light.startPoint = CGPoint(x: 0.5, y: 0.5)
+                light.endPoint = CGPoint(x: 1, y: 1)
+                light.bounds = CGRect(x: 0, y: 0, width: Self.reach, height: Self.reach)
+            }
+            // The rim shows only where the edge is, wherever the light goes.
+            let frame = CALayer()
+            frame.name = "rim"
+            edge.fillColor = nil
+            edge.strokeColor = .white
+            edge.lineWidth = 1.5
+            frame.mask = edge
+            frame.addSublayer(rim)
+            layer?.addSublayer(glow)
+            layer?.addSublayer(frame)
+            layer?.opacity = 0
+        }
+        @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer?.cornerRadius = radius
+            layer?.sublayers?.first { $0.name == "rim" }?.frame = bounds
+            edge.frame = bounds
+            edge.path = Path(roundedRect: bounds, cornerRadius: radius, style: .continuous).cgPath
+            CATransaction.commit()
+        }
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
+        }
+
+        private func shine(_ event: NSEvent, glide: Double) {
+            let point = convert(event.locationInWindow, from: nil)
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(glide)
+            CATransaction.setDisableActions(glide == 0)
+            CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+            glow.position = point
+            rim.position = point
+            CATransaction.commit()
+        }
+        private func fade(to opacity: Float, in seconds: Double) {
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(seconds)
+            layer?.opacity = opacity
+            CATransaction.commit()
+        }
+
+        override func mouseEntered(with event: NSEvent) { shine(event, glide: 0); fade(to: 1, in: 0.22) }
+        override func mouseMoved(with event: NSEvent) { shine(event, glide: 0.09) }
+        override func mouseExited(with event: NSEvent) { fade(to: 0, in: 0.35) }
     }
 }
 

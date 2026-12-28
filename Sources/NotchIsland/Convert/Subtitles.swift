@@ -109,7 +109,10 @@ struct Subtitles: Equatable {
             let words = plain(String(rest).replacingOccurrences(of: #"<\d+:\d+(\.\d+)?>"#, with: "", options: .regularExpression))
             starts += times.map { ($0, words) }
         }
-        starts.sort { $0.0 < $1.0 }
+        // Lines of the same moment belong together: the words and their translation, or one cue in two lines.
+        let sorted = starts.enumerated().sorted { $0.element.0 != $1.element.0 ? $0.element.0 < $1.element.0 : $0.offset < $1.offset }.map(\.element)
+        starts = []
+        for line in sorted { if let last = starts.last, last.0 == line.0, !line.1.isEmpty, !last.1.isEmpty { starts[starts.count - 1].1 += "\n" + line.1 } else { starts.append(line) } }
         return starts.enumerated().map { i, line in
             Cue(start: max(line.0 + shift, 0), end: max((i + 1 < starts.count ? starts[i + 1].0 : line.0 + 5) + shift, 0), text: line.1)
         }

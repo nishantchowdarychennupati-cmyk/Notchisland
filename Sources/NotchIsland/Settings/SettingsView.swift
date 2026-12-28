@@ -10,7 +10,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "Overview"
         case .permissions: return "Permissions"
-        case .lock: return "Lock Screen & Record"
+        case .lock: return "Lock Screen"
         case .paper: return "Paper Screen"
         case .desk: return "Desk Display"
         case .studio: return "Widget Studio"
@@ -19,7 +19,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general: return "General"
         case .appearance: return "Appearance"
         case .animation: return "Animation"
-        case .gestures: return "Mouse & Trackpad"
+        case .gestures: return "Mouse & Keys"
         case .tabs: return "Modules"
         case .activities: return "Live Activities & HUDs"
         case .dashboard: return "Dashboard"
@@ -28,7 +28,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .code: return "Code & AI"
         case .world: return "Weather, Clocks & Live"
         case .widgets: return "Timer & Calendar"
-        case .media: return "Media"
+        case .media: return "Music"
         case .teleprompter: return "Teleprompter"
         case .mirror: return "Camera"
         case .capture: return "Screenshots & Recording"
@@ -527,6 +527,12 @@ struct AppearancePane: View {
                 SliderRow(title: "Expanded width", value: $prefs.expandedWidth, range: 600...900) { "\(Int($0)) pt" }
                 SliderRow(title: "Corner radius", value: $prefs.cornerRadius, range: 14...44) { "\(Int($0)) pt" }
                 SliderRow(title: "Content height", value: $prefs.contentHeight, range: 110...170) { "\(Int($0)) pt" }
+            }
+
+            Section("Top bar") {
+                Toggle("Battery", isOn: $prefs.batteryInHeader)
+                if prefs.batteryInHeader { Toggle("With its percentage", isOn: $prefs.batteryPercent) }
+                if prefs.weatherEnabled { Toggle("Temperature", isOn: $prefs.weatherInHeader) }
             }
 
             Section("Closed island") {
@@ -1099,13 +1105,6 @@ struct WidgetsPane: View {
 
     var body: some View {
         Form {
-            Section("Header") {
-                Toggle("Battery", isOn: $prefs.batteryInHeader)
-                if prefs.batteryInHeader {
-                    Toggle("Show percentage", isOn: $prefs.batteryPercent)
-                }
-            }
-
             Section("Calendar & Reminders") {
                 LabeledContent("Calendar access") {
                     PermissionButton(permission: .calendars)

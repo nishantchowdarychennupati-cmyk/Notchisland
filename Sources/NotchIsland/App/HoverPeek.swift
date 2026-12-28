@@ -10,10 +10,19 @@ final class HoverPeek {
     private var pending: DispatchWorkItem?
     private var currentURL: URL?
 
+    /// Files that come to lie under a pointer that hasn't moved since you let something go aren't what you're looking at.
+    func rest() { (restingPlace, pending) = (NSEvent.mouseLocation, nil) }
+    private var restingPlace: NSPoint?
+
     /// Shows the preview for `url` after a short rest (so moving across items doesn't flash previews).
     func hovering(_ url: URL?) {
         pending?.cancel()
         guard let url, Preferences.shared.hoverPeek else { return hide() }
+        if let place = restingPlace {
+            let now = NSEvent.mouseLocation
+            guard hypot(now.x - place.x, now.y - place.y) > 12 else { return }
+            restingPlace = nil
+        }
         guard url != currentURL || !(panel?.isVisible ?? false) else { return }
         let work = DispatchWorkItem { [weak self] in self?.show(url) }
         pending = work

@@ -50,9 +50,9 @@ struct ActionsView: View {
             if shortcuts.isLoading && shortcuts.all.isEmpty {
                 ProgressView().controlSize(.small)
             } else if shortcuts.all.isEmpty {
-                Text("No shortcuts yet. Make one in the Shortcuts app.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.55))
+                EmptyHint(symbol: "square.stack.3d.up", text: "What you make in Apple’s Shortcuts, one click away", button: "Open Shortcuts") {
+                    NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Applications/Shortcuts.app"), configuration: .init())
+                }
             } else {
                 ScrollView(.vertical, showsIndicators: false) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6)], spacing: 6) {

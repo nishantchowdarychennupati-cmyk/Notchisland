@@ -287,14 +287,19 @@ struct DropZones: View {
     }
 
     private func column(_ places: [DropAction], _ side: HorizontalAlignment) -> some View {
-        VStack(alignment: side, spacing: 8) { ForEach(places) { place($0).frame(maxWidth: 150).frame(height: 74) } }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side == .leading ? .topLeading : .topTrailing)
+        // (As high as the ring: big enough to hit without aiming.)
+        VStack(alignment: side, spacing: 8) { ForEach(places) { place($0).frame(maxWidth: 150, maxHeight: .infinity) } }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side == .leading ? .leading : .trailing)
+            .padding(.bottom, 4)
     }
 
     /// Let go on a slice.
     private func drop(_ providers: [NSItemProvider], _ slice: Ring.Slice?, _ model: IslandModel) -> Bool {
         guard ShelfStore.canLoad(providers) else { return false }
         let size = model.ring.size, entry = model.ring.entry
+        HoverPeek.shared.rest()
+        // The island folds back into the notch at once: that's where the work goes on, and where the result comes out.
+        if case .make? = slice { model.close() }
         ShelfStore.loadFiles(from: providers) { urls in
             guard !urls.isEmpty else { return }
             switch slice {

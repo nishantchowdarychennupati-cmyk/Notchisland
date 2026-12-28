@@ -20,18 +20,20 @@ struct NotchStage: View {
     /// The file that's being dragged, from 0 (at the bottom of the stage) to 1 (in the ring).
     var flight: CGFloat? = nil
 
-    private static let notch = CGSize(width: 156, height: 28)
+    private static let notch = CGSize(width: 124, height: 28)
     private static let scale: CGFloat = 0.78
 
     private var size: CGSize {
         switch act {
         case .closed: return Self.notch
-        case .open(let tabs): return CGSize(width: min(max(Self.notch.width + 2 * (CGFloat(tabs.count) * 21 + 34), 420), 604), height: 138)
+        case .open(let tabs): return CGSize(width: min(max(Self.notch.width + 2 * (CGFloat(tabs.count) * step(tabs.count) + 20), 420), 512), height: 134)
         case .level: return CGSize(width: Self.notch.width + 176, height: Self.notch.height)
         case .ring: return CGSize(width: (RingSpace.outer * 2 + 24) * Self.scale + 26, height: Self.notch.height + RingSpace.height * Self.scale + 6)
         case .made: return CGSize(width: 324, height: 92)
         }
     }
+    /// Room for a module in the row. (The window's own buttons stay free on the left.)
+    private func step(_ count: Int) -> CGFloat { min(20, 172 / CGFloat(max(count, 1))) }
     private var isOpen: Bool { switch act { case .closed, .level: return false; default: return true } }
 
     var body: some View {
@@ -77,14 +79,14 @@ struct NotchStage: View {
                 HStack(spacing: 0) {
                     HStack(spacing: 0) {
                         ForEach(tabs) { tab in
-                            Image(systemName: tab.symbol).font(.system(size: 9.5, weight: .semibold))
+                            Image(systemName: tab.symbol).font(.system(size: min(9.5, step(tabs.count) * 0.52), weight: .semibold))
                                 .foregroundStyle(.white.opacity(tab == tabs.first ? 1 : 0.6))
-                                .frame(width: 21, height: 18)
+                                .frame(width: step(tabs.count), height: 17)
                                 .background(Capsule().fill(.white.opacity(tab == tabs.first ? 0.2 : 0)))
                                 .transition(.scale(scale: 0.3).combined(with: .opacity))
                         }
                     }
-                    .padding(.leading, 14)
+                    .padding(.leading, 13)
                     Spacer(minLength: Self.notch.width)
                     HStack(spacing: 9) { Image(systemName: "battery.75percent"); Image(systemName: "gearshape.fill") }
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.7)).padding(.trailing, 16)

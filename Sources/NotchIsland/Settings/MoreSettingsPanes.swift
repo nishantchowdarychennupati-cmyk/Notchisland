@@ -120,7 +120,6 @@ struct WorldPane: View {
                 }
                 .pickerStyle(.segmented)
                 Toggle("Show the temperature beside the notch when nothing else is", isOn: $prefs.weatherInNotch)
-                Toggle("Show the temperature in the island's top bar", isOn: $prefs.weatherInHeader)
                 LabeledContent("Now") {
                     HStack {
                         if let now = weather.current {

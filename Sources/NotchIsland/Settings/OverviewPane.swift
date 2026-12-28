@@ -108,9 +108,8 @@ struct OverviewPane: View {
                     Toggle("Show the island", isOn: $prefs.islandEnabled).controlSize(.large)
                 }
 
-                IslandPreview(model: model, prefs: prefs)
-                    .padding(-10)
-                    .frame(height: 190)
+                NotchStage(act: .open(prefs.enabledTabs), style: prefs.islandStyle, accent: model.accent)
+                    .frame(height: 196)
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.75))
                     .shadow(color: .black.opacity(0.16), radius: 16, y: 8)
@@ -130,14 +129,14 @@ struct OverviewPane: View {
                 }
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    OverviewTile(pane: .appearance, value: prefs.islandStyle.title, open: open)
+                    OverviewTile(pane: .tabs, value: "\(prefs.enabledTabs.count) in the row", open: open)
+                    OverviewTile(pane: .convert, value: prefs.dropRing ? "Drag a file to the notch" : "Ring off", open: open)
+                    OverviewTile(pane: .media, value: model.media.current?.title ?? "Nothing playing", open: open)
+                    OverviewTile(pane: .actions, value: prefs.assistantEnabled ? "Hold the notch and speak" : "Off", open: open)
                     OverviewTile(pane: .lock, value: lockText, open: open)
                     OverviewTile(pane: .desk, value: DeskStore.shared.s.idleStart ? "Starts when you step away" : "Press ⌃⌥⌘D", open: open)
                     OverviewTile(pane: .breaks, value: DeskStore.shared.s.breaks ? "Every \(DeskStore.shared.s.eyeMinutes) minutes" : "Off", open: open)
-                    OverviewTile(pane: .appearance, value: prefs.islandStyle.title, open: open)
-                    OverviewTile(pane: .tabs, value: "\(prefs.enabledTabs.count) in the island", open: open)
-                    OverviewTile(pane: .media, value: model.media.current?.title ?? "Nothing playing", open: open)
-                    OverviewTile(pane: .gestures, value: prefs.openMode.title, open: open)
-                    OverviewTile(pane: .actions, value: prefs.assistantEnabled ? "Listening when you hold the notch" : "Off", open: open)
                 }
             }
             .padding(.horizontal, 26)
