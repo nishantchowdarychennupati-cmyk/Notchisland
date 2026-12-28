@@ -10,8 +10,8 @@ GitHub lends public repositories Macs with macOS 15 and 26, free of charge. They
 | File | What it does |
 |---|---|
 | `prepare.sh` | Installs the app, compiles the helpers, allows everything beforehand |
-| `tour.py` | `first` (welcome, What's New), `music`, `motion` (films the island and says how many frames a second), `tabs`, `ring` (drags real files), `new`, `windows`, `settings` |
+| `tour.py` | One part per run: `first` (welcome, What's New), `music`, `motion` (films the island and says how many frames a second), `tabs`, `ring` (drags real files), `new`, `clicks` (menus, sliders and baskets with the real mouse), `swap` (an update over a running older version, mounted at `/tmp/old`), `dialog` (does the island go on while macOS asks something?), `windows`, `settings`, `dark` |
 | `press.swift` | Opens every page, presses every control and says what changed. "NONE" is worth a look, "NAME" is a button VoiceOver can't name |
 | `views-*.txt` | The pages for `press` |
-| `mouse.swift`, `ui.swift`, `frames.swift` | Moves the pointer, sees the app like VoiceOver, measures films |
+| `mouse.swift`, `ui.swift`, `frames.swift` | Moves the pointer, sees the app like VoiceOver, measures films. After a simulated shortcut the keys have to be let go (`letGo`): while ⌘ is held, the island lets clicks through |
 | `zoo/` | `make.py` makes a sample of every kind of file, `run.py` converts each to everything it can become |
