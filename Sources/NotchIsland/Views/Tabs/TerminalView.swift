@@ -157,6 +157,8 @@ struct TerminalView: View {
     @Environment(\.inModuleWindow) private var inWindow
     @State private var input = ""
     @State private var historyIndex: Int?
+    /// Shows what comes in.
+    @State private var follows = true
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -225,19 +227,27 @@ struct TerminalView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
+                Color.clear.frame(height: 0).id("end")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.45)))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)))
-            // (At the end, and it stays there while more comes in.)
+            // At the end, and it stays there while more comes in. Unless you've gone up to read something.
             .defaultScrollAnchor(.bottom)
-            .onChange(of: terminal.entries.last?.pieces.size) { _, _ in
-                if let last = terminal.entries.last { proxy.scrollTo(last.id, anchor: .bottom) }
-            }
-            .onChange(of: terminal.entries.count) { _, _ in
-                if let last = terminal.entries.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+            .modifier(HandScroll(isAtEnd: $follows))
+            .onChange(of: terminal.entries.last?.pieces.size) { if follows { toEnd(proxy) } }
+            .onChange(of: terminal.entries.last?.status) { if follows { toEnd(proxy) } }
+            .onChange(of: terminal.entries.count) {
+                follows = true
+                toEnd(proxy)
             }
         }
+    }
+
+    /// (Lines are measured once they're in view, so there's a little further to go after the first step.)
+    private func toEnd(_ proxy: ScrollViewProxy) {
+        proxy.scrollTo("end", anchor: .bottom)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { proxy.scrollTo("end", anchor: .bottom) }
     }
 
     private var prompt: some View {
@@ -296,5 +306,19 @@ struct TerminalView: View {
         let next = min(max((historyIndex ?? history.count) + step, 0), history.count)
         historyIndex = next
         input = next < history.count ? history[next] : ""
+    }
+}
+
+/// Whether you've left it at the end. Only your own scrolling counts, not what comes in.
+private struct HandScroll: ViewModifier {
+    @Binding var isAtEnd: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.onScrollPhaseChange { _, phase, scroll in
+                if phase == .interacting { isAtEnd = false }
+                if phase == .idle { isAtEnd = scroll.geometry.visibleRect.maxY >= scroll.geometry.contentSize.height - 30 }
+            }
+        } else { content }
     }
 }

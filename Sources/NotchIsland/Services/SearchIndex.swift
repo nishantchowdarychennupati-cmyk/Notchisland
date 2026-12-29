@@ -131,7 +131,7 @@ final class SearchIndex {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.activationPolicy == .regular ? $0.bundleURL?.path : nil })
         var fixed: [Find] = []
         if scope == .all, !typed.isEmpty, isName { fixed = commands + modules + settings + shortcuts + events }
-        let home = Locale.current.currency?.identifier ?? "USD"
+        let home = Locale.current.currency?.identifier ?? "USD", tongue = model.prefs.translateTarget
         AppCatalogue.shared.all { [weak self] apps in
             guard let self, mine == self.run else { return }
             self.queue.async {
@@ -155,7 +155,7 @@ final class SearchIndex {
                 if scope == .emoji || scope == .all && q.count > 2 && isName { found += self.emoji(q, all: scope == .emoji, memory) }
                 // What you usually mean goes first.
                 for i in found.indices { found[i].score += memory.boost(found[i].id, typed: typed) }
-                if scope == .all, !typed.isEmpty { found += self.answers(typed, home: home, beside: found) }
+                if scope == .all, !typed.isEmpty { found += self.answers(typed, home: home, tongue: tongue, beside: found) }
                 let ready = found
                 DispatchQueue.main.async {
                     guard mine == self.run else { return }
@@ -237,8 +237,9 @@ final class SearchIndex {
         if let last = model.clipboard.items.first(where: { !$0.pinned }), last.kind == .link, Date().timeIntervalSince(last.date) < 600, let url = URL(string: last.text.trimmingCharacters(in: .whitespacesAndNewlines)), let host = url.host {
             list.append(Find(id: "clip:open", kind: .clip, picture: .symbol("link", .cyan), title: "Open the link you copied", detail: host.replacingOccurrences(of: "www.", with: "")) { NSWorkspace.shared.open(url) })
         }
-        for id in memory.recent(8, without: ["app:", "emoji:"]) where list.count < count {
-            if let find = resolve(id) { list.append(find) }
+        // (Not what asks first: nobody restarts twice in a row.)
+        for id in memory.recent(12, without: ["app:", "emoji:"]) where list.count < count {
+            if let find = resolve(id), !find.detail.hasSuffix("asks first") { list.append(find) }
         }
         return Array(list.prefix(count))
     }
@@ -363,7 +364,7 @@ final class SearchIndex {
     // MARK: Answers
 
     /// Sums, money, words, web addresses, and everything you can say to the island.
-    private func answers(_ typed: String, home: String, beside found: [Find]) -> [Find] {
+    private func answers(_ typed: String, home: String, tongue: String, beside found: [Find]) -> [Find] {
         var list: [Find] = []
         let best = found.map(\.score).max() ?? 0
         func answer(_ id: String, _ symbol: String, _ color: Color, _ title: String, _ detail: String, copy: String? = nil) {
@@ -383,6 +384,11 @@ final class SearchIndex {
         }
         if let word = Self.word(asked: typed), let meaning = Self.definition(of: word) {
             answer("word", "character.book.closed.fill", .brown, meaning, word, copy: meaning)
+        }
+        if TranslateView.isAvailable, let wish = QuickTranslate.read(typed, languages: TranslateView.names) {
+            list.append(Find(id: "answer:translate", kind: .action, picture: .symbol("character.bubble.fill", .cyan), title: "Translate “\(wish.text)”", detail: "to " + TranslateView.name(wish.language ?? tongue),
+                             verb: "Translate", score: wish.isPlain ? 3.6 : 0.9) { [model] in model.translate(wish.text, to: wish.language) })
+            if wish.isPlain { return list }
         }
         let intent = Assistant.understand(typed: typed)
         switch intent {

@@ -619,7 +619,8 @@ private struct AllModules: View {
     var body: some View {
         // Those in the row first, in their order.
         let all = prefs.enabledTabs + prefs.orderedTabs.filter { !prefs.isEnabled($0) }
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 10), spacing: 4) {
+        // (Always two rows: there's no room for a third.)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: max(10, (all.count + 1) / 2)), spacing: 4) {
             ForEach(Array(all.enumerated()), id: \.element) { index, tab in
                 ModuleTile(tab: tab, isInRow: prefs.isEnabled(tab), tint: model.accent) {
                     model.showsAllModules = false

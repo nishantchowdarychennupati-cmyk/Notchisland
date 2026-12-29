@@ -66,6 +66,8 @@ final class IslandWindowController {
     private var scrollY: CGFloat = 0
     private var gestureConsumed = false
     private var scrollingTabs = false
+    /// The teleprompter's script is what moves.
+    private var scrollingScript = false
     /// Settles the slider if a swipe ends without a momentum glide following it.
     private var pendingSettle: DispatchWorkItem?
 
@@ -567,6 +569,10 @@ final class IslandWindowController {
         }
         // The words of the song scroll like any other text.
         if model.tab == .home && model.isShowingAllLyrics { return false }
+        if model.tab == .teleprompter, !sideways {
+            if event.hasPreciseScrollingDeltas { model.teleprompter.nudge(by: -event.scrollingDeltaY) } else { model.teleprompter.roll(by: -event.scrollingDeltaY * 14) }
+            return true
+        }
         if let turn = model.wheelTargets.action(at: point) {
             if clicks != 0 { turn(Double(clicks)) }
             return true
@@ -632,6 +638,11 @@ final class IslandWindowController {
         let isMomentum = !event.momentumPhase.isEmpty
 
         if isMomentum {
+            // Let go of, the script rolls on like any other text.
+            if scrollingScript, model.isOpen, model.tab == .teleprompter {
+                model.teleprompter.nudge(by: -event.scrollingDeltaY)
+                return true
+            }
             // Momentum only matters for a continuous tab swipe that is already under way.
             guard scrollingTabs && continuous && prefs.swipeMomentum && model.isOpen else {
                 return gestureConsumed || scrollingTabs
@@ -649,6 +660,7 @@ final class IslandWindowController {
                 scrollY = 0
                 gestureConsumed = false
                 scrollingTabs = false
+                scrollingScript = false
             }
             if event.phase == .ended || event.phase == .cancelled {
                 let consumed = gestureConsumed || scrollingTabs || model.pull != 0 || model.lean != 0
@@ -713,9 +725,10 @@ final class IslandWindowController {
             return true
         }
 
-        // Two-finger scroll over the teleprompter moves through the script.
+        // Two-finger scroll over the teleprompter moves through the script. (The way you've set scrolling up, as everywhere else.)
         if model.isOpen && model.tab == .teleprompter && !overHeader && !scrollingTabs && abs(fingerY) >= abs(fingerX) {
-            model.teleprompter.nudge(by: -fingerY)
+            scrollingScript = true
+            model.teleprompter.nudge(by: -event.scrollingDeltaY)
             return true
         }
 

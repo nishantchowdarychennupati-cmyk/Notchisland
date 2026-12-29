@@ -17,7 +17,9 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     private var shrink: DispatchWorkItem?
     /// You pressed Return before the results were in: the best one is taken as soon as they are.
     private var takesNext = false
-    private var uncover: DispatchWorkItem?
+    private var uncover: DispatchWorkItem?, leave: DispatchWorkItem?
+    /// It covers the island completely.
+    private var isLaid = false
     private var pointer = NSPoint.zero
 
     static let width: CGFloat = 640
@@ -25,7 +27,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
 
     /// What the words are for: anything, or one thing in particular.
     enum Purpose {
-        case anything, event, reminder, todo, note
+        case anything, event, reminder, todo, note, translation
 
         var prompt: String {
             switch self {
@@ -34,8 +36,11 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             case .reminder: return "Call mum at six"
             case .todo: return "New to-do"
             case .note: return "Jot something down"
+            case .translation: return "What should be translated?"
             }
         }
+
+        var verb: String { self == .translation ? "Translate" : "Add" }
 
         func intent(_ text: String) -> VoiceIntent {
             switch self {
@@ -43,7 +48,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             case .event: return .event(text)
             case .reminder: return .reminder(text)
             case .todo: return .todo(text)
-            case .note: return .note(text)
+            case .note, .translation: return .note(text)
             }
         }
     }
@@ -71,6 +76,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             if purpose != .anything { return .one }
             if scope == .emoji { return .emoji }
             if text.isEmpty { return scope == .all ? .start : scope == .apps ? .apps : .list }
+            // (After the first letter there's nothing to show for a moment. What was there stays until there is.)
+            if scope == .all, answered == "", finds.isEmpty { return .start }
             return .list
         }
         /// What ↑ ↓ ← → go through.
@@ -123,18 +130,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         stand(panel)
         // (It can show what you've copied, so it stays out of recordings when the island does.)
         panel.sharingType = model.prefs.hideFromCapture ? .none : .readOnly
-        field.stringValue = ""
-        place = nil
-        state.selected = 0
-        state.suggestions = purpose == .anything ? index.suggestions(3) : []
-        index.favourites(8) { [weak self] apps in
-            guard let self else { return }
-            state.favourites = apps
-            if state.page == .start { fit(at: true) }
-        }
+        getReady()
         model.shortcuts.loadIfNeeded()
-        look()
-        fit(at: true)
         panel.contentView?.layoutSubtreeIfNeeded()
         // Takes the keyboard without bringing the whole app forward, so the window you were in stays as it is.
         panel.makeKeyAndOrderFront(nil)
@@ -142,13 +139,37 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         (field.currentEditor() as? NSTextView)?.insertionPointColor = .white
         pointer = NSEvent.mouseLocation
         if model.isOpen { model.close() }
-        // The island's own pictures would shine through the glass. It's covered until Search goes back into it.
+        // (It may have been on its way out.)
         uncover?.cancel()
-        let cover = DispatchWorkItem { [model, state] in if state.isShown, state.isHome { model.isCovered = true } }
-        uncover = cover
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.13, execute: cover)
+        leave?.cancel()
+        panel.ignoresMouseEvents = false
         if model.prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
-        DispatchQueue.main.async { self.state.isShown = true }
+        DispatchQueue.main.async { [self] in
+            state.isShown = true
+            lies(over: isLaid)
+        }
+    }
+
+    /// The page it opens with. Done when it has closed too, so that opening it changes next to nothing.
+    private func getReady() {
+        field.stringValue = ""
+        place = nil
+        state.selected = 0
+        state.suggestions = state.purpose == .anything ? index.suggestions(3) : []
+        index.favourites(8) { [weak self] apps in
+            guard let self, apps.map({ $0.id + $0.verb }) != state.favourites.map({ $0.id + $0.verb }) else { return }
+            state.favourites = apps
+            if state.page == .start { fit(at: true) }
+        }
+        look()
+        fit(at: true)
+    }
+
+    /// The island would shine through the glass, so it's gone while Search lies over it, and back before that lifts.
+    fileprivate func lies(over isOver: Bool) {
+        isLaid = isOver
+        let covers = isLaid && state.isShown && state.isHome
+        if model.isCovered != covers { model.isCovered = covers }
     }
 
     /// Exactly over the island, so that one seems to turn into the other.
@@ -180,12 +201,17 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         // Lets go of the keyboard at once, and of the screen when it's back in the notch.
         panel?.makeFirstResponder(nil)
         panel?.ignoresMouseEvents = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) { [weak self] in
+        let leave = DispatchWorkItem { [weak self] in
             guard let self, !state.isShown else { return }
             panel?.orderOut(nil)
-            panel?.ignoresMouseEvents = false
             state.finds = []
+            state.purpose = .anything
+            state.scope = .all
+            getReady()
+            DispatchQueue.main.async { [weak self] in if self?.state.isShown == false { self?.panel?.contentView?.layoutSubtreeIfNeeded() } }
         }
+        self.leave = leave
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.34, execute: leave)
     }
 
     // MARK: Looking
@@ -205,7 +231,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if state.text != text { state.text = text }
         guard state.purpose == .anything else {
-            state.hint = text.isEmpty ? nil : Assistant.preview(of: state.purpose.intent(text), typed: text)
+            state.hint = text.isEmpty ? nil : state.purpose == .translation ? .init(symbol: "character.bubble.fill", color: .cyan, title: "Translate", text: "to " + TranslateView.name(model.prefs.translateTarget))
+                : Assistant.preview(of: state.purpose.intent(text), typed: text)
             return fit()
         }
         state.hint = nil
@@ -260,8 +287,9 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         }
         if state.purpose != .anything {
             guard !text.isEmpty else { return hide() }
-            let intent = state.purpose.intent(text)
+            let intent = state.purpose.intent(text), isTranslation = state.purpose == .translation
             hide()
+            if isTranslation { return model.translate(text) }
             return model.assistant.type(text, as: intent)
         }
         let items = state.items, i = i ?? state.selected
@@ -445,7 +473,7 @@ struct SearchView: View {
 
         ZStack(alignment: .top) {
             // (Darker than the island itself: a list has to be readable over anything.)
-            IslandBackground(shape: shape, style: glass ? prefs.islandStyle : .black, dim: max(prefs.glassDim, 0.58), isOpen: isOpen, notchHeight: state.notch, accent: accent, dropTargeted: false)
+            IslandBackground(shape: shape, style: glass ? prefs.islandStyle : .black, dim: max(prefs.glassDim, 0.58), isOpen: isOpen, notchHeight: state.notch, accent: accent, dropTargeted: false, clearsAfter: 0.1)
                 .background {
                     shape.fill(.black).shadow(color: .black.opacity(0.45), radius: 22, y: 10)
                         .mask(OutsideShape(base: shape).fill(style: FillStyle(eoFill: true)))
@@ -466,7 +494,7 @@ struct SearchView: View {
         .animation(isOpen ? .spring(response: 0.34, dampingFraction: 0.9) : islandCloseSpring, value: state.height)
         .animation(down, value: isOpen)
         // Laid over the island without a jump, and lifted off it again once they're the same.
-        .animation(isOpen ? .easeOut(duration: 0.09) : .easeIn(duration: 0.1).delay(0.2)) { $0.opacity(isOpen ? 1 : 0) }
+        .animation(isOpen ? .easeOut(duration: 0.09) : .easeIn(duration: 0.1).delay(0.2)) { $0.modifier(Laid(amount: isOpen ? 1 : 0, onChange: search.lies)) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .fontDesign(prefs.roundedFont ? .rounded : .default)
         .foregroundStyle(.white)
@@ -549,7 +577,7 @@ struct SearchView: View {
                     Text(hint.title).font(.system(size: 14, weight: .semibold)).lineLimit(1).layoutPriority(1)
                     Text(hint.text).font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     Spacer(minLength: 0)
-                    ReturnMark(verb: "Add")
+                    ReturnMark(verb: state.purpose.verb)
                 }
                 .padding(.horizontal, 20)
                 .frame(height: 48)
@@ -614,6 +642,17 @@ struct SearchView: View {
     }
 }
 
+/// How much Search covers what it grew out of. It says when that has gone from sight, however long the frames took.
+private struct Laid: ViewModifier, Animatable {
+    var amount: Double
+    let onChange: (Bool) -> Void
+    var animatableData: Double { get { amount } set { amount = newValue } }
+
+    func body(content: Content) -> some View {
+        content.opacity(amount).onChange(of: amount > 0.99) { _, isOver in onChange(isOver) }
+    }
+}
+
 /// A file or an app can be dragged straight out of the list.
 private struct DragsOut: ViewModifier {
     let file: URL?
@@ -649,8 +688,13 @@ private struct FindLine: View {
                     if !find.detail.isEmpty { Text(find.detail).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
                 }
             } else {
-                Text(find.title).font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.middle).layoutPriority(1)
-                if !find.detail.isEmpty { Text(find.detail).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.5)).lineLimit(1).truncationMode(.head) }
+                // The end of a file's name matters, that of a text doesn't. And a short word beside it is shown whole.
+                Text(find.title).font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(find.kind == .file ? .middle : .tail).layoutPriority(1)
+                if !find.detail.isEmpty {
+                    let isShort = find.detail.count < 25
+                    Text(find.detail).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.5)).lineLimit(1).truncationMode(.head)
+                        .fixedSize(horizontal: isShort, vertical: false).layoutPriority(isShort ? 2 : 0)
+                }
             }
             Spacer(minLength: 8)
             if isChosen { ReturnMark(verb: find.verb).transition(.opacity) } else if !find.kind.rawValue.isEmpty, find.detail != find.kind.rawValue {

@@ -45,6 +45,15 @@ check(abs(QuickMoney.convert(.init(amount: 110, from: "USD", to: "EUR"), rates: 
 check(abs(QuickMoney.convert(.init(amount: 110, from: "USD", to: "GBP"), rates: rates)! - 85) < 0.0001, "dollars to pounds")
 check(QuickMoney.convert(.init(amount: 1, from: "USD", to: "INR"), rates: rates) == nil, "no rate, no answer")
 
+// Translating
+let tongues = [(code: "fr", names: ["French", "français"]), (code: "es", names: ["Spanish", "español"]), (code: "ja", names: ["Japanese", "日本語"])]
+func wish(_ text: String) -> String { QuickTranslate.read(text, languages: tongues).map { "\($0.text)|\($0.language ?? "-")|\($0.isPlain ? "plain" : "maybe")" } ?? "-" }
+for (text, wanted) in [("translate good morning", "good morning|-|plain"), ("translate good morning to French", "good morning|fr|plain"), ("Translate “see you soon” into spanish", "see you soon|es|plain"), ("good morning in french", "good morning|fr|maybe"),
+                       ("how do you say thank you in Japanese?", "thank you|ja|plain"), ("what's cheese in francais", "cheese|fr|plain"), ("what is the time in tokyo", "-"), ("translate", "-"), ("translate it", "it|-|plain"), ("report in english", "-"),
+                       ("going to paris in french", "going to paris|fr|maybe"), ("say hello", "-"), ("in french", "-"), ("how to say no", "-"), ("5 miles in km", "-"), ("translate where to go", "where to go|-|plain")] {
+    check(wish(text) == wanted, "translate: \(text) → \(wish(text)), wanted \(wanted)")
+}
+
 // Emoji
 func emoji(_ text: String) -> String { Emoji.find(text, count: 6).map(\.text).joined(separator: " ") }
 for (text, wanted) in [("rocket", "🚀"), ("fire", "🔥"), ("red heart", "❤️"), ("thumbs", "👍"), ("shrug", "🤷"), ("flag france", "🇫🇷"), ("arrow right", "→"), ("coffee", "☕"), ("degree", "°"), ("tada", "🎉"), ("laugh", "😂"), ("house", "🏠")] {

@@ -332,7 +332,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             window.contentMinSize = NSSize(width: 760, height: 520)
             window.isReleasedWhenClosed = false
             window.delegate = self
-            window.center()
+            window.setFrameAutosaveName("Settings")
+            if !window.setFrameUsingName("Settings") { window.center() }
             settingsWindow = window
         }
         // Show a Dock icon while settings are open so the window behaves like a normal app.
@@ -622,6 +623,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         guard [settingsWindow, editorWindow, notesWindow, welcomeWindow, newsWindow].contains(where: { $0 != nil && $0 === closing }) else { return }
         // Drop the Dock icon once no NotchIsland windows are left open.
         if !isWindowOpen(besides: closing), !EditorWindow.isOpen(besides: nil) { NSApp.setActivationPolicy(.accessory) }
+        // Out of sight it would still follow every change, and keep its pictures in memory. The next time it's made anew.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, closing?.isVisible == false, closing?.isMiniaturized == false else { return }
+            for window in [\AppDelegate.settingsWindow, \.editorWindow, \.notesWindow, \.welcomeWindow, \.newsWindow] where self[keyPath: window] === closing { self[keyPath: window] = nil }
+        }
     }
 
     private func isWindowOpen(besides closing: NSWindow?) -> Bool {

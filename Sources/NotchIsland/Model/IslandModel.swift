@@ -1068,6 +1068,16 @@ final class IslandModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
     }
 
+    /// Typed to be translated. (Otherwise it's what you've copied.)
+    @Published var toTranslate = ""
+
+    func translate(_ text: String, to language: String? = nil) {
+        if let language, prefs.translateTarget != language { prefs.translateTarget = language }
+        toTranslate = text
+        open(tab: .translate)
+        keyboardHold = true
+    }
+
     func open(tab: IslandTab? = nil) {
         guard prefs.islandEnabled else { return }
         var target = self.tab

@@ -229,10 +229,21 @@ struct TranslateView: View {
         }
     }
 
+    static var isAvailable: Bool {
+        #if canImport(Translation)
+        if #available(macOS 15.0, *) { return true }
+        #endif
+        return false
+    }
+
+    /// What each language is called, in English and in yours.
+    static let names: [(code: String, names: [String])] = languages.map { ($0.code, [$0.name, name($0.code)]) }
+    static func name(_ code: String) -> String { Locale.current.localizedString(forLanguageCode: code) ?? languages.first { $0.code == code }?.name ?? code }
+
     private var unavailable: some View {
         PermissionPrompt(symbol: "character.bubble", title: "Translation needs macOS 15",
                          message: "Apple's on-device translation arrived in macOS 15 Sequoia.",
-                         buttonTitle: "OK") {}
+                         buttonTitle: "Software Update…") { SystemSettingsLink.openPane("com.apple.Software-Update-Settings.extension") }
     }
 }
 
@@ -250,18 +261,24 @@ struct TranslatePanel: View {
     @State private var missing: (source: Locale.Language, target: Locale.Language)?
     @State private var downloading = false
     @State private var working = false
+    @State private var isTyped = false
 
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    CardTitle("Copied Text", symbol: "doc.on.clipboard", color: .white.opacity(0.8))
+                HStack(spacing: 4) {
+                    if isTyped { CardTitle("Your Text", symbol: "text.quote", color: .white.opacity(0.8)) } else { CardTitle("Copied Text", symbol: "doc.on.clipboard", color: .white.opacity(0.8)) }
                     Spacer()
+                    if !source.isEmpty {
+                        Button { model.search.show(for: .translation) } label: { Image(systemName: "square.and.pencil") }.buttonStyle(IconButtonStyle(size: 20)).hint("Type something to translate")
+                    }
                     RefreshButton(help: "Use what's on the clipboard now") { loadClipboard() }
                 }
-                ScrollView { Text(source.isEmpty ? "Copy some text, then open this tab." : source)
-                    .font(.system(size: 13)).frame(maxWidth: .infinity, alignment: .leading)
-                    .foregroundStyle(source.isEmpty ? Color.white.opacity(0.5) : Color.white.opacity(0.85)) }
+                if source.isEmpty {
+                    EmptyHint(symbol: "character.bubble", text: "Copy some text, or type it", button: "Type Something…") { model.search.show(for: .translation) }
+                } else {
+                    ScrollView { Text(source).font(.system(size: 13)).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(.white.opacity(0.85)) }
+                }
             }
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -283,9 +300,9 @@ struct TranslatePanel: View {
                     downloadPrompt(missing)
                 } else {
                     ScrollView {
-                        Text(error ?? (result.isEmpty ? "…" : result))
+                        Text(error ?? (!result.isEmpty ? result : working ? "…" : "Appears here in the language you choose"))
                             .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(error == nil ? Color.white : Color.orange)
+                            .foregroundStyle(error != nil ? Color.orange : .white.opacity(result.isEmpty ? 0.5 : 1))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .textSelection(.enabled)
                     }
@@ -296,7 +313,8 @@ struct TranslatePanel: View {
             .islandCard()
             .staggerIn(1)
         }
-        .onAppear { loadClipboard() }
+        .onAppear { if model.toTranslate.isEmpty { loadClipboard() } else { loadTyped() } }
+        .onChange(of: model.toTranslate) { _, typed in if !typed.isEmpty { loadTyped() } }
         .onChange(of: prefs.translateTarget) { _, _ in translate() }
         .translationTask(configuration) { session in
             do {
@@ -351,11 +369,19 @@ struct TranslatePanel: View {
         return Locale.current.localizedString(forLanguageCode: code) ?? code
     }
 
+    private func loadTyped() {
+        source = String(model.toTranslate.prefix(2000))
+        model.toTranslate = ""
+        isTyped = true
+        translate()
+    }
+
     private func loadClipboard() {
         let text = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         // (A colour, a number or a web address has no language.)
         guard !text.isEmpty, Wording.isIn(text) else { return }
         source = String(text.prefix(2000))
+        isTyped = false
         translate()
     }
 

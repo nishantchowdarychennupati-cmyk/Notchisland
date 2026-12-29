@@ -13,9 +13,8 @@ final class Teleprompter: ObservableObject {
     @Published private(set) var revision = 0
     /// Moving to where your voice has got to.
     @Published private(set) var isGliding = false
-    private var glide: (from: CGFloat, to: CGFloat, start: Date)?
+    private var glide: (from: CGFloat, to: CGFloat, start: Date, time: Double)?
     private var glideWork: DispatchWorkItem?
-    private static let glideTime = 0.75
 
     var loop = false
 
@@ -31,7 +30,7 @@ final class Teleprompter: ObservableObject {
     /// How far the script has scrolled, in points.
     func offset(at date: Date) -> CGFloat {
         if let glide {
-            let t = min(max(date.timeIntervalSince(glide.start) / Self.glideTime, 0), 1)
+            let t = min(max(date.timeIntervalSince(glide.start) / glide.time, 0), 1)
             // Eases in and out, so a new line arrives without a jerk.
             let eased = t * t * (3 - 2 * t)
             return glide.from + (glide.to - glide.from) * CGFloat(eased)
@@ -45,11 +44,11 @@ final class Teleprompter: ObservableObject {
     }
 
     /// Follows your voice: slides to a new place in the script.
-    func follow(to y: CGFloat) {
+    func follow(to y: CGFloat, over time: Double = 0.75) {
         let target = max(0, min(y, max(contentHeight, y)))
         let now = offset(at: Date())
         guard abs(target - now) > 1 else { return }
-        glide = (now, target, Date())
+        glide = (now, target, Date(), time)
         baseOffset = target
         if !isGliding { isGliding = true }
         glideWork?.cancel()
@@ -58,7 +57,14 @@ final class Teleprompter: ObservableObject {
             self?.isGliding = false
         }
         glideWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.glideTime + 0.03, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + time + 0.03, execute: work)
+    }
+
+    /// One click of a mouse wheel: a short slide rather than a jump. Several in a row add up.
+    func roll(by delta: CGFloat) {
+        guard startedAt == nil else { return nudge(by: delta) }
+        follow(to: max(0, min(contentHeight, (glide?.to ?? baseOffset) + delta)), over: 0.16)
+        revision += 1
     }
 
     func toggle(speed: Double, countdown: Int) {

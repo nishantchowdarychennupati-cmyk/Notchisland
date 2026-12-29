@@ -204,3 +204,42 @@ enum Emoji {
         return order.prefix(count).map { hits[$0].item }
     }
 }
+
+/// "translate good morning", "good morning in French", "how do you say thank you in Japanese".
+enum QuickTranslate {
+    struct Wish: Equatable {
+        let text: String
+        /// Nil is the language you translated into last.
+        var language: String?
+        /// It can't mean anything else.
+        let isPlain: Bool
+    }
+
+    static func read(_ typed: String, languages: [(code: String, names: [String])]) -> Wish? {
+        var words = typed.trimmingCharacters(in: .whitespacesAndNewlines), isPlain = false
+        for start in ["translate ", "how do you say ", "how do i say ", "how to say ", "what is ", "what's ", "what’s ", "say "] where words.lowercased().hasPrefix(start) {
+            // ("What is" and "say" can begin anything. They only count with a language at the end.)
+            isPlain = start == "translate " || start.hasPrefix("how")
+            let rest = String(words.dropFirst(start.count))
+            if let wish = named(rest, languages) { return Wish(text: wish.text, language: wish.code, isPlain: true) }
+            guard start == "translate " else { return nil }
+            words = clean(rest)
+            return words.count > 1 ? Wish(text: words, language: nil, isPlain: isPlain) : nil
+        }
+        return named(words, languages).map { Wish(text: $0.text, language: $0.code, isPlain: false) }
+    }
+
+    /// The part before "in French", "to French" or "into French".
+    private static func named(_ words: String, _ languages: [(code: String, names: [String])]) -> (text: String, code: String)? {
+        for link in [" into ", " to ", " in "] {
+            guard let place = words.range(of: link, options: [.backwards, .caseInsensitive]) else { continue }
+            let name = QuickMatch.fold(clean(String(words[place.upperBound...])))
+            guard let language = languages.first(where: { $0.names.contains { QuickMatch.fold($0) == name } }) else { continue }
+            let text = clean(String(words[..<place.lowerBound]))
+            return text.isEmpty ? nil : (text, language.code)
+        }
+        return nil
+    }
+
+    private static func clean(_ text: String) -> String { text.trimmingCharacters(in: CharacterSet(charactersIn: " \"“”„‘’'?").union(.whitespacesAndNewlines)) }
+}

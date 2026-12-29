@@ -205,13 +205,15 @@ private struct Subject: Identifiable, Hashable {
 final class SettingsDoor: ObservableObject {
     static let shared = SettingsDoor()
     @Published var pane: SettingsPane?
+    /// Where you were when you closed the window.
+    var latest = SettingsPane.home
 }
 
 struct SettingsView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
     @ObservedObject private var door = SettingsDoor.shared
-    @State private var pane = SettingsPane.home
+    @State private var pane = SettingsDoor.shared.latest
     @State private var query = ""
     /// The page you were on last, for every subject.
     @State private var last: [String: SettingsPane] = [:]
@@ -256,7 +258,10 @@ struct SettingsView: View {
         .toggleStyle(.switch)
         .modifier(NoWindowTitle())
         .frame(minWidth: 760, minHeight: 520)
-        .onChange(of: pane) { _, new in last[Subject.holding(new).id] = new }
+        .onChange(of: pane) { _, new in
+            last[Subject.holding(new).id] = new
+            door.latest = new
+        }
         .onReceive(door.$pane) { if let page = $0 { pane = page; DispatchQueue.main.async { door.pane = nil } } }
     }
 

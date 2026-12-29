@@ -582,6 +582,8 @@ struct IslandBackground: View {
     /// Soft light from the artwork's colour, rising from the bottom edge of the open island.
     var ambient: Color? = nil
     var ambientStrength: Double = 1
+    /// How long it stays black at first.
+    var clearsAfter: Double = 0
 
     var body: some View {
         let glassy = style.isGlass && isOpen
@@ -609,7 +611,7 @@ struct IslandBackground: View {
 
             shape.fill(Color.black)
                 // Only the fade uses this timing; the outline keeps following the island's spring.
-                .animation(.easeOut(duration: glassy ? 0.28 : 0.18)) { $0.opacity(glassy ? 0 : 1) }
+                .animation(.easeOut(duration: glassy ? 0.28 : 0.18).delay(glassy ? clearsAfter : 0)) { $0.opacity(glassy ? 0 : 1) }
 
             if !style.isGlass {
                 // A whisper of lift towards the bottom so the surface doesn't look flat.
