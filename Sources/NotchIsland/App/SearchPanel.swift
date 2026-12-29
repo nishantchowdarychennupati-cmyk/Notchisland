@@ -155,7 +155,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             lies(over: isLaid)
         }
         // What you type shows once there's something around it to show it on.
-        letters(appear: false)
+        letters(appear: false, over: 0)
         let work = DispatchWorkItem { [weak self] in if self?.state.isShown == true { self?.letters(appear: true) } }
         appear = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
@@ -163,7 +163,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
 
     private func letters(appear isVisible: Bool, over seconds: Double = 0.12) {
         appear?.cancel()
-        guard isVisible || seconds < 0.1 else { field.alphaValue = 0; return }
+        guard seconds > 0 else { field.alphaValue = isVisible ? 1 : 0; return }
         NSAnimationContext.runAnimationGroup {
             $0.duration = seconds
             field.animator().alphaValue = isVisible ? 1 : 0
@@ -459,7 +459,13 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     private final class KeyPanel: NSPanel {
         var onCommand: ((NSEvent) -> Bool)?
         var takesKeys = true
+        weak var line: NSView?
         override var canBecomeKey: Bool { takesKeys }
+        /// Only the line you type on ever gets the keys: a click on a button or a result changes nothing about that.
+        @discardableResult override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+            if let line, let responder, responder !== line, responder !== self, !(responder is NSTextView) { return false }
+            return super.makeFirstResponder(responder)
+        }
         override func performKeyEquivalent(with event: NSEvent) -> Bool { onCommand?(event) == true || super.performKeyEquivalent(with: event) }
     }
 
@@ -486,6 +492,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         root.addSubview(host)
         root.addSubview(field)
         panel.contentView = root
+        panel.line = field
         // A click anywhere else puts it away.
         observer = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in self?.hide() }
         self.panel = panel

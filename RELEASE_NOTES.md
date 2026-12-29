@@ -18,7 +18,9 @@ First launch: the app isn't notarized, so go to **System Settings → Privacy & 
 - **Type what you want translated.** In Translate, or straight in Search: “good morning in French”, “how do you say thank you in Japanese”.
 - **More of what you copied:** 150 things instead of 30, and long lists only draw what's in view.
 - **Fixed: a long note could freeze the island.** Notes, to-dos, speeches, terminal output and copied documents of any length now open at once: only the part you look at is laid out.
-- **Also fixed:** the teleprompter's script moving the wrong way with “natural scrolling” off, and stopping dead when you let go; the last lines of a long terminal output out of sight; Translate trying to translate a copied colour or web address; titles out of line in Code & AI; sums and prices with a decimal comma (“12,50 €”) read as 1250; closed windows staying in memory.
+- **Fixed: the island stood still behind an open menu or question**, and after twenty seconds it even started afresh. It now carries on, however long you take to choose.
+- **Fixed: the keys going nowhere.** After Search, a question, a file dialog or a window of its own, the keyboard is back with the app you were in. So is a link's: it shows what it's for and leaves you typing.
+- **Also fixed:** the first of two things you copy within a second being missed; the teleprompter's script moving the wrong way with “natural scrolling” off, and stopping dead when you let go; the last lines of a long terminal output out of sight; Translate trying to translate a copied colour or web address; titles out of line in Code & AI; sums and prices with a decimal comma (“12,50 €”) read as 1250; closed windows staying in memory.
 
 ## New in 11.3
 
