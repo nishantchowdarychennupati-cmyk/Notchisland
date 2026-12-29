@@ -145,7 +145,9 @@ final class SearchIndex {
                 }
                 if scope == .all, !typed.isEmpty {
                     for var item in fixed {
-                        let match = Self.names(of: item).map { QuickMatch.score(folded: q, in: $0) }.enumerated().map { $0.offset == 0 ? $0.element : $0.element * 0.86 }.max() ?? 0
+                        // (What it's called counts most.)
+                        let scores = Self.names(of: item).map { QuickMatch.score(folded: q, in: $0) }
+                        let match = max(scores.first ?? 0, (scores.dropFirst().max() ?? 0) * 0.86)
                         guard match > 0.45 else { continue }
                         item.score = match * item.kind.weight
                         found.append(item)

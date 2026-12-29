@@ -34,8 +34,10 @@ final class BatteryMonitor: ObservableObject {
             // In hundredths of a degree; volts and amperes in thousandths, the latter below zero while it's draining.
             let heat = number("Temperature").map { Double($0) / 100 }.flatMap { (5...70).contains($0) ? $0 : nil }
             let amps = number("InstantAmperage") ?? number("Amperage"), volts = number("Voltage")
-            let flow = amps.flatMap { a in volts.map { Double(a) * Double($0) / 1e6 } }.flatMap { abs($0) < 200 ? $0 : nil }
-            DispatchQueue.main.async {
+            var flow: Double?
+            if let amps, let volts { flow = Double(amps) * Double(volts) / 1e6 }
+            if let watts = flow, abs(watts) >= 200 { flow = nil }
+            DispatchQueue.main.async { [health, flow] in
                 guard let self else { return }
                 if self.health != health { self.health = health }
                 if self.cycles != cycles { self.cycles = cycles }

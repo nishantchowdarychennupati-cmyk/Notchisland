@@ -225,7 +225,7 @@ struct TerminalView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
-            .background(StaysAtEnd(entries: terminal.entries.count))
+            .background(StaysAtEnd(entries: terminal.entries.count, size: terminal.entries.last?.pieces.size ?? 0))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.45)))
@@ -304,18 +304,17 @@ private struct StartsAtEnd: ViewModifier {
 /// Keeps a growing text at its end, unless you've gone up to read something; the next command goes on at the end. (SwiftUI only
 /// guesses how tall what it hasn't drawn yet will be, and comes to rest halfway down a very long text.)
 private struct StaysAtEnd: NSViewRepresentable {
-    let entries: Int
+    let entries: Int, size: Int
 
     func makeNSView(context: Context) -> Keeper { Keeper() }
 
     func updateNSView(_ view: Keeper, context: Context) {
-        guard view.entries != entries else { return }
-        view.entries = entries
-        view.goToEnd()
+        if view.entries != entries { view.goToEnd() } else if view.size != size { view.grew() }
+        (view.entries, view.size) = (entries, size)
     }
 
     final class Keeper: NSView {
-        var entries = 0
+        var entries = 0, size = 0
         private var follows = true, isByHand = false, isDue = false, looks = 0
         private var watches: [NSObjectProtocol] = []
 
@@ -333,7 +332,7 @@ private struct StaysAtEnd: NSViewRepresentable {
             guard window != nil, let scroll = enclosingScrollView, let text = scroll.documentView else { return }
             text.postsFrameChangedNotifications = true
             scroll.contentView.postsFrameChangedNotifications = true
-            watch(NSView.frameDidChangeNotification, of: text) { $0.grew() }
+            watch(NSView.frameDidChangeNotification, of: text) { $0.look() }
             watch(NSView.frameDidChangeNotification, of: scroll.contentView) { $0.grew() }
             watch(NSScrollView.willStartLiveScrollNotification, of: scroll) { $0.isByHand = true }
             // (A mouse with a plain wheel only tells about each step.)
@@ -356,12 +355,13 @@ private struct StaysAtEnd: NSViewRepresentable {
             return max(text.frame.height - scroll.contentView.bounds.height, 0) - scroll.contentView.bounds.origin.y
         }
 
-        private func grew() {
+        func grew() {
             looks = 0
             look()
         }
 
-        /// Once what has changed is laid out. What comes into view then is measured for the first time, so it looks again after each step.
+        /// Once what has changed is laid out. What comes into view then is measured for the first time, so it looks again after
+        /// each step, but not for ever: its height stays a guess.
         private func look(after wait: Double = 0) {
             guard follows, !isByHand, !isDue, looks < 12 else { return }
             isDue = true
