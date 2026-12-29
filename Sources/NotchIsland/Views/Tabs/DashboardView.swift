@@ -322,8 +322,9 @@ struct DiskSpace {
 
     static func read() -> DiskSpace {
         let url = URL(fileURLWithPath: NSHomeDirectory())
-        let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
-        return DiskSpace(free: Double(values?.volumeAvailableCapacityForImportantUsage ?? 0),
+        let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey, .volumeTotalCapacityKey])
+        // (What macOS could clear away counts as free, too. Where it doesn't know how much that is, it says there's nothing at all.)
+        return DiskSpace(free: Double(max(values?.volumeAvailableCapacityForImportantUsage ?? 0, Int64(values?.volumeAvailableCapacity ?? 0))),
                          total: Double(values?.volumeTotalCapacity ?? 0), at: Date())
     }
 }

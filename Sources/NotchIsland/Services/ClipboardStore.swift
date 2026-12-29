@@ -312,7 +312,7 @@ final class ClipboardStore: ObservableObject {
     static var canPaste: Bool { AXIsProcessTrusted() }
 
     private func pasteIntoFrontApp(after tries: Int = 0) {
-        guard Self.canPaste else { return }
+        guard !onlyCopies, Self.canPaste else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
             // (The app it's for may still be on its way back to the front.)
             if NSApp.isActive, NSApp.keyWindow == nil, tries < 12 { self?.pasteIntoFrontApp(after: tries + 1); return }
@@ -321,9 +321,22 @@ final class ClipboardStore: ObservableObject {
             let up = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: false)
             down?.flags = .maskCommand
             up?.flags = .maskCommand
-            down?.post(tap: .cghidEventTap)
-            up?.post(tap: .cghidEventTap)
+            // ⌘ is let go again, too. Otherwise macOS goes on believing it's held: the next letters would be shortcuts, and clicks
+            // would go through the island.
+            let release = CGEvent(keyboardEventSource: source, virtualKey: 0x37, keyDown: false)
+            release?.type = .flagsChanged
+            release?.flags = []
+            for event in [down, up, release] { event?.post(tap: .cghidEventTap) }
         }
+    }
+
+    private var onlyCopies = false
+
+    /// What's copied in here isn't pasted as well, whatever the settings say.
+    func withoutPasting(_ work: () -> Void) {
+        onlyCopies = true
+        work()
+        onlyCopies = false
     }
 
     // MARK: - Persistence (opt-in)

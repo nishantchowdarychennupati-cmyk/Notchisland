@@ -158,7 +158,6 @@ struct TerminalView: View {
     @State private var input = ""
     @State private var historyIndex: Int?
     /// Shows what comes in.
-    @State private var follows = true
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -191,65 +190,47 @@ struct TerminalView: View {
     }
 
     private var output: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if terminal.entries.isEmpty {
-                        Text("Run a saved command above\(inWindow ? " or type one below" : ""). Right-click a command to remove it.")
-                            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.45))
-                    }
-                    ForEach(terminal.entries) { entry in
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 4) {
-                                Text("❯").foregroundStyle(entry.status.map { $0 == 0 ? Color.green : Color.red } ?? .yellow)
-                                Text(entry.command).foregroundStyle(.white)
-                                if entry.isRunning { ProgressView().controlSize(.mini) }
-                            }
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            if !entry.output.isEmpty {
-                                LongText(pieces: entry.pieces)
-                                    .font(.system(size: 10.5, design: .monospaced))
-                                    .foregroundStyle(.white.opacity(0.75))
-                                    .textSelection(.enabled)
-                            }
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 8) {
+                if terminal.entries.isEmpty {
+                    Text("Run a saved command above\(inWindow ? " or type one below" : ""). Right-click a command to remove it.")
+                        .font(.system(size: 11)).foregroundStyle(.white.opacity(0.45))
+                }
+                ForEach(terminal.entries) { entry in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 4) {
+                            Text("❯").foregroundStyle(entry.status.map { $0 == 0 ? Color.green : Color.red } ?? .yellow)
+                            Text(entry.command).foregroundStyle(.white)
+                            if entry.isRunning { ProgressView().controlSize(.mini) }
                         }
-                        .id(entry.id)
-                        .contextMenu {
-                            Button("Copy Output") {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(entry.output, forType: .string)
-                            }
-                            if !prefs.terminalFavorites.contains(entry.command) {
-                                Button("Save as Quick Command") { prefs.terminalFavorites.append(entry.command) }
-                            }
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        if !entry.output.isEmpty {
+                            LongText(pieces: entry.pieces)
+                                .font(.system(size: 10.5, design: .monospaced))
+                                .foregroundStyle(.white.opacity(0.75))
+                                .textSelection(.enabled)
+                        }
+                    }
+                    .id(entry.id)
+                    .contextMenu {
+                        Button("Copy Output") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(entry.output, forType: .string)
+                        }
+                        if !prefs.terminalFavorites.contains(entry.command) {
+                            Button("Save as Quick Command") { prefs.terminalFavorites.append(entry.command) }
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                Color.clear.frame(height: 0).id("end")
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.45)))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)))
-            // At the end, and it stays there while more comes in. Unless you've gone up to read something.
-            .defaultScrollAnchor(.bottom)
-            .modifier(HandScroll(isAtEnd: $follows))
-            .onChange(of: terminal.entries.last?.pieces.size) { if follows { toEnd(proxy) } }
-            .onChange(of: terminal.entries.last?.status) { if follows { toEnd(proxy) } }
-            .onChange(of: terminal.entries.count) {
-                follows = true
-                toEnd(proxy)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(StaysAtEnd(entries: terminal.entries.count))
         }
-    }
-
-    /// (Lines are measured once they're in view, so there's a little further to go after the first step.)
-    private func toEnd(_ proxy: ScrollViewProxy) {
-        proxy.scrollTo("end", anchor: .bottom)
-        for wait in [0.04, 0.16] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { if follows { proxy.scrollTo("end", anchor: .bottom) } }
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.45)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)))
+        .modifier(StartsAtEnd())
     }
 
     private var prompt: some View {
@@ -311,21 +292,91 @@ struct TerminalView: View {
     }
 }
 
-/// Whether you've left it at the end. Only your own scrolling counts: it also comes to rest after every step it takes by
-/// itself, and by then there can be more below.
-private struct HandScroll: ViewModifier {
-    @Binding var isAtEnd: Bool
-    @State private var isByHand = false
-
+/// Opens at the end of what's there. What doesn't fill the box begins at its top, as in any terminal.
+private struct StartsAtEnd: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 15, *) {
-            content.onScrollPhaseChange { _, phase, scroll in
-                if phase == .interacting { (isByHand, isAtEnd) = (true, false) }
-                if phase == .idle, isByHand {
-                    isByHand = false
-                    isAtEnd = scroll.geometry.visibleRect.maxY >= scroll.geometry.contentSize.height - 30
-                }
+            content.defaultScrollAnchor(.bottom, for: .initialOffset).defaultScrollAnchor(.top, for: .alignment)
+        } else { content.defaultScrollAnchor(.bottom) }
+    }
+}
+
+/// Keeps a growing text at its end, unless you've gone up to read something; the next command goes on at the end. (SwiftUI only
+/// guesses how tall what it hasn't drawn yet will be, and comes to rest halfway down a very long text.)
+private struct StaysAtEnd: NSViewRepresentable {
+    let entries: Int
+
+    func makeNSView(context: Context) -> Keeper { Keeper() }
+
+    func updateNSView(_ view: Keeper, context: Context) {
+        guard view.entries != entries else { return }
+        view.entries = entries
+        view.goToEnd()
+    }
+
+    final class Keeper: NSView {
+        var entries = 0
+        private var follows = true, isByHand = false, isDue = false, looks = 0
+        private var watches: [NSObjectProtocol] = []
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        func goToEnd() {
+            follows = true
+            grew()
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            watches.forEach(NotificationCenter.default.removeObserver)
+            watches = []
+            guard window != nil, let scroll = enclosingScrollView, let text = scroll.documentView else { return }
+            text.postsFrameChangedNotifications = true
+            scroll.contentView.postsFrameChangedNotifications = true
+            watch(NSView.frameDidChangeNotification, of: text) { $0.grew() }
+            watch(NSView.frameDidChangeNotification, of: scroll.contentView) { $0.grew() }
+            watch(NSScrollView.willStartLiveScrollNotification, of: scroll) { $0.isByHand = true }
+            // (A mouse with a plain wheel only tells about each step.)
+            watch(NSScrollView.didLiveScrollNotification, of: scroll) { if !$0.isByHand { $0.follows = $0.distance < 4 } }
+            watch(NSScrollView.didEndLiveScrollNotification, of: scroll) {
+                $0.isByHand = false
+                $0.follows = $0.distance < 30
+                $0.grew()
             }
-        } else { content }
+            grew()
+        }
+
+        private func watch(_ name: Notification.Name, of object: AnyObject, _ then: @escaping (Keeper) -> Void) {
+            watches.append(NotificationCenter.default.addObserver(forName: name, object: object, queue: nil) { [weak self] _ in if let self { then(self) } })
+        }
+
+        /// How far the end is below what you see.
+        private var distance: CGFloat {
+            guard let scroll = enclosingScrollView, let text = scroll.documentView else { return 0 }
+            return max(text.frame.height - scroll.contentView.bounds.height, 0) - scroll.contentView.bounds.origin.y
+        }
+
+        private func grew() {
+            looks = 0
+            look()
+        }
+
+        /// Once what has changed is laid out. What comes into view then is measured for the first time, so it looks again after each step.
+        private func look(after wait: Double = 0) {
+            guard follows, !isByHand, !isDue, looks < 12 else { return }
+            isDue = true
+            looks += 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                guard let self else { return }
+                isDue = false
+                guard follows, !isByHand, abs(distance) > 0.5, let scroll = enclosingScrollView else { return }
+                let clip = scroll.contentView
+                clip.setBoundsOrigin(NSPoint(x: clip.bounds.origin.x, y: clip.bounds.origin.y + distance))
+                scroll.reflectScrolledClipView(clip)
+                look(after: 0.05)
+            }
+        }
+
+        deinit { watches.forEach(NotificationCenter.default.removeObserver) }
     }
 }

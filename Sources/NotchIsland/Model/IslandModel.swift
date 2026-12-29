@@ -347,6 +347,8 @@ final class IslandModel: ObservableObject {
     }
     /// Search has grown out of the island and stands in front of it.
     @Published var isCovered = false
+    /// The open island makes way for Search, which comes up in its place.
+    @Published var isYielding = false
     /// The pointer is on its way to the notch, a finger's breadth from it. What will be in the open island is built now, so
     /// that nothing is left to do when it opens.
     var isNear = false {
@@ -1576,14 +1578,28 @@ final class IslandModel: ObservableObject {
         notifier.post(.battery, title: level >= 100 ? "Fully charged" : "Charged to \(level)%", body: "You can unplug your Mac.", prefs: prefs)
     }
 
-    /// Files for the shelf from the usual dialog.
-    func addToShelf() {
+    /// Files from the usual dialog. The open island would lie over the top of it, so it closes meanwhile. With something chosen,
+    /// or pinned, it comes back to where you were.
+    func filesFromDialog(_ button: String, _ message: String = "") -> [URL] {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = true
-        panel.prompt = "Keep Here"
-        keyboardHold = true
-        if panel.isAnswered() { shelf.add(panel.urls) }
+        panel.message = message
+        panel.prompt = button
+        let (wasOpen, wasPinned, place) = (isOpen, isPinned, tab)
+        close()
+        let files = panel.isAnswered() ? panel.urls : []
+        if wasOpen, wasPinned || !files.isEmpty {
+            open(tab: place)
+            isPinned = wasPinned
+            keyboardHold = true
+        }
+        return files
+    }
+
+    func addToShelf() {
+        let files = filesFromDialog("Keep Here")
+        if !files.isEmpty { shelf.add(files) }
     }
 
     /// What you've copied in Finder. False if there are no files on the clipboard.

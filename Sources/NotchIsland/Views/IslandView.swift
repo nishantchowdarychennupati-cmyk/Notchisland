@@ -106,7 +106,8 @@ struct IslandView: View {
         .frame(height: size.height)
         .opacity(model.isVisible ? 1 : 0)
         // (At once: Search is black where they meet, so there's nothing to see of it.)
-        .animation(nil) { $0.opacity(model.isCovered && !model.isOpen ? 0 : 1) }
+        .animation(model.isYielding ? .easeOut(duration: 0.14) : nil) { $0.opacity(model.isYielding || model.isCovered && !model.isOpen ? 0 : 1) }
+        .allowsHitTesting(!model.isYielding)
         .contentShape(shape)
         .keyframeAnimator(initialValue: 0.0, trigger: wobbles) { view, squash in
             view.scaleEffect(x: 1 + squash, y: 1 - squash, anchor: .top)

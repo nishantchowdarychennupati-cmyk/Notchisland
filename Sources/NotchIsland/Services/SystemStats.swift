@@ -70,12 +70,11 @@ final class SystemStats: ObservableObject {
     /// Free space changes slowly, so once each time the tab opens is enough.
     private func readDisk() {
         queue.async { [weak self] in
-            let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
-            guard let values = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: keys), let total = values.volumeTotalCapacity else { return }
-            let free = Double(values.volumeAvailableCapacityForImportantUsage ?? 0)
+            let disk = DiskSpace.read()
+            guard disk.total > 0 else { return }
             DispatchQueue.main.async {
-                self?.diskTotal = Double(total)
-                self?.diskFree = free
+                self?.diskTotal = disk.total
+                self?.diskFree = disk.free
             }
         }
     }

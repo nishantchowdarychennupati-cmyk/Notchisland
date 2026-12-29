@@ -63,7 +63,10 @@ enum RoomPainter {
         return made
     }
     /// Nothing is on screen any more: give the pictures back.
-    static func forget() { lock.lock(); plates = [:]; masks = [:]; lock.unlock() }
+    static func forget() {
+        lock.lock(); plates = [:]; masks = [:]; lock.unlock()
+        context.clearCaches()
+    }
 
     struct Job {
         var scene = "day", cover: CGImage?, recent: [CGImage] = [], photo: CGImage?, worn = true

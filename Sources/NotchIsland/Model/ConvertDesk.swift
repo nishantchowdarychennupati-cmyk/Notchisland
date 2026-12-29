@@ -28,13 +28,7 @@ extension IslandModel {
     }
 
     func chooseFiles() {
-        let panel = NSOpenPanel()
-        panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = true
-        panel.message = "Pick files to convert"
-        panel.prompt = "Continue"
-        guard panel.isAnswered() else { return }
-        pickFormat(for: panel.urls)
+        pickFormat(for: filesFromDialog("Continue", "Pick files to convert"))
     }
 
     /// Copied files, or a copied picture, which is saved in Downloads first.

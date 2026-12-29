@@ -22,6 +22,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     private var cover: DispatchWorkItem?, uncover: DispatchWorkItem?, leave: DispatchWorkItem?, appear: DispatchWorkItem?
     /// It covers the island completely.
     private var isLaid = false
+    /// The size of the camera's housing on this screen.
+    private var camera = CGSize(width: 200, height: 32)
     private var pointer = NSPoint.zero
 
     static let width: CGFloat = 640
@@ -146,7 +148,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         if field.currentEditor() == nil { panel.makeFirstResponder(field) }
         (field.currentEditor() as? NSTextView)?.insertionPointColor = .white
         pointer = NSEvent.mouseLocation
-        if model.isOpen { model.close() }
+        // (From the open island, that one waits until there's something in its place: see `lies(over:)`.)
+        if model.isOpen, !state.wasOpen { model.close() }
         // (It may have been on its way out.)
         uncover?.cancel()
         leave?.cancel()
@@ -193,12 +196,30 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         isLaid = isOver
         cover?.cancel()
         guard isOver, state.isShown, state.isHome else { if model.isCovered { model.isCovered = false }; return }
+        // The open island fades while Search comes up in its place, and closes once it's out of sight.
+        if state.wasOpen, model.isOpen { model.isYielding = true }
         let work = DispatchWorkItem { [weak self] in
-            guard let self, isLaid, state.isShown, !model.isCovered else { return }
-            model.isCovered = true
+            guard let self, isLaid, state.isShown else { return }
+            if !model.isCovered { model.isCovered = true }
+            hasYielded()
         }
         cover = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + (state.wasOpen ? 0.04 : 0.2), execute: work)
+        // (Closing it is work, too. That can wait until Search has settled.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (state.wasOpen ? 0.5 : 0.2), execute: work)
+    }
+
+    private func hasYielded() {
+        guard state.wasOpen else { return }
+        state.wasOpen = false
+        model.isCovered = true
+        model.close()
+        model.isYielding = false
+    }
+
+    /// What Search grows out of and goes back into: the closed island as it is just now.
+    private func measureRest() {
+        guard state.isHome else { return }
+        (state.rest, state.restRadius, state.flare) = (model.isVisible ? model.currentSize : camera, model.isVisible ? model.bottomRadius : 10, max(model.topRadius, 6))
     }
 
     /// Exactly over the island, so that one seems to turn into the other.
@@ -210,8 +231,9 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         state.isHome = isHome
         state.wasOpen = isHome && model.isOpen
         if isHome {
-            let size = model.isVisible ? model.currentSize : CGSize(width: notch.width, height: notch.height)
-            (state.rest, state.restRadius, state.flare, state.gap, state.notch) = (size, model.isVisible ? model.bottomRadius : 10, max(model.topRadius, 6), 0, max(notch.height, 30))
+            camera = CGSize(width: notch.width, height: notch.height)
+            measureRest()
+            (state.gap, state.notch) = (0, max(notch.height, 30))
         } else {
             // No camera to grow out of: it floats just below the menu bar.
             (state.rest, state.restRadius, state.flare, state.gap, state.notch) = (CGSize(width: 220, height: bar + 30), 15, 0, bar + 6, 34)
@@ -225,7 +247,11 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
 
     func hide() {
         guard state.isShown else { return }
+        cover?.cancel()
+        hasYielded()
         state.wasOpen = false
+        // (A song may have started meanwhile, or a timer ended: the island isn't always as wide as it was.)
+        measureRest()
         state.isShown = false
         takesNext = false
         index.stop()
@@ -425,7 +451,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         return true
     }
 
-    /// ⌘1–5 what to search, ⌘↩ the other thing to do, ⌘Y Quick Look, ⌘, settings.
+    /// ⌘1–5 what to search, ⌘↩ the other thing to do, ⌘C copies, ⌘Y Quick Look, ⌘, settings.
     fileprivate func command(_ event: NSEvent) -> Bool {
         guard event.modifierFlags.intersection([.command, .control, .option]) == .command else { return false }
         if event.keyCode == 36 || event.keyCode == 76 { take(other: true); return true }
@@ -434,10 +460,13 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         // There's no menu bar to do these while another app is in front.
         let edits: [String: Selector] = ["x": #selector(NSText.cut(_:)), "c": #selector(NSText.copy(_:)), "v": #selector(NSText.paste(_:)), "a": #selector(NSText.selectAll(_:)), "z": Selector(("undo:"))]
         if key == "c", (field.currentEditor()?.selectedRange.length ?? 0) == 0, state.items.indices.contains(state.selected) {
+            // What you'd copy yourself: the file, the emoji, the answer, the whole of a text.
             let find = state.items[state.selected]
-            model.clipboard.copyText(find.file?.path ?? find.title)
-            model.showPeek(.copied, for: 1.4)
             hide()
+            model.clipboard.withoutPasting {
+                if let file = find.file { model.clipboard.copyText(file.path, isFile: true) } else if find.kind == .clip || find.kind == .emoji || find.verb == "Copy" { find.go() } else { model.clipboard.copyText(find.title) }
+            }
+            model.showPeek(.copied, for: 1.4)
             return true
         }
         // A whole document in one line would take seconds to lay out. Its start will do.
@@ -543,7 +572,8 @@ struct SearchView: View {
 
         ZStack(alignment: .top) {
             // (Darker than the island itself: a list has to be readable over anything.)
-            IslandBackground(shape: shape, style: glass ? prefs.islandStyle : .black, dim: max(prefs.glassDim, 0.58), isOpen: isOpen || state.wasOpen, notchHeight: state.notch, accent: accent, dropTargeted: false, clearsAfter: state.wasOpen ? nil : 0.05)
+            // (Frosted even where the island is clear: words behind the ones you type would be in the way.)
+            IslandBackground(shape: shape, style: glass ? .glass : .black, dim: max(prefs.glassDim, 0.52), isOpen: isOpen || state.wasOpen, notchHeight: state.notch, accent: accent, dropTargeted: false, clearsAfter: state.wasOpen ? nil : 0.05)
                 .background {
                     shape.fill(.black).shadow(color: .black.opacity(0.45), radius: 22, y: 10)
                         .mask(OutsideShape(base: shape).fill(style: FillStyle(eoFill: true)))
@@ -564,7 +594,7 @@ struct SearchView: View {
         .animation(isOpen ? .spring(response: 0.34, dampingFraction: 0.9) : islandCloseSpring, value: state.height)
         .animation(down, value: isOpen)
         // It lies over the closed island from the first frame, as black as that one is, and is lifted off once they're the same again.
-        .animation(isOpen ? (state.isHome && !state.wasOpen && !still ? nil : .easeOut(duration: 0.1)) : .easeIn(duration: 0.1).delay(0.2)) { $0.modifier(Laid(amount: isOpen ? 1 : 0, onChange: search.lies)) }
+        .animation(isOpen ? (state.isHome && !state.wasOpen && !still ? nil : .easeOut(duration: 0.1)) : .easeIn(duration: 0.1).delay(0.2)) { $0.modifier(Laid(amount: isOpen ? 1 : 0, from: state.wasOpen ? 0.3 : 0.99, onChange: search.lies)) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .fontDesign(prefs.roundedFont ? .rounded : .default)
         .foregroundStyle(.white)
@@ -580,9 +610,9 @@ struct SearchView: View {
             header.frame(height: state.notch)
             HStack(spacing: 13) {
                 lead.frame(width: 28, height: 28)
-                // (Starts where the letters will: a text field keeps two points free on its left.)
+                // (Starts just beside the line you type at, so that it doesn't stand in the first letter.)
                 Text(state.purpose.prompt).font(.system(size: 21, weight: .medium)).foregroundStyle(.white.opacity(0.38)).lineLimit(1)
-                    .padding(.leading, 2)
+                    .padding(.leading, 4)
                     .frame(maxWidth: .infinity, minHeight: Self.letters, maxHeight: Self.letters, alignment: .topLeading)
                     .opacity(state.isBlank ? 1 : 0)
                     .transaction(value: state.isBlank) { $0.animation = nil }
@@ -721,11 +751,13 @@ struct SearchView: View {
 /// How much Search covers what it grew out of. It says when that has gone from sight, however long the frames took.
 private struct Laid: ViewModifier, Animatable {
     var amount: Double
+    /// From how much on what's underneath can go.
+    let from: Double
     let onChange: (Bool) -> Void
     var animatableData: Double { get { amount } set { amount = newValue } }
 
     func body(content: Content) -> some View {
-        content.opacity(amount).onChange(of: amount > 0.99) { _, isOver in onChange(isOver) }
+        content.opacity(amount).onChange(of: amount > from) { _, isOver in onChange(isOver) }
     }
 }
 
