@@ -549,6 +549,22 @@ if part=='waits':
     say('after the dialog TextEdit has:',run('osascript','-e','tell application "TextEdit" to get text of document 1')); url('notchisland://close'); time.sleep(1); shot('wait-end')
     run('osascript','-e','tell application "TextEdit" to quit saving no')
 
+if part=='area':
+    # Choosing a part of the screen: your app stays the active one, Esc ends it, and the keys are where they were.
+    def words(): return run('osascript','-e','tell application "TextEdit" to get text of document 1')
+    front=lambda: run('osascript','-e','tell application "System Events" to get name of first process whose frontmost is true')
+    start(); away(); run('osascript','-e','tell application "TextEdit" to activate','-e','tell application "TextEdit" to make new document',t=40); time.sleep(3)
+    mouse('type','one '); mouse('key',1,'cos'); time.sleep(.8); say('in front while choosing:',front()); run('screencapture','-x','-C',S('area-1'))
+    mouse('escape'); time.sleep(.6); mouse('type','two '); time.sleep(.6); say('typed after Esc:',words())
+    mouse('key',1,'cos'); time.sleep(.6); mouse('move',int(W*.3),int(H*.3),.2); mouse('down'); mouse('dragto',int(W*.5),int(H*.5),.5); shot('area-2'); mouse('keydown',49); mouse('dragto',int(W*.6),int(H*.6),.4); mouse('keyup',49); mouse('dragto',int(W*.7),int(H*.65),.3); shot('area-3'); mouse('up'); time.sleep(1.8); shot('area-4')
+    mouse('type','three '); time.sleep(.6); say('typed after pinning:',words(),'| in front:',front())
+    mouse('key',1,'cos'); time.sleep(.6); beats=subprocess.Popen(['./beat',pid(),'6'],stdout=subprocess.PIPE,text=True) if os.path.exists('beat') else None
+    mouse('move',int(W*.2),int(H*.2),.1); mouse('down')
+    for x,y in ((.8,.8),(.3,.7),(.7,.3),(.5,.9)): mouse('dragto',int(W*x),int(H*y),.5)
+    mouse('dragto',int(W*.2)+2,int(H*.2)+2,.4); mouse('up'); time.sleep(.6); say('a drag that comes to nothing leaves nothing behind:',words()); shot('area-5')
+    if beats: say('while dragging:',beats.communicate(timeout=20)[0].strip()[-300:])
+    run('osascript','-e','tell application "TextEdit" to quit saving no')
+
 if part=='panes':
     # Does every link to System Settings open the page it names?
     title='tell application "System Events" to tell process "System Settings" to get name of window 1'

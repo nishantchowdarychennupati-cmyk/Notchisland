@@ -37,6 +37,7 @@ case "key":
     if CommandLine.arguments.count > 3 { let m = CommandLine.arguments[3]; if m.contains("c") { f.insert(.maskControl) }; if m.contains("o") { f.insert(.maskAlternate) }; if m.contains("m") { f.insert(.maskCommand) }; if m.contains("s") { f.insert(.maskShift) } }
     for down in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(n(2)), keyDown: down)!; e.flags = f; e.post(tap: .cghidEventTap); usleep(40_000) }
     letGo()
+case "keydown", "keyup": CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(n(2)), keyDown: a[1] == "keydown")?.post(tap: .cghidEventTap); usleep(60_000)
 case "type":  // letters, whatever the keyboard's layout
     for letter in CommandLine.arguments[2] { for down in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down)!; var u = Array(String(letter).utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u); e.post(tap: .cghidEventTap); usleep(18_000) } }
 case "click": post(.leftMouseDown, here); usleep(70_000); post(.leftMouseUp, here)

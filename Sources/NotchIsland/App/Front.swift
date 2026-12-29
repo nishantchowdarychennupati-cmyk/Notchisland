@@ -50,13 +50,9 @@ enum Front {
             let isOpen = NSApp.windows.contains { $0.isVisible && ($0.styleMask.contains(.titled) ? !wasCalled || $0.level == .normal : $0.isKeyWindow) }
             guard NSApp.isActive || NSWorkspace.shared.frontmostApplication == .current, NSApp.modalWindow == nil, !isOpen,
                   let last, !last.isTerminated, !last.isHidden else { return }
-            hand(to: last)
+            NSApp.yieldActivation(to: last)
+            last.activate(from: .current)
         }
-    }
-
-    static func hand(to app: NSRunningApplication) {
-        NSApp.yieldActivation(to: app)
-        app.activate(from: .current)
     }
 
     /// Brings an app forward as a click on its Dock icon does: with a window, even if it has none open just now.

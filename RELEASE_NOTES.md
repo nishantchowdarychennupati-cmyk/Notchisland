@@ -17,6 +17,7 @@ First launch: the app isn't notarized, so go to **System Settings → Privacy & 
 - **Permissions that stay.** Every build is now signed with the same certificate, so macOS keeps what you've allowed. Allow it once more for this version; from then on updates don't ask again.
 - **Type what you want translated.** In Translate, or straight in Search: “good morning in French”, “how do you say thank you in Japanese”.
 - **More of what you copied:** 150 things instead of 30, and long lists only draw what's in view.
+- **Choosing a part of the screen** to pin or record no longer turns your window grey. It shows the size, and moves while you hold Space, as in macOS's own screenshots.
 - **Fixed: a long note could freeze the island.** Notes, to-dos, speeches, terminal output and copied documents of any length now open at once: only the part you look at is laid out.
 - **Fixed: the island stood still behind an open menu or question**, and after twenty seconds it even started afresh. It now carries on, however long you take to choose.
 - **Fixed: the keys going nowhere.** After Search, a question, a file dialog or a window of its own, the keyboard is back with the app you were in. So is a link's: it shows what it's for and leaves you typing.

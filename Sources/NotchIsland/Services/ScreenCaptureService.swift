@@ -155,7 +155,7 @@ final class ScreenCaptureService: NSObject, ObservableObject {
     /// Drag over a part of the screen, and that part stays where it is above everything else.
     func pinArea() {
         guard isAllowed() else { return }
-        areaSelector.begin { [weak self] rect, _ in
+        areaSelector.begin("Drag over the part you want to pin") { [weak self] rect, _ in
             guard let self, let rect, rect.width > 8, rect.height > 8 else { return }
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("NotchIsland-Pin-\(UUID().uuidString).png")
             let place = rect.integral, top = (NSScreen.screens.first?.frame.maxY ?? place.maxY) - place.maxY
@@ -276,7 +276,7 @@ final class ScreenCaptureService: NSObject, ObservableObject {
         } else {
             // macOS 14: the built-in recorder handles the whole screen or a dragged area.
             if source == .area {
-                areaSelector.begin { [weak self] rect, screen in
+                areaSelector.begin("Drag over the part you want to record") { [weak self] rect, screen in
                     guard let self else { return }
                     guard let rect, let screen else {
                         self.isPreparing = false
@@ -373,7 +373,7 @@ final class ScreenCaptureService: NSObject, ObservableObject {
         case .display:
             displayFilter(for: Self.screenWithPointer) { filter in completion(filter, nil) }
         case .area:
-            areaSelector.begin { [weak self] rect, screen in
+            areaSelector.begin("Drag over the part you want to record") { [weak self] rect, screen in
                 guard let self, let rect, let screen else {
                     completion(nil, nil)
                     return
@@ -682,36 +682,39 @@ private final class StreamRecorder: NSObject, SCStreamOutput, SCStreamDelegate, 
 final class AreaSelector {
     private var windows: [NSWindow] = []
     private var completion: ((NSRect?, NSScreen?) -> Void)?
-    /// The app you were using, so it gets the keyboard back afterwards.
-    private var previousApp: NSRunningApplication?
 
-    func begin(completion: @escaping (NSRect?, NSScreen?) -> Void) {
+    /// `purpose` says what the area is for.
+    func begin(_ purpose: String, completion: @escaping (NSRect?, NSScreen?) -> Void) {
         finish(nil, nil)
         self.completion = completion
-        previousApp = NSWorkspace.shared.frontmostApplication
         for screen in NSScreen.screens {
-            let window = SelectionWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            // It takes the keys, for Esc, but you stay in your app: its window keeps the look it should have in the picture.
+            let window = SelectionWindow(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             window.isOpaque = false
             window.backgroundColor = .clear
+            window.hasShadow = false
+            window.hidesOnDeactivate = false
             window.level = .screenSaver
             window.sharingType = .none
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
             window.isReleasedWhenClosed = false
+            window.animationBehavior = .none
+            // (Said out loud, it also gets the clicks where it's see-through.)
+            window.ignoresMouseEvents = false
             window.setFrame(screen.frame, display: false)
-            let view = SelectionView(frame: NSRect(origin: .zero, size: screen.frame.size))
+            let view = SelectionView(purpose, frame: NSRect(origin: .zero, size: screen.frame.size))
             view.onDone = { [weak self] rect in
-                guard let self else { return }
-                if let rect {
-                    self.finish(rect.offsetBy(dx: screen.frame.minX, dy: screen.frame.minY), screen)
-                } else {
-                    self.finish(nil, nil)
-                }
+                self?.finish(rect?.offsetBy(dx: screen.frame.minX, dy: screen.frame.minY), rect == nil ? nil : screen)
             }
             window.contentView = view
+            window.alphaValue = 0
             window.orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup {
+                $0.duration = 0.14
+                window.animator().alphaValue = 1
+            }
             windows.append(window)
         }
-        NSApp.activate()
         let mouse = NSEvent.mouseLocation
         let target = windows.first { NSMouseInRect(mouse, $0.frame, false) } ?? windows.first
         target?.makeKeyAndOrderFront(nil)
@@ -719,17 +722,14 @@ final class AreaSelector {
     }
 
     private func finish(_ rect: NSRect?, _ screen: NSScreen?) {
-        let hadWindows = !windows.isEmpty
         windows.forEach { $0.orderOut(nil) }
         windows = []
-        if hadWindows, let app = previousApp, app != .current { Front.hand(to: app) }
-        previousApp = nil
         let done = completion
         completion = nil
         done?(rect, screen)
     }
 
-    private final class SelectionWindow: NSWindow {
+    private final class SelectionWindow: NSPanel {
         override var canBecomeKey: Bool { true }
     }
 
@@ -737,6 +737,29 @@ final class AreaSelector {
         var onDone: ((NSRect?) -> Void)?
         private var start: NSPoint?
         private var current: NSPoint?
+        /// Space held down while dragging moves the whole selection, as in macOS's own screenshots.
+        private var isMoving = false
+        /// The dark around the selection, in four pieces. Moving them costs nothing; a whole screen painted anew for every step of the pointer does.
+        private let shades = (0..<4).map { _ in CALayer() }
+        private let edge = CALayer()
+        private let hint: Label, size = Label("", size: 11)
+
+        init(_ purpose: String, frame: NSRect) {
+            hint = Label(purpose, "Esc to cancel", size: 14)
+            super.init(frame: frame)
+            wantsLayer = true
+            for shade in shades {
+                shade.backgroundColor = NSColor.black.withAlphaComponent(0.35).cgColor
+                layer?.addSublayer(shade)
+            }
+            edge.borderColor = NSColor.white.cgColor
+            edge.borderWidth = 1
+            layer?.addSublayer(edge)
+            addSubview(hint)
+            addSubview(size)
+            place()
+        }
+        required init?(coder: NSCoder) { fatalError("Not used") }
 
         override var acceptsFirstResponder: Bool { true }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -745,59 +768,86 @@ final class AreaSelector {
         private var selection: NSRect? {
             guard let start, let current else { return nil }
             return NSRect(x: min(start.x, current.x), y: min(start.y, current.y),
-                          width: abs(start.x - current.x), height: abs(start.y - current.y))
+                          width: abs(start.x - current.x), height: abs(start.y - current.y)).integral
         }
 
         override func mouseDown(with event: NSEvent) {
             start = convert(event.locationInWindow, from: nil)
             current = start
-            needsDisplay = true
+            place()
         }
 
         override func mouseDragged(with event: NSEvent) {
-            current = convert(event.locationInWindow, from: nil)
-            needsDisplay = true
+            let point = convert(event.locationInWindow, from: nil)
+            if isMoving, let from = start, let last = current { start = NSPoint(x: from.x + point.x - last.x, y: from.y + point.y - last.y) }
+            current = point
+            place()
         }
 
         override func mouseUp(with event: NSEvent) {
-            current = convert(event.locationInWindow, from: nil)
-            if let rect = selection, rect.width > 8, rect.height > 8 {
-                onDone?(rect.integral)
-            } else {
-                onDone?(nil)
-            }
+            if let rect = selection, rect.width > 8, rect.height > 8 { onDone?(rect) } else { onDone?(nil) }
         }
 
         override func keyDown(with event: NSEvent) {
-            if event.keyCode == 53 { onDone?(nil) } else { super.keyDown(with: event) }
+            switch event.keyCode {
+            case 53: onDone?(nil)
+            case 49: isMoving = true
+            default: super.keyDown(with: event)
+            }
+        }
+        override func keyUp(with event: NSEvent) { if event.keyCode == 49 { isMoving = false } }
+
+        private func place() {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            defer { CATransaction.commit() }
+            // (Nothing chosen yet: the first piece covers it all.)
+            let r = selection ?? NSRect(x: 0, y: bounds.maxY, width: 0, height: 0)
+            shades[0].frame = NSRect(x: 0, y: 0, width: bounds.width, height: r.minY)
+            shades[1].frame = NSRect(x: 0, y: r.maxY, width: bounds.width, height: max(bounds.maxY - r.maxY, 0))
+            shades[2].frame = NSRect(x: 0, y: r.minY, width: r.minX, height: r.height)
+            shades[3].frame = NSRect(x: r.maxX, y: r.minY, width: max(bounds.maxX - r.maxX, 0), height: r.height)
+            edge.frame = r.insetBy(dx: -1, dy: -1)
+            edge.isHidden = selection == nil
+            hint.isHidden = selection != nil
+            size.isHidden = r.width < 1 || r.height < 1
+            hint.setFrameOrigin(NSPoint(x: (bounds.midX - hint.frame.width / 2).rounded(), y: (bounds.midY - hint.frame.height / 2).rounded()))
+            guard !size.isHidden else { return }
+            size.show("\(Int(r.width)) × \(Int(r.height))")
+            // Below the corner you're pulling, or above it at the lower edge of the screen.
+            let below = r.minY - size.frame.height - 7
+            size.setFrameOrigin(NSPoint(x: min(max(r.maxX - size.frame.width, 6), bounds.maxX - size.frame.width - 6), y: below < 6 ? r.minY + 7 : below))
+        }
+    }
+
+    /// White words on a dark capsule, readable on anything.
+    private final class Label: NSView {
+        private let words = NSTextField(labelWithString: "")
+        private let points: CGFloat
+
+        init(_ text: String, _ more: String = "", size: CGFloat) {
+            points = size
+            super.init(frame: .zero)
+            wantsLayer = true
+            layer?.backgroundColor = NSColor.black.withAlphaComponent(0.72).cgColor
+            layer?.cornerCurve = .continuous
+            addSubview(words)
+            show(text, more)
+        }
+        required init?(coder: NSCoder) { fatalError("Not used") }
+
+        func show(_ text: String, _ more: String = "") {
+            let line = NSMutableAttributedString(string: text, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: points, weight: .semibold), .foregroundColor: NSColor.white])
+            if !more.isEmpty { line.append(NSAttributedString(string: "    " + more, attributes: [.font: NSFont.systemFont(ofSize: points), .foregroundColor: NSColor.white.withAlphaComponent(0.6)])) }
+            words.attributedStringValue = line
+            words.sizeToFit()
+            let side = (points * 0.8).rounded(), top = (points * 0.42).rounded()
+            words.setFrameOrigin(NSPoint(x: side, y: top))
+            setFrameSize(NSSize(width: words.frame.width + side * 2, height: words.frame.height + top * 2))
+            layer?.cornerRadius = frame.height / 2
         }
 
-        override func draw(_ dirtyRect: NSRect) {
-            NSColor.black.withAlphaComponent(0.35).setFill()
-            bounds.fill()
-            guard let rect = selection else {
-                let hint = "Drag to choose the area to record · Esc to cancel" as NSString
-                let attributes: [NSAttributedString.Key: Any] = [
-                    .font: NSFont.systemFont(ofSize: 15, weight: .semibold),
-                    .foregroundColor: NSColor.white
-                ]
-                let size = hint.size(withAttributes: attributes)
-                hint.draw(at: NSPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2), withAttributes: attributes)
-                return
-            }
-            NSColor.clear.setFill()
-            rect.fill(using: .copy)
-            NSColor.white.setStroke()
-            let path = NSBezierPath(rect: rect.insetBy(dx: -0.5, dy: -0.5))
-            path.lineWidth = 1.5
-            path.setLineDash([6, 4], count: 2, phase: 0)
-            path.stroke()
-            let label = "\(Int(rect.width)) × \(Int(rect.height))" as NSString
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold),
-                .foregroundColor: NSColor.white
-            ]
-            label.draw(at: NSPoint(x: rect.minX + 4, y: max(rect.minY - 18, 4)), withAttributes: attributes)
-        }
+        /// (The drag goes through it.)
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }
