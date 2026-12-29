@@ -343,6 +343,8 @@ final class IslandModel: ObservableObject {
             if isHovering { prime() } else { scheduleUnprime() }
         }
     }
+    /// Search has grown out of the island and stands in front of it.
+    @Published var isCovered = false
     /// The pointer is on its way to the notch, a finger's breadth from it. What will be in the open island is built now, so
     /// that nothing is left to do when it opens.
     var isNear = false {

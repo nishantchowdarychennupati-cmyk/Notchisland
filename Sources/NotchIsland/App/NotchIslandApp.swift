@@ -99,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.model.switches.refresh() }
         finderServices = FinderServices(model: model)
         notchMask = NotchMask()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in self?.model.search.warmUp() }
         let warmer = TabWarmer(model: model)
         warmer.start()
         self.warmer = warmer
@@ -423,7 +424,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func applySystemSettings() {
         let prefs = Preferences.shared
         islandMenuItem?.state = prefs.islandEnabled ? .on : .off
-        let hotKeyConfig = "\(prefs.hotKey.rawValue)|\(prefs.tabHotKeys)|\(prefs.muteHotKey)|\(prefs.enabledTabsRaw)|\(prefs.captureHotKeys)|\(prefs.droppyHotKeys)|\(prefs.windowKeys)|\(prefs.typeKey)"
+        let hotKeyConfig = "\(prefs.hotKey.rawValue)|\(prefs.tabHotKeys)|\(prefs.muteHotKey)|\(prefs.enabledTabsRaw)|\(prefs.captureHotKeys)|\(prefs.droppyHotKeys)|\(prefs.windowKeys)|\(prefs.searchKey.rawValue)"
         if hotKeyConfig != lastHotKeyConfig {
             lastHotKeyConfig = hotKeyConfig
             registerHotKeys()
@@ -497,8 +498,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 }
             }
         }
-        if prefs.typeKey {
-            hotKeys.register(keyCode: 40, modifiers: controlOption) { [weak self] in self?.model.search.toggle() }
+        if let combo = prefs.searchKey.combo {
+            hotKeys.register(keyCode: combo.key, modifiers: combo.modifiers) { [weak self] in self?.model.search.toggle() }
         }
         if prefs.droppyHotKeys {
             // ⌃⌥V clipboard history (window, so you can search), ⌃⌥B baskets, ⌃⌥F file shelf.

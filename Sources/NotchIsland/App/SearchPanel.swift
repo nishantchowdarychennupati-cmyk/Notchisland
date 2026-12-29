@@ -15,6 +15,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     private var history: [String] = []
     private var place: Int?
     private var shrink: DispatchWorkItem?
+    private var uncover: DispatchWorkItem?
     private var pointer = NSPoint.zero
 
     static let width: CGFloat = 640
@@ -88,7 +89,16 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         field.delegate = self
         field.setAccessibilityLabel("Search")
         Rates.shared.onChange = { [weak self] in if self?.state.isShown == true { self?.look() } }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [index] in index.warmUp() }
+    }
+
+    /// Everything it needs, and the window itself, while there's nothing else to do: so the first time is as quick as the rest.
+    func warmUp() {
+        index.warmUp()
+        guard panel == nil else { return }
+        let panel = makePanel()
+        stand(panel)
+        index.favourites(8) { [weak self] in self?.state.favourites = $0 }
+        panel.contentView?.layoutSubtreeIfNeeded()
     }
 
     func toggle() { state.isShown ? hide() : show() }
@@ -125,6 +135,11 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         (field.currentEditor() as? NSTextView)?.insertionPointColor = .white
         pointer = NSEvent.mouseLocation
         if model.isOpen { model.close() }
+        // The island's own pictures would shine through the glass. It's covered until Search goes back into it.
+        uncover?.cancel()
+        let cover = DispatchWorkItem { [model, state] in if state.isShown, state.rest != .zero { model.isCovered = true } }
+        uncover = cover
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.13, execute: cover)
         if model.prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
         DispatchQueue.main.async { self.state.isShown = true }
     }
@@ -149,6 +164,10 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         guard state.isShown else { return }
         state.isShown = false
         index.stop()
+        uncover?.cancel()
+        let show = DispatchWorkItem { [model] in if model.isCovered { model.isCovered = false } }
+        uncover = show
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: show)
         // Lets go of the keyboard at once, and of the screen when it's back in the notch.
         panel?.makeFirstResponder(nil)
         panel?.ignoresMouseEvents = true

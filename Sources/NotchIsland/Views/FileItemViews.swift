@@ -89,14 +89,24 @@ struct AppIcon: View {
 
     private var key: String { path ?? bundleID ?? "" }
 
+    /// Draws the icons of these apps ahead of time, one after the other, so they're simply there when a page of them opens.
+    static func warm(_ paths: [String]) {
+        DispatchQueue.global(qos: .utility).async {
+            for path in paths where cache.object(forKey: path as NSString) == nil {
+                autoreleasepool { cache.setObject(ReadyIcon.of(file: path), forKey: path as NSString) }
+            }
+        }
+    }
+
     var body: some View {
         Group {
             if let image = image ?? Self.cache.object(forKey: key as NSString) {
                 Image(nsImage: image).resizable()
             } else {
-                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.white.opacity(0.08))
+                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.white.opacity(0.08)).transition(.opacity)
             }
         }
+        .animation(.easeOut(duration: 0.18), value: image == nil)
         .task(id: key) {
             if let known = Self.cache.object(forKey: key as NSString) { image = known; return }
             let (path, bundleID) = (path, bundleID)

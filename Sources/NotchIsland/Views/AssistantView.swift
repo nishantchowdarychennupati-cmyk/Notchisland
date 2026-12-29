@@ -38,7 +38,7 @@ struct AssistantView: View {
                     .hint("Never mind")
                 if assistant.isListening && assistant.prompt == nil {
                     Button { model.search.show() } label: { Image(systemName: "keyboard") }
-                        .hint("Type instead (⌃⌥K)")
+                        .hint("Type instead")
                         .transition(.opacity)
                 }
             }

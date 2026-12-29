@@ -1350,7 +1350,7 @@ struct ActionsPane: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Open Search with ⌃⌥K", isOn: $prefs.typeKey)
+                Picker("Open Search with", selection: $prefs.searchKey) { ForEach(SearchKey.allCases) { Text($0.title).tag($0) } }
                 Toggle("Find files, too", isOn: $prefs.searchFiles)
                 LabeledContent("What it has learned") { Button("Forget It All") { search.index.forgetAll() } }
             } header: {

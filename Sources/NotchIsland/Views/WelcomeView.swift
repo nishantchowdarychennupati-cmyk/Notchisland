@@ -195,7 +195,7 @@ struct WelcomeView: View {
                 tip("Open it", prefs.openMode == .hover ? "Move the pointer to the notch" : "Click the notch")
                 tip("Change modules", "Swipe with two fingers, or roll the mouse wheel over the icons")
                 tip("Say it", "Hold the notch and say “timer for ten minutes” or “what’s next?”")
-                tip("Type it", "⌃⌥K opens a line under the notch")
+                tip("Search", "⌃⌥K finds apps, files, sums and more")
             }
             Spacer(minLength: 0)
         }

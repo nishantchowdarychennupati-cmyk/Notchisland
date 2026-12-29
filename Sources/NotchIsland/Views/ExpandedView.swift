@@ -116,7 +116,7 @@ struct ExpandedView: View {
                         if model.assistant.isListening {
                             headerButton("waveform", "Stop listening", active: true) { model.assistant.toggle() }
                         } else {
-                            headerButton("magnifyingglass", "Search apps, files, settings, sums… (⌃⌥K)") { model.search.show() }
+                            headerButton("magnifyingglass", "Search apps, files, settings, sums…" + (prefs.searchKey == .none ? "" : " (\(prefs.searchKey.title))")) { model.search.show() }
                         }
                         headerButton(model.isPinned ? "pin.fill" : "pin", model.isPinned ? "Let it close again" : "Keep the island open",
                                      active: model.isPinned) { model.isPinned.toggle() }

@@ -283,6 +283,31 @@ enum TemperatureUnit: String, CaseIterable, Identifiable {
 }
 
 /// Global keyboard shortcut that opens or closes the island.
+/// What opens Search.
+enum SearchKey: String, CaseIterable, Identifiable {
+    case controlOptionK, optionSpace, shiftCommandSpace, none
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .controlOptionK: return "⌃⌥K"
+        case .optionSpace: return "⌥Space"
+        case .shiftCommandSpace: return "⇧⌘Space"
+        case .none: return "None"
+        }
+    }
+
+    /// A virtual key and Carbon's mask for what's held with it.
+    var combo: (key: UInt32, modifiers: UInt32)? {
+        switch self {
+        case .controlOptionK: return (40, 0x1000 | 0x0800)
+        case .optionSpace: return (49, 0x0800)
+        case .shiftCommandSpace: return (49, 0x0200 | 0x0100)
+        case .none: return nil
+        }
+    }
+}
+
 enum HotKeyChoice: String, CaseIterable, Identifiable {
     case optionSpace, controlOptionSpace, commandShiftSpace, controlOptionN, off
     var id: Self { self }
