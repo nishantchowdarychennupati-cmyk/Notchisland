@@ -456,7 +456,7 @@ if part=='fresh':
     r=run('osascript','-e','tell application "Finder" to get desktop position of item "report.pdf" of desktop'); say('report.pdf is at',r); x,y=[int(v) for v in re.findall(r'-?\d+',r)][:2] if 'rror' not in r else (700,700)
     url('notchisland://open?tab=home'); time.sleep(1.5); icon=middle('^Apps$') or middle('^Apps'); say('the Apps icon is at',icon); url('notchisland://close'); time.sleep(1)
     def carry(): mouse('move',x,y,.2); mouse('down'); mouse('dragto',x+20,y-30,.2); mouse('dragto',W/2,60,.6); mouse('dragto',W/2,30,.15); time.sleep(1)
-    film('ring',5,lambda:(carry(),mouse('dragto',W/2-90,90,.4),mouse('dragto',W/2+90,90,.6),mouse('dragto',W/2,H*.8,.3),mouse('up')),BOX); strip('ring',nth=[0,1,2],seconds=.8,count=24,cols=6); time.sleep(1); url('notchisland://close'); away()
+    film('ring',9,lambda:(carry(),mouse('dragto',W/2-90,90,.4),mouse('dragto',W/2+90,90,.6),mouse('dragto',W/2,H*.8,.3),mouse('up')),BOX); strip('ring',nth=[1,2,3],seconds=.8,count=24,cols=6); time.sleep(1); url('notchisland://close'); away()
     run('osascript','-e','tell application "Finder" to set desktop position of item "report.pdf" of desktop to {700, 700}'); time.sleep(1.5); carry(); shot('dragin-1',BOX)
     p=icon
     if p:
@@ -511,20 +511,43 @@ if part=='keys':
     def words(): return run('osascript','-e','tell application "TextEdit" to get text of document 1')
     start(whatsNewSeen='12.0',clipboardPasteDirectly=True,expandedWidth=860,contentHeight=150,islandStyle='clear'); away()
     run('osascript','-e','tell application "TextEdit" to activate','-e','tell application "TextEdit" to make new document',t=40); time.sleep(3); mouse('type','one '); time.sleep(.6); say('typed into TextEdit:',words())
-    url('notchisland://search'); time.sleep(1); mouse('type','zzz'); time.sleep(.5); mouse('escape'); mouse('escape'); mouse('type','two '); time.sleep(.9); say('typed right after Esc:',words())
-    for t in ('pasted from Search ','something newer '): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.4)
-    url('notchisland://search?in=clipboard'); time.sleep(1.2); mouse('type','pasted'); time.sleep(.7); shot('keys-clip',BOX); mouse('key',36); time.sleep(1.3); say('chosen in Search, pasted by it:',words()); mouse('type','three '); time.sleep(.7); say('and typing goes on:',words())
-    url('notchisland://search?in=emoji'); time.sleep(1.2); mouse('type','rocket'); time.sleep(.7); mouse('key',36); time.sleep(1.3); say('an emoji:',words())
+    front=lambda: run('osascript','-e','tell application "System Events" to get name of first process whose frontmost is true')
+    mouse('key',40,'co'); time.sleep(1); mouse('type','zzz'); time.sleep(.5); mouse('escape'); mouse('escape'); mouse('type','two '); time.sleep(.9); say('opened by its keys, typed right after Esc:',words())
+    url('notchisland://search'); time.sleep(1.2); say('in front while Search is open by a link:',front()); mouse('type','zzz'); time.sleep(.5); mouse('escape'); mouse('escape'); time.sleep(.25); mouse('type','three '); time.sleep(.9); say('opened by a link, typed after Esc:',words(),'| in front:',front())
+    url('notchisland://show?text=Hello'); time.sleep(.8); mouse('type','four '); time.sleep(.7); say('after a link that only shows something:',words(),'| in front:',front())
+    for t in ('pasted from Search ','something newer '): subprocess.run('pbcopy',input=t,text=True); time.sleep(.9)
+    mouse('key',40,'co'); time.sleep(1); mouse('key',21,'m'); time.sleep(.6); shot('keys-clips',BOX); mouse('type','pasted'); time.sleep(.7); shot('keys-clip',BOX); mouse('key',36); time.sleep(1.3); say('chosen in Search, pasted by it:',words()); mouse('type','five '); time.sleep(.7); say('and typing goes on:',words())
+    url('notchisland://search?in=emoji'); time.sleep(1.2); mouse('type','rocket'); time.sleep(.7); mouse('key',36); time.sleep(1.5); say('an emoji, by a link:',words())
+    url('notchisland://settings'); time.sleep(2.5); say('in front with Settings open:',front()); mouse('key',13,'m'); time.sleep(1); mouse('type','six '); time.sleep(.7); say('after closing Settings:',words(),'| in front:',front())
     # closed and opened again before it has gone
-    url('notchisland://search'); time.sleep(1); mouse('escape'); url('notchisland://search'); time.sleep(.9); mouse('type','calculator'); time.sleep(.7); shot('keys-again',BOX); mouse('move',W/2-100,75,.2); mouse('click'); time.sleep(3); say('clicked after opening again, Calculator runs:',bool(run('pgrep','-x','Calculator'))); run('pkill','-x','Calculator')
+    url('notchisland://search'); time.sleep(1); mouse('escape'); url('notchisland://search'); time.sleep(.9); mouse('type','calculator'); time.sleep(.7); shot('keys-again',BOX); mouse('move',W/2-100,110,.2); mouse('click'); time.sleep(3); say('clicked after opening again, Calculator runs:',bool(run('pgrep','-x','Calculator'))); run('pkill','-x','Calculator')
     run('osascript','-e','tell application "TextEdit" to quit saving no'); run('defaults','delete',D,'clipboardPasteDirectly')
+    # a click on what to search, and typing goes on in the same line
+    mouse('key',40,'co'); time.sleep(1); mouse('type','re'); time.sleep(.3); mouse('move',W/2-220,17,.2); mouse('click'); time.sleep(.4); mouse('type','port'); time.sleep(1.4); shot('keys-scope',BOX); mouse('escape'); mouse('escape'); time.sleep(.6)
     # translation of what you type
     url('notchisland://search'); time.sleep(1); mouse('type','good morning in french'); time.sleep(.9); shot('tr-search',BOX); mouse('key',36); time.sleep(3); shot('tr-page',TOP2); time.sleep(4); shot('tr-page-later'); mouse('escape')
     url('notchisland://open?tab=translate'); time.sleep(1.5); shot('tr-tab',TOP2); say(ui('press','Type Something|Type something|Translate Something')); time.sleep(1); shot('tr-type',BOX); mouse('type','where is the station'); time.sleep(.6); shot('tr-typed',BOX); mouse('key',36); time.sleep(3); shot('tr-typed-page',TOP2); url('notchisland://close'); mouse('escape'); away()
     # settings: what they take, and what's left of it once they're closed
-    a=mem(); url('notchisland://settings?page=appearance'); time.sleep(4); b=mem()
+    def take(n): open('shots/mem-%s.txt'%n,'w').write('\n====\n'.join([run('footprint',pid(),t=40),run('vmmap','--summary',pid(),t=60),'\n'.join(run('heap',pid(),t=60).splitlines()[:140])]))
+    take('before'); a=mem(); url('notchisland://settings?page=appearance'); time.sleep(4); b=mem()
     for p in ('modules','music','actions','convert','lock'): url('notchisland://settings?page='+p); time.sleep(1.2)
-    c=mem(); window('set-before'); mouse('key',13,'m'); time.sleep(5); d=mem(); url('notchisland://settings'); time.sleep(2.5); window('set-again'); mouse('key',13,'m'); time.sleep(1); say('memory: %d MB, settings open %d, after six pages %d, closed again %d'%(a,b,c,d))
+    c=mem(); window('set-before'); mouse('key',13,'m'); time.sleep(5); d=mem(); url('notchisland://settings'); time.sleep(2.5); window('set-again'); mouse('key',13,'m'); time.sleep(1); say('memory: %d MB, settings open %d, after six pages %d, closed again %d'%(a,b,c,d)); time.sleep(4); take('after'); say('footprint',[re.search(r'Footprint: *([\d.]+ \w+)',open('shots/mem-%s.txt'%n).read()) and re.search(r'Footprint: *([\d.]+ \w+)',open('shots/mem-%s.txt'%n).read())[1] for n in ('before','after')])
+
+if part=='waits':
+    # A menu or a question may stay open for as long as you like: the island goes on behind it, and nobody takes it for frozen.
+    BOX=(W//2-520,0,1040,460); Z=[os.path.abspath('ci/z/'+f) for f in sorted(os.listdir('ci/z'))]; start(shelfItems=Z[:3],hudVolume=True); away(); a=pid(); time.sleep(8)
+    def middle(label):
+        r=next((r for r in (l.split('\t') for l in ui('list').splitlines()) if len(r)>6 and re.search(label,r[3]+' '+r[4])),None)
+        if not r: say('nothing called',label); return None
+        p,b=r[6].split(' '); x,y=[int(v) for v in p.split(',')]; w,h=[int(v) for v in b.split('x')]; return x+w/2,y+h/2
+    url('notchisland://timer?minutes=20'); time.sleep(1.5); url('notchisland://open?tab=timer'); time.sleep(1.4); shot('wait-timer',BOX)
+    url('notchisland://open?tab=capture'); time.sleep(1.4); p=middle('Screenshot options')
+    if p:
+        mouse('move',p[0],p[1],.3); mouse('click'); time.sleep(1); shot('wait-menu-1',BOX); url('notchisland://show?text=Still here'); time.sleep(.7); shot('wait-menu-2',BOX); time.sleep(22); shot('wait-menu-3',BOX); say('a menu open for 24 seconds, still the same process:',a==pid()); mouse('escape'); time.sleep(.6); shot('wait-menu-4',BOX)
+    run('osascript','-e','tell application "TextEdit" to activate','-e','tell application "TextEdit" to make new document',t=40); time.sleep(3)
+    url('notchisland://open?tab=convert'); time.sleep(1.5); say(ui('press','^Choose')); time.sleep(2); shot('wait-dialog'); time.sleep(23); say('a dialog open for 25 seconds, still the same process:',a==pid()); mouse('escape'); time.sleep(1.2); mouse('type','back again '); time.sleep(.8)
+    say('after the dialog TextEdit has:',run('osascript','-e','tell application "TextEdit" to get text of document 1')); url('notchisland://close'); time.sleep(1); shot('wait-end')
+    run('osascript','-e','tell application "TextEdit" to quit saving no')
 
 if part=='panes':
     # Does every link to System Settings open the page it names?
