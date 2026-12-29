@@ -76,8 +76,8 @@ struct NotchStage: View {
     private var menuBar: some View {
         HStack(spacing: 13) {
             Spacer()
-            Image(systemName: "wifi")
-            Image(systemName: "battery.75percent")
+            // (The open island reaches over these. Half an icon beside it would look like a mistake.)
+            Group { Image(systemName: "wifi"); Image(systemName: "battery.75percent") }.opacity(isOpen ? 0 : 1)
             Text(Date.now, format: .dateTime.hour().minute())
         }
         .font(.system(size: 12, weight: .semibold))

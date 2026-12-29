@@ -42,7 +42,7 @@ final class PhotoEditor: ObservableObject {
     private let queue = DispatchQueue(label: "notchisland.editor", qos: .userInteractive)
     private var wanted = 0
     /// Colours as they're stored, without any conversion: that's what the sliders are made for.
-    static let context = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull(), .cacheIntermediates: false])
+    private static let paints = PaintBox([.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
 
     init(_ url: URL) {
         self.url = url
@@ -78,7 +78,7 @@ final class PhotoEditor: ObservableObject {
             result = result.applyingFilter("CIColorMatrix", parameters: ["inputRVector": vector(m.red), "inputGVector": vector(m.green), "inputBVector": vector(m.blue), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1), "inputBiasVector": CIVector(x: m.plus[0], y: m.plus[1], z: m.plus[2], w: 0)]).applyingFilter("CIColorClamp")
             if hasAlpha { result = result.premultiplyingAlpha() }
         }
-        guard let made = context.createCGImage(result, from: result.extent, format: .RGBA8, colorSpace: nil) else { return nil }
+        guard let made = paints.brush.createCGImage(result, from: result.extent, format: .RGBA8, colorSpace: nil) else { return nil }
         return made.copy(colorSpace: PictureTools.sRGB) ?? made
     }
 

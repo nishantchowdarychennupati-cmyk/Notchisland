@@ -149,7 +149,7 @@ struct FullLockPlayer: View {
 // MARK: - In place of the wallpaper
 
 private struct BackdropArt {
-    static let context = CIContext()
+    private static let paints = PaintBox()
 
     /// A soft wash of the cover's colours. Made once per song, so nothing has to blur a whole screen live.
     static func wash(_ image: NSImage) -> NSImage? {
@@ -159,7 +159,7 @@ private struct BackdropArt {
         let soft = small.clampedToExtent()
             .applyingFilter("CIGaussianBlur", parameters: ["inputRadius": 30])
             .applyingFilter("CIColorControls", parameters: ["inputSaturation": 1.35])
-        guard let result = context.createCGImage(soft, from: small.extent) else { return nil }
+        guard let result = paints.brush.createCGImage(soft, from: small.extent) else { return nil }
         return NSImage(cgImage: result, size: small.extent.size)
     }
 }

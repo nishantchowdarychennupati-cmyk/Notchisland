@@ -33,7 +33,7 @@ final class CameraController: NSObject, ObservableObject {
     private var demands = Set<String>()
     private var countdownTimer: Timer?
     private let prefs: Preferences
-    private let ciContext = CIContext()
+    private let paints = PaintBox()
     private var observers: [NSObjectProtocol] = []
 
     init(prefs: Preferences) {
@@ -318,9 +318,9 @@ final class CameraController: NSObject, ObservableObject {
             let url = Self.uniqueURL(in: folder, prefix: "Photo", ext: prefs.photoFormat.fileExtension)
             let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
             if prefs.photoFormat == .heic {
-                try ciContext.writeHEIFRepresentation(of: image, to: url, format: .RGBA8, colorSpace: colorSpace)
+                try paints.brush.writeHEIFRepresentation(of: image, to: url, format: .RGBA8, colorSpace: colorSpace)
             } else {
-                try ciContext.writeJPEGRepresentation(of: image, to: url, colorSpace: colorSpace)
+                try paints.brush.writeJPEGRepresentation(of: image, to: url, colorSpace: colorSpace)
             }
             DispatchQueue.main.async {
                 if self.prefs.photoCopyToClipboard, let picture = NSImage(contentsOf: url) {

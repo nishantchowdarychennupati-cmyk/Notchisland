@@ -12,7 +12,7 @@ enum Lift {
         try handler.perform([request])
         guard let found = request.results?.first, !found.allInstances.isEmpty else { throw ConvertTrouble("No clear subject was found in it") }
         let buffer = try found.generateMaskedImage(ofInstances: found.allInstances, from: handler, croppedToInstancesExtent: true), picture = CIImage(cvPixelBuffer: buffer)
-        guard let result = PictureTools.context.createCGImage(picture, from: picture.extent, format: .RGBA8, colorSpace: PictureTools.sRGB) else { throw ConvertTrouble("The subject can't be cut out") }
+        guard let result = PictureTools.paints.brush.createCGImage(picture, from: picture.extent, format: .RGBA8, colorSpace: PictureTools.sRGB) else { throw ConvertTrouble("The subject can't be cut out") }
         return result
     }
 }
@@ -34,7 +34,7 @@ enum Enlarger {
         let source = CIImage(cgImage: image), big = source.clampedToExtent().applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: times, kCIInputAspectRatioKey: 1])
         let crisp = big.applyingFilter("CISharpenLuminance", parameters: [kCIInputSharpnessKey: 0.55, kCIInputRadiusKey: Double(times) * 0.9])
         let box = CGRect(x: 0, y: 0, width: image.width * times, height: image.height * times)
-        return PictureTools.context.createCGImage(crisp, from: box, format: .RGBA8, colorSpace: PictureTools.sRGB) ?? image
+        return PictureTools.paints.brush.createCGImage(crisp, from: box, format: .RGBA8, colorSpace: PictureTools.sRGB) ?? image
     }
 
     @available(macOS 26.0, *)
@@ -71,7 +71,7 @@ enum Enlarger {
             for x in across {
                 try work.check()
                 let from = try buffer(width, height, setup.sourcePixelBufferAttributes), to = try buffer(width * times, height * times, setup.destinationPixelBufferAttributes)
-                PictureTools.context.render(whole.transformed(by: CGAffineTransform(translationX: -CGFloat(x), y: -CGFloat(y))), to: from, bounds: CGRect(x: 0, y: 0, width: width, height: height), colorSpace: PictureTools.sRGB)
+                PictureTools.paints.brush.render(whole.transformed(by: CGAffineTransform(translationX: -CGFloat(x), y: -CGFloat(y))), to: from, bounds: CGRect(x: 0, y: 0, width: width, height: height), colorSpace: PictureTools.sRGB)
                 guard let source = VTFrameProcessorFrame(buffer: from, presentationTimeStamp: CMTime(value: CMTimeValue(n), timescale: 1)), let destination = VTFrameProcessorFrame(buffer: to, presentationTimeStamp: CMTime(value: CMTimeValue(n), timescale: 1)),
                       let task = VTSuperResolutionScalerParameters(sourceFrame: source, previousFrame: nil, previousOutputFrame: nil, opticalFlow: nil, submissionMode: .random, destinationFrame: destination) else { throw ConvertTrouble("No model") }
                 let ended = DispatchSemaphore(value: 0)
@@ -80,7 +80,7 @@ enum Enlarger {
                 ended.wait()
                 if let trouble { throw trouble }
                 let result = CIImage(cvPixelBuffer: to)
-                guard let part = PictureTools.context.createCGImage(result, from: result.extent, format: .RGBA8, colorSpace: PictureTools.sRGB) else { throw ConvertTrouble("No result") }
+                guard let part = PictureTools.paints.brush.createCGImage(result, from: result.extent, format: .RGBA8, colorSpace: PictureTools.sRGB) else { throw ConvertTrouble("No result") }
                 // The half of the overlap that belongs to the neighbour is left to it.
                 let left = x == 0 ? 0 : overlap / 2, bottom = y == 0 ? 0 : overlap / 2, box = CGRect(x: x * times, y: y * times, width: width * times, height: height * times)
                 canvas.saveGState()

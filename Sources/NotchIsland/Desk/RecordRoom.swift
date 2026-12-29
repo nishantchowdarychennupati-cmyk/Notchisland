@@ -29,7 +29,7 @@ struct RoomPlan: Decodable {
 /// Paints covers into the rendered room: each is bent to the paper it's printed on, takes on that paper's light, and
 /// hides behind whatever stands in front of it.
 enum RoomPainter {
-    static let context = CIContext(options: [.cacheIntermediates: false])
+    static let paints = PaintBox()
     private static var plates: [String: CIImage] = [:], masks: [String: CIImage] = [:]
     private static let lock = NSLock()
 
@@ -65,7 +65,6 @@ enum RoomPainter {
     /// Nothing is on screen any more: give the pictures back.
     static func forget() {
         lock.lock(); plates = [:]; masks = [:]; lock.unlock()
-        context.clearCaches()
         AppDelegate.giveMemoryBack()
     }
 
@@ -101,7 +100,7 @@ enum RoomPainter {
         }
         lay(job.cover ?? empty, plan.sleeve, "sleeve", turned: 0, worn: job.worn)
         if let picture = plan.picture, let image = job.photo ?? print { lay(image, picture, "picture", turned: 0, want: 0.835, worn: false) }
-        guard var made = context.createCGImage(art.cropped(to: plate.extent), from: plate.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)) else { return nil }
+        guard var made = paints.brush.createCGImage(art.cropped(to: plate.extent), from: plate.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)) else { return nil }
         if shade, let holed = hole(made, plan.arm) { made = holed }
         return made
     }
@@ -758,7 +757,7 @@ struct RecordRoom: NSViewRepresentable {
         private static func soft(_ image: CGImage?, _ radius: Double) -> CGImage? {
             guard let image else { return nil }
             let from = CIImage(cgImage: image)
-            return RoomPainter.context.createCGImage(from.clampedToExtent().applyingGaussianBlur(sigma: radius).cropped(to: from.extent), from: from.extent)
+            return RoomPainter.paints.brush.createCGImage(from.clampedToExtent().applyingGaussianBlur(sigma: radius).cropped(to: from.extent), from: from.extent)
         }
 
         private static var branches: [Int: CGImage] = [:]
@@ -820,7 +819,7 @@ struct RecordRoom: NSViewRepresentable {
         /// A black and white cut-out as one a layer can use (clear and solid).
         private static func clear(_ name: String) -> CGImage? {
             guard let from = RoomPainter.image(name).map({ CIImage(cgImage: $0) }) else { return nil }
-            return RoomPainter.context.createCGImage(from.applyingFilter("CIMaskToAlpha"), from: from.extent)
+            return RoomPainter.paints.brush.createCGImage(from.applyingFilter("CIMaskToAlpha"), from: from.extent)
         }
     }
 }

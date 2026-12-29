@@ -13,7 +13,7 @@ struct ConvertTrouble: LocalizedError {
 
 /// Reads, changes and writes pictures with what macOS has built in.
 enum PictureTools {
-    static let context = CIContext(options: [.cacheIntermediates: false])
+    static let paints = PaintBox()
     static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
 
     // MARK: Reading
@@ -129,7 +129,7 @@ enum PictureTools {
 
     static func grey(_ image: CGImage) -> CGImage {
         let result = CIImage(cgImage: image).applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
-        return context.createCGImage(result, from: result.extent, format: .RGBA8, colorSpace: sRGB) ?? image
+        return paints.brush.createCGImage(result, from: result.extent, format: .RGBA8, colorSpace: sRGB) ?? image
     }
 
     static func square(_ image: CGImage, onWhite: Bool) -> CGImage {
