@@ -20,8 +20,8 @@ First launch: the app isn't notarized, so go to **System Settings → Privacy & 
 - **Choosing a part of the screen** to pin or record no longer turns your window grey. It shows the size, and moves while you hold Space, as in macOS's own screenshots.
 - **Fixed: a long note could freeze the island.** Notes, to-dos, speeches, terminal output and copied documents of any length now open at once: only the part you look at is laid out.
 - **Fixed: the island stood still behind an open menu or question**, and after twenty seconds it even started afresh. It now carries on, however long you take to choose.
-- **Fixed: the keys going nowhere.** After Search, a question, a file dialog or a window of its own, the keyboard is back with the app you were in. So is a link's: it shows what it's for and leaves you typing.
-- **Also fixed:** the first of two things you copy within a second being missed; the teleprompter's script moving the wrong way with “natural scrolling” off, and stopping dead when you let go; the last lines of a long terminal output out of sight; Translate trying to translate a copied colour or web address; titles out of line in Code & AI; sums and prices with a decimal comma (“12,50 €”) read as 1250; closed windows staying in memory.
+- **Fixed: the keys going nowhere.** After Search, a question, a file dialog or a window of its own, the keyboard is back with the app you were in. So is a link's: it shows what it's for and leaves you typing. And after something you chose in Search was pasted, the next letters no longer get lost.
+- **Also fixed:** the first of two things you copy within a second being missed; the teleprompter's script moving the wrong way with “natural scrolling” off, and stopping dead when you let go; the last lines of a long terminal output out of sight; the open island lying over the top of file dialogs (it makes room and comes back); a disk shown as full when macOS can't say how much it could clear; Translate trying to translate a copied colour or web address; titles out of line in Code & AI; sums and prices with a decimal comma (“12,50 €”) read as 1250; closed windows staying in memory.
 
 ## New in 11.3
 

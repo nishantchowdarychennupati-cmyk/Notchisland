@@ -154,6 +154,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         uncover?.cancel()
         leave?.cancel()
         panel.ignoresMouseEvents = false
+        model.isBehindSearch = state.isHome
         if model.prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
         DispatchQueue.main.async { [self] in
             state.isShown = true
@@ -247,6 +248,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
 
     func hide() {
         guard state.isShown else { return }
+        model.isBehindSearch = false
         cover?.cancel()
         hasYielded()
         state.wasOpen = false

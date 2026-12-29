@@ -680,6 +680,8 @@ private final class StreamRecorder: NSObject, SCStreamOutput, SCStreamDelegate, 
 
 /// Dims every screen; drag a rectangle to choose an area. Esc or a plain click cancels.
 final class AreaSelector {
+    /// While you choose, the notch under it stays as it is.
+    private(set) static var isChoosing = false
     private var windows: [NSWindow] = []
     private var completion: ((NSRect?, NSScreen?) -> Void)?
 
@@ -687,6 +689,7 @@ final class AreaSelector {
     func begin(_ purpose: String, completion: @escaping (NSRect?, NSScreen?) -> Void) {
         finish(nil, nil)
         self.completion = completion
+        Self.isChoosing = true
         for screen in NSScreen.screens {
             // It takes the keys, for Esc, but you stay in your app: its window keeps the look it should have in the picture.
             let window = SelectionWindow(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -724,6 +727,7 @@ final class AreaSelector {
     private func finish(_ rect: NSRect?, _ screen: NSScreen?) {
         windows.forEach { $0.orderOut(nil) }
         windows = []
+        Self.isChoosing = false
         let done = completion
         completion = nil
         done?(rect, screen)

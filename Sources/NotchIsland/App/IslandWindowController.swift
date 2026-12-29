@@ -951,6 +951,19 @@ final class IslandWindowController {
         }
         followPointer(mouse)
 
+        // Search stands in front of it, or a part of the screen is being chosen. Afterwards it opens once you've been away from it.
+        if model.isBehindSearch || AreaSelector.isChoosing, !isDragging {
+            openWork?.cancel()
+            openWork = nil
+            waitForExit = true
+            if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
+            if model.isHovering { model.isHovering = false }
+            if model.trail.isInside { model.trail.isInside = false }
+            setYield(false)
+            updateApproach(mouse: mouse, inside: true)
+            return
+        }
+
         // Holding the pass-through key: get out of the way completely so menu bar items can be used
         // (including ⌘-dragging them to rearrange).
         if prefs.effectivePassThroughKey.isPressed && !isDragging {

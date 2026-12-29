@@ -349,6 +349,8 @@ final class IslandModel: ObservableObject {
     @Published var isCovered = false
     /// The open island makes way for Search, which comes up in its place.
     @Published var isYielding = false
+    /// Search stands where the island is. Until it's gone, pointing there means Search.
+    var isBehindSearch = false
     /// The pointer is on its way to the notch, a finger's breadth from it. What will be in the open island is built now, so
     /// that nothing is left to do when it opens.
     var isNear = false {
@@ -1084,6 +1086,7 @@ final class IslandModel: ObservableObject {
 
     func open(tab: IslandTab? = nil) {
         guard prefs.islandEnabled else { return }
+        if isBehindSearch { search.hide() }
         var target = self.tab
         if let tab {
             target = tab
