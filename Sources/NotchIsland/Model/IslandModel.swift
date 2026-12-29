@@ -331,6 +331,8 @@ final class IslandModel: ObservableObject {
     @Published var showsAllModules = false
     /// The row at the top. A module that isn't in it stands at its end while it's open, like an app in the Dock.
     var rowTabs: [IslandTab] { let row = prefs.enabledTabs; return row.contains(tab) ? row : row + [tab] }
+    /// Where that row is, from the top left corner of the window: for files that are carried to it.
+    var rowFrame = CGRect.zero
     /// The formats around the notch while you hold files.
     let ring = RingModel()
     /// The island is as tall as the ring while that's shown.

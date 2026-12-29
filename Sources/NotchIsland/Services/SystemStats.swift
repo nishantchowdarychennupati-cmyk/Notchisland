@@ -197,7 +197,7 @@ final class SystemStats: ObservableObject {
             return ProcessUsage(id: pid, name: cached.name, value: value, icon: cached.icon)
         }
         let app = NSRunningApplication(processIdentifier: pid)
-        let info = (name: app?.localizedName ?? fallback, icon: app?.icon.map { ReadyIcon.ready($0, points: 20) })
+        let info = (name: app?.localizedName ?? fallback, icon: app?.icon.flatMap { ReadyIcon.ready($0, points: 20) })
         if appInfo.count > 300 { appInfo.removeAll() }
         appInfo[pid] = info
         return ProcessUsage(id: pid, name: info.name, value: value, icon: info.icon)

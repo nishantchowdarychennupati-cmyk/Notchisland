@@ -170,8 +170,8 @@ private struct RingPiece: View {
         let middle = (a + b) / 2 * .pi / 180, radius = RingSpace.inner + (RingSpace.outer - RingSpace.inner) * 0.56, room = radius * CGFloat((b - a) * .pi / 180), label = label
         Button(action: action) {
             ZStack {
-                shape.fill(isPointed ? AnyShapeStyle(LinearGradient(colors: [isDoor ? .white.opacity(0.32) : tint, isDoor ? .white.opacity(0.2) : tint.opacity(0.78)], startPoint: .top, endPoint: .bottom))
-                           : AnyShapeStyle(LinearGradient(colors: [.white.opacity(isDoor ? 0.05 : 0.105), .white.opacity(isDoor ? 0.03 : 0.06)], startPoint: .top, endPoint: .bottom)))
+                // (Plain colours: gradients would be painted anew for every slice, in every frame while the ring unfolds.)
+                shape.fill(isPointed ? (isDoor ? .white.opacity(0.27) : tint.opacity(0.92)) : .white.opacity(isDoor ? 0.04 : 0.085))
                     .background(shape.fill(.black.opacity(onGlass ? 0.22 : 0)))
                     .shadow(color: isPointed && !isDoor ? tint.opacity(0.5) : .clear, radius: 12, y: 3)
                 shape.stroke(.white.opacity(isPointed ? 0.35 : onGlass ? 0.2 : 0.1), lineWidth: 0.75)

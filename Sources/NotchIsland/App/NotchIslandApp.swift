@@ -151,7 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let tab = wanted.isEmpty ? nil : IslandTab.allCases.first { $0.rawValue.lowercased() == wanted || $0.title.lowercased() == wanted }
             model.open(tab: tab)
             // Stays until the pointer has been on it, or a click elsewhere.
-            model.keyboardHold = true
+            if !model.keyboardHold { model.keyboardHold = true }
         case "close": model.close()
         case "settings":
             let wanted = value("page").lowercased()

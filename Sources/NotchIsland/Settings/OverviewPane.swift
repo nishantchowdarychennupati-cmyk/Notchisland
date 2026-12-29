@@ -99,7 +99,7 @@ struct OverviewPane: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 14) {
-                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 54, height: 54)
+                    AppIcon(path: Bundle.main.bundlePath, points: 128).frame(width: 54, height: 54)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("NotchIsland").font(.system(size: 26, weight: .bold))
                         Text("Version \(model.updater.currentVersion)").font(.system(size: 12.5)).foregroundStyle(.secondary)

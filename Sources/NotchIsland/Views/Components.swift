@@ -68,6 +68,15 @@ struct NotchShape: Shape {
     }
 }
 
+extension InsettableShape {
+    /// A hairline that catches the light. For shapes that change their size: a line drawn with a gradient would be painted anew
+    /// by the processor in every frame, a plain one under a mask isn't.
+    func litRim(_ light: [Double], lineWidth: CGFloat = 0.75) -> some View {
+        strokeBorder(.white, lineWidth: lineWidth)
+            .mask { LinearGradient(colors: light.map { .black.opacity($0) }, startPoint: .top, endPoint: .bottom) }
+    }
+}
+
 // MARK: - Liquid Glass (macOS 26+) with graceful fallback
 
 extension View {
@@ -102,10 +111,8 @@ struct IslandCardSurface: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         shape
-            .fill(
-                LinearGradient(colors: [.white.opacity(hovering ? 0.115 : 0.085), .white.opacity(hovering ? 0.07 : 0.045)],
-                               startPoint: .top, endPoint: .bottom)
-            )
+            .fill(LinearGradient(colors: [.white.opacity(0.085), .white.opacity(0.045)], startPoint: .top, endPoint: .bottom))
+            .overlay(shape.fill(.white.opacity(0.028)).opacity(hovering ? 1 : 0))
             // On glass, cards are lightly smoked so their text stays readable over a bright window.
             .background(shape.fill(.black.opacity(onGlass ? 0.2 : 0)))
             .overlay(
@@ -284,11 +291,10 @@ private struct RainbowGlow: View {
     @State private var spin = false
 
     var body: some View {
-        shape
-            .stroke(
-                AngularGradient(colors: [.pink, .orange, .yellow, .green, .cyan, .blue, .purple, .pink], center: .center),
-                lineWidth: 1.8 * intensity
-            )
+        // (Cut to the line, not used to draw it: that would be painted anew in every frame in which the island grows.)
+        AngularGradient(colors: [.pink, .orange, .yellow, .green, .cyan, .blue, .purple, .pink], center: .center)
+            .padding(-2 * intensity)
+            .mask { shape.stroke(.black, lineWidth: 1.8 * intensity) }
             .shadow(color: .purple.opacity(min(1, 0.5 * intensity)), radius: 8 * intensity)
             .hueRotation(.degrees(spin ? 360 : 0))
             .animation(animate ? .linear(duration: 6).repeatForever(autoreverses: false) : .default, value: spin)

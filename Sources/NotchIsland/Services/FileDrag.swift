@@ -49,8 +49,9 @@ struct DragAllHandle: NSViewRepresentable {
             let point = convert(event.locationInWindow, from: nil)
             let items: [NSDraggingItem] = urls.enumerated().map { index, url in
                 let item = NSDraggingItem(pasteboardWriter: url as NSURL)
-                let icon = NSWorkspace.shared.icon(forFile: url.path)
-                icon.size = NSSize(width: 48, height: 48)
+                // (A pile shows no more than its first few, and icons that aren't ready take a moment each.)
+                let icon = index < 5 ? (FileThumbnail.known(url)?.copy() as? NSImage ?? NSWorkspace.shared.icon(forFile: url.path)) : nil
+                icon?.size = NSSize(width: 48, height: 48)
                 let offset = CGFloat(min(index, 4)) * 5
                 item.setDraggingFrame(NSRect(x: point.x - 24 + offset, y: point.y - 24 - offset, width: 48, height: 48),
                                       contents: icon)

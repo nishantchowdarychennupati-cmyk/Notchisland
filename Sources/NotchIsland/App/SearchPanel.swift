@@ -10,6 +10,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     let index: SearchIndex
     fileprivate let field = NSTextField()
     private var panel: KeyPanel?
+    /// Takes the keyboard over when Search closes, and leaves with it.
+    private lazy var relay = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 1, height: 1), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
     private var observer: NSObjectProtocol?
     /// What you typed before, the latest last: ↑ in the empty line goes through it. Forgotten when the app quits.
     private var history: [String] = []
@@ -109,6 +111,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         guard panel == nil else { return }
         let panel = makePanel()
         stand(panel)
+        ask(for: .anything)
+        panel.makeFirstResponder(field)
         index.favourites(8) { [weak self] in self?.state.favourites = $0 }
         panel.contentView?.layoutSubtreeIfNeeded()
     }
@@ -118,9 +122,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     // MARK: Coming and going
 
     func show(for purpose: Purpose = .anything, in scope: SearchIndex.Scope = .all) {
-        field.placeholderAttributedString = NSAttributedString(string: purpose.prompt, attributes: [
-            .font: NSFont.systemFont(ofSize: 21, weight: .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.38)
-        ])
+        ask(for: purpose)
         let isUp = state.isShown
         state.purpose = purpose
         state.scope = scope
@@ -134,8 +136,9 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         model.shortcuts.loadIfNeeded()
         panel.contentView?.layoutSubtreeIfNeeded()
         // Takes the keyboard without bringing the whole app forward, so the window you were in stays as it is.
+        panel.takesKeys = true
         panel.makeKeyAndOrderFront(nil)
-        panel.makeFirstResponder(field)
+        if field.currentEditor() == nil { panel.makeFirstResponder(field) }
         (field.currentEditor() as? NSTextView)?.insertionPointColor = .white
         pointer = NSEvent.mouseLocation
         if model.isOpen { model.close() }
@@ -148,6 +151,14 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             state.isShown = true
             lies(over: isLaid)
         }
+    }
+
+    /// The pale words in the empty line. (Only when they change: the line is drawn anew each time.)
+    private func ask(for purpose: Purpose) {
+        guard field.placeholderAttributedString?.string != purpose.prompt else { return }
+        field.placeholderAttributedString = NSAttributedString(string: purpose.prompt, attributes: [
+            .font: NSFont.systemFont(ofSize: 21, weight: .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.38)
+        ])
     }
 
     /// The page it opens with. Done when it has closed too, so that opening it changes next to nothing.
@@ -199,7 +210,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         uncover = show
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: show)
         // Lets go of the keyboard at once, and of the screen when it's back in the notch.
-        panel?.makeFirstResponder(nil)
+        letGoOfKeys()
         panel?.ignoresMouseEvents = true
         let leave = DispatchWorkItem { [weak self] in
             guard let self, !state.isShown else { return }
@@ -207,11 +218,26 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             state.finds = []
             state.purpose = .anything
             state.scope = .all
+            ask(for: .anything)
             getReady()
+            if field.currentEditor() == nil { panel?.makeFirstResponder(field) }
             DispatchQueue.main.async { [weak self] in if self?.state.isShown == false { self?.panel?.contentView?.layoutSubtreeIfNeeded() } }
         }
         self.leave = leave
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.34, execute: leave)
+    }
+
+    /// What you type next, and what's pasted for you, goes to the app you were in. A panel only gives the keyboard back when it
+    /// leaves the screen, and this one is still on its way into the notch: so another, too small to see, takes it and leaves.
+    private func letGoOfKeys() {
+        guard let panel, panel.isKeyWindow else { return }
+        panel.takesKeys = false
+        relay.level = panel.level
+        relay.alphaValue = 0
+        relay.isReleasedWhenClosed = false
+        relay.setFrameOrigin(panel.frame.origin)
+        relay.makeKeyAndOrderFront(nil)
+        relay.orderOut(nil)
     }
 
     // MARK: Looking
@@ -407,7 +433,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
 
     private final class KeyPanel: NSPanel {
         var onCommand: ((NSEvent) -> Bool)?
-        override var canBecomeKey: Bool { true }
+        var takesKeys = true
+        override var canBecomeKey: Bool { takesKeys }
         override func performKeyEquivalent(with event: NSEvent) -> Bool { onCommand?(event) == true || super.performKeyEquivalent(with: event) }
     }
 
@@ -743,19 +770,18 @@ private struct IconCell: View {
 struct FindPicture: View {
     let picture: Find.Picture
     let size: CGFloat
-    private static let types = NSCache<NSString, NSImage>()
 
     var body: some View {
         switch picture {
         case .app(let path): AppIcon(path: path).frame(width: size, height: size)
-        case .file(let type): Image(nsImage: Self.icon(of: type)).resizable().frame(width: size, height: size)
+        case .file(let type): AppIcon(type: type).frame(width: size, height: size)
         case .text(let text): Text(text).font(.system(size: size * 0.92)).fixedSize().frame(width: size, height: size)
         case .swatch(let hex): RoundedRectangle(cornerRadius: size * 0.27, style: .continuous).fill(Color(hex: hex) ?? .gray).overlay(RoundedRectangle(cornerRadius: size * 0.27, style: .continuous).strokeBorder(.white.opacity(0.25), lineWidth: 0.75)).frame(width: size, height: size)
         case .image(let path): FileThumbnail(url: URL(fileURLWithPath: path), size: size)
         case .symbol(let name, let color):
             // Like the icons in Settings: a coloured tile, so a list of them can be told apart at a glance.
-            RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-                .fill(LinearGradient(colors: [tile(color).opacity(0.95), tile(color).opacity(0.72)], startPoint: .top, endPoint: .bottom))
+            LinearGradient(colors: [tile(color).opacity(0.95), tile(color).opacity(0.72)], startPoint: .top, endPoint: .bottom)
+                .clipShape(RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
                 .overlay { Image(systemName: name).font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(.white) }
                 .frame(width: size, height: size)
         }
@@ -765,14 +791,7 @@ struct FindPicture: View {
 
     /// The kinds of files most people have, drawn ahead of time.
     static func warm() {
-        for type in [UTType.folder, .pdf, .plainText, .rtf, .jpeg, .png, .heic, .mpeg4Movie, .quickTimeMovie, .mp3, .mpeg4Audio, .zip, .html, .commaSeparatedText, .presentation, .spreadsheet, .data] + ["docx", "xlsx", "pptx", "pages", "numbers", "key", "md"].compactMap({ UTType(filenameExtension: $0) }) { _ = icon(of: type) }
-    }
-
-    private static func icon(of type: UTType) -> NSImage {
-        if let known = types.object(forKey: type.identifier as NSString) { return known }
-        let icon = ReadyIcon.ready(NSWorkspace.shared.icon(for: type))
-        types.setObject(icon, forKey: type.identifier as NSString)
-        return icon
+        AppIcon.warm([UTType.folder, .pdf, .plainText, .rtf, .jpeg, .png, .heic, .mpeg4Movie, .quickTimeMovie, .mp3, .mpeg4Audio, .zip, .html, .commaSeparatedText, .presentation, .spreadsheet, .data] + ["docx", "xlsx", "pptx", "pages", "numbers", "key", "md"].compactMap({ UTType(filenameExtension: $0) }))
     }
 }
 

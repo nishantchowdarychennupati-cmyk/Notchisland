@@ -476,11 +476,9 @@ private struct VoiceGlow: View {
 
     var body: some View {
         let level = CGFloat(min(max(dictation.level, 0), 1))
-        shape
-            .stroke(
-                LinearGradient(colors: [.cyan, .blue, .purple, .pink, .orange], startPoint: .leading, endPoint: .trailing),
-                lineWidth: 2 + 2.5 * level
-            )
+        LinearGradient(colors: [.cyan, .blue, .purple, .pink, .orange], startPoint: .leading, endPoint: .trailing)
+            .padding(-3)
+            .mask { shape.stroke(.black, lineWidth: 2 + 2.5 * level) }
             .hueRotation(.degrees(turned ? 40 : -40))
             .blur(radius: 3 + 5 * level)
             .opacity(0.55 + 0.45 * level)
@@ -613,25 +611,27 @@ struct IslandBackground: View {
                 // Only the fade uses this timing; the outline keeps following the island's spring.
                 .animation(.easeOut(duration: glassy ? 0.28 : 0.18).delay(glassy ? clearsAfter : 0)) { $0.opacity(glassy ? 0 : 1) }
 
-            if !style.isGlass {
-                // A whisper of lift towards the bottom so the surface doesn't look flat.
-                shape.fill(LinearGradient(colors: [.clear, .white.opacity(0.035)], startPoint: .top, endPoint: .bottom))
-                    .opacity(isOpen ? 1 : 0)
-            }
-
-            if let ambient {
-                shape
-                    .fill(EllipticalGradient(colors: [ambient.opacity(0.2 * ambientStrength), ambient.opacity(0.05 * ambientStrength), .clear],
-                                             center: .bottom, startRadiusFraction: 0, endRadiusFraction: 0.8))
-                    .opacity(isOpen ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.8), value: ambientStrength)
-                    .animation(.easeInOut(duration: 0.8), value: ambient)
+            // (Gradients are cut to the outline here, and never used to fill or draw it: that would be painted anew by the
+            // processor, at full size, in every frame in which the island grows.)
+            if !style.isGlass || ambient != nil {
+                ZStack {
+                    // A whisper of lift towards the bottom so the surface doesn't look flat.
+                    if !style.isGlass { LinearGradient(colors: [.clear, .white.opacity(0.035)], startPoint: .top, endPoint: .bottom) }
+                    if let ambient {
+                        EllipticalGradient(colors: [ambient.opacity(0.2), ambient.opacity(0.05), .clear], center: .bottom, startRadiusFraction: 0, endRadiusFraction: 0.8)
+                            .opacity(ambientStrength)
+                            .animation(.easeInOut(duration: 0.8), value: ambientStrength)
+                            .animation(.easeInOut(duration: 0.8), value: ambient)
+                    }
+                }
+                .clipShape(shape)
+                .opacity(isOpen ? 1 : 0)
             }
 
             // Rim light: a hairline that catches the light along the sides and bottom edge.
             shape
-                .stroke(LinearGradient(colors: [.clear, .white.opacity(style.isGlass ? 0.12 : 0.05), .white.opacity(style.isGlass ? 0.3 : 0.13)],
-                                       startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                .stroke(.white.opacity(style.isGlass ? 0.3 : 0.13), lineWidth: 1)
+                .mask { LinearGradient(colors: [.clear, .black.opacity(0.4), .black], startPoint: .top, endPoint: .bottom).padding(.horizontal, -1).padding(.bottom, -1) }
                 .opacity(isOpen ? 1 : 0)
 
             shape

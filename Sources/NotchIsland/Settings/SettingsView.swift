@@ -1546,9 +1546,7 @@ struct AboutPane: View {
         Form {
             Section {
                 HStack(spacing: 16) {
-                    Image(nsImage: NSApp.applicationIconImage)
-                        .resizable()
-                        .frame(width: 72, height: 72)
+                    AppIcon(path: Bundle.main.bundlePath, points: 128).frame(width: 72, height: 72)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("NotchIsland").font(.system(size: 22, weight: .bold, design: .rounded))
                         Text("Version \(updater.currentVersion)").foregroundStyle(.secondary)

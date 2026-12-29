@@ -373,7 +373,8 @@ struct DropZones: View {
             Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(shape.fill(LinearGradient(colors: active ? [tint, tint.opacity(0.75)] : [.white.opacity(0.1), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom)))
+        .background(shape.fill(tint.opacity(0.9)).opacity(active ? 1 : 0))
+        .background(shape.fill(.white.opacity(0.08)))
         .overlay(shape.strokeBorder(.white.opacity(active ? 0.35 : 0.1), lineWidth: 0.75))
         .scaleEffect(active ? 1.04 : 1)
         .animation(Motion.quick, value: active)

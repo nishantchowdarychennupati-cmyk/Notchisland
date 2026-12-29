@@ -58,6 +58,9 @@ final class IslandWindowController {
     /// ends in another app, the island often never sees the mouse-up and would stay open.)
     private var isButtonDown: Bool { NSEvent.pressedMouseButtons & 1 != 0 }
     private var isDragging = false
+    /// The icon you're resting on with a file in hand.
+    private var springTab: IslandTab?
+    private var springWork: DispatchWorkItem?
     private var cancellables = Set<AnyCancellable>()
     private lazy var snapOverlay = SnapOverlay(snapper: model.snapper)
 
@@ -995,6 +998,8 @@ final class IslandWindowController {
         if model.trail.isInside != isBehind { model.trail.isInside = isBehind }
         if waitForExit && !inside && !notchRect().insetBy(dx: -30, dy: -20).contains(mouse) { waitForExit = false }
 
+        spring(at: mouse)
+
         if inside {
             closeWork?.cancel()
             closeWork = nil
@@ -1021,6 +1026,26 @@ final class IslandWindowController {
             closeWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + prefs.closeDelay, execute: work)
         }
+    }
+
+    /// Rest on an icon with a file in hand and its page opens, like a folder in Finder. (Only pages that take files.)
+    private func spring(at mouse: NSPoint) {
+        let row = model.rowFrame, tabs = model.rowTabs
+        var tab: IslandTab?
+        if isDragging, model.isOpen, row.width > 8, panel.frame.maxY - mouse.y <= row.maxY {
+            let i = Int(floor((mouse.x - panel.frame.minX - row.minX - 2) / ((row.width - 4) / CGFloat(max(tabs.count, 1)))))
+            if tabs.indices.contains(i), [.shelf, .convert, .apps].contains(tabs[i]) { tab = tabs[i] }
+        }
+        guard tab != springTab else { return }
+        springTab = tab
+        springWork?.cancel()
+        guard let tab, tab != model.tab, NSPasteboard(name: .drag).canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, springTab == tab, isDragging, model.isOpen else { return }
+            model.select(tab)
+        }
+        springWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32, execute: work)
     }
 
     /// Opens once the pointer has slowed down on the notch. A pointer that's still racing is on its way to a

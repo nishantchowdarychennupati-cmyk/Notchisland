@@ -362,6 +362,8 @@ struct TabSwitcher: View {
         // The icons can be hit anywhere up to the edge of the screen, so there's nothing to aim for vertically.
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.rowFrame = $0 }
+        // (For files dragged out of the island. Those from elsewhere are followed by the window, which sees them on every macOS.)
         .onDrop(of: [.fileURL], delegate: springs)
         .onContinuousHover { phase in
             var tab: IslandTab?
@@ -430,13 +432,7 @@ struct TabSwitcher: View {
                         .liquidGlass(in: Capsule(), interactive: true)
                 }
             }
-                .overlay(
-                    Capsule().strokeBorder(
-                        LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.05), .white.opacity(0.2)],
-                                       startPoint: .top, endPoint: .bottom),
-                        lineWidth: 0.8
-                    )
-                )
+                .overlay(Capsule().litRim([0.55, 0.05, 0.2], lineWidth: 0.8))
                 .shadow(color: .black.opacity(0.35), radius: moving ? 6 : 3, y: moving ? 3 : 1)
         case .pill:
             Capsule().fill(.white.opacity(0.18))
@@ -587,7 +583,7 @@ struct OpenHUD: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.15))
                     Capsule()
-                        .fill(LinearGradient(colors: [.white, .white.opacity(0.85)], startPoint: .leading, endPoint: .trailing))
+                        .fill(.white)
                         .frame(width: max(6, geo.size.width * CGFloat(min(max(level, 0), 1))))
                         .animation(.spring(response: 0.25, dampingFraction: 0.85), value: level)
                 }

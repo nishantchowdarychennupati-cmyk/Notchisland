@@ -15,8 +15,10 @@ First launch: the app isn't notarized, so go to **System Settings → Privacy & 
 - **You can see where your pointer is** when it's behind the camera: the black swells there and goes along with it.
 - **Pages, redrawn.** Tall sliders in Controls that give a little at either end, one big Start in Timer, a Dashboard that uses its cards, something to do on the empty Files page, and white titles you can read on any wallpaper.
 - **Permissions that stay.** Every build is now signed with the same certificate, so macOS keeps what you've allowed. Allow it once more for this version; from then on updates don't ask again.
+- **Type what you want translated.** In Translate, or straight in Search: “good morning in French”, “how do you say thank you in Japanese”.
 - **More of what you copied:** 150 things instead of 30, and long lists only draw what's in view.
-- **Fixed:** Translate trying to translate a copied colour or web address; titles out of line in Code & AI; sums and prices with a decimal comma (“12,50 €”) read as 1250.
+- **Fixed: a long note could freeze the island.** Notes, to-dos, speeches, terminal output and copied documents of any length now open at once: only the part you look at is laid out.
+- **Also fixed:** the teleprompter's script moving the wrong way with “natural scrolling” off, and stopping dead when you let go; the last lines of a long terminal output out of sight; Translate trying to translate a copied colour or web address; titles out of line in Code & AI; sums and prices with a decimal comma (“12,50 €”) read as 1250; closed windows staying in memory.
 
 ## New in 11.3
 
