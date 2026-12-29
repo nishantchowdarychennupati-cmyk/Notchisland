@@ -141,9 +141,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// they only do harmless things: nothing here listens, records, reads or deletes.
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls where url.scheme?.lowercased() == "notchisland" { follow(url) }
-        // macOS has just made this the active app, but the island needs no more than the screen. (Search takes the keyboard
-        // itself, and gives it back when it closes.)
-        if !model.search.state.isShown, !urls.contains(where: { $0.host?.lowercased() == "search" }) { Front.giveBack() }
+        // The island needs no more than the screen, and gives the keyboard back at once. (Search does when it closes.)
+        Front.called(staysOpen: model.search.state.isShown || urls.contains { $0.host?.lowercased() == "search" })
     }
 
     private func follow(_ url: URL) {
@@ -630,7 +629,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // Out of sight it would still follow every change, and keep its pictures in memory. The next time it's made anew.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self, closing?.isVisible == false, closing?.isMiniaturized == false else { return }
-            // (A window can outlive its last use by a long time. What was in it doesn't have to.)
+            // (A window can outlive its last use by a long time. What was in it doesn't have to. Its size is remembered as it was.)
+            closing?.setFrameAutosaveName("")
             closing?.contentViewController = nil
             for window in [\AppDelegate.settingsWindow, \.editorWindow, \.notesWindow, \.welcomeWindow, \.newsWindow] where self[keyPath: window] === closing { self[keyPath: window] = nil }
         }

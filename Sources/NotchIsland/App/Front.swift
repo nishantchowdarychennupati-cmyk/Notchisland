@@ -7,6 +7,8 @@ import AppKit
 enum Front {
     private static var last: NSRunningApplication?
     private static var observers: [NSObjectProtocol] = []
+    /// When NotchIsland came to the front, and whether a link brought it there and not you.
+    private static var since = Date.distantPast, wasCalled = false
 
     static func watch() {
         guard observers.isEmpty else { return }
@@ -25,16 +27,28 @@ enum Front {
 
     /// (Only apps with a Dock icon: the others come and go by themselves.)
     private static func remember(_ app: NSRunningApplication?) {
-        guard let app, app != .current, app.activationPolicy == .regular else { return }
-        last = app
+        guard let app else { return }
+        if app == .current { since = Date(); return }
+        wasCalled = false
+        if app.activationPolicy == .regular { last = app }
+    }
+
+    /// A link has just been followed. macOS makes the app it's for the active one, now or in a moment.
+    static func called(staysOpen: Bool) {
+        if !NSApp.isActive || Date().timeIntervalSince(since) < 1.5 { wasCalled = true }
+        guard !staysOpen else { return }
+        giveBack()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { giveBack() }
     }
 
     /// Back to the app you were in, unless there's still something open here.
     static func giveBack() {
         // (A moment later: a window that's closing is still there, and the next one may be about to open.)
         DispatchQueue.main.async {
-            guard NSApp.isActive || NSWorkspace.shared.frontmostApplication == .current, NSApp.modalWindow == nil,
-                  !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) }),
+            // (Modules in windows of their own float over everything: they only keep it here if you were in one of them. Search
+            // and the desk display have no title bar, but take the keys for as long as they're up.)
+            let isOpen = NSApp.windows.contains { $0.isVisible && ($0.styleMask.contains(.titled) ? !wasCalled || $0.level == .normal : $0.isKeyWindow) }
+            guard NSApp.isActive || NSWorkspace.shared.frontmostApplication == .current, NSApp.modalWindow == nil, !isOpen,
                   let last, !last.isTerminated, !last.isHidden else { return }
             NSApp.yieldActivation(to: last)
             last.activate(from: .current)

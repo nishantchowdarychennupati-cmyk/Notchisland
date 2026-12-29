@@ -178,7 +178,7 @@ final class DeskController: ObservableObject {
         NSCursor.unhide()
         let lock = back && !second && store.s.lockAfter > 0 && up >= Double(store.s.lockAfter * 60)
         if lock { SystemSwitches.lockScreen() }
-        NSAnimationContext.runAnimationGroup({ $0.duration = lock ? 0.6 : 0.28; panel.animator().alphaValue = 0 }, completionHandler: { panel.orderOut(nil); panel.contentView = nil })
+        NSAnimationContext.runAnimationGroup({ $0.duration = lock ? 0.6 : 0.28; panel.animator().alphaValue = 0 }, completionHandler: { panel.orderOut(nil); panel.contentView = nil; Front.giveBack() })
         if back && !second && !model.jobs.missed.isEmpty { showMissed(model.jobs.missed) }
     }
 
@@ -334,7 +334,7 @@ final class DeskController: ObservableObject {
         if case .on = phase {} else if !breakPanels.isEmpty {
             let old = breakPanels
             breakPanels = []
-            NSAnimationContext.runAnimationGroup({ $0.duration = 0.5; old.forEach { $0.animator().alphaValue = 0 } }, completionHandler: { old.forEach { $0.orderOut(nil); $0.contentView = nil } })
+            NSAnimationContext.runAnimationGroup({ $0.duration = 0.5; old.forEach { $0.animator().alphaValue = 0 } }, completionHandler: { old.forEach { $0.orderOut(nil); $0.contentView = nil }; Front.giveBack() })
             model.jobs.setWatching(isUp)
         }
         switch phase {
