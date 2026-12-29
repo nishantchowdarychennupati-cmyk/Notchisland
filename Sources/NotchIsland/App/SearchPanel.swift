@@ -511,7 +511,7 @@ struct SearchView: View {
 
         ZStack(alignment: .top) {
             // (Darker than the island itself: a list has to be readable over anything.)
-            IslandBackground(shape: shape, style: glass ? prefs.islandStyle : .black, dim: max(prefs.glassDim, 0.58), isOpen: isOpen || state.wasOpen, notchHeight: state.notch, accent: accent, dropTargeted: false, clearsAfter: 0.05)
+            IslandBackground(shape: shape, style: glass ? prefs.islandStyle : .black, dim: max(prefs.glassDim, 0.58), isOpen: isOpen || state.wasOpen, notchHeight: state.notch, accent: accent, dropTargeted: false, clearsAfter: state.wasOpen ? nil : 0.05)
                 .background {
                     shape.fill(.black).shadow(color: .black.opacity(0.45), radius: 22, y: 10)
                         .mask(OutsideShape(base: shape).fill(style: FillStyle(eoFill: true)))

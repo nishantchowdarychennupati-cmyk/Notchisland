@@ -580,8 +580,8 @@ struct IslandBackground: View {
     /// Soft light from the artwork's colour, rising from the bottom edge of the open island.
     var ambient: Color? = nil
     var ambientStrength: Double = 1
-    /// How long it stays black at first.
-    var clearsAfter: Double = 0
+    /// How long it stays black at first. Nil: it's glass at once, because it follows glass.
+    var clearsAfter: Double? = 0
 
     var body: some View {
         let glassy = style.isGlass && isOpen
@@ -609,7 +609,7 @@ struct IslandBackground: View {
 
             shape.fill(Color.black)
                 // Only the fade uses this timing; the outline keeps following the island's spring.
-                .animation(.easeOut(duration: glassy ? 0.28 : 0.18).delay(glassy ? clearsAfter : 0)) { $0.opacity(glassy ? 0 : 1) }
+                .animation(glassy && clearsAfter == nil ? nil : .easeOut(duration: glassy ? 0.28 : 0.18).delay(glassy ? clearsAfter ?? 0 : 0)) { $0.opacity(glassy ? 0 : 1) }
 
             // (Gradients are cut to the outline here, and never used to fill or draw it: that would be painted anew by the
             // processor, at full size, in every frame in which the island grows.)
