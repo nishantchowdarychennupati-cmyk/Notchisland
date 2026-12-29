@@ -133,6 +133,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         guard !isUp else { return look() }
         let panel = self.panel ?? makePanel()
         stand(panel)
+        let font = NSFont.systemFont(ofSize: 21, weight: .medium), letters = model.prefs.roundedFont ? font.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 21) } ?? font : font
+        if field.font != letters { field.font = letters }
         // (It can show what you've copied, so it stays out of recordings when the island does.)
         panel.sharingType = model.prefs.hideFromCapture ? .none : .readOnly
         getReady()
@@ -155,13 +157,13 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             lies(over: isLaid)
         }
         // What you type shows once there's something around it to show it on.
-        letters(appear: false, over: 0)
-        let work = DispatchWorkItem { [weak self] in if self?.state.isShown == true { self?.letters(appear: true) } }
+        showLetters(false, over: 0)
+        let work = DispatchWorkItem { [weak self] in if self?.state.isShown == true { self?.showLetters(true) } }
         appear = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
     }
 
-    private func letters(appear isVisible: Bool, over seconds: Double = 0.12) {
+    private func showLetters(_ isVisible: Bool, over seconds: Double = 0.12) {
         appear?.cancel()
         guard seconds > 0 else { field.alphaValue = isVisible ? 1 : 0; return }
         NSAnimationContext.runAnimationGroup {
@@ -228,7 +230,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         takesNext = false
         index.stop()
         uncover?.cancel()
-        letters(appear: false, over: 0.07)
+        showLetters(false, over: 0.07)
         let show = DispatchWorkItem { [model] in if model.isCovered { model.isCovered = false } }
         uncover = show
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: show)
