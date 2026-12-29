@@ -148,7 +148,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         if field.currentEditor() == nil { panel.makeFirstResponder(field) }
         (field.currentEditor() as? NSTextView)?.insertionPointColor = .white
         pointer = NSEvent.mouseLocation
-        // (From the open island, that one waits until there's something in its place: see `lies(over:)`.)
+        // (The open one stays until there's something in its place.)
         if model.isOpen, !state.wasOpen { model.close() }
         // (It may have been on its way out.)
         uncover?.cancel()
@@ -158,6 +158,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         if model.prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
         DispatchQueue.main.async { [self] in
             state.isShown = true
+            // Its outline goes along with this one, so there's never a gap between the two, however late a window is.
+            if state.wasOpen, model.isOpen { model.yieldsTo = state.size }
             lies(over: isLaid)
         }
         // What you type shows once there's something around it to show it on.
@@ -197,24 +199,25 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         isLaid = isOver
         cover?.cancel()
         guard isOver, state.isShown, state.isHome else { if model.isCovered { model.isCovered = false }; return }
-        // The open island fades while Search comes up in its place, and closes once it's out of sight.
-        if state.wasOpen, model.isOpen { model.isYielding = true }
         let work = DispatchWorkItem { [weak self] in
             guard let self, isLaid, state.isShown else { return }
             if !model.isCovered { model.isCovered = true }
-            hasYielded()
+            guard model.isYielding else { return }
+            // (Closing the open one is work. That can wait until Search has settled.)
+            let close = DispatchWorkItem { [weak self] in self?.hasYielded() }
+            cover = close
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: close)
         }
         cover = work
-        // (Closing it is work, too. That can wait until Search has settled.)
-        DispatchQueue.main.asyncAfter(deadline: .now() + (state.wasOpen ? 0.5 : 0.2), execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
     }
 
+    /// The open island has made way, and closes out of sight.
     private func hasYielded() {
-        guard state.wasOpen else { return }
-        state.wasOpen = false
+        guard model.isYielding else { return }
         model.isCovered = true
         model.close()
-        model.isYielding = false
+        model.yieldsTo = nil
     }
 
     /// What Search grows out of and goes back into: the closed island as it is just now.
@@ -596,7 +599,7 @@ struct SearchView: View {
         .animation(isOpen ? .spring(response: 0.34, dampingFraction: 0.9) : islandCloseSpring, value: state.height)
         .animation(down, value: isOpen)
         // It lies over the closed island from the first frame, as black as that one is, and is lifted off once they're the same again.
-        .animation(isOpen ? (state.isHome && !state.wasOpen && !still ? nil : .easeOut(duration: 0.1)) : .easeIn(duration: 0.1).delay(0.2)) { $0.modifier(Laid(amount: isOpen ? 1 : 0, from: state.wasOpen ? 0.3 : 0.99, onChange: search.lies)) }
+        .animation(isOpen ? (state.isHome && !state.wasOpen && !still ? nil : .easeOut(duration: 0.1)) : .easeIn(duration: 0.1).delay(0.2)) { $0.modifier(Laid(amount: isOpen ? 1 : 0, onChange: search.lies)) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .fontDesign(prefs.roundedFont ? .rounded : .default)
         .foregroundStyle(.white)
@@ -753,13 +756,11 @@ struct SearchView: View {
 /// How much Search covers what it grew out of. It says when that has gone from sight, however long the frames took.
 private struct Laid: ViewModifier, Animatable {
     var amount: Double
-    /// From how much on what's underneath can go.
-    let from: Double
     let onChange: (Bool) -> Void
     var animatableData: Double { get { amount } set { amount = newValue } }
 
     func body(content: Content) -> some View {
-        content.opacity(amount).onChange(of: amount > from) { _, isOver in onChange(isOver) }
+        content.opacity(amount).onChange(of: amount > 0.99) { _, isOver in onChange(isOver) }
     }
 }
 

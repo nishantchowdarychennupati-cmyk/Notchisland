@@ -106,7 +106,7 @@ struct IslandView: View {
         .frame(height: size.height)
         .opacity(model.isVisible ? 1 : 0)
         // (At once: Search is black where they meet, so there's nothing to see of it.)
-        .animation(model.isYielding ? .easeOut(duration: 0.14) : nil) { $0.opacity(model.isYielding || model.isCovered && !model.isOpen ? 0 : 1) }
+        .animation(model.isYielding ? .easeOut(duration: 0.16) : nil) { $0.opacity(model.isCovered && (!model.isOpen || model.isYielding) ? 0 : 1) }
         .allowsHitTesting(!model.isYielding)
         .contentShape(shape)
         .keyframeAnimator(initialValue: 0.0, trigger: wobbles) { view, squash in
@@ -279,7 +279,7 @@ struct IslandView: View {
                     ExpandedView(model: model, prefs: prefs)
                         .frame(width: open.width, height: open.height, alignment: .top)
                         .modifier(GlassLegibility(active: glass && model.page != .mirror))
-                        .modifier(ContentReveal(style: prefs.contentEntrance, shown: model.isOpen))
+                        .modifier(ContentReveal(style: prefs.contentEntrance, shown: model.isOpen && !model.isYielding))
                         .padding(.top, model.isFloating ? 6 : 0)
                         .allowsHitTesting(model.isOpen)
                         .accessibilityHidden(!model.isOpen)

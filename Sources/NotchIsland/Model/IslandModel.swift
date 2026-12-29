@@ -347,8 +347,9 @@ final class IslandModel: ObservableObject {
     }
     /// Search has grown out of the island and stands in front of it.
     @Published var isCovered = false
-    /// The open island makes way for Search, which comes up in its place.
-    @Published var isYielding = false
+    /// The open island makes way for Search: what's in it goes, and it takes on the size of what comes in its place.
+    @Published var yieldsTo: CGSize?
+    var isYielding: Bool { yieldsTo != nil }
     /// Search stands where the island is. Until it's gone, pointing there means Search.
     var isBehindSearch = false
     /// The pointer is on its way to the notch, a finger's breadth from it. What will be in the open island is built now, so
@@ -1779,6 +1780,7 @@ final class IslandModel: ObservableObject {
     /// Size of the island body (excluding the small flares at the top corners).
     var currentSize: CGSize {
         if isOpen {
+            if let yieldsTo { return yieldsTo }
             // Swiping up squeezes the island a little before it lets go.
             let squeeze = min(pull, 0)
             let full = openSize

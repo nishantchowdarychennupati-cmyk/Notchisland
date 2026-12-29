@@ -698,7 +698,8 @@ final class AreaSelector {
             window.hasShadow = false
             window.hidesOnDeactivate = false
             window.level = .screenSaver
-            window.sharingType = .none
+            // (Not in the picture itself. For tests: `defaults write local.notchisland.app pretendVisible -bool YES`.)
+            window.sharingType = UserDefaults.standard.bool(forKey: "pretendVisible") ? .readOnly : .none
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
             window.isReleasedWhenClosed = false
             window.animationBehavior = .none

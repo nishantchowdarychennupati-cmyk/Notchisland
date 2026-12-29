@@ -953,8 +953,8 @@ final class IslandWindowController {
 
         // Search stands in front of it, or a part of the screen is being chosen. Afterwards it opens once you've been away from it.
         if model.isBehindSearch || AreaSelector.isChoosing, !isDragging {
-            openWork?.cancel()
-            openWork = nil
+            for work in [openWork, closeWork] { work?.cancel() }
+            (openWork, closeWork) = (nil, nil)
             waitForExit = true
             if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
             if model.isHovering { model.isHovering = false }
