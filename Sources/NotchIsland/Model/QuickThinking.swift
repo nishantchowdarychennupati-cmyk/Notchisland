@@ -13,14 +13,49 @@ enum QuickMath {
         guard s.contains(where: \.isNumber) || s.contains("pi") else { return nil }
         if let percent = percentPhrase(s) { return percent }
         for (word, symbol) in [("×", "*"), ("÷", "/"), ("−", "-"), (" x ", "*"), (" times ", "*"), (" plus ", "+"),
-                               (" minus ", "-"), ("divided by", "/"), (",", "")] {
+                               (" minus ", "-"), ("divided by", "/")] {
             s = s.replacingOccurrences(of: word, with: symbol)
         }
+        s = plainNumbers(s)
         guard s.contains(where: { "+-*/^%".contains($0) }) || s.contains("sqrt") || s.contains("(") else { return nil }
         var parser = Parser(s)
         guard let value = parser.expression(), parser.atEnd, value.isFinite else { return nil }
         // "-5" or "50%" on their own aren't questions.
         return parser.operations > 0 ? value : nil
+    }
+
+    /// "1,000" and "1,000.50", but "12,50" and "1.000,50" as well.
+    static func number(_ text: String) -> Double? { Double(plain(text)) }
+
+    /// One number, written the way a computer reads it.
+    private static func plain(_ text: String) -> String {
+        var s = text
+        let commas = s.filter { $0 == "," }.count, dots = s.filter { $0 == "." }.count
+        if commas > 0, dots > 0 {
+            // The last of them is the decimal one.
+            let decimal: Character = s.lastIndex(of: ",")! > s.lastIndex(of: ".")! ? "," : "."
+            s.removeAll { ($0 == "," || $0 == ".") && $0 != decimal }
+        } else if commas == 1, let comma = s.firstIndex(of: ","), s.hasPrefix("0,") || (1...2).contains(s.distance(from: comma, to: s.endIndex) - 1) {
+            // (Two digits after it are cents; three are thousands.)
+        } else if commas > 0 || dots > 1 {
+            s.removeAll { $0 == "," || $0 == "." }
+        }
+        return s.replacingOccurrences(of: ",", with: ".")
+    }
+
+    /// The same for every number in a sum.
+    private static func plainNumbers(_ text: String) -> String {
+        var out = "", run = ""
+        for c in text + " " {
+            if c.isASCII && c.isNumber || !run.isEmpty && (c == "," || c == ".") { run.append(c); continue }
+            if !run.isEmpty {
+                while let last = run.last, last == "," || last == "." { run.removeLast() }
+                out += plain(run)
+                run = ""
+            }
+            if c != "," { out.append(c) }
+        }
+        return out
     }
 
     /// Grouped, and without a tail of rounding noise.
@@ -35,11 +70,11 @@ enum QuickMath {
                                 (" on ", { p, n in n * (1 + p / 100) })] as [(String, (Double, Double) -> Double)] {
             guard let range = s.range(of: word) else { continue }
             let left = s[..<range.lowerBound].trimmingCharacters(in: .whitespaces)
-            let right = s[range.upperBound...].trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "")
-            guard left.hasSuffix("%") || left.hasSuffix("percent"), let number = Double(right.filter { !"$€£₹".contains($0) }),
-                  let percent = Double(left.replacingOccurrences(of: "percent", with: "").replacingOccurrences(of: "%", with: "")
+            let right = s[range.upperBound...].filter { !"$€£₹".contains($0) }.trimmingCharacters(in: .whitespaces)
+            guard left.hasSuffix("%") || left.hasSuffix("percent"), let whole = number(right),
+                  let percent = number(left.replacingOccurrences(of: "percent", with: "").replacingOccurrences(of: "%", with: "")
                     .trimmingCharacters(in: .whitespaces)) else { continue }
-            return combine(percent, number)
+            return combine(percent, whole)
         }
         return nil
     }
@@ -246,7 +281,7 @@ enum QuickUnits {
             let right = s[range.upperBound...].trimmingCharacters(in: .whitespaces)
             let digits = left.prefix { $0.isNumber || $0 == "." || $0 == "-" || $0 == "," }
             let name = left.dropFirst(digits.count).trimmingCharacters(in: .whitespaces)
-            guard let number = Double(digits.replacingOccurrences(of: ",", with: "")),
+            guard let number = QuickMath.number(String(digits)),
                   let from = table[name], let to = table[right], type(of: from) == type(of: to), from != to else { continue }
             let result = Measurement(value: number, unit: from).converted(to: to)
             return Answer(value: result.value, symbol: to.symbol, question: "\(QuickMath.format(number)) \(from.symbol)")

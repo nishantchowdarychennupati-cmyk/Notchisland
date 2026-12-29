@@ -219,6 +219,8 @@ private struct MagnifyingRow: View {
                 // A bell: the one under the pointer most, its neighbours a little, the rest not at all.
                 let swell = still ? 0 : exp(-distance * distance / 1.1) * 0.2
                 AppCell(app: app, side: side, isRunning: shelf.running.contains(app.path), shelf: shelf, showsName: showsNames) { onLaunch(app) }
+                    // (Only its size changes as the pointer passes, not what's in it.)
+                    .equatable()
                     .scaleEffect(1 + swell, anchor: .bottom)
                     .zIndex(swell)
                     .frame(width: step)
@@ -234,7 +236,9 @@ private struct MagnifyingRow: View {
     }
 }
 
-private struct AppCell: View {
+private struct AppCell: View, Equatable {
+    static func == (a: AppCell, b: AppCell) -> Bool { a.app == b.app && a.side == b.side && a.isRunning == b.isRunning && a.showsName == b.showsName }
+
     let app: AppShelf.Entry
     let side: CGFloat
     let isRunning: Bool

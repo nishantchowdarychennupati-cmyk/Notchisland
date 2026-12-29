@@ -92,7 +92,7 @@ enum QuickMoney {
             scale = factor
             after = String(after.dropFirst(word.count)).trimmingCharacters(in: .whitespaces)
         }
-        guard let number = Double(digits.replacingOccurrences(of: ",", with: "")), number > 0, before.isEmpty != after.isEmpty else { return nil }
+        guard let number = QuickMath.number(String(digits)), number > 0, before.isEmpty != after.isEmpty else { return nil }
         return code(before.isEmpty ? after : before).map { (number * scale, $0) }
     }
 

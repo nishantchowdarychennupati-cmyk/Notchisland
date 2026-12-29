@@ -31,6 +31,13 @@ for (text, wanted) in [("100 usd in eur", "100.0 USD EUR"), ("$20 to pounds", "2
                        ("18% of 250", "-"), ("eur 50 to usd", "50.0 EUR USD"), ("50 kg to usd", "-"), ("5 pounds in kg", "-"), ("5 pounds in euros", "5.0 GBP EUR"), ("meet 3 friends in real life", "-")] {
     check(money(text) == wanted, "money: \(text) → \(money(text)), wanted \(wanted)")
 }
+for (text, wanted) in [("1,000", 1000), ("12,50", 12.5), ("1.000,50", 1000.5), ("1,000.50", 1000.5), ("1.5", 1.5), ("1,5", 1.5), ("1.000.000", 1_000_000), ("1,000,000", 1_000_000), ("1,234", 1234), ("7", 7)] as [(String, Double)] {
+    check(QuickMath.number(text) == wanted, "number: \(text) → \(QuickMath.number(text) ?? -1), wanted \(wanted)")
+}
+for (text, wanted) in [("12,5 * 2", 25), ("1,250 * 2", 2500), ("1.000,50 + 1", 1001.5), ("0,125 * 8", 1), ("1,00,000 / 2", 50000), ("15% of 1,200", 180), ("12,5% of 80", 10), ("20% off $60", 48), ("(3+4)^2", 49), ("3.5 + .5", 4), ("sqrt 81", 9)] as [(String, Double)] {
+    check(QuickMath.evaluate(text) == wanted, "sum: \(text) → \(QuickMath.evaluate(text) ?? -1), wanted \(wanted)")
+}
+check(money("12,50 € in usd") == "12.5 EUR USD", "cents after a comma: \(money("12,50 € in usd"))")
 check(money("20 euros", "USD") == "-" , "a word on its own isn't plainly money")
 check(money("€20", "USD") == "20.0 EUR USD", "a sign is")
 let rates = ["USD": 1.1, "GBP": 0.85]

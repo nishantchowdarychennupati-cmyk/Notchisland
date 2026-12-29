@@ -99,7 +99,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.model.switches.refresh() }
         finderServices = FinderServices(model: model)
         notchMask = NotchMask()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in self?.model.search.warmUp() }
         let warmer = TabWarmer(model: model)
         warmer.start()
         self.warmer = warmer

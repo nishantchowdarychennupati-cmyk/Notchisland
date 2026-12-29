@@ -15,6 +15,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     private var history: [String] = []
     private var place: Int?
     private var shrink: DispatchWorkItem?
+    /// You pressed Return before the results were in: the best one is taken as soon as they are.
+    private var takesNext = false
     private var uncover: DispatchWorkItem?
     private var pointer = NSPoint.zero
 
@@ -56,8 +58,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         @Published var suggestions: [Find] = []
         @Published var selected = 0
         @Published var hint: Assistant.Reply?
-        /// What the results are for.
-        @Published var answered = ""
+        /// What the results are for. Nil while they're still being looked for.
+        @Published var answered: String?
         /// Height below the line you type on.
         @Published var height: CGFloat = 0
         /// The island as it was when Search came out of it. It goes back to the same place.
@@ -119,6 +121,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         guard !isUp else { return look() }
         let panel = self.panel ?? makePanel()
         stand(panel)
+        // (It can show what you've copied, so it stays out of recordings when the island does.)
+        panel.sharingType = model.prefs.hideFromCapture ? .none : .readOnly
         field.stringValue = ""
         place = nil
         state.selected = 0
@@ -167,6 +171,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     func hide() {
         guard state.isShown else { return }
         state.isShown = false
+        takesNext = false
         index.stop()
         uncover?.cancel()
         let show = DispatchWorkItem { [model] in if model.isCovered { model.isCovered = false } }
@@ -189,6 +194,9 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         guard state.purpose == .anything, state.scope != scope else { return }
         state.scope = scope
         state.selected = 0
+        // (Lines would be drawn as icons for a moment, or the other way round.)
+        state.finds = []
+        state.answered = nil
         if model.prefs.tabHaptics { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
         look()
     }
@@ -204,26 +212,28 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         if text.isEmpty, state.scope == .all {
             index.stop()
             state.finds = []
+            state.answered = text
             state.selected = 0
             return fit()
         }
         let scope = state.scope
-        index.find(text, in: scope) { [weak self] finds in
+        index.find(text, in: scope) { [weak self] finds, isAll in
             guard let self, state.scope == scope else { return }
             // What you've moved to stays chosen when files come in; otherwise it's always the best one.
             let chosen = state.selected > 0 && state.items.indices.contains(state.selected) ? state.items[state.selected].id : nil
             state.finds = finds
-            state.answered = text
+            // (Nothing yet isn't the same as nothing.)
+            if isAll || !finds.isEmpty { state.answered = text }
             state.selected = chosen.flatMap { id in finds.firstIndex { $0.id == id } } ?? 0
             fit()
+            if takesNext, state.answered == text { takesNext = false; take() }
         }
     }
 
     /// Grows at once and shrinks a moment later, so the edge doesn't jump up and down with every letter.
     private func fit(at once: Bool = false) {
         shrink?.cancel()
-        // (Nothing found yet isn't the same as nothing found.)
-        if !once, state.page == .list, state.finds.isEmpty, state.answered != state.text { return }
+        if !once, state.purpose == .anything, state.page != .start, state.finds.isEmpty, state.answered != state.text { return }
         let wanted = SearchView.height(of: state)
         guard wanted < state.height, !once else { if state.height != wanted { state.height = wanted }; return }
         let work = DispatchWorkItem { [weak self] in self?.state.height = wanted }
@@ -306,6 +316,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
 
     func controlTextDidChange(_ notification: Notification) {
         place = nil
+        takesNext = false
         state.selected = 0
         look()
     }
@@ -313,7 +324,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         let isGrid = state.page == .start || state.page == .emoji || state.page == .apps
         switch selector {
-        case #selector(NSResponder.insertNewline(_:)): take()
+        case #selector(NSResponder.insertNewline(_:)):
+            if state.purpose == .anything, state.answered != state.text { takesNext = true } else { take() }
         case #selector(NSResponder.cancelOperation(_:)):
             // As in Spotlight: the first time it clears the line.
             if field.stringValue.isEmpty { hide() } else {
@@ -701,6 +713,11 @@ struct FindPicture: View {
     }
 
     private func tile(_ color: Color) -> Color { color == .white || color == .gray ? Color(white: 0.42) : color }
+
+    /// The kinds of files most people have, drawn ahead of time.
+    static func warm() {
+        for type in [UTType.folder, .pdf, .plainText, .rtf, .jpeg, .png, .heic, .mpeg4Movie, .quickTimeMovie, .mp3, .mpeg4Audio, .zip, .html, .commaSeparatedText, .presentation, .spreadsheet, .data] + ["docx", "xlsx", "pptx", "pages", "numbers", "key", "md"].compactMap({ UTType(filenameExtension: $0) }) { _ = icon(of: type) }
+    }
 
     private static func icon(of type: UTType) -> NSImage {
         if let known = types.object(forKey: type.identifier as NSString) { return known }

@@ -20,6 +20,9 @@ python3 - "$APP/Contents/Info.plist" "$FW/Versions/A/Resources/Info.plist" <<'P'
 import plistlib,sys
 for f in sys.argv[1:]: plistlib.load(open(f,"rb"))
 P
+# With the app's own certificate when it's here (never in the repository): then macOS keeps what the owner has allowed from one
+# build to the next. Without it every build is a new app to macOS.
+[ -z "${SIGN_ARGS:-}" ] && [ -f $B/sign/NotchIsland-signing.p12 ] && SIGN_ARGS="--p12-file $B/sign/NotchIsland-signing.p12 --p12-password-file $B/sign/password.txt --timestamp-url none"
 $T/rc/rcodesign sign ${SIGN_ARGS:-} $APP > $W/sign.log 2>&1 || { tail -5 $W/sign.log; exit 1; }
 [ -n "${BEFORE_DMG:-}" ] && $BEFORE_DMG $W/stage
 ln -s /Applications $W/stage/Applications; python3 $L/dswindow.py $W/stage/.DS_Store

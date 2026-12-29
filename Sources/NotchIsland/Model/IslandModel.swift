@@ -1051,6 +1051,12 @@ final class IslandModel: ObservableObject {
         if !isPrimed && prefs.islandEnabled { isPrimed = true }
     }
 
+    /// Builds the open island once for nothing, so that the first time you open it is as quick as the rest.
+    func rehearse() {
+        prime()
+        scheduleUnprime()
+    }
+
     /// Lets the hidden content go once it's clear nobody is about to need it.
     private func scheduleUnprime() {
         unprimeWork?.cancel()

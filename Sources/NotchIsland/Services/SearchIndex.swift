@@ -112,27 +112,32 @@ final class SearchIndex {
             // Those you'll see first go first.
             AppIcon.warm(["/System/Library/CoreServices/Finder.app"] + model.prefs.ownApps + Self.dock() + apps.map(\.url.path))
         }
-        queue.async { _ = Emoji.all.count }
+        queue.async {
+            _ = Emoji.all.count
+            FindPicture.warm()
+        }
     }
 
     // MARK: Searching
 
-    /// Hands over what's known at once, and again when Spotlight has found files.
-    func find(_ text: String, in scope: Scope, deliver: @escaping ([Find]) -> Void) {
+    /// Hands over what's known at once, and again when Spotlight has found files. (The second value: that's all there is.)
+    func find(_ text: String, in scope: Scope, deliver: @escaping ([Find], Bool) -> Void) {
         run += 1
         let mine = run, typed = text.trimmingCharacters(in: .whitespacesAndNewlines), memory = self.memory
+        // A whole paragraph isn't the name of anything, but it can be asked about.
+        let isName = typed.count < 120, pastes = model.prefs.clipboardPasteDirectly
         let clips = scope == .all || scope == .clipboard ? model.clipboard.items : []
         let snippets = scope == .all || scope == .clipboard ? model.prefs.snippets : []
         let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.activationPolicy == .regular ? $0.bundleURL?.path : nil })
         var fixed: [Find] = []
-        if scope == .all, !typed.isEmpty { fixed = commands + modules + settings + shortcuts + events }
+        if scope == .all, !typed.isEmpty, isName { fixed = commands + modules + settings + shortcuts + events }
         let home = Locale.current.currency?.identifier ?? "USD"
         AppCatalogue.shared.all { [weak self] apps in
             guard let self, mine == self.run else { return }
             self.queue.async {
                 let q = QuickMatch.fold(typed.lowercased().hasPrefix("open ") ? String(typed.dropFirst(5)) : typed)
                 var found: [Find] = []
-                if scope == .all || scope == .apps {
+                if scope == .all || scope == .apps, isName {
                     for app in apps {
                         let match = q.isEmpty ? (scope == .apps ? 0.5 : 0) : max(QuickMatch.score(folded: q, in: app.folded), app.fileName.map { QuickMatch.score(folded: q, in: $0) } ?? 0)
                         if match > 0 { found.append(Self.app(app, runs: running.contains(app.url.path), match: match)) }
@@ -146,8 +151,8 @@ final class SearchIndex {
                         found.append(item)
                     }
                 }
-                if scope == .all || scope == .clipboard { found += self.clips(clips, snippets, q, all: scope == .clipboard) }
-                if scope == .emoji || scope == .all && q.count > 2 { found += self.emoji(q, all: scope == .emoji, memory) }
+                if scope == .clipboard || scope == .all && isName { found += self.clips(clips, snippets, q, all: scope == .clipboard, pastes: pastes) }
+                if scope == .emoji || scope == .all && q.count > 2 && isName { found += self.emoji(q, all: scope == .emoji, memory) }
                 // What you usually mean goes first.
                 for i in found.indices { found[i].score += memory.boost(found[i].id, typed: typed) }
                 if scope == .all, !typed.isEmpty { found += self.answers(typed, home: home, beside: found) }
@@ -156,15 +161,17 @@ final class SearchIndex {
                     guard mine == self.run else { return }
                     // Files found a moment ago stay while the new ones are looked up, as long as they still fit.
                     let kept = scope == .all || scope == .files ? self.lastFiles.filter { !q.isEmpty && QuickMatch.fold($0.title).contains(q) } : []
-                    deliver(Self.ordered(ready + kept, scope))
-                    guard scope == .files || scope == .all && q.count > 1, self.model.prefs.searchFiles else { return }
+                    // (Whoever goes to Files wants files, whatever the setting for everything else says.)
+                    let looksOn = isName && (scope == .files || scope == .all && q.count > 1 && self.model.prefs.searchFiles)
+                    deliver(Self.ordered(ready + kept, scope), !looksOn)
+                    guard looksOn else { return }
                     self.fileQueue.asyncAfter(deadline: .now() + 0.09) {
                         guard DispatchQueue.main.sync(execute: { mine == self.run }) else { return }
                         let files = Self.files(typed, memory)
                         DispatchQueue.main.async {
                             guard mine == self.run else { return }
                             self.lastFiles = files
-                            deliver(Self.ordered(ready + files, scope))
+                            deliver(Self.ordered(ready + files, scope), true)
                         }
                     }
                 }
@@ -318,9 +325,9 @@ final class SearchIndex {
 
     // MARK: Clipboard and emoji
 
-    private func clips(_ items: [ClipItem], _ snippets: [String], _ q: String, all: Bool) -> [Find] {
+    private func clips(_ items: [ClipItem], _ snippets: [String], _ q: String, all: Bool, pastes: Bool) -> [Find] {
         var list: [Find] = []
-        let verb = model.prefs.clipboardPasteDirectly ? "Paste" : "Copy"
+        let verb = pastes ? "Paste" : "Copy"
         for (i, item) in items.enumerated() {
             let name = item.kind == .image ? "picture image" : QuickMatch.fold(item.preview)
             // (Whole words you've copied, not every text with these three letters in it.)
@@ -410,7 +417,7 @@ final class SearchIndex {
         case .event, .reminder, .todo, .note: return "Add"
         case .volume, .brightness, .set: return "Change"
         case .weather, .battery, .nextEvent, .date, .timeLeft: return "Show"
-        default: return "Do It"
+        default: return "Run"
         }
     }
 
@@ -475,7 +482,7 @@ final class SearchIndex {
     private lazy var commands: [Find] = {
         let model = self.model
         func make(_ id: String, _ title: String, _ symbol: String, _ color: Color, _ detail: String = "", _ go: @escaping () -> Void) -> Find {
-            Find(id: "do:" + id, kind: .command, picture: .symbol(symbol, color), title: title, detail: detail == "Switch" ? "" : detail, verb: detail == "Switch" ? "Switch" : "Do It", go: go)
+            Find(id: "do:" + id, kind: .command, picture: .symbol(symbol, color), title: title, detail: detail == "Switch" ? "" : detail, verb: detail == "Switch" ? "Switch" : "Run", go: go)
         }
         /// Once the notch has closed again.
         func after(_ go: @escaping () -> Void) -> () -> Void { { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: go) } }
