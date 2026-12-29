@@ -416,7 +416,7 @@ final class IslandWindowController {
             isDragging = false
             // Whatever was being dragged out has landed by now. (Nobody says so when it lands in another app, and
             // with this left on, the next files you dragged in were taken for your own and ignored.)
-            FileDrag.outgoing = false
+            dragIsOver()
             dragCountAtMouseDown = NSPasteboard(name: .drag).changeCount
             if !model.isOpen, !panel.ignoresMouseEvents, islandRect(expandedForDrag: false).contains(NSEvent.mouseLocation) {
                 model.isPressed = true
@@ -425,6 +425,7 @@ final class IslandWindowController {
             if model.isPressed { model.isPressed = false }
             if isDragging { model.basket.dragEnded() }
             isDragging = false
+            if model.apps.carried != nil { model.apps.carried = nil }
             if model.snapper.isShowing { model.snapper.mouseUp() }
         case .leftMouseDragged:
             if NSPasteboard(name: .drag).changeCount != dragCountAtMouseDown { isDragging = true }
@@ -939,7 +940,7 @@ final class IslandWindowController {
         if isDragging && !isButtonDown {
             model.basket.dragEnded()
             isDragging = false
-            FileDrag.outgoing = false
+            dragIsOver()
         }
         // Window snap: keep the layout strip in step with the pointer (and finish if the mouse-up was missed).
         if model.snapper.isShowing && !isButtonDown { model.snapper.mouseUp() }
@@ -1026,6 +1027,11 @@ final class IslandWindowController {
             closeWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + prefs.closeDelay, execute: work)
         }
+    }
+
+    private func dragIsOver() {
+        FileDrag.outgoing = false
+        if model.apps.carried != nil { model.apps.carried = nil }
     }
 
     /// Rest on an icon with a file in hand and its page opens, like a folder in Finder. (Only pages that take files.)

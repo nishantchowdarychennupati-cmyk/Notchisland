@@ -46,10 +46,13 @@ struct AppsView: View {
             let side = min(rows == 1 ? 74 : 52, (geo.size.width - 24) / CGFloat(perRow) - 12, (geo.size.height - 20) / CGFloat(rows) - (rows == 1 ? 34 : 12))
             VStack(spacing: rows == 1 ? 0 : 4) {
                 ForEach(0..<rows, id: \.self) { row in
-                    MagnifyingRow(apps: Array(apps.dropFirst(row * perRow).prefix(perRow)), side: side, showsNames: rows == 1, shelf: shelf) { launch($0) }
+                    MagnifyingRow(apps: Array(apps.dropFirst(row * perRow).prefix(perRow)), side: side, showsNames: rows == 1, shelf: shelf) { launch($0) } onFiles: { open($1, with: $0) }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .contentShape(Rectangle())
+            // (Let go of beside an icon, it stays where it has moved to.)
+            .onDrop(of: shelf.carried == nil ? [] : [.fileURL], delegate: AppLanding(shelf: shelf))
         }
         .islandCard()
     }
@@ -59,7 +62,8 @@ struct AppsView: View {
         SideScroller(spacing: 0) {
             LazyHGrid(rows: Array(repeating: GridItem(.fixed(64), spacing: 4), count: 2), spacing: 0) {
                 ForEach(shelf.all) { app in
-                    AppCell(app: app, side: 38, isRunning: shelf.running.contains(app.path), shelf: shelf) { launch(app) }.frame(width: 80)
+                    AppCell(app: app, side: 38, isRunning: shelf.running.contains(app.path), shelf: shelf) { launch(app) } onFiles: { open($0, with: app) }
+                        .frame(width: 80)
                 }
             }
             .padding(.horizontal, 6)
@@ -104,8 +108,17 @@ struct AppsView: View {
         }
     }
 
+    private func open(_ files: [URL], with app: AppShelf.Entry) {
+        shelf.open(files, with: app)
+        leave()
+    }
+
     private func launch(_ app: AppShelf.Entry) {
         shelf.launch(app)
+        leave()
+    }
+
+    private func leave() {
         // (Pinned open: you'll want the next one, too.)
         if !model.isPinned { DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { model.close() } }
     }
@@ -126,6 +139,8 @@ final class AppShelf: ObservableObject {
     @Published private(set) var running = Set<String>()
     /// It hops once when you open it.
     @Published private(set) var launched: (path: String, count: Int) = ("", 0)
+    /// The app you're dragging.
+    @Published var carried: String?
     let bar = MenuBarReader()
     private let prefs: Preferences
     private var observers: [NSObjectProtocol] = []
@@ -179,8 +194,8 @@ final class AppShelf: ObservableObject {
         }
     }
 
-    /// Dragged to another place in the row.
-    func move(_ path: String, before other: String) {
+    /// Dragged to the place another one has: the rest close the gap and make room.
+    func move(_ path: String, to other: String) {
         var list = favourites.map(\.path)
         guard path != other, let to = list.firstIndex(of: other) else { return }
         let from = list.firstIndex(of: path)
@@ -199,7 +214,10 @@ final class AppShelf: ObservableObject {
         if prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now) }
     }
 
-    func open(_ files: [URL], with app: Entry) { NSWorkspace.shared.open(files, withApplicationAt: app.url, configuration: NSWorkspace.OpenConfiguration()) }
+    func open(_ files: [URL], with app: Entry) {
+        launched = (app.path, launched.count + 1)
+        NSWorkspace.shared.open(files, withApplicationAt: app.url, configuration: NSWorkspace.OpenConfiguration())
+    }
 }
 
 /// A row of icons that swell as the pointer comes near, like the Dock.
@@ -209,16 +227,18 @@ private struct MagnifyingRow: View {
     let showsNames: Bool
     @ObservedObject var shelf: AppShelf
     let onLaunch: (AppShelf.Entry) -> Void
+    let onFiles: (AppShelf.Entry, [URL]) -> Void
     @State private var pointer: CGFloat?
 
     var body: some View {
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, step = side + 12
+        // (Nothing swells while one is being carried: they're making room for it.)
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || shelf.carried != nil, step = side + 12
         HStack(spacing: 0) {
             ForEach(Array(apps.enumerated()), id: \.element.id) { i, app in
                 let distance = pointer.map { abs((CGFloat(i) + 0.5) * step - $0) / step } ?? 9
                 // A bell: the one under the pointer most, its neighbours a little, the rest not at all.
                 let swell = still ? 0 : exp(-distance * distance / 1.1) * 0.2
-                AppCell(app: app, side: side, isRunning: shelf.running.contains(app.path), shelf: shelf, showsName: showsNames) { onLaunch(app) }
+                AppCell(app: app, side: side, isRunning: shelf.running.contains(app.path), shelf: shelf, showsName: showsNames, isCarried: shelf.carried == app.path) { onLaunch(app) } onFiles: { onFiles(app, $0) }
                     // (Only its size changes as the pointer passes, not what's in it.)
                     .equatable()
                     .scaleEffect(1 + swell, anchor: .bottom)
@@ -237,14 +257,16 @@ private struct MagnifyingRow: View {
 }
 
 private struct AppCell: View, Equatable {
-    static func == (a: AppCell, b: AppCell) -> Bool { a.app == b.app && a.side == b.side && a.isRunning == b.isRunning && a.showsName == b.showsName }
+    static func == (a: AppCell, b: AppCell) -> Bool { a.app == b.app && a.side == b.side && a.isRunning == b.isRunning && a.showsName == b.showsName && a.isCarried == b.isCarried }
 
     let app: AppShelf.Entry
     let side: CGFloat
     let isRunning: Bool
     @ObservedObject var shelf: AppShelf
     var showsName = true
+    var isCarried = false
     let action: () -> Void
+    let onFiles: ([URL]) -> Void
     @State private var isTarget = false
 
     var body: some View {
@@ -265,16 +287,13 @@ private struct AppCell: View, Equatable {
         }
         .buttonStyle(PressableStyle())
         .help(showsName ? "" : app.name)
-        .onDrag { FileDrag.outgoing = true; return NSItemProvider(contentsOf: app.url) ?? NSItemProvider() }
-        // A file opens in it; an app takes the place in front of it.
-        .onDrop(of: [.fileURL], isTargeted: $isTarget) { providers in
-            Task { @MainActor in
-                var files: [URL] = []
-                for provider in providers { if let url = await Self.file(provider) { files.append(url) } }
-                if files.count == 1, files[0].pathExtension == "app" { shelf.move(files[0].path, before: app.path) } else if !files.isEmpty { shelf.open(files, with: app) }
-            }
-            return true
+        .opacity(isCarried ? 0.3 : 1)
+        .onDrag {
+            FileDrag.outgoing = true
+            withAnimation(Motion.quick) { shelf.carried = app.path }
+            return NSItemProvider(object: app.url as NSURL)
         }
+        .onDrop(of: [.fileURL], delegate: AppDrop(app: app, shelf: shelf, isTarget: $isTarget, onFiles: onFiles))
         .contextMenu {
             Button("Open", action: action)
             Button(shelf.isFavourite(app) ? "Remove from Favourites" : "Add to Favourites") { shelf.setFavourite(app, !shelf.isFavourite(app)) }
@@ -287,7 +306,36 @@ private struct AppCell: View, Equatable {
         }
         .accessibilityLabel(app.name + (isRunning ? ", open" : ""))
         .animation(.easeOut(duration: 0.15), value: isTarget)
+        .animation(.easeOut(duration: 0.2), value: isCarried)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isRunning)
+    }
+}
+
+/// A file dropped on an app opens in it. An app that's carried over another takes its place there and then, as in the Dock.
+private struct AppDrop: DropDelegate {
+    let app: AppShelf.Entry
+    let shelf: AppShelf
+    @Binding var isTarget: Bool
+    let onFiles: ([URL]) -> Void
+
+    func dropEntered(info: DropInfo) {
+        guard let carried = shelf.carried else { isTarget = true; return }
+        if shelf.page == .favourites { shelf.move(carried, to: app.path) }
+    }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: shelf.carried == nil ? .copy : .move) }
+    func dropExited(info: DropInfo) { isTarget = false }
+
+    func performDrop(info: DropInfo) -> Bool {
+        isTarget = false
+        guard shelf.carried == nil else { shelf.carried = nil; return true }
+        let providers = info.itemProviders(for: [.fileURL])
+        Task { @MainActor in
+            var files: [URL] = []
+            for provider in providers { if let url = await Self.file(provider) { files.append(url) } }
+            // An app from somewhere else becomes a favourite here.
+            if files.count == 1, files[0].pathExtension == "app" { if shelf.page == .favourites { shelf.move(files[0].path, to: app.path) } } else if !files.isEmpty { onFiles(files) }
+        }
+        return true
     }
 
     private static func file(_ provider: NSItemProvider) async -> URL? {
@@ -295,4 +343,10 @@ private struct AppCell: View, Equatable {
             _ = provider.loadObject(ofClass: URL.self) { url, _ in done.resume(returning: url) }
         }
     }
+}
+
+private struct AppLanding: DropDelegate {
+    let shelf: AppShelf
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+    func performDrop(info: DropInfo) -> Bool { shelf.carried = nil; return true }
 }

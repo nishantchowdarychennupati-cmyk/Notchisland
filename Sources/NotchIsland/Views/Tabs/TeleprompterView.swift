@@ -257,6 +257,8 @@ private struct ScriptText: View {
     let viewHeight: CGFloat
     /// How high each block is, once it has been laid out. Another size of letters or window starts again.
     @State private var heights: [Int: CGFloat] = [:]
+    /// Counts those starts, so that blocks that stay as high as they were are measured again, too.
+    @State private var round = 0
     private var kind: String { "\(fontSize)|\(width)" }
 
     var body: some View {
@@ -273,12 +275,13 @@ private struct ScriptText: View {
                         .background(GeometryReader { block in
                             let height = block.size.height
                             Color.clear.onAppear { if heights[piece.id] != height { heights[piece.id] = height } }.onChange(of: height) { _, new in heights[piece.id] = new }
+                                .id(round)
                         })
                 }
             }
         }
-        .onChange(of: kind) { _, _ in heights = [:] }
-        .onChange(of: pieces) { _, _ in heights = [:] }
+        .onChange(of: kind) { _, _ in heights = [:]; round += 1 }
+        .onChange(of: pieces) { _, _ in heights = [:]; round += 1 }
     }
 
     /// The blocks in the window, and those within a page of it.

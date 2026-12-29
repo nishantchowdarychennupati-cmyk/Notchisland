@@ -19,7 +19,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     private var shrink: DispatchWorkItem?
     /// You pressed Return before the results were in: the best one is taken as soon as they are.
     private var takesNext = false
-    private var uncover: DispatchWorkItem?, leave: DispatchWorkItem?
+    private var cover: DispatchWorkItem?, uncover: DispatchWorkItem?, leave: DispatchWorkItem?
     /// It covers the island completely.
     private var isLaid = false
     private var pointer = NSPoint.zero
@@ -71,6 +71,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         @Published var height: CGFloat = 0
         /// The island as it was when Search came out of it. It goes back to the same place.
         var isHome = false
+        /// It took the place of the open island, so it's glass from the start and not black.
+        var wasOpen = false
         var rest = CGSize(width: 200, height: 32), restRadius: CGFloat = 10, flare: CGFloat = 6, gap: CGFloat = 0, notch: CGFloat = 32
 
         enum Page { case start, list, apps, emoji, one }
@@ -177,10 +179,17 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     }
 
     /// The island would shine through the glass, so it's gone while Search lies over it, and back before that lifts.
+    /// (It goes a moment later: they're two windows, and one can reach the screen before the other.)
     fileprivate func lies(over isOver: Bool) {
         isLaid = isOver
-        let covers = isLaid && state.isShown && state.isHome
-        if model.isCovered != covers { model.isCovered = covers }
+        cover?.cancel()
+        guard isOver, state.isShown, state.isHome else { if model.isCovered { model.isCovered = false }; return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, isLaid, state.isShown, !model.isCovered else { return }
+            model.isCovered = true
+        }
+        cover = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + (state.wasOpen ? 0.04 : 0.2), execute: work)
     }
 
     /// Exactly over the island, so that one seems to turn into the other.
@@ -190,6 +199,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         let (notch, isReal) = IslandWindowController.notch(of: screen), bar = max(screen.frame.maxY - screen.visibleFrame.maxY, 24)
         let isHome = model.isOn(screen) && (isReal || !model.isFloating)
         state.isHome = isHome
+        state.wasOpen = isHome && model.isOpen
         if isHome {
             let size = model.isVisible ? model.currentSize : CGSize(width: notch.width, height: notch.height)
             (state.rest, state.restRadius, state.flare, state.gap, state.notch) = (size, model.isVisible ? model.bottomRadius : 10, max(model.topRadius, 6), 0, max(notch.height, 30))
@@ -202,6 +212,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
 
     func hide() {
         guard state.isShown else { return }
+        state.wasOpen = false
         state.isShown = false
         takesNext = false
         index.stop()
@@ -500,7 +511,7 @@ struct SearchView: View {
 
         ZStack(alignment: .top) {
             // (Darker than the island itself: a list has to be readable over anything.)
-            IslandBackground(shape: shape, style: glass ? prefs.islandStyle : .black, dim: max(prefs.glassDim, 0.58), isOpen: isOpen, notchHeight: state.notch, accent: accent, dropTargeted: false, clearsAfter: 0.1)
+            IslandBackground(shape: shape, style: glass ? prefs.islandStyle : .black, dim: max(prefs.glassDim, 0.58), isOpen: isOpen || state.wasOpen, notchHeight: state.notch, accent: accent, dropTargeted: false, clearsAfter: 0.05)
                 .background {
                     shape.fill(.black).shadow(color: .black.opacity(0.45), radius: 22, y: 10)
                         .mask(OutsideShape(base: shape).fill(style: FillStyle(eoFill: true)))
@@ -520,8 +531,8 @@ struct SearchView: View {
         .frame(height: size.height, alignment: .top)
         .animation(isOpen ? .spring(response: 0.34, dampingFraction: 0.9) : islandCloseSpring, value: state.height)
         .animation(down, value: isOpen)
-        // Laid over the island without a jump, and lifted off it again once they're the same.
-        .animation(isOpen ? .easeOut(duration: 0.09) : .easeIn(duration: 0.1).delay(0.2)) { $0.modifier(Laid(amount: isOpen ? 1 : 0, onChange: search.lies)) }
+        // It lies over the closed island from the first frame, as black as that one is, and is lifted off once they're the same again.
+        .animation(isOpen ? (state.isHome && !state.wasOpen && !still ? nil : .easeOut(duration: 0.1)) : .easeIn(duration: 0.1).delay(0.2)) { $0.modifier(Laid(amount: isOpen ? 1 : 0, onChange: search.lies)) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .fontDesign(prefs.roundedFont ? .rounded : .default)
         .foregroundStyle(.white)
