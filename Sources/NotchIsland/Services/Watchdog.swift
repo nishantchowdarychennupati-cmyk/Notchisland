@@ -29,7 +29,8 @@ final class Watchdog {
         guard isWaiting else {
             missed = 0
             isWaiting = true
-            DispatchQueue.main.async { [weak self] in self?.queue.async { self?.isWaiting = false } }
+            // (Not by way of the main queue: that waits as long as a menu or a question is open, which is no reason to worry.)
+            MainLoop.perform { [weak self] in self?.queue.async { self?.isWaiting = false } }
             return
         }
         missed += 1

@@ -19,7 +19,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     private var shrink: DispatchWorkItem?
     /// You pressed Return before the results were in: the best one is taken as soon as they are.
     private var takesNext = false
-    private var cover: DispatchWorkItem?, uncover: DispatchWorkItem?, leave: DispatchWorkItem?
+    private var cover: DispatchWorkItem?, uncover: DispatchWorkItem?, leave: DispatchWorkItem?, appear: DispatchWorkItem?
     /// It covers the island completely.
     private var isLaid = false
     private var pointer = NSPoint.zero
@@ -60,6 +60,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         @Published var purpose = Purpose.anything
         @Published var scope = SearchIndex.Scope.all
         @Published var text = ""
+        /// Nothing at all in the line, not even a space.
+        @Published var isBlank = true
         @Published var finds: [Find] = []
         @Published var favourites: [Find] = []
         @Published var suggestions: [Find] = []
@@ -113,7 +115,6 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         guard panel == nil else { return }
         let panel = makePanel()
         stand(panel)
-        ask(for: .anything)
         panel.makeFirstResponder(field)
         index.favourites(8) { [weak self] in self?.state.favourites = $0 }
         panel.contentView?.layoutSubtreeIfNeeded()
@@ -124,9 +125,9 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     // MARK: Coming and going
 
     func show(for purpose: Purpose = .anything, in scope: SearchIndex.Scope = .all) {
-        ask(for: purpose)
         let isUp = state.isShown
         state.purpose = purpose
+        field.setAccessibilityPlaceholderValue(purpose.prompt)
         state.scope = scope
         // It's open already: what you've typed stays, and only what it's for changes.
         guard !isUp else { return look() }
@@ -153,14 +154,20 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             state.isShown = true
             lies(over: isLaid)
         }
+        // What you type shows once there's something around it to show it on.
+        letters(appear: false)
+        let work = DispatchWorkItem { [weak self] in if self?.state.isShown == true { self?.letters(appear: true) } }
+        appear = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
     }
 
-    /// The pale words in the empty line. (Only when they change: the line is drawn anew each time.)
-    private func ask(for purpose: Purpose) {
-        guard field.placeholderAttributedString?.string != purpose.prompt else { return }
-        field.placeholderAttributedString = NSAttributedString(string: purpose.prompt, attributes: [
-            .font: NSFont.systemFont(ofSize: 21, weight: .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.38)
-        ])
+    private func letters(appear isVisible: Bool, over seconds: Double = 0.12) {
+        appear?.cancel()
+        guard isVisible || seconds < 0.1 else { field.alphaValue = 0; return }
+        NSAnimationContext.runAnimationGroup {
+            $0.duration = seconds
+            field.animator().alphaValue = isVisible ? 1 : 0
+        }
     }
 
     /// The page it opens with. Done when it has closed too, so that opening it changes next to nothing.
@@ -208,6 +215,10 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             (state.rest, state.restRadius, state.flare, state.gap, state.notch) = (CGSize(width: 220, height: bar + 30), 15, 0, bar + 6, 34)
         }
         panel.setFrame(NSRect(x: screen.frame.midX - Self.room.width / 2, y: screen.frame.maxY - Self.room.height, width: Self.room.width, height: Self.room.height), display: true)
+        let scale = max(screen.backingScaleFactor, 1), gap = ((SearchView.line - 1 - SearchView.letters) / 2 * scale).rounded(.down) / scale
+        let line = NSRect(x: (Self.room.width - Self.width) / 2 + SearchView.inset, y: Self.room.height - state.gap - state.notch - gap - SearchView.letters,
+                          width: Self.width - SearchView.inset - 20, height: SearchView.letters)
+        if field.frame != line { field.frame = line }
     }
 
     func hide() {
@@ -217,6 +228,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         takesNext = false
         index.stop()
         uncover?.cancel()
+        letters(appear: false, over: 0.07)
         let show = DispatchWorkItem { [model] in if model.isCovered { model.isCovered = false } }
         uncover = show
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: show)
@@ -229,7 +241,6 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             state.finds = []
             state.purpose = .anything
             state.scope = .all
-            ask(for: .anything)
             getReady()
             if field.currentEditor() == nil { panel?.makeFirstResponder(field) }
             DispatchQueue.main.async { [weak self] in if self?.state.isShown == false { self?.panel?.contentView?.layoutSubtreeIfNeeded() } }
@@ -242,6 +253,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     /// leaves the screen, and this one is still on its way into the notch: so another, too small to see, takes it and leaves.
     private func letGoOfKeys() {
         guard let panel, panel.isKeyWindow else { return }
+        // Opened by a link, or over one of its own windows since closed, NotchIsland itself is the app in front.
+        Front.giveBack()
         panel.takesKeys = false
         relay.level = panel.level
         relay.alphaValue = 0
@@ -265,7 +278,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     }
 
     private func look() {
-        let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let line = field.currentEditor()?.string ?? field.stringValue, text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        if state.isBlank != line.isEmpty { state.isBlank = line.isEmpty }
         if state.text != text { state.text = text }
         guard state.purpose == .anything else {
             state.hint = text.isEmpty ? nil : state.purpose == .translation ? .init(symbol: "character.bubble.fill", color: .cyan, title: "Translate", text: "to " + TranslateView.name(model.prefs.translateTarget))
@@ -340,7 +354,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         index.chose(find, for: text)
         hide()
         // (The keyboard is back with the app you were in by then, which is where a paste should land.)
-        DispatchQueue.main.asyncAfter(deadline: .now() + (find.kind == .clip || find.kind == .emoji ? 0.08 : 0)) { [model] in
+        MainLoop.perform(after: find.kind == .clip || find.kind == .emoji ? 0.08 : 0) { [model] in
             find.go()
             if find.verb == "Copy" { model.showPeek(.copied, for: 1.4) }
         }
@@ -463,7 +477,15 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         panel.onCommand = { [weak self] event in self?.command(event) ?? false }
         let host = IslandHostingView(rootView: SearchView(state: state, search: self, prefs: model.prefs, accent: model.accent))
         host.sizingOptions = []
-        panel.contentView = host
+        // The line you type on lies over all of that and keeps still. Inside it, it would be drawn anew for every picture of
+        // the opening, and wait for the screen each time.
+        let root = NSView(frame: NSRect(origin: .zero, size: Self.room))
+        root.wantsLayer = true
+        host.frame = root.bounds
+        host.autoresizingMask = [.width, .height]
+        root.addSubview(host)
+        root.addSubview(field)
+        panel.contentView = root
         // A click anywhere else puts it away.
         observer = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in self?.hide() }
         self.panel = panel
@@ -487,7 +509,8 @@ struct SearchView: View {
     let accent: Color
     @Namespace private var mark
 
-    static let line: CGFloat = 50
+    /// The line you type on: its height, the letters' own, and where they begin.
+    static let line: CGFloat = 50, letters: CGFloat = 28, inset: CGFloat = 61
     private static let row: CGFloat = 42, icon = CGSize(width: 76, height: 84), glyph: CGFloat = 47
 
     static func height(of state: SearchPanel.State) -> CGFloat {
@@ -548,7 +571,13 @@ struct SearchView: View {
             header.frame(height: state.notch)
             HStack(spacing: 13) {
                 lead.frame(width: 28, height: 28)
-                SearchLine(field: search.field).frame(height: 28)
+                // (Starts where the letters will: a text field keeps two points free on its left.)
+                Text(state.purpose.prompt).font(.system(size: 21, weight: .medium)).foregroundStyle(.white.opacity(0.38)).lineLimit(1)
+                    .padding(.leading, 2)
+                    .frame(maxWidth: .infinity, minHeight: Self.letters, maxHeight: Self.letters, alignment: .topLeading)
+                    .opacity(state.isBlank ? 1 : 0)
+                    .transaction(value: state.isBlank) { $0.animation = nil }
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 20)
             .frame(height: Self.line - 1)
@@ -804,10 +833,4 @@ struct FindPicture: View {
     static func warm() {
         AppIcon.warm([UTType.folder, .pdf, .plainText, .rtf, .jpeg, .png, .heic, .mpeg4Movie, .quickTimeMovie, .mp3, .mpeg4Audio, .zip, .html, .commaSeparatedText, .presentation, .spreadsheet, .data] + ["docx", "xlsx", "pptx", "pages", "numbers", "key", "md"].compactMap({ UTType(filenameExtension: $0) }))
     }
-}
-
-private struct SearchLine: NSViewRepresentable {
-    let field: NSTextField
-    func makeNSView(context: Context) -> NSTextField { field }
-    func updateNSView(_ view: NSTextField, context: Context) {}
 }

@@ -73,7 +73,7 @@ extension IslandModel {
         }
         options.language = prefs.translateTarget
         let isNew = recipe.id == "zip.lock"
-        options.password = { again in DispatchQueue.main.sync { Ask.password(isNew: isNew, for: first.lastPathComponent, again: again) } }
+        options.password = { again in MainLoop.ask { Ask.password(isNew: isNew, for: first.lastPathComponent, again: again) } }
         Converter.shared.make(recipe, of: files, options: options)
     }
 
@@ -176,11 +176,14 @@ enum Ask {
 
     /// Something you were waiting for didn't work, and why.
     static func sorry(_ title: String, _ error: Error) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-        NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
+        MainLoop.perform {
+            let alert = NSAlert()
+            alert.messageText = title
+            alert.informativeText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+            Front.giveBack()
+        }
     }
 
     private static func run(_ title: String, _ text: String, _ view: NSView, first: NSView? = nil, button: String) -> Bool {
@@ -190,6 +193,7 @@ enum Ask {
         alert.accessoryView = view
         alert.addButton(withTitle: button)
         alert.addButton(withTitle: "Cancel")
+        defer { Front.giveBack() }
         NSApp.activate(ignoringOtherApps: true)
         alert.window.initialFirstResponder = first ?? view
         return alert.runModal() == .alertFirstButtonReturn

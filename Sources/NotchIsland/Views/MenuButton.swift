@@ -55,7 +55,7 @@ final class MenuPlace: NSObject {
 
     func open(_ lines: [MenuLine]) {
         // (A moment later, so that the button has come back up.)
-        DispatchQueue.main.async { [self] in
+        MainLoop.perform { [self] in
             guard let view, view.window != nil else { return }
             runs = []
             let menu = menu(of: lines)

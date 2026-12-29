@@ -247,7 +247,9 @@ struct TerminalView: View {
     /// (Lines are measured once they're in view, so there's a little further to go after the first step.)
     private func toEnd(_ proxy: ScrollViewProxy) {
         proxy.scrollTo("end", anchor: .bottom)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { proxy.scrollTo("end", anchor: .bottom) }
+        for wait in [0.04, 0.16] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { if follows { proxy.scrollTo("end", anchor: .bottom) } }
+        }
     }
 
     private var prompt: some View {
@@ -309,15 +311,20 @@ struct TerminalView: View {
     }
 }
 
-/// Whether you've left it at the end. Only your own scrolling counts, not what comes in.
+/// Whether you've left it at the end. Only your own scrolling counts: it also comes to rest after every step it takes by
+/// itself, and by then there can be more below.
 private struct HandScroll: ViewModifier {
     @Binding var isAtEnd: Bool
+    @State private var isByHand = false
 
     func body(content: Content) -> some View {
         if #available(macOS 15, *) {
             content.onScrollPhaseChange { _, phase, scroll in
-                if phase == .interacting { isAtEnd = false }
-                if phase == .idle { isAtEnd = scroll.geometry.visibleRect.maxY >= scroll.geometry.contentSize.height - 30 }
+                if phase == .interacting { (isByHand, isAtEnd) = (true, false) }
+                if phase == .idle, isByHand {
+                    isByHand = false
+                    isAtEnd = scroll.geometry.visibleRect.maxY >= scroll.geometry.contentSize.height - 30
+                }
             }
         } else { content }
     }

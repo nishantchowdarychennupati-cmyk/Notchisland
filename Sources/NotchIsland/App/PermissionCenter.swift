@@ -353,7 +353,7 @@ final class PermissionCenter: ObservableObject {
         put { granted in
             DispatchQueue.main.async { [weak self] in
                 self?.refresh()
-                if !granted, Date().timeIntervalSince(begun) < 0.5 { permission.openSettings() }
+                if !granted, Date().timeIntervalSince(begun) < 0.5 { permission.openSettings() } else { Front.giveBack() }
             }
         }
     }

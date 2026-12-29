@@ -62,6 +62,7 @@ enum FileTools {
         alert.accessoryView = field
         alert.addButton(withTitle: "Rename")
         alert.addButton(withTitle: "Cancel")
+        defer { Front.giveBack() }
         NSApp.activate(ignoringOtherApps: true)
         alert.window.initialFirstResponder = field
         // Select the name without its extension, like Finder.
@@ -250,6 +251,7 @@ enum FileTools {
         alert.informativeText = "The file is uploaded to 0x0.st and a link is copied. Anyone with the link can download it. Files expire after 30 days to a year, depending on size."
         alert.addButton(withTitle: "Upload")
         alert.addButton(withTitle: "Cancel")
+        defer { Front.giveBack() }
         NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertFirstButtonReturn
     }
@@ -395,6 +397,7 @@ extension NSSavePanel {
     /// Shows the dialog and waits for the answer. One at a time: with one open already, that one comes to the front instead of a second on top of it.
     func isAnswered() -> Bool {
         if let open = NSApp.modalWindow { open.orderFrontRegardless(); return false }
+        defer { Front.giveBack() }
         NSApp.activate(ignoringOtherApps: true)
         return runModal() == .OK
     }

@@ -59,7 +59,8 @@ struct ClipItem: Identifiable, Codable, Equatable {
 }
 
 /// Clipboard history. macOS has no clipboard-change notification, so this checks the pasteboard's
-/// change counter (a very cheap call) once a second with generous timer tolerance, and pauses while the screen sleeps.
+/// change counter (a very cheap call): twice a second while you're at it, so that two copies in quick succession are both kept,
+/// and every few seconds while you're not. It pauses while the screen sleeps.
 final class ClipboardStore: ObservableObject {
     @Published private(set) var items: [ClipItem] = []
     @Published private(set) var justCopied: UUID?
@@ -89,8 +90,16 @@ final class ClipboardStore: ObservableObject {
     func start() {
         guard timer == nil else { return }
         lastChangeCount = NSPasteboard.general.changeCount
-        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.check() }
-        t.tolerance = 0.5
+        lookAgain()
+    }
+
+    private func lookAgain() {
+        let isAway = CGEventType(rawValue: ~0).map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) > 20 } ?? false
+        let t = Timer(timeInterval: isAway ? 2 : 0.5, repeats: false) { [weak self] _ in
+            self?.check()
+            self?.lookAgain()
+        }
+        t.tolerance = isAway ? 1 : 0.15
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -302,9 +311,11 @@ final class ClipboardStore: ObservableObject {
 
     static var canPaste: Bool { AXIsProcessTrusted() }
 
-    private func pasteIntoFrontApp() {
+    private func pasteIntoFrontApp(after tries: Int = 0) {
         guard Self.canPaste else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            // (The app it's for may still be on its way back to the front.)
+            if NSApp.isActive, NSApp.keyWindow == nil, tries < 12 { self?.pasteIntoFrontApp(after: tries + 1); return }
             let source = CGEventSource(stateID: .combinedSessionState)
             let down = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: true)
             let up = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: false)
