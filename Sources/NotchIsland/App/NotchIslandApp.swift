@@ -633,7 +633,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             closing?.setFrameAutosaveName("")
             closing?.contentViewController = nil
             for window in [\AppDelegate.settingsWindow, \.editorWindow, \.notesWindow, \.welcomeWindow, \.newsWindow] where self[keyPath: window] === closing { self[keyPath: window] = nil }
+            Self.giveMemoryBack()
         }
+    }
+
+    /// What has been freed goes back to macOS now, and not only when it runs short.
+    static func giveMemoryBack() {
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 2) { malloc_zone_pressure_relief(nil, 0) }
     }
 
     private func isWindowOpen(besides closing: NSWindow?) -> Bool {

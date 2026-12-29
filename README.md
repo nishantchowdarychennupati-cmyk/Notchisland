@@ -7,7 +7,7 @@ Your Mac's notch, put to work: music, files, timers, calendar and controls, ther
 ## Install
 
 1. Download **NotchIsland.dmg** from the [latest release](../../releases/latest) and drag the app into Applications.
-2. The app isn't notarized, so the first time go to **System Settings → Privacy & Security** and click **Open Anyway**.
+2. The app isn't notarized, so the first time macOS stops it. Click **Done** (not “Move to Trash”), then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
 Or build it yourself: `bash Install.command` on a Mac, or `Scripts/linux-build/` on Linux.
 

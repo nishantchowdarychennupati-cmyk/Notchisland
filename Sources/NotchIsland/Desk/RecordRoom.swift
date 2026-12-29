@@ -66,6 +66,7 @@ enum RoomPainter {
     static func forget() {
         lock.lock(); plates = [:]; masks = [:]; lock.unlock()
         context.clearCaches()
+        AppDelegate.giveMemoryBack()
     }
 
     struct Job {
