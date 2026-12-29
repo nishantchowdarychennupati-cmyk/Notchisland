@@ -1,4 +1,4 @@
-# NotchIsland 11
+# NotchIsland 12
 
 Your Mac's notch, put to work: music, files, timers, calendar and controls, there when you point at it and gone when you don't. For macOS 14 and later, on Apple silicon and Intel, with or without a notch.
 
@@ -10,6 +10,10 @@ Your Mac's notch, put to work: music, files, timers, calendar and controls, ther
 2. The app isn't notarized, so the first time go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
 Or build it yourself: `bash Install.command` on a Mac, or `Scripts/linux-build/` on Linux.
+
+## Search from the notch
+
+Press **⌃⌥K** and type. Apps, files, settings, emoji and what you've copied; sums, units, money (“100 usd in eur”) and words (“define ennui”); timers, events and reminders in your own words. Return does it, ⌘↩ shows a file in Finder. It learns what you mean by what you choose, and that stays on your Mac.
 
 ## Drop a file on the notch, pick what it becomes
 
@@ -35,20 +39,21 @@ MKV, WebM, AVI, FLV, OGG, Opus and WMA need [ffmpeg](https://ffmpeg.org) (free).
 
 - **Music:** any player and most websites, with covers, synced lyrics, shuffle, a volume for each app, and two players side by side. Also on the lock screen.
 - **Live activities:** timers, downloads, recordings, calls, the next event, live scores and conversions beside the notch; volume and brightness too.
+- **Apps:** favourites that swell under the pointer, every app by name, and the menu bar icons your notch hides. Drop a file on an app to open it there.
 - **Files:** a shelf for things you carry from one app to another, floating baskets, AirDrop.
 - **Clipboard:** a history with search and tags, text in another form, several things pasted in order.
 - **Capture:** screenshots, recordings, text and QR codes from the screen, a colour picker, and parts of the screen that stay on top.
-- **Speak or type:** hold the notch and say "timer for ten minutes", or press ⌃⌥K and type "lunch with Sam tomorrow 1pm", "18% of 250" or "safari".
-- **More modules:** agenda, notes and to-dos, timer and focus sessions, controls, system, dashboard, weather and world clocks, camera, teleprompter, Siri Shortcuts, Bluetooth, translation, screen time, Claude Code and pull requests, a terminal. The row shows the ones you keep; ⋯ shows all of them.
+- **Speak:** hold the notch and say "timer for ten minutes" or "remind me to call mum at six".
+- **More modules:** agenda, notes and to-dos, timer and focus sessions, controls, system with battery health, dashboard, weather and world clocks, camera, teleprompter, Siri Shortcuts, Bluetooth, translation, screen time, Claude Code and pull requests, a terminal. The row shows the ones you keep; ⋯ shows all of them.
 - **The whole screen:** a desk display with 40 looks and 50 widgets, record rooms for the lock screen and desktop, paper over the screen, and breaks for your eyes.
 
-Shortcuts: ⌃⌥Space opens the island, ⌃⌥1–9 a module, ⌃⌥K the line to type in, ⌃⌥S a screenshot, ⌃⌥R a recording, ⌃⌥T text from the screen, ⌃⌥← → ↑ ↓ move windows.
+Shortcuts: ⌃⌥Space opens the island, ⌃⌥1–9 a module, ⌃⌥K Search, ⌃⌥S a screenshot, ⌃⌥R a recording, ⌃⌥T text from the screen, ⌃⌥← → ↑ ↓ move windows.
 
 ## Privacy
 
-Files, notes, clipboard and speech stay on your Mac. The network is used for lyrics (LRCLIB: title and artist), the weather (Open-Meteo: a rough place), scores and flights if you switch them on, pull requests with your own GitHub token, the speed test when you run it, and checking this page for updates.
+Files, notes, clipboard and speech stay on your Mac. The network is used for lyrics (LRCLIB: title and artist), the weather (Open-Meteo: a rough place), scores and flights if you switch them on, exchange rates (frankfurter.dev, only when you ask what money is worth), pull requests with your own GitHub token, the speed test when you run it, and checking this page for updates.
 
-Every permission is optional and asked for when you use what needs it. **Settings → Permissions** shows all of them. macOS asks again after an update, because the app isn't signed with a paid developer certificate.
+Every permission is optional and asked for when you use what needs it. **Settings → Permissions** shows all of them. What you've allowed stays when the app is updated (since 12.0, which macOS sees as a new app once).
 
 ## For developers
 

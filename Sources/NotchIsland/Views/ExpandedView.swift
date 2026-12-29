@@ -254,6 +254,8 @@ struct TabSwitcher: View {
     /// Space available beside the notch; segments shrink to fit so every tab stays visible.
     var maxWidth: CGFloat = 240
 
+    @State private var springWork: DispatchWorkItem?
+    @State private var springTab: IslandTab?
     /// Thumb centre while the pointer is dragging it (nil when resting).
     @State private var dragCenter: CGFloat?
     @State private var dragSpeed: CGFloat = 0
@@ -360,6 +362,7 @@ struct TabSwitcher: View {
         // The icons can be hit anywhere up to the edge of the screen, so there's nothing to aim for vertically.
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
+        .onDrop(of: [.fileURL], delegate: springs)
         .onContinuousHover { phase in
             var tab: IslandTab?
             if case .active(let point) = phase {
@@ -398,6 +401,14 @@ struct TabSwitcher: View {
     private func setShown(_ tab: IslandTab, _ shown: Bool) {
         if !shown && model.tab == tab { model.select(.home) }
         withAnimation(islandSpring) { model.prefs.setEnabled(tab, shown) }
+    }
+
+    /// Rest on an icon with a file in hand and its page opens, like a folder in Finder. (Only pages that take files.)
+    private var springs: SpringLoadedRow {
+        SpringLoadedRow(work: $springWork, over: $springTab) { x in
+            let i = Int((x - 2) / segment)
+            return x >= 2 && tabs.indices.contains(i) && [.shelf, .convert, .apps].contains(tabs[i]) ? tabs[i] : nil
+        } open: { model.select($0) }
     }
 
     private func selectTab(at x: CGFloat) {
@@ -441,6 +452,35 @@ struct TabSwitcher: View {
             }
         }
     }
+}
+
+private struct SpringLoadedRow: DropDelegate {
+    @Binding var work: DispatchWorkItem?
+    @Binding var over: IslandTab?
+    let tab: (CGFloat) -> IslandTab?
+    let open: (IslandTab) -> Void
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        let now = tab(info.location.x)
+        if now != over {
+            work?.cancel()
+            over = now
+            if let now {
+                let next = DispatchWorkItem { open(now) }
+                work = next
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.32, execute: next)
+            }
+        }
+        // (It isn't a place to let go of anything.)
+        return DropProposal(operation: .cancel)
+    }
+
+    func dropExited(info: DropInfo) {
+        work?.cancel()
+        over = nil
+    }
+
+    func performDrop(info: DropInfo) -> Bool { false }
 }
 
 /// A tab's icon. It gives a small hop when you land on it.

@@ -8,11 +8,12 @@ struct SystemView: View {
     @ObservedObject var battery: BatteryMonitor
 
     private enum Page: String, CaseIterable {
-        case gauges, apps, mixer
+        case gauges, battery, apps, mixer
 
         var symbol: String {
             switch self {
             case .gauges: return "gauge.with.dots.needle.33percent"
+            case .battery: return "battery.75percent"
             case .apps: return "list.number"
             case .mixer: return "slider.vertical.3"
             }
@@ -21,6 +22,7 @@ struct SystemView: View {
         var name: String {
             switch self {
             case .gauges: return "Gauges"
+            case .battery: return "Battery"
             case .apps: return "Busy Apps"
             case .mixer: return "App Volume"
             }
@@ -38,11 +40,12 @@ struct SystemView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            SideMenu(entries: Page.allCases.map { .init(item: $0, name: $0.name, symbol: $0.symbol) }, selection: $page)
+            SideMenu(entries: Page.allCases.filter { $0 != .battery || battery.hasBattery }.map { .init(item: $0, name: $0.name, symbol: $0.symbol) }, selection: $page)
                 .staggerIn(0)
             ZStack {
                 switch page {
-                case .gauges: overview.transition(.blurReplace)
+                case .battery where battery.hasBattery: BatteryPage(battery: battery).transition(.blurReplace)
+                case .gauges, .battery: overview.transition(.blurReplace)
                 case .apps: topApps.transition(.blurReplace)
                 case .mixer: MixerPage(mixer: model.mixer, audio: audio).transition(.blurReplace)
                 }
@@ -55,10 +58,16 @@ struct SystemView: View {
         }
         .onAppear {
             stats.processesVisible = page == .apps
-            battery.readHealth()
+            battery.isWatched = page == .battery
         }
-        .onDisappear { stats.processesVisible = false }
-        .onChange(of: page) { _, page in stats.processesVisible = page == .apps }
+        .onDisappear {
+            stats.processesVisible = false
+            battery.isWatched = false
+        }
+        .onChange(of: page) { _, page in
+            stats.processesVisible = page == .apps
+            battery.isWatched = page == .battery
+        }
     }
 
     // MARK: Gauges
@@ -97,10 +106,6 @@ struct SystemView: View {
                 .buttonStyle(PressableStyle())
                 .help("What’s coming in and going out. Click to test how fast your connection is")
                 if battery.hasBattery { row(battery.isCharging ? "bolt.fill" : "battery.75", batteryText, .green) }
-                if let health = battery.health {
-                    row("heart.fill", "\(health)% health", health >= 80 ? .pink : .orange)
-                        .help(battery.cycles.map { "The battery has been through \($0) charge cycles" } ?? "How much of its original charge the battery still holds")
-                }
                 if stats.thermal != .nominal { row("thermometer.medium", thermalText, .orange) }
             }
             .frame(width: 118, alignment: .leading)
@@ -326,5 +331,98 @@ private struct MixerRow: View {
                 .frame(width: 36, alignment: .trailing)
         }
         .opacity(app.isPlaying ? 1 : 0.6)
+    }
+}
+
+/// The battery as macOS keeps to itself: how the day went, how it's ageing, and what flows in or out.
+private struct BatteryPage: View {
+    @ObservedObject var battery: BatteryMonitor
+
+    private var color: Color { battery.isCharging ? .green : battery.level <= 10 ? .red : battery.level <= 20 ? .orange : .green }
+
+    var body: some View {
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("\(battery.level)").font(.system(size: 40, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
+                    Text("%").font(.system(size: 18, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.6))
+                    if battery.isCharging { Image(systemName: "bolt.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.green) }
+                }
+                .frame(height: 42)
+                LevelBar(value: Double(battery.level) / 100, color: color).frame(width: 116)
+                Text(remaining).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.65)).lineLimit(1).fixedSize()
+            }
+            .frame(width: 124, alignment: .leading)
+            Chart(history: battery.history, now: battery.level).frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(alignment: .leading, spacing: 9) {
+                if let health = battery.health { fact("heart.fill", health >= 80 ? .pink : .orange, "\(health)% health", "How much of its original charge it still holds") }
+                if let cycles = battery.cycles { fact("arrow.triangle.2.circlepath", .cyan, "\(cycles) cycles", "How often it's been charged from empty to full, in all. Apple's are made for 1,000") }
+                if let heat = battery.celsius { fact("thermometer.medium", heat >= 38 ? .orange : .mint, Measurement(value: heat, unit: UnitTemperature.celsius).formatted(.measurement(width: .narrow, numberFormatStyle: .number.precision(.fractionLength(0)))), "Its temperature") }
+                if let watts = battery.watts, abs(watts) >= 0.1 {
+                    fact(watts > 0 ? "bolt.fill" : "bolt.slash.fill", watts > 0 ? .green : .yellow, "\(abs(watts).formatted(.number.precision(.fractionLength(1)))) W \(watts > 0 ? "in" : "out")",
+                         watts > 0 ? battery.adapterWatts.map { "What charges it now. The adapter can give \($0) W" } ?? "What charges it now" : "What the Mac is using now")
+                }
+            }
+            .frame(width: 112, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var remaining: String {
+        if let minutes = battery.minutesRemaining { return "\(QuickTime.describe(Double(minutes) * 60)) \(battery.isCharging ? "until full" : "left")" }
+        return battery.isPluggedIn ? (battery.level >= 100 ? "Full" : "Plugged in") : "On battery"
+    }
+
+    private func fact(_ symbol: String, _ color: Color, _ text: String, _ help: String) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: symbol).font(.system(size: 11, weight: .bold)).foregroundStyle(color).frame(width: 15)
+            Text(text).font(.system(size: 12.5, weight: .semibold)).monospacedDigit().lineLimit(1).contentTransition(.numericText())
+        }
+        .help(help)
+    }
+
+    /// The last 24 hours. Green ground: it was plugged in.
+    private struct Chart: View {
+        let history: [BatteryMonitor.Reading]
+        let now: Int
+
+        var body: some View {
+            let end = Date(), start = end.addingTimeInterval(-24 * 3600)
+            let readings = history.filter { $0.at > start }
+            Canvas { context, size in
+                let ground = size.height - 15
+                func x(_ date: Date) -> CGFloat { size.width * CGFloat(date.timeIntervalSince(start) / (24 * 3600)) }
+                func y(_ level: Int) -> CGFloat { ground * (1 - CGFloat(level) / 100) }
+                for level in [0, 50, 100] {
+                    var line = Path(); line.move(to: CGPoint(x: 0, y: y(level))); line.addLine(to: CGPoint(x: size.width, y: y(level)))
+                    context.stroke(line, with: .color(.white.opacity(level == 0 ? 0.22 : 0.09)), lineWidth: 0.75)
+                }
+                // Every six hours, at the full hour.
+                let calendar = Calendar.current
+                var tick = calendar.nextDate(after: start, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? start
+                while tick < end {
+                    if calendar.component(.hour, from: tick) % 6 == 0, x(tick) > 14, x(tick) < size.width - 14 {
+                        context.draw(Text(tick, format: .dateTime.hour()).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.45)), at: CGPoint(x: x(tick), y: size.height - 5))
+                    }
+                    tick.addTimeInterval(3600)
+                }
+                guard let first = readings.first else { return }
+                for (i, reading) in readings.enumerated() where reading.isCharging {
+                    let until = i + 1 < readings.count ? readings[i + 1].at : end
+                    context.fill(Path(CGRect(x: x(reading.at), y: 0, width: max(x(until) - x(reading.at), 1), height: ground)), with: .color(.green.opacity(0.13)))
+                }
+                var line = Path()
+                line.move(to: CGPoint(x: x(first.at), y: y(first.level)))
+                for reading in readings.dropFirst() { line.addLine(to: CGPoint(x: x(reading.at), y: y(reading.level))) }
+                line.addLine(to: CGPoint(x: size.width, y: y(now)))
+                var area = line
+                area.addLine(to: CGPoint(x: size.width, y: ground)); area.addLine(to: CGPoint(x: x(first.at), y: ground)); area.closeSubpath()
+                context.fill(area, with: .linearGradient(Gradient(colors: [.green.opacity(0.42), .green.opacity(0.04)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: ground)))
+                context.stroke(line, with: .color(.green), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                context.fill(Path(ellipseIn: CGRect(x: size.width - 6, y: y(now) - 3, width: 6, height: 6)), with: .color(.white))
+            }
+            .overlay { if readings.count < 3 { Text("Fills up over the day").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.45)) } }
+            .accessibilityLabel("How full the battery was over the last day")
+        }
     }
 }

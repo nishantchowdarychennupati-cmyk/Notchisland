@@ -18,6 +18,7 @@ final class BatteryMonitor: ObservableObject {
 
     /// Read when the System tab opens; it changes over months.
     func readHealth() {
+        if isPretend { return }
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
             guard service != 0 else { return }
@@ -30,11 +31,66 @@ final class BatteryMonitor: ObservableObject {
             let now = number("NominalChargeCapacity") ?? number("AppleRawMaxCapacity")
             var health: Int?
             if let design, let now, design > 0, now > 100 { health = min(Int((Double(now) / Double(design) * 100).rounded()), 100) }
+            // In hundredths of a degree; volts and amperes in thousandths, the latter below zero while it's draining.
+            let heat = number("Temperature").map { Double($0) / 100 }.flatMap { (5...70).contains($0) ? $0 : nil }
+            let amps = number("InstantAmperage") ?? number("Amperage"), volts = number("Voltage")
+            let flow = amps.flatMap { a in volts.map { Double(a) * Double($0) / 1e6 } }.flatMap { abs($0) < 200 ? $0 : nil }
             DispatchQueue.main.async {
                 guard let self else { return }
                 if self.health != health { self.health = health }
                 if self.cycles != cycles { self.cycles = cycles }
+                if self.celsius != heat { self.celsius = heat }
+                if self.watts != flow { self.watts = flow }
             }
+        }
+    }
+
+    /// Its temperature, and the watts that go in (above zero) or out.
+    @Published private(set) var celsius: Double?
+    @Published private(set) var watts: Double?
+
+    /// How full it was, one entry for each change, for two days back.
+    struct Reading: Codable, Equatable {
+        let at: Date
+        let level: Int
+        let isCharging: Bool
+    }
+    @Published private(set) var history: [Reading] = UserDefaults.standard.data(forKey: "batteryHistory").flatMap { try? JSONDecoder().decode([Reading].self, from: $0) } ?? []
+
+    private func note() {
+        let now = Date()
+        if let last = history.last, last.level == level, last.isCharging == (isCharging || isPluggedIn), now.timeIntervalSince(last.at) < 1800 { return }
+        history = history.filter { now.timeIntervalSince($0.at) < 48 * 3600 } + [Reading(at: now, level: level, isCharging: isCharging || isPluggedIn)]
+        if let data = try? JSONEncoder().encode(history) { UserDefaults.standard.set(data, forKey: "batteryHistory") }
+    }
+
+    /// The flow changes by the second, but it's only worth asking for while somebody is looking.
+    var isWatched = false {
+        didSet {
+            guard isWatched != oldValue else { return }
+            pulse?.invalidate()
+            pulse = nil
+            guard isWatched else { return }
+            readHealth()
+            let timer = Timer(timeInterval: 4, repeats: true) { [weak self] _ in self?.readHealth() }
+            timer.tolerance = 1
+            RunLoop.main.add(timer, forMode: .common)
+            pulse = timer
+        }
+    }
+    private var pulse: Timer?
+
+    /// (For pictures and tests on a Mac without one: defaults write local.notchisland.app pretendBattery -bool YES)
+    private let isPretend = UserDefaults.standard.bool(forKey: "pretendBattery")
+
+    private func pretend() {
+        hasBattery = true
+        (level, isPluggedIn, isCharging, minutesRemaining, health, cycles, celsius, watts) = (64, false, false, 312, 91, 214, 31.4, -11.8)
+        var full = 82.0
+        history = stride(from: 24.0, through: 0, by: -0.25).map { hour -> Reading in
+            let charges = hour < 9 && hour > 7
+            full = min(max(full + (charges ? 7.5 : hour > 9 && hour < 17 ? -0.15 : -1.1), 21), 100)
+            return Reading(at: Date().addingTimeInterval(-hour * 3600), level: hour == 0 ? 64 : Int(full), isCharging: charges)
         }
     }
 
@@ -68,6 +124,7 @@ final class BatteryMonitor: ObservableObject {
     }
 
     func refresh() {
+        if isPretend { return pretend() }
         guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let sources = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef]
         else { return }
@@ -98,6 +155,7 @@ final class BatteryMonitor: ObservableObject {
                 if plugged && !isFirstRead { onPluggedIn?(newLevel) }
                 isPluggedIn = plugged
             }
+            note()
         }
         isFirstRead = false
     }
