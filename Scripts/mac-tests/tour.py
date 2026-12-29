@@ -1,7 +1,7 @@
 import subprocess,sys,time,os,re,json
 APP='/Applications/NotchIsland.app'; BIN=APP+'/Contents/MacOS/NotchIsland'; D='local.notchisland.app'; HOME=os.path.expanduser('~')
 def run(*a,t=25):
-    try: r=subprocess.run([str(x) for x in a],capture_output=True,text=True,timeout=t); return (r.stdout+r.stderr).strip()
+    try: r=subprocess.run([str(x) for x in a],capture_output=True,text=True,errors='replace',timeout=t); return (r.stdout+r.stderr).strip()
     except subprocess.TimeoutExpired: return 'TIMEOUT'
 def say(*a): print(*a,flush=True)
 W,H=[int(x) for x in run('./mouse','size').split()[:2]]; S=lambda n:'shots/%s.png'%n
@@ -12,7 +12,7 @@ def pid(): return run('pgrep','-x','NotchIsland').split('\n')[0]
 def ui(*a): return run('./ui',a[0],pid(),*a[1:])
 def away(): mouse('move',W*0.5+30,H*0.85,0.12); time.sleep(0.7)
 def quit(): run('pkill','-x','NotchIsland'); time.sleep(1)
-BASE=dict(hasLaunchedBefore=True,sizeIsTrue=True,whatsNewSeen='11.3',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True,pretendCamera=True)
+BASE=dict(hasLaunchedBefore=True,sizeIsTrue=True,whatsNewSeen='12.0',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True,pretendCamera=True)
 def start(**d):
     quit()
     for k,v in {**BASE,**d}.items(): run('defaults','write',D,k,*(['-bool','YES' if v else 'NO'] if isinstance(v,bool) else ['-int',v] if isinstance(v,int) else ['-array',*v] if isinstance(v,list) else ['-string',v]))
@@ -38,6 +38,26 @@ def spring(name):
         if len(r)<4: continue
         a,b=rows[r[0]-1],rows[r[-1]]; gaps=[rows[i][0]-rows[i-1][0] for i in range(r[0],r[-1]+1)]
         say('%s: %d×%d → %d×%d in %.2f s, %d frames, %.0f a second, longest gap %.0f ms'%(name,a[2],a[1],b[2],b[1],b[0]-a[0],len(gaps),len(gaps)/(b[0]-a[0]),max(gaps)*1000))
+def mem(): return int(run('ps','-o','rss=','-p',pid()) or 0)//1024
+def idle(name,sec=8):
+    # Processor time really used while nothing happens, in percent of one core.
+    def used():
+        t=run('ps','-o','cputime=','-p',pid()).strip().replace('-',':').split(':'); return sum(float(v)*60**i for i,v in enumerate(reversed(t))) if t and t[0] else 0
+    a=used(); time.sleep(sec); b=used(); say(name,'uses %.1f%% of a core at rest'%((b-a)/sec*100))
+def busy(name,act,sec=2):
+    b=subprocess.Popen(['./beat',pid(),str(sec)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); time.sleep(.25); act(); say(name,'|',b.communicate(timeout=60)[0].strip())
+def strip(name,nth=0,seconds=0.6,count=20,cols=5,scale='0.5',lead=0.05):
+    # Pictures of the nth movement in a film, from just before it starts, and how even it was.
+    raw=run('./frames','shots/%s.mov'%name,'changes',t=80).splitlines(); rows=[l.split() for l in raw]; rows=[(float(r[0]),float(r[1])) for r in rows if len(r)==2 and r[0].replace('.','',1).isdigit()]
+    runs=[]
+    for t,d in rows:
+        if d<0.12: continue
+        if runs and t-runs[-1][-1][0]<0.2: runs[-1].append((t,d))
+        else: runs.append([(t,d)])
+    runs=[r for r in runs if len(r)>=4]
+    for i,r in enumerate(runs): gaps=[b[0]-a[0] for a,b in zip(r,r[1:])]; say('%s movement %d at %.2f: %.2f s, %d frames, %.0f a second, longest gap %.0f ms'%(name,i,r[0][0],r[-1][0]-r[0][0],len(r),len(r)/max(r[-1][0]-r[0][0],.01),max(gaps)*1000))
+    for i in ([nth] if isinstance(nth,int) else nth):
+        if i<len(runs): a=runs[i][0][0]-lead; run('./frames','shots/%s.mov'%name,'shots/film-%s-%d.png'%(name,i),str(a),str(a+seconds),str(count),str(cols),scale,t=80)
 part=sys.argv[1]
 if part=='motion':
     start(visualizerReactive=False); say(mouse('calm')); url('notchisland://open?tab=controls'); time.sleep(1.5); url('notchisland://close'); time.sleep(1.5); away()
@@ -280,3 +300,243 @@ if part in ('scroll','oldscroll'):
     say('processor after it',run('ps','-o','%cpu=','-p',pid()),'running',bool(pid())); time.sleep(5); say('five seconds later',run('ps','-o','%cpu=','-p',pid()))
 if part=='freeze':
     start(whatsNewSeen='11.3',pretendFreeze=True,hudVolume=True); a=pid(); time.sleep(12); t=time.time(); subprocess.run('pbcopy',input='x',text=True); run('osascript','-e','tell application "System Events" to key code 53',t=30); say('a key while frozen took %.2f s'%(time.time()-t)); time.sleep(8); say('written down:',run('ls','-la',HOME+'/Library/Logs/NotchIsland/')); time.sleep(20); say('written down later:',run('ls','-la',HOME+'/Library/Logs/NotchIsland/')); b=pid(); say('before',a,'after',b,'started afresh:',a!=b and bool(b))
+
+if part=='first':
+    every=['home','controls','shelf','convert','clipboard','agenda','timer','notes','capture','system','dashboard','world','mirror','teleprompter','actions','screenTime','bluetooth','translate','code','terminal']
+    start(enabledTabs=every,expandedWidth=1000,contentHeight=160); time.sleep(22)
+    q=subprocess.Popen(['sample',pid(),'45','2','-mayDie','-file','shots/sample.txt'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    url('notchisland://open?tab=home'); time.sleep(2.5)
+    for n in (1,2):
+        out=[]
+        for t in every[1:]:
+            b=subprocess.Popen(['./beat',pid(),'0.9'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); time.sleep(.12); url('notchisland://open?tab='+t); r=b.communicate(timeout=30)[0]; m=re.search(r'longest (\d+) ms',r); out.append(t+' '+(m[1] if m else '?'))
+        say('longest wait, time',n,':',', '.join(out)); url('notchisland://open?tab=home'); time.sleep(.6)
+    q.wait(120)
+
+if part=='trust':
+    # Permissions given to one build, with the requirement macOS itself writes down: does the next build still have them?
+    quit(); G='/Library/Application Support/com.apple.TCC/TCC.db'
+    run('rm','-rf','/tmp/A','/tmp/B'); run('mkdir','-p','/tmp/A','/tmp/B'); run('ditto','-xk','ci/A.zip','/tmp/A'); run('cp','-R',APP,'/tmp/B/',t=60)
+    for n in 'AB': say(n,run('codesign','-dv','/tmp/%s/NotchIsland.app'%n).split('CDHash=')[-1].split()[0][:12],'|',run('codesign','-d','-r-','/tmp/%s/NotchIsland.app'%n).split('designated')[-1][:140],'| verify:',run('codesign','--verify','--deep','--strict','-v','/tmp/%s/NotchIsland.app'%n).split('\n')[-1][:90])
+    req=[l for l in run('codesign','-d','-r-','/tmp/A/NotchIsland.app').split('\n') if 'designated' in l][0].split('designated => ')[-1].strip(); say('csreq',run('csreq','-r','='+req,'-b','/tmp/req.bin') or 'ok')
+    blob=open('/tmp/req.bin','rb').read().hex()
+    say('gatekeeper A',run('spctl','-a','-vv','/tmp/A/NotchIsland.app'))
+    for s in ('Accessibility','ScreenCapture'):
+        run('sudo','sqlite3',G,"DELETE FROM access WHERE service='kTCCService%s' AND client='local.notchisland.app'"%s)
+        say(s,run('sudo','sqlite3',G,"INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,csreq,flags) VALUES('kTCCService%s','local.notchisland.app',0,2,4,1,X'%s',0)"%(s,blob)) or 'given to A')
+    run('sudo','killall','tccd'); time.sleep(1)
+    for n in 'AB':
+        quit(); run('rm','-rf',APP); run('cp','-R','/tmp/%s/NotchIsland.app'%n,'/Applications/',t=60); start(); url('notchisland://settings?page=permissions'); time.sleep(2.5); window('trust-'+n); say(n,'entries now',run('sudo','sqlite3',G,"SELECT service,auth_value FROM access WHERE client='local.notchisland.app'").replace('\n',' '))
+    say('adapter:',run('/usr/bin/perl',APP+'/Contents/Resources/mediaremote-adapter.pl',APP+'/Contents/Frameworks/MediaRemoteAdapter.framework','get')[:300])
+if part=='menubar':
+    q=subprocess.Popen(['./menubar','make','14']); time.sleep(3); say(run('./menubar','list')); shot('menubar',(0,0,W,120)); say(run('./menubar','press','Icon3',t=20)); time.sleep(.6); shot('menubar-3',(0,0,W,260)); mouse('escape'); time.sleep(.4)
+    say(run('./menubar','press','Icon14',t=20)); time.sleep(.6); shot('menubar-14',(0,0,W,260)); mouse('escape'); q.kill()
+if part=='photos':
+    every=['home','controls','shelf','convert','clipboard','agenda','timer','notes','capture','system','dashboard','world','mirror','teleprompter','actions','screenTime','bluetooth','translate','code','terminal']
+    start(expandedWidth=860,contentHeight=150)
+    for t in ('The quick brown fox jumps over the lazy dog','https://www.apple.com/mac','#FF6A3D'): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.1)
+    for t in every+['modules']: url('notchisland://modules' if t=='modules' else 'notchisland://open?tab='+t); time.sleep(1.3); shot('p-'+t,(W//2-460,0,920,260))
+    url('notchisland://close'); time.sleep(1); shot('p-closed',(W//2-460,0,920,120))
+    for g in ('home','permissions','appearance','animation','gestures','tabs','activities','media','convert','clipboard','widgets','world','actions','capture','mirror','dropSnap','code','lock','desk','paper','general','integrations','performance','about'):
+        url('notchisland://settings?page='+g); time.sleep(1.2); window('s-'+g)
+
+if part=='search':
+    open(HOME+'/Desktop/quarterly report.txt','w').write('numbers'); open(HOME+'/Documents/Holiday plan.md','w').write('sun'); run('mdimport',HOME+'/Desktop',HOME+'/Documents')
+    start(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,clipboardPasteDirectly=False,islandStyle='clear'); time.sleep(8)
+    for t in ('https://www.apple.com/mac','The quick brown fox jumps over the lazy dog'): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.1)
+    BIG=(W//2-430,0,860,560)
+    def clear(): mouse('escape'); time.sleep(.35)
+    busy('Search opens the first time',lambda:url('notchisland://search')); mouse('escape'); mouse('escape'); time.sleep(.6); busy('Search opens again',lambda:url('notchisland://search')); mouse('escape'); mouse('escape'); time.sleep(.6)
+    film('search-open',4,lambda:(url('notchisland://search'),time.sleep(1.3),mouse('escape')),BIG); strip('search-open',(0,1))
+    url('notchisland://search'); time.sleep(1.3); shot('f-start',BIG)
+    for n,t in (('saf','saf'),('sum','18% of 250'),('money','100 usd in eur'),('timer','tea 4 min timer'),('event','lunch with sam tomorrow 1pm'),('wifi','wifi'),('lock','lock'),('emoji','rocket'),('file','report'),('word','define ennui'),('site','apple.com'),('sys','sys'),('none','zzqx'),('fox','brown')):
+        mouse('type',t); time.sleep(1.5 if n in ('money','file','fox') else .8); shot('f-'+n,BIG); clear()
+    mouse('type','s'); time.sleep(.5); mouse('key',125); mouse('key',125); time.sleep(.4); shot('f-down',BIG); clear()
+    for n in (2,3,4,5): mouse('key',{2:19,3:20,4:21,5:23}[n],'m'); time.sleep(.9); shot('f-scope%d'%n,BIG)
+    mouse('key',18,'m'); time.sleep(.3); mouse('type','calculator'); time.sleep(.7); mouse('key',36); time.sleep(2.5); say('calculator runs:',run('pgrep','-x','Calculator')); run('pkill','-x','Calculator')
+    url('notchisland://search'); time.sleep(1); mouse('type','c'); time.sleep(.6); shot('f-learned',BIG); mouse('escape'); mouse('escape'); time.sleep(.6)
+    url('notchisland://open?tab=controls'); time.sleep(1.5); film('search-over',4,lambda:(url('notchisland://search'),time.sleep(1.2),mouse('escape')),BIG); strip('search-over',(0,1))
+    url('notchisland://search'); time.sleep(1); mouse('type','safari'); time.sleep(.6); mouse('click'); time.sleep(3); idle('After Search'); shot('f-after')
+
+if part=='abuse':
+    start(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,visualizerReactive=False); crashes=lambda: len([f for f in os.listdir(HOME+'/Library/Logs/DiagnosticReports') if 'NotchIsland' in f]) if os.path.isdir(HOME+'/Library/Logs/DiagnosticReports') else 0
+    AREA=(W//2-480,0,960,320); mem=lambda: int(run('ps','-o','rss=','-p',pid()) or 0)//1024
+    def calm(name,wait=1.6):
+        mouse('move',W/2+300,H*.8,.1); time.sleep(wait); shot('ab-'+name,AREA); say(name,'| processor',run('ps','-o','%cpu=','-p',pid()),'| memory',mem(),'MB | running',bool(pid()),'| crashes',crashes())
+    away(); time.sleep(2); calm('0-before')
+    mouse('wiggle',30); calm('1-hover'); mouse('move',W/2,6,.1); mouse('storm',14); calm('2-clicks')
+    for i in range(24): url('notchisland://open?tab='+('controls','agenda','home','mirror')[i%4]); time.sleep(.09 if i%3 else .25); url('notchisland://close'); time.sleep(.07)
+    calm('3-open-close')
+    for i in range(12): url('notchisland://search'); time.sleep(.12); mouse('escape'); time.sleep(.05 if i%2 else .3)
+    calm('4-search')
+    for t in range(20): subprocess.run('pbcopy',input='text %d'%t,text=True); time.sleep(.08)
+    calm('5-copies',3)
+    modes=int(run('./mouse','mode').split()[0]); say('modes',run('./mouse','mode'))
+    for m in (0,modes-1,modes//2,0): say('mode',run('./mouse','mode',m)); time.sleep(.8)
+    run('./mouse','bigscreen'); time.sleep(2); calm('6-resolution',2.5)
+    run('osascript','-e','tell application "TextEdit" to activate','-e','tell application "TextEdit" to make new document',t=40); time.sleep(2); mouse('key',3,'cm'); time.sleep(3); shot('ab-7a-full',AREA); mouse('move',W/2,5,.2); time.sleep(1.2); shot('ab-7b-full-hover',AREA); mouse('move',W/2,H*.7,.2); time.sleep(1); mouse('key',3,'cm'); time.sleep(3); run('pkill','-x','TextEdit'); calm('7-full')
+    m0=mem()
+    for i in range(60): url('notchisland://open?tab='+('shelf','system','clipboard','world','notes','capture')[i%6]); time.sleep(.16); url('notchisland://close'); time.sleep(.12)
+    calm('8-sixty',3); say('memory grew by',mem()-m0,'MB in 60 openings')
+    for g in ('home','permissions','appearance','animation','gestures','tabs','activities','media','convert','clipboard','widgets','world','actions','capture','mirror','dropSnap','code','lock','desk','paper','general','about'): url('notchisland://settings?page='+g); time.sleep(.18)
+    time.sleep(1); window('ab-9-settings'); mouse('key',13,'m'); calm('9-settings')
+if part=='heavy':
+    # A full life: hundreds of files, clips and to-dos, a long note, a long speech. Nothing may take noticeably long.
+    for i in range(300): open('/tmp/heavy-%03d.txt'%i,'w').write('file %d'%i)
+    clips=[dict(id='%08X-0000-0000-0000-000000000000'%i,text=('Clip number %d with some words in it. '%i)*(1+i%40 if i%50 else 20000),kind='text',date=788000000-i*60,pinned=False) for i in range(400)]
+    sup=HOME+'/Library/Application Support/NotchIsland'; quit(); os.makedirs(sup,exist_ok=True); json.dump(clips,open(sup+'/clipboard.json','w'))
+    json.dump(dict(scratchpad='\n'.join('Line %d of a long note'%i for i in range(6000)),todos=[dict(id='%08X-0000-0000-0000-000000000001'%i,text='To-do number %d'%i,done=i%3==0,created=788000000-i) for i in range(400)]),open(sup+'/notes.json','w'))
+    files=['/tmp/heavy-%03d.txt'%i for i in range(300)]
+    speech='\n\n'.join('Paragraph %d. '%i+'This is what somebody would say in a long speech about something they know well. '*4 for i in range(1,61))
+    def longest(t,sec='1.2'):
+        b=subprocess.Popen(['./beat',pid(),sec],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); time.sleep(.12); url('notchisland://open?tab='+t); r=b.communicate(timeout=60)[0]; m=re.search(r'longest (\d+) ms',r); return t+' '+(m[1] if m else '?')
+    TABS=('shelf','clipboard','notes','teleprompter','terminal','apps','home','controls')
+    start(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,clipboardPersist=True,clipboardLimit=400,shelfItems=files,teleprompterScripts=[speech],tellTimes=True,terminalFavorites=['seq 1 20000','uptime'],enabledTabs=['home','controls','apps','shelf','clipboard','notes','teleprompter','terminal']); time.sleep(13)
+    say('memory',mem(),'MB, warming up:',', '.join(re.findall(r'warmed (.*)',open('shots/app.txt').read()))); url('notchisland://open?tab=home'); time.sleep(2)
+    def watched(name,sec): return subprocess.Popen(['sample',pid(),str(sec),'2','-mayDie','-file','shots/sample-%s.txt'%name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    for n in (1,2):
+        w=[]
+        for t in TABS: q=watched('heavy-%s'%t,2) if n==1 else None; time.sleep(.35 if q else 0); w.append(longest(t,'2.2')); q and q.wait(60)
+        say('heavy, longest wait, time',n,':',', '.join(w))
+    for t in ('shelf','clipboard','notes','apps'): url('notchisland://open?tab='+t); time.sleep(1.2); shot('hv-'+t,(W//2-460,0,920,260))
+    # the note and the speech, far down
+    url('notchisland://open?tab=notes'); time.sleep(1); mouse('move',W/2-250,130,.2); busy('Scrolling a note of 6000 lines',lambda:[mouse('fingers',0,-1500,.7) for i in range(3)],4); shot('hv-notes-far',(W//2-460,0,920,260))
+    url('notchisland://open?tab=teleprompter'); time.sleep(1); mouse('move',W/2-150,130,.2); shot('hv-speech',(W//2-460,0,920,320)); busy('Scrolling a long speech',lambda:[mouse('fingers',0,-1600,.7) for i in range(4)],5); time.sleep(.6); shot('hv-speech-far',(W//2-460,0,920,320)); say('memory',mem(),'MB')
+    # a command that prints a lot
+    url('notchisland://open?tab=terminal'); time.sleep(1.2); say(ui('press','seq 1 20000')); busy('A command that prints 20000 lines',lambda:None,4); shot('hv-terminal',(W//2-460,0,920,260)); say('memory',mem(),'MB')
+    url('notchisland://open?tab=clipboard'); time.sleep(1); mouse('move',W/2,120,.2); busy('Scrolling 400 clips',lambda:[mouse('fingers',-900,0,.8) for i in range(3)],4); shot('hv-clipboard-far',(W//2-460,0,920,260))
+    url('notchisland://search'); time.sleep(1); q=watched('heavy-typing',4); time.sleep(.3); busy('Typing in Search',lambda:mouse('type','clip number 39'),4); q.wait(60); shot('hv-search',(W//2-430,0,860,560)); mouse('escape'); mouse('escape'); time.sleep(.5)
+    # a huge copy, and the same pasted into Search
+    open('/tmp/huge.txt','w').write('A log line with some words in it, again and again.\n'*60000); busy('Copying 3 MB of text',lambda:subprocess.run('pbcopy < /tmp/huge.txt',shell=True),4)
+    url('notchisland://search'); time.sleep(1); busy('Pasting it into Search',lambda:mouse('paste'),4); shot('hv-search-paste',(W//2-430,0,860,560)); mouse('escape'); mouse('escape'); time.sleep(.5)
+    url('notchisland://open?tab=clipboard'); time.sleep(1.5); shot('hv-clipboard-huge',(W//2-460,0,920,260)); say('memory',mem(),'MB, processor at rest',idle('heavy'))
+    # (Others come after this one.)
+    quit(); [os.remove(sup+'/'+x) for x in ('clipboard.json','notes.json')]; [run('defaults','delete',D,x) for x in ('shelfItems','teleprompterScripts','terminalFavorites','enabledTabs','clipboardPersist','clipboardLimit')]
+
+if part=='feel':
+    say('keys held at the start:',mouse('flags')); mouse('key',53)
+    # The moments that matter, filmed: opening by hovering, closing, the pointer behind the camera, Apps under the pointer, news.
+    start(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle='clear',tellTimes=True); BOX=(W//2-480,0,960,300); away(); busy('The first 14 seconds after the start',lambda:None,14); say('warming up:',', '.join(re.findall(r'warmed (.*)',open('shots/app.txt').read())))
+    film('hover',5,lambda:(mouse('move',W/2+40,120,.15),mouse('move',W/2,8,.12),time.sleep(1.7),mouse('move',W/2+200,H*.8,.25)),BOX); strip('hover',(0,1,2)); spring('hover'); strip('hover',0,1.5,30,6,'0.5',0)
+    run('defaults','write',D,'openMode','click'); quit(); run('open','-a',APP); time.sleep(5); away()
+    film('swell',5,lambda:(mouse('move',W/2-70,60,.1),mouse('move',W/2-60,12,.15),mouse('move',W/2+60,14,.9),mouse('move',W/2-20,10,.6),mouse('move',W/2,H*.7,.2)),(W//2-240,0,480,150)); run('./frames','shots/swell.mov','shots/film-swell.png','1.4','3.2','18','6','0.7',t=60)
+    run('defaults','delete',D,'openMode'); quit(); run('open','-a',APP); time.sleep(5)
+    url('notchisland://open?tab=apps'); time.sleep(2.2); shot('apps-1',BOX); mouse('move',W/2-60,130,.3); time.sleep(.5); shot('apps-2',BOX); film('apps',4,lambda:(mouse('move',W/2+250,130,1.2),mouse('move',W/2-100,130,.8)),BOX); strip('apps',0)
+    q=subprocess.Popen(['./menubar','make','9']); time.sleep(2)
+    for w,n in (('All Apps','apps-all'),('Menu Bar','apps-menubar')): say(ui('press',w)); time.sleep(1.5); shot(n,BOX)
+    say(ui('press','Icon4')); time.sleep(1.6); shot('apps-menubar-open',(0,0,W,300)); mouse('escape'); q.kill(); time.sleep(.5)
+    run('defaults','write',D,'whatsNewSeen','11.3'); quit(); run('open','-a',APP); time.sleep(6.5); window('news-1'); time.sleep(1.5); window('news-2'); time.sleep(5); window('news-3')
+    mouse('key',13,'m'); time.sleep(6); idle('Closed, music playing'); url('notchisland://open?tab=home'); time.sleep(4); idle('Open on the player'); url('notchisland://open?tab=controls'); time.sleep(3); idle('Open on Controls')
+
+if part=='hovertest':
+    def state(n): rows=ui('list').splitlines(); say(n,'| things:',len(rows),'| open:',any('All modules' in r or 'All Modules' in r for r in rows),'|',mouse('flags'))
+    for style in ('clear','black'):
+        start(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle=style); away(); time.sleep(3); state(style+' before')
+        for wait in (0,14):
+            time.sleep(wait); b=subprocess.Popen(['./beat',pid(),'3'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+            q=subprocess.Popen(['sample',pid(),'2','2','-mayDie','-file','shots/sample-%s-%d.txt'%(style,wait)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            mouse('move',W/2+40,120,.15); mouse('move',W/2,8,.12); time.sleep(1.5); shot('ht-%s-%d'%(style,wait),(W//2-480,0,960,300)); state(style+' after hovering, waited %d'%wait); say(b.communicate(timeout=60)[0].strip()); q.wait(60); away(); time.sleep(1.5)
+
+if part=='fresh':
+    # What's new in 12.0 and hadn't been tried on a Mac yet.
+    BOX=(W//2-520,0,1040,420); HIDE="tell application \"System Events\" to set visible of every process whose name is not \"Finder\" and visible is true to false"
+    def things(): return [r for r in (l.split('\t') for l in ui('list').splitlines()) if len(r)>6]
+    def middle(label):
+        r=next((r for r in things() if re.search(label,r[3]+' '+r[4])),None)
+        if not r: say('nothing called',label); return None
+        a,b=r[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; return x+w/2,y+h/2
+    KEEP=dict(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle='clear')
+    start(**KEEP,pretendBattery=True,enabledTabs=['home','controls','apps','shelf','convert','system']); away(); time.sleep(4)
+    url('notchisland://open?tab=system'); time.sleep(2); shot('sys-1',BOX); say(ui('press','^Battery')); time.sleep(1.4); shot('battery',BOX); p=middle('^Battery')
+    if p: mouse('move',W/2+40,110,.3); time.sleep(.5); shot('battery-hover',BOX)
+    say(ui('press','^Gauges|^Overview|^System')); time.sleep(.8); shot('sys-2',BOX); url('notchisland://close'); away()
+    # A file in hand: rest on an icon and its page opens; let go on an app and it opens there.
+    run('osascript','-e',HIDE); run('cp','ci/z/report.pdf','ci/z/photo.jpg',HOME+'/Desktop/'); time.sleep(2)
+    run('osascript','-e','tell application "Finder" to set desktop position of item "report.pdf" of desktop to {700, 700}'); time.sleep(1.2)
+    r=run('osascript','-e','tell application "Finder" to get desktop position of item "report.pdf" of desktop'); say('report.pdf is at',r); x,y=[int(v) for v in re.findall(r'-?\d+',r)][:2] if 'rror' not in r else (700,700)
+    url('notchisland://open?tab=home'); time.sleep(1.5); icon=middle('^Apps$') or middle('^Apps'); say('the Apps icon is at',icon); url('notchisland://close'); time.sleep(1)
+    def carry(): mouse('move',x,y,.2); mouse('down'); mouse('dragto',x+20,y-30,.2); mouse('dragto',W/2,60,.6); mouse('dragto',W/2,30,.15); time.sleep(1)
+    film('ring',5,lambda:(carry(),mouse('dragto',W/2-90,90,.4),mouse('dragto',W/2+90,90,.6),mouse('dragto',W/2,H*.8,.3),mouse('up')),BOX); strip('ring',nth=[0,1,2],seconds=.8,count=24,cols=6); time.sleep(1); url('notchisland://close'); away()
+    run('osascript','-e','tell application "Finder" to set desktop position of item "report.pdf" of desktop to {700, 700}'); time.sleep(1.5); carry(); shot('dragin-1',BOX)
+    p=icon
+    if p:
+        mouse('dragto',p[0],p[1],.4); time.sleep(.25); shot('dragin-2',BOX); time.sleep(.9); shot('dragin-3',BOX); q=middle('^Preview'); say('Preview is at',q)
+        if not q: q=middle('^Safari'); say('Safari is at',q)
+        if q: mouse('dragto',q[0],q[1],.4); time.sleep(.5); shot('dragin-4',BOX); mouse('up'); time.sleep(3); shot('dragin-5'); say('opened by:',run('osascript','-e','tell application "System Events" to get name of every process whose visible is true'))
+        else: mouse('dragto',W/2,H*.8,.3); mouse('up')
+    else: mouse('dragto',W/2,H*.8,.3); mouse('up')
+    run('pkill','-x','Preview'); run('pkill','-x','Safari'); away()
+    # Apps with the real mouse: a click opens one and the island goes, dragging one changes the order, a right click has a menu.
+    run('osascript','-e',HIDE); url('notchisland://open?tab=apps'); time.sleep(1.8); p=middle('^Reminders'); say('Reminders is at',p)
+    if p:
+        mouse('move',p[0],p[1],.3); time.sleep(.5); shot('apps-point',BOX); mouse('click'); time.sleep(.35); shot('apps-hop',BOX); time.sleep(3.5); say('Reminders runs:',run('pgrep','-x','Reminders'),'| island open:',bool(middle('^Reminders'))); run('pkill','-x','Reminders'); time.sleep(1)
+    url('notchisland://open?tab=apps'); time.sleep(1.8); p,q=middle('^Notes'),middle('^Safari'); say('Notes',p,'Safari',q)
+    if p and q:
+        mouse('move',p[0],p[1],.3); mouse('down'); mouse('dragto',(p[0]+q[0])/2,(p[1]+q[1])/2,.3); time.sleep(.2); shot('apps-carry',BOX); mouse('dragto',q[0],q[1],.4); time.sleep(.4); shot('apps-carry-2',BOX); mouse('up'); time.sleep(1.2); shot('apps-moved',BOX)
+        say('order now:',re.findall(r'([^/]+)\.app',run('defaults','read',D,'pinnedApps'))[:8])
+        q=middle('^Safari')
+        if q: mouse('move',q[0],q[1],.3); mouse('right'); time.sleep(.7); shot('apps-menu',BOX); mouse('escape'); time.sleep(.4)
+    run('defaults','delete',D,'pinnedApps'); url('notchisland://close'); away()
+    # The keys for Search
+    for k,(code,mods) in (('optionSpace',(49,'o')),('shiftCommandSpace',(49,'ms')),('controlOptionK',(40,'co')),('none',(40,'co'))):
+        run('defaults','write',D,'searchKey',k); quit(); run('open','-a',APP); time.sleep(4.5); mouse('key',code,mods); time.sleep(.9); say('Search by',k,'open:',any('Search' in r[3] or 'Search' in r[4] for r in things()),'| windows:',run('./ui','windows',pid()).count('\n')+1); shot('key-'+k,(W//2-430,0,860,300)); mouse('escape'); mouse('escape')
+    run('defaults','delete',D,'searchKey'); quit(); run('open','-a',APP); time.sleep(5)
+    # Questions macOS asks. They're answered with Cancel.
+    for n,t in (('trash','empty trash'),('restart','restart'),('logout','log out')):
+        url('notchisland://search'); time.sleep(1); mouse('type',t); time.sleep(.8); shot('ask-'+n+'-0',(W//2-430,0,860,400)); mouse('key',36); time.sleep(4); shot('ask-'+n); mouse('escape'); time.sleep(2)
+    say('still running:',bool(pid()),'| in the Trash:',run('osascript','-e','tell application "Finder" to get count of items of trash'))
+
+if part=='profile':
+    # Where the time goes when the island opens, when its page is turned and when Search opens.
+    start(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,tellTimes=True); time.sleep(13); say('warming up:',', '.join(re.findall(r'warmed (.*)',open('shots/app.txt').read())))
+    def hovers(n=4):
+        for i in range(n): mouse('move',W/2,5,.15); time.sleep(.75); mouse('move',W/2+30,H*.7,.15); time.sleep(.75)
+    def searches(n=4):
+        for i in range(n): url('notchisland://search'); time.sleep(.75); mouse('escape'); time.sleep(.6)
+    def turns(n=2):
+        for i in range(n):
+            for t in ('controls','apps','clipboard','agenda','system','home'): url('notchisland://open?tab='+t); time.sleep(.55)
+    run('sample',pid(),'1','10','-mayDie','-file','/tmp/first.txt',t=60)
+    def sampled(name,act,sec):
+        q=subprocess.Popen(['sample',pid(),str(sec),'1','-mayDie','-file','shots/sample-%s.txt'%name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(.6); act(); q.wait(90)
+    for n,act,sec in (('hover',hovers,7),('search',searches,7),('turns',turns,8)):
+        if n=='turns': url('notchisland://open?tab=home'); time.sleep(1)
+        busy(n,act,sec); sampled(n,act,sec)
+    url('notchisland://close'); away()
+    film('open-hover',4,lambda:hovers(2)); spring('open-hover'); film('open-search',5,lambda:searches(2)); strip('open-search',nth=[0,2] ,seconds=.5,count=20)
+
+if part=='keys':
+    # Whose keyboard is it? Search has to hand it back the moment it goes.
+    BOX=(W//2-430,0,860,560); TOP2=(W//2-520,0,1040,320)
+    def words(): return run('osascript','-e','tell application "TextEdit" to get text of document 1')
+    start(whatsNewSeen='12.0',clipboardPasteDirectly=True,expandedWidth=860,contentHeight=150,islandStyle='clear'); away()
+    run('osascript','-e','tell application "TextEdit" to activate','-e','tell application "TextEdit" to make new document',t=40); time.sleep(3); mouse('type','one '); time.sleep(.6); say('typed into TextEdit:',words())
+    url('notchisland://search'); time.sleep(1); mouse('type','zzz'); time.sleep(.5); mouse('escape'); mouse('escape'); mouse('type','two '); time.sleep(.9); say('typed right after Esc:',words())
+    for t in ('pasted from Search ','something newer '): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.4)
+    url('notchisland://search?in=clipboard'); time.sleep(1.2); mouse('type','pasted'); time.sleep(.7); shot('keys-clip',BOX); mouse('key',36); time.sleep(1.3); say('chosen in Search, pasted by it:',words()); mouse('type','three '); time.sleep(.7); say('and typing goes on:',words())
+    url('notchisland://search?in=emoji'); time.sleep(1.2); mouse('type','rocket'); time.sleep(.7); mouse('key',36); time.sleep(1.3); say('an emoji:',words())
+    # closed and opened again before it has gone
+    url('notchisland://search'); time.sleep(1); mouse('escape'); url('notchisland://search'); time.sleep(.9); mouse('type','calculator'); time.sleep(.7); shot('keys-again',BOX); mouse('move',W/2-100,75,.2); mouse('click'); time.sleep(3); say('clicked after opening again, Calculator runs:',bool(run('pgrep','-x','Calculator'))); run('pkill','-x','Calculator')
+    run('osascript','-e','tell application "TextEdit" to quit saving no'); run('defaults','delete',D,'clipboardPasteDirectly')
+    # translation of what you type
+    url('notchisland://search'); time.sleep(1); mouse('type','good morning in french'); time.sleep(.9); shot('tr-search',BOX); mouse('key',36); time.sleep(3); shot('tr-page',TOP2); time.sleep(4); shot('tr-page-later'); mouse('escape')
+    url('notchisland://open?tab=translate'); time.sleep(1.5); shot('tr-tab',TOP2); say(ui('press','Type Something|Type something|Translate Something')); time.sleep(1); shot('tr-type',BOX); mouse('type','where is the station'); time.sleep(.6); shot('tr-typed',BOX); mouse('key',36); time.sleep(3); shot('tr-typed-page',TOP2); url('notchisland://close'); mouse('escape'); away()
+    # settings: what they take, and what's left of it once they're closed
+    a=mem(); url('notchisland://settings?page=appearance'); time.sleep(4); b=mem()
+    for p in ('modules','music','actions','convert','lock'): url('notchisland://settings?page='+p); time.sleep(1.2)
+    c=mem(); window('set-before'); mouse('key',13,'m'); time.sleep(5); d=mem(); url('notchisland://settings'); time.sleep(2.5); window('set-again'); mouse('key',13,'m'); time.sleep(1); say('memory: %d MB, settings open %d, after six pages %d, closed again %d'%(a,b,c,d))
+
+if part=='panes':
+    # Does every link to System Settings open the page it names?
+    title='tell application "System Events" to tell process "System Settings" to get name of window 1'
+    run('open','x-apple.systempreferences:com.apple.Appearance-Settings.extension'); time.sleep(6)
+    for l in open('ci/panes.txt').read().splitlines():
+        name,link=l.split('\t'); run('open','x-apple.systempreferences:'+link); before,t=globals().get('t',''),''
+        for _ in range(8):
+            time.sleep(.45); n=run('osascript','-e',title,t=8)
+            if n==t and n!=before: break
+            t=n
+        say('pane',name,'→',t[:80])
+    run('pkill','-x','System Settings')
+
+if os.path.exists(HOME+'/Library/Logs/NotchIsland/frozen.txt'): say('THE GUARD WROTE SOMETHING DOWN'); run('cp',HOME+'/Library/Logs/NotchIsland/frozen.txt','shots/frozen-%s.txt'%part); run('rm',HOME+'/Library/Logs/NotchIsland/frozen.txt')

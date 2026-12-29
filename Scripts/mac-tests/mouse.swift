@@ -71,6 +71,14 @@ case "bigscreen":  // the size a 15-inch MacBook Air uses, or the nearest there 
     if let best = all.min(by: { abs($0.width - 1710) + abs($0.height - 1107) < abs($1.width - 1710) + abs($1.height - 1107) }) {
         var c: CGDisplayConfigRef?; CGBeginDisplayConfiguration(&c); CGConfigureDisplayWithDisplayMode(c, d, best, nil); print(best.width, best.height, CGCompleteDisplayConfiguration(c, .permanently).rawValue)
     }
+case "mode":  // the nth resolution the display has, by width; without a number: how many there are
+    let id = CGMainDisplayID(), all = (CGDisplayCopyAllDisplayModes(id, nil) as! [CGDisplayMode]).filter { $0.isUsableForDesktopGUI() && $0.width >= 1024 }.sorted { ($0.width, $0.height) < ($1.width, $1.height) }
+    if CommandLine.arguments.count < 3 { print(all.count, all.map { "\($0.width)x\($0.height)" }.joined(separator: " ")) } else { let m = all[min(Int(n(2)), all.count - 1)]; print(CGDisplaySetDisplayMode(id, m, nil).rawValue, m.width, m.height) }
+case "wiggle":  // into the notch and out of it, n(2) times, at uneven speeds
+    let f = NSScreen.main!.frame, mid = f.width / 2; srand48(7)
+    for i in 0..<Int(n(2)) { glide(to: CGPoint(x: mid + CGFloat(drand48() * 120 - 60), y: 6), 0.03 + drand48() * 0.12, .mouseMoved); usleep(UInt32(20_000 + drand48() * 220_000)); glide(to: CGPoint(x: mid + CGFloat(i % 2 == 0 ? 420 : -420), y: 260), 0.03 + drand48() * 0.1, .mouseMoved); usleep(UInt32(drand48() * 160_000)) }
+case "storm":  // n(2) quick clicks where the pointer is
+    for _ in 0..<Int(n(2)) { post(.leftMouseDown, here); usleep(18_000); post(.leftMouseUp, here); usleep(45_000) }
 case "size": let f = NSScreen.main!.frame; print(Int(f.width), Int(f.height), AXIsProcessTrusted() ? "trusted" : "untrusted")
 default: break
 }
