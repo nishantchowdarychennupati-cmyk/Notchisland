@@ -20,14 +20,6 @@ struct ShelfView: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             } else if shelf.items.isEmpty {
                 dropZone
-                    .overlay(alignment: .bottomTrailing) {
-                        if !prefs.shelfRecents {
-                            Button { prefs.shelfRecents = true } label: { Label("Show Recent Files", systemImage: "clock.arrow.circlepath") }
-                                .buttonStyle(PillButtonStyle())
-                                .padding(12)
-                                .help("macOS may ask whether NotchIsland can look in your folders")
-                        }
-                    }
                 if prefs.shelfRecents && !recents.files.isEmpty {
                     recentStrip
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -37,7 +29,7 @@ struct ShelfView: View {
                 recentStrip.frame(maxWidth: .infinity, maxHeight: .infinity).transition(.blurReplace)
                 recentsButton.frame(width: 40)
             } else {
-                SideScroller(spacing: 6) {
+                SideScroller(spacing: 6, isLong: shelf.items.count > 20) {
                     Group {
                         ForEach(shelf.items, id: \.self) { url in
                             ShelfItemView(url: url, shelf: shelf, model: model) {
@@ -47,7 +39,7 @@ struct ShelfView: View {
                         }
                     }
                     .padding(.horizontal, 4)
-                    .animation(.spring(response: 0.42, dampingFraction: 0.72), value: shelf.items)
+                    .animation(Motion.move, value: shelf.items)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .islandCard()
@@ -160,9 +152,21 @@ struct ShelfView: View {
                         .font(.system(size: 22, weight: .medium))
                         .foregroundStyle(isTargeted ? accent : .white.opacity(0.6))
                         .symbolEffect(.bounce, value: isTargeted)
-                    Text(isTargeted ? "Release to keep it here" : "Drop files here")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.6))
+                    Text(isTargeted ? "Release to keep it here" : "Drop files here to carry them somewhere else")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.62))
+                    if !isTargeted, let model {
+                        HStack(spacing: 7) {
+                            Button { model.addToShelf() } label: { Label("Choose…", systemImage: "folder.fill") }
+                            Button { if !model.pasteToShelf() { NSSound.beep() } } label: { Label("Paste", systemImage: "doc.on.clipboard") }.help("The files you’ve copied in Finder")
+                            if !prefs.shelfRecents {
+                                Button { prefs.shelfRecents = true } label: { Label("Recent Files", systemImage: "clock.arrow.circlepath") }
+                                    .help("macOS may ask whether NotchIsland can look in your folders")
+                            }
+                        }
+                        .buttonStyle(PillButtonStyle())
+                        .padding(.top, 4)
+                    }
                 }
             }
             .animation(.easeOut(duration: 0.2), value: isTargeted)
@@ -228,7 +232,7 @@ struct ShelfItemView: View {
                     }
                 }
                 .scaleEffect(folderTargeted ? 1.15 : 1)
-                .animation(.spring(response: 0.3, dampingFraction: 0.6), value: folderTargeted)
+                .animation(Motion.quick, value: folderTargeted)
             Text(url.lastPathComponent)
                 .font(.system(size: 11, weight: .medium))
                 .lineLimit(2)
@@ -267,7 +271,7 @@ struct ShelfItemView: View {
         .modifier(FolderDrop(enabled: isFolder, targeted: $folderTargeted, folder: url, shelf: shelf))
         .contextMenu {
             Button(shelf.isPinned(url) ? "Unpin" : "Pin to Shelf") {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { shelf.togglePin(url) }
+                withAnimation(Motion.move) { shelf.togglePin(url) }
             }
             Divider()
             FileActionsMenu(url: url, shelf: shelf, model: model, onRemove: onRemove)
@@ -371,7 +375,7 @@ struct DropZones: View {
         .background(shape.fill(LinearGradient(colors: active ? [tint, tint.opacity(0.75)] : [.white.opacity(0.1), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom)))
         .overlay(shape.strokeBorder(.white.opacity(active ? 0.35 : 0.1), lineWidth: 0.75))
         .scaleEffect(active ? 1.04 : 1)
-        .animation(.spring(response: 0.26, dampingFraction: 0.72), value: active)
+        .animation(Motion.quick, value: active)
     }
 }
 

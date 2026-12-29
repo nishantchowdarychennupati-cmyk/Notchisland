@@ -92,7 +92,7 @@ struct SnapOverlayView: View {
                     }
                     .frame(width: SnapOverlay.tile.width, height: SnapOverlay.tile.height)
                     .scaleEffect(active ? 1.08 : 1)
-                    .animation(.spring(response: 0.2, dampingFraction: 0.7), value: active)
+                    .animation(Motion.quick, value: active)
                 }
             }
         }
@@ -101,7 +101,7 @@ struct SnapOverlayView: View {
         .scaleEffect(shown || still ? 1 : 0.86, anchor: .top)
         .offset(y: shown || still ? 0 : -18)
         .opacity(shown ? 1 : 0)
-        .animation(shown ? .spring(response: 0.34, dampingFraction: 0.74) : .easeOut(duration: 0.16), value: shown)
+        .animation(shown ? Motion.move : .easeOut(duration: 0.16), value: shown)
         .environment(\.colorScheme, .dark)
     }
 }

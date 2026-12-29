@@ -729,6 +729,66 @@ struct IslandSlider: View {
     }
 }
 
+/// Control Center's tall slider: pull it up or down anywhere, or roll the wheel over it. At either end it gives a little.
+struct TallSlider: View {
+    let value: Double
+    let symbol: String
+    let name: String
+    let onChange: (Double) -> Void
+    @State private var dragValue: Double?
+    @State private var beyond: CGFloat = 0
+    @State private var hovering = false
+
+    var body: some View {
+        let shown = min(max(dragValue ?? value, 0), 1), shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                Rectangle().fill(.white.opacity(hovering ? 0.17 : 0.13))
+                Rectangle().fill(.white.opacity(0.95))
+                    .frame(height: geo.size.height * shown)
+                    // Follows the finger at once, and glides when the change came from elsewhere.
+                    .animation(dragValue == nil ? .smooth(duration: 0.25) : nil, value: shown)
+                // Dark on the white part, white above it: the same icon and number twice, each cut off where the other begins.
+                face(shown).foregroundStyle(.white.opacity(0.9))
+                face(shown).foregroundStyle(.black.opacity(0.62))
+                    .mask(alignment: .bottom) { Rectangle().frame(height: geo.size.height * shown).animation(dragValue == nil ? .smooth(duration: 0.25) : nil, value: shown) }
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(.white.opacity(0.1), lineWidth: 0.75))
+            .contentShape(shape)
+            .scaleEffect(x: 1 - abs(beyond) * 0.05, y: 1 + abs(beyond) * 0.05, anchor: beyond > 0 ? .bottom : .top)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { g in
+                        let raw = 1 - g.location.y / max(geo.size.height, 1), level = min(max(raw, 0), 1)
+                        if level != dragValue, level == 0 || level == 1, dragValue != nil { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
+                        dragValue = level
+                        // The further beyond the end, the harder it pulls back.
+                        let over = raw > 1 ? raw - 1 : raw < 0 ? raw : 0
+                        beyond = over / (1 + abs(over)) * 1.6
+                        onChange(level)
+                    }
+                    .onEnded { _ in
+                        dragValue = nil
+                        withAnimation(Motion.move) { beyond = 0 }
+                    }
+            )
+        }
+        .onHover { inside in withAnimation(.easeOut(duration: 0.16)) { hovering = inside } }
+        .accessibilityRepresentation { Slider(value: Binding(get: { min(max(value, 0), 1) }, set: onChange), in: 0...1) { Text(name) } }
+    }
+
+    private func face(_ shown: Double) -> some View {
+        VStack {
+            Text("\(Int((shown * 100).rounded()))").font(.system(size: 12, weight: .semibold)).monospacedDigit().opacity(hovering || dragValue != nil ? 1 : 0)
+            Spacer(minLength: 0)
+            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).contentTransition(.symbolEffect(.replace)).frame(height: 22)
+        }
+        .padding(.vertical, 11)
+        .frame(maxWidth: .infinity)
+    }
+}
+
 /// Small line chart for CPU history.
 struct Sparkline: View {
     let values: [Double]
@@ -798,7 +858,36 @@ struct PillButtonStyle: ButtonStyle {
                                          : Color.white.opacity(configuration.isPressed ? 0.24 : 0.12))
             )
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: configuration.isPressed)
+            .animation(Motion.press, value: configuration.isPressed)
+    }
+}
+
+/// As wide as its card: the one thing you came to it for.
+struct WideButtonStyle: ButtonStyle {
+    var tint: Color = .white
+    var prominent = true
+
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, tint: tint, prominent: prominent) }
+
+    private struct Face: View {
+        let configuration: ButtonStyleConfiguration
+        let tint: Color
+        let prominent: Bool
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 13, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(prominent ? Color.black.opacity(0.85) : .white)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(prominent ? tint : Color.white.opacity(hovering ? 0.17 : 0.1)).brightness(prominent && hovering ? 0.06 : 0))
+                .contentShape(Rectangle())
+                .scaleEffect(configuration.isPressed ? 0.965 : 1)
+                .animation(Motion.press, value: configuration.isPressed)
+                .onHover { inside in withAnimation(.easeOut(duration: 0.14)) { hovering = inside } }
+        }
     }
 }
 
@@ -826,8 +915,8 @@ struct IconButtonStyle: ButtonStyle {
                 )
                 .contentShape(Circle())
                 .scaleEffect(configuration.isPressed ? 0.88 : (hovering ? 1.06 : 1))
-                .animation(.spring(response: 0.2, dampingFraction: 0.6), value: configuration.isPressed)
-                .animation(.spring(response: 0.25, dampingFraction: 0.7), value: hovering)
+                .animation(Motion.press, value: configuration.isPressed)
+                .animation(Motion.quick, value: hovering)
                 .onHover { hovering = $0 }
         }
     }
@@ -840,7 +929,7 @@ struct PressableStyle: ButtonStyle {
             .contentShape(Rectangle())
             .scaleEffect(configuration.isPressed ? 0.88 : 1)
             .opacity(configuration.isPressed ? 0.75 : 1)
-            .animation(.spring(response: 0.26, dampingFraction: 0.68), value: configuration.isPressed)
+            .animation(Motion.press, value: configuration.isPressed)
     }
 }
 
@@ -866,7 +955,7 @@ struct RowButtonStyle: ButtonStyle {
                 .contentShape(Rectangle())
                 .scaleEffect(configuration.isPressed ? 0.98 : 1)
                 .animation(.easeOut(duration: 0.15), value: hovering)
-                .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
+                .animation(Motion.press, value: configuration.isPressed)
                 .onHover { hovering = $0 }
         }
     }
@@ -1042,7 +1131,7 @@ struct StaggerIn: ViewModifier {
         let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let delay = still ? 0 : Double(index) * 0.036
         content
-            .animation(shown ? .spring(response: 0.44, dampingFraction: 0.76).delay(delay) : Self.reset) { view in
+            .animation(shown ? Motion.page.delay(delay) : Self.reset) { view in
                 view.offset(y: shown || still ? 0 : 12).scaleEffect(shown || still ? 1 : 0.965, anchor: .top)
             }
             .animation(shown ? .easeOut(duration: 0.18).delay(delay) : Self.reset) { $0.opacity(shown ? 1 : 0) }

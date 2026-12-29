@@ -196,7 +196,7 @@ private struct RingPiece: View {
         .zIndex(isPointed ? 1 : 0)
         // From where you came in, outwards.
         .animation(.spring(response: 0.4, dampingFraction: 0.8).delay(isCalm ? 0 : abs(Double(index) + 0.5 - entry * Double(count)) * 0.014), value: isOpen)
-        .animation(.spring(response: 0.26, dampingFraction: 0.72), value: isPointed)
+        .animation(Motion.quick, value: isPointed)
     }
 }
 

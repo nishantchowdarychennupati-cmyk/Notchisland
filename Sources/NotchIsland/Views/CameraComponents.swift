@@ -27,7 +27,7 @@ struct CameraSurface: View {
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.6), radius: 8)
                     .contentTransition(.numericText(countsDown: true))
-                    .animation(.spring(response: 0.3, dampingFraction: 0.7), value: count)
+                    .animation(Motion.quick, value: count)
                     .transition(.scale.combined(with: .opacity))
             }
             if camera.isRecording {
@@ -111,7 +111,7 @@ struct ShutterButton: View {
                 }
             }
             .frame(width: size, height: size)
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: camera.isRecording)
+            .animation(Motion.quick, value: camera.isRecording)
         }
         .buttonStyle(PressableStyle())
         .disabled(!camera.isRunning)

@@ -166,7 +166,7 @@ struct Orb: View {
         .scaleEffect(resting ? 0.8 : swell)
         .saturation(resting ? 0.75 : 1)
         .animation(.easeOut(duration: 0.14), value: level)
-        .animation(.spring(response: 0.5, dampingFraction: 0.75), value: resting)
+        .animation(Motion.page, value: resting)
         .animation(.linear(duration: 5).repeatForever(autoreverses: false), value: turn)
         .onAppear { if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { turn = true } }
         .onChange(of: busy, initial: true) { _, busy in spin = busy && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }

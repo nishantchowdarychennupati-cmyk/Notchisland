@@ -129,7 +129,7 @@ struct TeleprompterView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(.black.opacity(0.55))
                         .contentTransition(.numericText(countsDown: true))
-                        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: count)
+                        .animation(Motion.quick, value: count)
                         .transition(.opacity)
                 }
             }

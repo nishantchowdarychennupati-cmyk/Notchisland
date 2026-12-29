@@ -97,7 +97,7 @@ struct NowPlayingView: View {
         // Its glow and shadow settle in once the cover has landed.
         .animation(.easeOut(duration: 0.3), value: model.artworkInFlight)
         .scaleEffect(media.isPlaying || media.current == nil ? 1 : 0.9)
-        .animation(.spring(response: 0.42, dampingFraction: 0.74), value: media.isPlaying)
+        .animation(Motion.move, value: media.isPlaying)
     }
 
     // MARK: Every word of the song
@@ -330,7 +330,7 @@ private struct PlayerSwitcher: View {
                 }
             }
             .background(Capsule().fill(.white.opacity(0.08)))
-            .animation(.spring(response: 0.34, dampingFraction: 0.78), value: media.other?.source)
+            .animation(Motion.move, value: media.other?.source)
             .transition(.scale(scale: 0.8, anchor: .trailing).combined(with: .opacity))
         }
     }
@@ -352,7 +352,7 @@ private struct SkipButton: View {
             action()
             guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
             withAnimation(.easeOut(duration: 0.09)) { nudge = forward ? 6 : -6 }
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.5).delay(0.09)) { nudge = 0 }
+            withAnimation(Motion.pop.delay(0.09)) { nudge = 0 }
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: 21, weight: .semibold))
@@ -456,7 +456,7 @@ private struct CoverStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(response: 0.28, dampingFraction: 0.7), value: configuration.isPressed)
+            .animation(Motion.press, value: configuration.isPressed)
     }
 }
 
@@ -484,8 +484,8 @@ struct ModeButton: View {
         }
         .buttonStyle(PressableStyle())
         .hint(help)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isOn)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: symbol)
+        .animation(Motion.quick, value: isOn)
+        .animation(Motion.quick, value: symbol)
     }
 }
 

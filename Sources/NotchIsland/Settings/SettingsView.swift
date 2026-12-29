@@ -680,8 +680,9 @@ struct AnimationPane: View {
                 Toggle("Grow slightly when hovering", isOn: $prefs.hoverGrow)
                 Toggle("Bounce icons on alerts", isOn: $prefs.alertBounce)
                 Toggle("Spin album art like a record", isOn: $prefs.artworkSpin)
-                Toggle("Stretch toward the pointer as it approaches (rubber band)", isOn: $prefs.hoverStretch)
-                Toggle("Liquid wobble when an alert arrives", isOn: $prefs.alertWobble)
+                Toggle("Lean towards the pointer as it comes near", isOn: $prefs.hoverStretch)
+                Toggle("Swell where the pointer is behind the camera", isOn: $prefs.pointerSwell)
+                Toggle("A soft wobble when an alert arrives", isOn: $prefs.alertWobble)
             }
         }
     }

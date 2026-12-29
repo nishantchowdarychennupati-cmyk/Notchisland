@@ -55,16 +55,17 @@ struct DashboardWidgetView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             CardTitle(widget.title, symbol: widget.symbol, color: tint)
-            content
+            // (What matters stands at the bottom, so it's in one line across the cards, as in Apple's widgets.)
             Spacer(minLength: 0)
+            content
         }
     }
 
     private func big(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 26, weight: .semibold, design: .rounded))
+            .font(.system(size: 28, weight: .semibold, design: .rounded))
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.6)
@@ -72,7 +73,7 @@ struct DashboardWidgetView: View {
     }
 
     private func small(_ text: String) -> some View {
-        Text(text).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(2)
+        Text(text).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(2)
     }
 
     @ViewBuilder private var content: some View {
@@ -92,25 +93,27 @@ struct DashboardWidgetView: View {
                 small(prefs.weatherEnabled ? "Loading…" : "Turn on weather in Settings")
             }
         case .nextEvent:
-            HStack(alignment: .top, spacing: 10) {
-                VStack(spacing: -2) {
-                    Text(now, format: .dateTime.weekday(.abbreviated)).font(.system(size: 11, weight: .semibold)).foregroundStyle(.red)
-                    Text(now, format: .dateTime.day()).font(.system(size: 30, weight: .medium, design: .rounded))
-                }
-                if let event = model.calendar.upcoming.first {
+            if let event = model.calendar.upcoming.first {
+                HStack(spacing: 9) {
+                    Capsule().fill(Color(nsColor: event.color)).frame(width: 4)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(event.title).font(.system(size: 12, weight: .semibold)).lineLimit(2)
+                        Text(event.title).font(.system(size: 14, weight: .semibold)).lineLimit(2)
                         small(EventRow.timeText(for: event, now: now))
                     }
-                } else {
-                    small(model.calendar.hasAccess ? "Nothing coming up" : "Allow access in Agenda").padding(.top, 4)
                 }
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    big(now.formatted(.dateTime.day()))
+                    Text(now, format: .dateTime.weekday(.wide)).font(.system(size: 13, weight: .semibold)).foregroundStyle(.red)
+                }
+                small(model.calendar.hasAccess ? "Nothing coming up" : "Allow access in Agenda")
             }
         case .todos:
             let open = model.notes.openTodos
             if open.isEmpty {
-                big("0")
-                small("Nothing to do")
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 26, weight: .medium)).foregroundStyle(.orange)
+                small("All done")
             } else {
                 ForEach(open.prefix(3)) { item in
                     Button { withAnimation(islandSpring) { model.notes.toggle(item) } } label: {

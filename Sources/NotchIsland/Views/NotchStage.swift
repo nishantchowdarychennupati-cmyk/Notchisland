@@ -11,6 +11,18 @@ struct NotchStage: View {
         case ring
         /// What came out of the ring.
         case made
+        /// Search, with what's been typed and what it found.
+        case search(String, [Line])
+    }
+
+    /// One thing Search has found.
+    struct Line: Equatable {
+        var app: String?
+        var symbol = ""
+        var color = Color.orange
+        let title: String
+        var detail = ""
+        let verb: String
     }
 
     let act: Act
@@ -30,6 +42,7 @@ struct NotchStage: View {
         case .level: return CGSize(width: Self.notch.width + 176, height: Self.notch.height)
         case .ring: return CGSize(width: (RingSpace.outer * 2 + 24) * Self.scale + 26, height: Self.notch.height + RingSpace.height * Self.scale + 6)
         case .made: return CGSize(width: 324, height: 92)
+        case .search(_, let lines): return CGSize(width: 430, height: 80 + CGFloat(lines.count) * 36 + (lines.isEmpty ? 0 : 10))
         }
     }
     /// Room for a module in the row. (The window's own buttons stay free on the left.)
@@ -56,7 +69,7 @@ struct NotchStage: View {
         .frame(maxWidth: .infinity)
         .clipped()
         .environment(\.colorScheme, .dark)
-        .animation(isOpen ? .spring(response: 0.46, dampingFraction: 0.78) : .spring(response: 0.38, dampingFraction: 0.92), value: act)
+        .animation(isOpen ? Motion.page : .spring(response: 0.38, dampingFraction: 0.92), value: act)
         .accessibilityHidden(true)
     }
 
@@ -96,7 +109,7 @@ struct NotchStage: View {
                 .frame(height: Self.notch.height + 6)
                 player.padding(.horizontal, 20).padding(.top, 9)
             }
-            .animation(.spring(response: 0.36, dampingFraction: 0.72), value: tabs)
+            .animation(Motion.move, value: tabs)
             .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
         case .level(let level):
             HStack {
@@ -116,6 +129,40 @@ struct NotchStage: View {
                     .padding(.top, Self.notch.height + 2)
                     .transition(.opacity)
             }
+        case .search(let text, let lines):
+            VStack(spacing: 0) {
+                HStack(spacing: 11) {
+                    ZStack {
+                        if let app = lines.first?.app { AppIcon(path: app).frame(width: 24, height: 24).transition(.scale(scale: 0.7).combined(with: .opacity)) } else {
+                            Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+                        }
+                    }
+                    .frame(width: 24)
+                    Text(text.isEmpty ? "Search or ask" : text).font(.system(size: 18, weight: .medium)).foregroundStyle(.white.opacity(text.isEmpty ? 0.4 : 1))
+                        .overlay(alignment: text.isEmpty ? .leading : .trailing) { Rectangle().fill(.white).frame(width: 1.5, height: 21).offset(x: text.isEmpty ? -2 : 3) }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 20).frame(height: 44)
+                ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
+                    HStack(spacing: 10) {
+                        if let app = line.app { AppIcon(path: app).frame(width: 22, height: 22) } else {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(line.color.gradient).overlay { Image(systemName: line.symbol).font(.system(size: 11, weight: .semibold)) }.frame(width: 22, height: 22)
+                        }
+                        Text(line.title).font(.system(size: 13, weight: .semibold))
+                        Text(line.detail).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.55))
+                        Spacer(minLength: 0)
+                        Text(line.verb).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.white.opacity(i == 0 ? 0.8 : 0.4))
+                        if i == 0 { Image(systemName: "return").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.7)) }
+                    }
+                    .lineLimit(1)
+                    .padding(.horizontal, 10).frame(height: 36)
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white.opacity(i == 0 ? 0.15 : 0)).padding(.vertical, 1))
+                    .padding(.horizontal, 9)
+                }
+                .transition(.opacity)
+            }
+            .padding(.top, Self.notch.height + 4)
+            .transition(.opacity)
         case .made:
             HStack(spacing: 12) {
                 SamplePhoto(width: 50)

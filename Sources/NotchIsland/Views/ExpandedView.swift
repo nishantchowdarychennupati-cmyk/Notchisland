@@ -48,7 +48,7 @@ struct ExpandedView: View {
                         .transition(.move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.9, anchor: .top)))
                 }
             }
-            .animation(.spring(response: 0.36, dampingFraction: 0.78), value: model.openToast?.key)
+            .animation(Motion.move, value: model.openToast?.key)
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)
@@ -167,7 +167,7 @@ struct HeaderButtonStyle: ButtonStyle {
                 .frame(width: 27)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .animation(.spring(response: 0.22, dampingFraction: 0.62), value: configuration.isPressed)
+                .animation(Motion.press, value: configuration.isPressed)
                 .animation(.easeOut(duration: 0.15), value: hovering)
                 .animation(.easeOut(duration: 0.2), value: active)
                 .onHover { hovering = $0 }
@@ -205,7 +205,7 @@ private struct Grabber: View {
                         if clicked || up > 34 { model.close() } else { model.pull = 0 }
                     }
             )
-            .animation(.spring(response: 0.3, dampingFraction: 0.75), value: shown)
+            .animation(Motion.quick, value: shown)
             .help("Close the island")
             .accessibilityHidden(true)
     }
@@ -324,7 +324,7 @@ struct TabSwitcher: View {
                         .foregroundStyle(lit ? (style == .underline || style == .dot ? accent : Color.white)
                                          : Color.white.opacity(pointed ? 0.95 : 0.55))
                         .scaleEffect(lensScale * (pointed && !lit ? 1.22 : 1))
-                        .animation(.spring(response: 0.26, dampingFraction: 0.62), value: pointed)
+                        .animation(Motion.quick, value: pointed)
                         .frame(width: segment, height: height)
                         .overlay(alignment: .topTrailing) {
                             if tab == .shelf && shelfCount > 0 {
@@ -387,11 +387,11 @@ struct TabSwitcher: View {
                     if model.assistant.isBusy { model.assistant.dismiss() }
                     selectTab(at: min(max(value.location.x - 2, 0), width - 1))
                     dragSpeed = 0
-                    withAnimation(.spring(response: 0.38, dampingFraction: 0.68)) { dragCenter = nil }
+                    withAnimation(Motion.move) { dragCenter = nil }
                 }
         )
         .animation(moving ? .interactiveSpring(response: 0.16, dampingFraction: 0.86) : islandSpring, value: center)
-        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: moving)
+        .animation(Motion.quick, value: moving)
     }
 
     /// Shows or hides a tab, resizing the island smoothly to fit the ones that are left.
@@ -566,7 +566,7 @@ struct OpenHUD: View {
         .offset(x: nudge)
         .onChange(of: bump) { _, _ in
             withAnimation(.easeOut(duration: 0.07)) { nudge = level > 0.5 ? 6 : -6 }
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.42).delay(0.07)) { nudge = 0 }
+            withAnimation(Motion.pop.delay(0.07)) { nudge = 0 }
         }
     }
 }

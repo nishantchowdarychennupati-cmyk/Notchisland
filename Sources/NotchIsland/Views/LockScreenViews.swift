@@ -208,7 +208,7 @@ struct LockBar: View {
                 })
         }
         .frame(height: 16)
-        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: dragging)
+        .animation(Motion.quick, value: dragging)
     }
 }
 

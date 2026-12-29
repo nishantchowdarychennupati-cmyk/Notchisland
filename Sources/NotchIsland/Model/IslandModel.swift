@@ -216,6 +216,12 @@ final class IslandMotion: ObservableObject {
     @Published var isPressed = false
 }
 
+/// Where the pointer is while it's behind the camera, measured from the middle of the notch. Only the swelling there follows it.
+final class PointerTrail: ObservableObject {
+    @Published var x: CGFloat = 0
+    @Published var isInside = false
+}
+
 /// How far a swipe is between two tabs. Only the tab bar follows it.
 final class TabSwipe: ObservableObject {
     @Published var progress: Double = 0 {
@@ -256,6 +262,7 @@ final class IslandModel: ObservableObject {
     @Published var isPinned = false
     /// Activities you've put away until they end (right-click → Hide).
     @Published private(set) var hiddenActivities: Set<String> = []
+    let trail = PointerTrail()
     /// The display the island is on.
     var display: CGDirectDisplayID = 0
     func isOn(_ screen: NSScreen) -> Bool { screen.displayID == display }
@@ -334,6 +341,14 @@ final class IslandModel: ObservableObject {
         didSet {
             guard isHovering != oldValue else { return }
             if isHovering { prime() } else { scheduleUnprime() }
+        }
+    }
+    /// The pointer is on its way to the notch, a finger's breadth from it. What will be in the open island is built now, so
+    /// that nothing is left to do when it opens.
+    var isNear = false {
+        didSet {
+            guard isNear != oldValue else { return }
+            if isNear { prime() } else if !isHovering { scheduleUnprime() }
         }
     }
     /// True while the pointer is in the menu bar beside a live activity: the activity tucks back
@@ -703,9 +718,9 @@ final class IslandModel: ObservableObject {
                 guard let self else { return }
                 let open = self.isOpen || self.isOpening
                 self.servicesWork?.cancel()
-                guard open, self.servicesOpen, self.servicesTab != self.page else { return self.startServices() }
-                // From one module to another: what the new one reads (events, sensors, folders) comes once it has slid
-                // into place. In the middle of the movement it cost frames. The camera takes a moment anyway, so it's off at once.
+                guard open, !self.servicesOpen || self.servicesTab != self.page else { return self.startServices() }
+                // Opening, or from one module to another: what a module reads (events, sensors, folders) comes once it's in
+                // place. In the middle of the movement it cost frames. The camera takes a moment anyway, so it's off at once.
                 self.camera.setDemand("island", self.page == .mirror)
                 let work = DispatchWorkItem { [weak self] in self?.startServices() }
                 self.servicesWork = work
@@ -1038,7 +1053,7 @@ final class IslandModel: ObservableObject {
     private func scheduleUnprime() {
         unprimeWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            guard let self, !self.isOpen, !self.isOpening, !self.isHovering else { return }
+            guard let self, !self.isOpen, !self.isOpening, !self.isHovering, !self.isNear else { return }
             self.isPrimed = false
         }
         unprimeWork = work
@@ -1539,6 +1554,23 @@ final class IslandModel: ObservableObject {
         notify(Notice(id: "charged", symbol: "battery.100percent.bolt", color: .green, title: level >= 100 ? "Fully Charged" : "Charged to \(level)%",
                       detail: level >= 100 ? "You can unplug it now" : "Unplugging now is good for the battery"), for: 7) { [weak self] _ in self?.open(tab: .system) }
         notifier.post(.battery, title: level >= 100 ? "Fully charged" : "Charged to \(level)%", body: "You can unplug your Mac.", prefs: prefs)
+    }
+
+    /// Files for the shelf from the usual dialog.
+    func addToShelf() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = true
+        panel.prompt = "Keep Here"
+        keyboardHold = true
+        if panel.isAnswered() { shelf.add(panel.urls) }
+    }
+
+    /// What you've copied in Finder. False if there are no files on the clipboard.
+    func pasteToShelf() -> Bool {
+        let files = NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        if !files.isEmpty { shelf.add(files) }
+        return !files.isEmpty
     }
 
     func handleDrop(_ providers: [NSItemProvider]) -> Bool {

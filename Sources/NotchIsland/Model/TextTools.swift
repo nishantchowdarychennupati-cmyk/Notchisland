@@ -118,3 +118,13 @@ struct ScannedCode: Equatable {
         return found
     }
 }
+
+/// Whether a text says anything in some language: a colour, a number or a web address doesn't.
+enum Wording {
+    static func isIn(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.hasPrefix("#"), t.dropFirst().allSatisfy(\.isHexDigit) { return false }
+        if !t.contains(where: \.isWhitespace), t.contains("://") || t.lowercased().hasPrefix("www.") { return false }
+        return t.filter(\.isLetter).count > 1
+    }
+}

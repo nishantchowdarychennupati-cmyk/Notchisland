@@ -536,7 +536,9 @@ struct SearchView: View {
                         }
                     }
                     .padding(.vertical, 7)
-                    .animation(.spring(response: 0.24, dampingFraction: 0.88), value: state.selected)
+                    .animation(Motion.quick, value: state.selected)
+                    // New results are simply there, as in Spotlight. Lines that slide past each other can't be read.
+                    .transaction(value: state.finds.map(\.id)) { $0.animation = nil }
                 }
                 .frame(height: state.height)
                 .onChange(of: state.selected) { _, i in if state.finds.indices.contains(i) { withAnimation(.spring(response: 0.26, dampingFraction: 0.92)) { proxy.scrollTo(state.finds[i].id) } } }

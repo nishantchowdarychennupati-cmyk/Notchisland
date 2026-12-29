@@ -83,6 +83,8 @@ struct SideScroller<Content: View>: View {
     var spacing: CGFloat = 8
     /// How far one click of an arrow goes.
     var page: CGFloat = 320
+    /// So many that only those in view are drawn.
+    var isLong = false
     @ViewBuilder let content: () -> Content
 
     @State private var offset: CGFloat = 0
@@ -93,7 +95,7 @@ struct SideScroller<Content: View>: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: spacing, content: content)
+            Group { if isLong { LazyHStack(spacing: spacing, content: content) } else { HStack(spacing: spacing, content: content) } }
                 .background(SideScrollReader(proxy: scroller) { x, width, visible in
                     if abs(x - offset) > 0.5 { offset = x }
                     if abs(width - contentWidth) > 0.5 { contentWidth = width }
@@ -124,7 +126,7 @@ struct SideScroller<Content: View>: View {
         .allowsHitTesting(visible)
         .accessibilityLabel(name)
         .accessibilityHidden(!shown)
-        .animation(.spring(response: 0.26, dampingFraction: 0.75), value: visible)
+        .animation(Motion.quick, value: visible)
     }
 }
 

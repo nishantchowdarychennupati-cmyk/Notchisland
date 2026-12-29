@@ -55,11 +55,16 @@ struct ControlsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .staggerIn(0)
 
-            VStack(spacing: 8) {
-                slider("Display", brightness.brightness < 0.5 ? "sun.min.fill" : "sun.max.fill", Double(brightness.brightness), available: brightness.isAvailable,
-                       target: .brightness) { brightness.set(Float($0)) }
-                slider("Sound", CompactView.volumeSymbol(audio.volume, muted: audio.isMuted), audio.isMuted ? 0 : Double(audio.volume), available: audio.canSetVolume,
-                       target: .volume) { audio.setVolume(Float($0)) }
+            VStack(spacing: 7) {
+                HStack(spacing: 8) {
+                    slider("Display", brightness.brightness < 0.5 ? "sun.min.fill" : "sun.max.fill", Double(brightness.brightness), available: brightness.isAvailable,
+                           target: .brightness) { brightness.set(Float($0)) }
+                    slider("Sound", CompactView.volumeSymbol(audio.volume, muted: audio.isMuted), audio.isMuted ? 0 : Double(audio.volume), available: audio.canSetVolume,
+                           target: .volume) { audio.setVolume(Float($0)) }
+                    if let light = switches.keyboardLight {
+                        slider("Keyboard light", light < 0.05 ? "light.min" : "light.max", Double(light), available: true, target: .app("keyboard")) { switches.setKeyboardLight(Float($0)) }
+                    }
+                }
                 if !watch.accessories.isEmpty {
                     HStack(spacing: 12) {
                         ForEach(watch.accessories.prefix(3)) { item in
@@ -70,19 +75,12 @@ struct ControlsView: View {
                             }
                             .help(item.name)
                         }
-                        Spacer(minLength: 0)
                     }
                     .foregroundStyle(.white.opacity(0.7))
                 }
-                if let light = switches.keyboardLight {
-                    slider("Keyboard", light < 0.05 ? "light.min" : "light.max", Double(light), available: true, target: .app("keyboard")) { switches.setKeyboardLight(Float($0)) }
-                }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .frame(width: isTight ? 146 : 202)
+            .frame(width: switches.keyboardLight == nil ? (isTight ? 118 : 134) : (isTight ? 156 : 186))
             .frame(maxHeight: .infinity)
-            .islandCard()
             .staggerIn(1)
 
             Grid(horizontalSpacing: 6, verticalSpacing: 6) {
@@ -100,7 +98,7 @@ struct ControlsView: View {
                 }
             }
             .padding(7)
-            .frame(width: isTight ? 186 : 214)
+            .frame(width: isTight ? 196 : 232)
             .frame(maxHeight: .infinity)
             .islandCard()
             .staggerIn(2)
@@ -136,7 +134,7 @@ struct ControlsView: View {
     }
 
     private func slider(_ name: String, _ symbol: String, _ value: Double, available: Bool, target: WheelTarget, set: @escaping (Double) -> Void) -> some View {
-        IslandSlider(value: value, symbol: symbol, color: .white, onChange: set)
+        TallSlider(value: value, symbol: symbol, name: name, onChange: set)
             .wheelTarget(target) { steps in
                 switch target {
                 case .brightness: brightness.set(min(max(brightness.brightness + Float(steps) / 32, 0), 1))
@@ -147,7 +145,6 @@ struct ControlsView: View {
             .disabled(!available)
             .opacity(available ? 1 : 0.35)
             .help(available ? name : "\(name) can’t be changed on this screen")
-            .accessibilityLabel(name)
     }
 
     /// Paper over the screen, with the starred papers behind a right click.
@@ -212,6 +209,6 @@ struct TileStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .animation(.spring(response: 0.24, dampingFraction: 0.6), value: configuration.isPressed)
+            .animation(Motion.press, value: configuration.isPressed)
     }
 }

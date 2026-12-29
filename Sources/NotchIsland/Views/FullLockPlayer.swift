@@ -102,7 +102,7 @@ struct FullLockPlayer: View {
         .shadow(color: .black.opacity(0.45), radius: 26, y: 12)
         // It settles back a little when paused, as in Apple Music.
         .scaleEffect(track.isPlaying ? 1 : 0.94)
-        .animation(.spring(response: 0.5, dampingFraction: 0.75), value: track.isPlaying)
+        .animation(Motion.page, value: track.isPlaying)
         .animation(.easeInOut(duration: 0.4), value: media.artwork.map { ObjectIdentifier($0) })
     }
 

@@ -858,14 +858,16 @@ final class IslandWindowController {
 
     /// "Rubber band": 0…1 as the pointer comes within ~70 pt of the closed notch.
     private func updateApproach(mouse: NSPoint, inside: Bool) {
-        var value: CGFloat = 0
-        if prefs.hoverStretch && !model.isOpen && !inside && !model.yieldsToMenuBar {
+        var value: CGFloat = 0, isNear = false
+        if !model.isOpen && !inside && !model.yieldsToMenuBar {
             let notch = notchRect()
             let dx = max(notch.minX - mouse.x, 0, mouse.x - notch.maxX)
             let dy = max(notch.minY - mouse.y, 0)
             let distance = (dx * dx + dy * dy).squareRoot()
-            value = max(0, 1 - distance / 70)
+            isNear = distance < 52 && prefs.openMode == .hover
+            if prefs.hoverStretch { value = max(0, 1 - distance / 70) }
         }
+        if model.isNear != isNear { model.isNear = isNear }
         if abs(value - model.approach) > 0.08 || (value == 0 && model.approach != 0) {
             model.approach = value
         }
@@ -898,7 +900,7 @@ final class IslandWindowController {
     /// The island is closed and at rest and the pointer is nowhere near it. This is the case for nearly every
     /// mouse movement, so it's decided first and costs next to nothing.
     private func nothingToDo(at mouse: NSPoint) -> Bool {
-        guard !model.isOpen, !isDragging, !model.isPressed, !model.isHovering, model.approach == 0, !model.yieldsToMenuBar,
+        guard !model.isOpen, !isDragging, !model.isPressed, !model.isHovering, !model.isNear, model.approach == 0, !model.yieldsToMenuBar,
               !waitForExit, !model.isFileDragActive, openWork == nil, closeWork == nil, panel.ignoresMouseEvents,
               !model.snapper.isShowing,
               prefs.displayChoice == .builtIn || prefs.displayChoice == .main || NSMouseInRect(mouse, currentScreenFrame, false)
@@ -971,6 +973,13 @@ final class IslandWindowController {
         if model.effectsHold == .waiting, !inside { model.effectsHold = .there } else if model.effectsHold == .there, inside { model.effectsHold = .off }
         let hovering = inside && !model.isOpen
         if model.isHovering != hovering { model.isHovering = hovering }
+        // Behind the camera the pointer can't be seen: the black swells where it is.
+        let isBehind = hovering && !isDragging && model.hasNotch && prefs.pointerSwell && notchRect().contains(mouse)
+        if isBehind {
+            let x = (mouse.x - panel.frame.midX).rounded()
+            if model.trail.x != x { model.trail.x = x }
+        }
+        if model.trail.isInside != isBehind { model.trail.isInside = isBehind }
         if waitForExit && !inside && !notchRect().insetBy(dx: -30, dy: -20).contains(mouse) { waitForExit = false }
 
         if inside {

@@ -119,7 +119,7 @@ struct ClipboardView: View {
     private func endPicking() { withAnimation(islandSpring) { isPicking = false; picked = [] } }
 
     private func pick(_ item: ClipItem) {
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+        withAnimation(Motion.quick) {
             isPicking = true
             if let index = picked.firstIndex(of: item.id) { picked.remove(at: index) } else { picked.append(item.id) }
         }
@@ -195,7 +195,7 @@ struct ClipboardView: View {
 
     private var strip: some View {
         let nothing = showSnippets ? prefs.snippets.isEmpty : visible.isEmpty
-        return SideScroller(spacing: 8) {
+        return SideScroller(spacing: 8, isLong: !showSnippets && visible.count > 20) {
             Group {
                 if showSnippets {
                     ForEach(Array(prefs.snippets.enumerated()), id: \.offset) { _, snippet in
@@ -332,7 +332,7 @@ private struct CardPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(response: 0.24, dampingFraction: 0.62), value: configuration.isPressed)
+            .animation(Motion.press, value: configuration.isPressed)
     }
 }
 
@@ -425,7 +425,7 @@ struct ClipCard: View {
         .buttonStyle(CardPress())
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hovering = h } }
         .parallaxTilt()
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: copied)
+        .animation(Motion.quick, value: copied)
         .onDrag { dragProvider }
         .contextMenu {
             Button("Copy") { onCopy() }

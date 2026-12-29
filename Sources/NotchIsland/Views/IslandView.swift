@@ -58,6 +58,10 @@ struct IslandView: View {
                 }
             }
 
+            PointerSwell(trail: model.trail, isClosed: !expanded, reach: (size.width - 60) / 2)
+                .offset(y: size.height - 1)
+                .allowsHitTesting(false)
+
             GlowBorder(shape: shape, style: prefs.glowStyle, accent: model.accent,
                        animate: model.isOpen && !model.reduceEffects, intensity: prefs.glowIntensity)
                 .opacity(model.isOpen || model.compactSide > 0 ? 1 : 0)
@@ -105,14 +109,14 @@ struct IslandView: View {
         .keyframeAnimator(initialValue: 0.0, trigger: wobbles) { view, squash in
             view.scaleEffect(x: 1 + squash, y: 1 - squash, anchor: .top)
         } keyframes: { _ in
-            CubicKeyframe(0.06, duration: 0.11)
-            SpringKeyframe(0, duration: 0.8, spring: Spring(response: 0.42, dampingRatio: 0.34))
+            CubicKeyframe(0.035, duration: 0.12)
+            SpringKeyframe(0, duration: 0.7, spring: Spring(response: 0.4, dampingRatio: 0.6))
         }
         // Gives way slightly under a click, like something soft.
         .scaleEffect(x: model.isPressed ? 0.965 : 1, y: model.isPressed ? 0.94 : 1, anchor: .top)
-        .animation(.spring(response: 0.24, dampingFraction: 0.58), value: model.isPressed)
+        .animation(Motion.press, value: model.isPressed)
         .offset(x: model.lean * 8)
-        .animation(model.lean == 0 ? .spring(response: 0.42, dampingFraction: 0.56) : follow, value: model.lean)
+        .animation(model.lean == 0 ? Motion.move : follow, value: model.lean)
         .onTapGesture {
             // Letting go after dragging the island isn't a click.
             if model.wasDragged { return }
@@ -209,13 +213,13 @@ struct IslandView: View {
                         // Waits for the island to finish closing, then splits off it.
                         insertion: .modifier(active: DropletSplit(progress: 0, diameter: diameter, wall: wall),
                                              identity: DropletSplit(progress: 1, diameter: diameter, wall: wall))
-                            .animation(.spring(response: 0.5, dampingFraction: 0.72).delay(0.3 + Double(index) * 0.09)),
+                            .animation(Motion.page.delay(0.3 + Double(index) * 0.09)),
                         // Gone in a blink: it usually leaves because the island is opening over it.
                         removal: .opacity.combined(with: .scale(scale: 0.6, anchor: .leading)).animation(.easeOut(duration: 0.09))
                     ))
             }
         }
-        .animation(.spring(response: 0.5, dampingFraction: 0.74), value: model.bubbles.map(\.key))
+        .animation(Motion.page, value: model.bubbles.map(\.key))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // Album art doesn't fade out in one place and in at another: it travels between the closed island
         // and the player.
@@ -481,6 +485,42 @@ private struct VoiceGlow: View {
             .animation(.easeOut(duration: 0.12), value: level)
             .animation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true), value: turned)
             .onAppear { turned = true }
+    }
+}
+
+/// The pointer disappears behind the camera. So you know where it is, the black swells there and goes along with it, as on
+/// the Macs that have Apple's own island.
+private struct PointerSwell: View {
+    @ObservedObject var trail: PointerTrail
+    let isClosed: Bool
+    /// How far from the middle there's a straight edge to swell.
+    let reach: CGFloat
+
+    private struct Bump: Shape {
+        var depth: CGFloat
+        var animatableData: CGFloat { get { depth } set { depth = newValue } }
+        func path(in rect: CGRect) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + 1))
+            p.addCurve(to: CGPoint(x: rect.midX, y: rect.minY + 1 + depth), control1: CGPoint(x: rect.minX + rect.width * 0.24, y: rect.minY + 1), control2: CGPoint(x: rect.minX + rect.width * 0.27, y: rect.minY + 1 + depth))
+            p.addCurve(to: CGPoint(x: rect.maxX, y: rect.minY + 1), control1: CGPoint(x: rect.maxX - rect.width * 0.27, y: rect.minY + 1 + depth), control2: CGPoint(x: rect.maxX - rect.width * 0.24, y: rect.minY + 1))
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            p.closeSubpath()
+            return p
+        }
+    }
+
+    var body: some View {
+        let isOn = trail.isInside && isClosed && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        Bump(depth: isOn ? 8 : 0)
+            .fill(.black)
+            .frame(width: 84, height: 12)
+            .offset(x: min(max(trail.x, -max(reach, 0)), max(reach, 0)))
+            .opacity(isClosed ? 1 : 0)
+            // Runs after the pointer a little, like something soft.
+            .animation(.interactiveSpring(response: 0.2, dampingFraction: 0.86), value: trail.x)
+            .animation(Motion.move, value: isOn)
     }
 }
 
@@ -971,7 +1011,7 @@ private struct DesktopDots: View {
                 Capsule().fill(.white.opacity(i == index ? 1 : 0.32)).frame(width: i == index ? 13 : 5, height: 5)
             }
         }
-        .animation(.spring(response: 0.34, dampingFraction: 0.72), value: index)
+        .animation(Motion.move, value: index)
     }
 }
 
@@ -986,7 +1026,7 @@ private struct UnlockGlyph: View {
             .foregroundStyle(open ? Color.green : Color.white)
             .scaleEffect(open ? 1.08 : 0.92)
             .onAppear {
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.55).delay(0.22)) { open = true }
+                withAnimation(Motion.pop.delay(0.22)) { open = true }
             }
     }
 }
@@ -1020,7 +1060,7 @@ private struct OtherPlayerIcon: View {
                 Image(systemName: "play.rectangle.fill").foregroundStyle(.white)
             }
         }
-        .animation(.spring(response: 0.36, dampingFraction: 0.72), value: media.other?.appID)
+        .animation(Motion.move, value: media.other?.appID)
     }
 }
 
@@ -1067,7 +1107,7 @@ struct ActivityBubble: View {
         .onTapGesture { model.chooseActivity(activity) }
         .contextMenu { Button("Hide \(activity.title) Until It Ends") { model.hide(activity) } }
         .help("Bring \(activity.title) to the island")
-        .animation(.spring(response: 0.25, dampingFraction: 0.6), value: hovering)
+        .animation(Motion.quick, value: hovering)
     }
 }
 

@@ -127,10 +127,12 @@ struct CardTitle: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
-            Text(text).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+            Image(systemName: symbol).font(.system(size: 11.5, weight: .bold)).foregroundStyle(color)
+            // White: small coloured letters are hard to read on glass. The icon has the colour.
+            Text(text).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).foregroundStyle(.white.opacity(0.92))
         }
-        .foregroundStyle(color)
+        // As high as the small buttons beside it, so titles stand in one line whether a card has any or not.
+        .frame(minHeight: 20)
     }
 }
 
@@ -252,7 +254,7 @@ struct ReminderRow: View {
 
     var body: some View {
         Button {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { checked = true }
+            withAnimation(Motion.quick) { checked = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: onComplete)
         } label: {
             HStack(spacing: 7) {

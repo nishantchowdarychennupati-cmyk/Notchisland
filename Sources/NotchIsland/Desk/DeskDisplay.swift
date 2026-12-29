@@ -230,7 +230,7 @@ struct BreakNotice: View {
             .background(GlassSurface(shape: Capsule())).shadow(color: .black.opacity(0.3), radius: 14, y: 6)
         }
         .fixedSize().padding(20).offset(y: shown ? 0 : -46).opacity(shown ? 1 : 0).environment(\.colorScheme, .dark)
-        .onAppear { withAnimation(.spring(response: 0.45, dampingFraction: 0.75)) { shown = true } }
+        .onAppear { withAnimation(Motion.page) { shown = true } }
     }
 
     private func button(_ title: String, _ act: @escaping () -> Void) -> some View { Button(action: act) { Text(title).font(.system(size: 12.5, weight: .semibold)).padding(.horizontal, 11).padding(.vertical, 6).background(Capsule().fill(.white.opacity(0.16))) }.buttonStyle(PressableStyle()) }

@@ -102,7 +102,7 @@ private struct GrowingBar: View {
                 if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
                     shown = true
                 } else {
-                    withAnimation(.spring(response: 0.5, dampingFraction: 0.72).delay(0.08 + delay)) { shown = true }
+                    withAnimation(Motion.page.delay(0.08 + delay)) { shown = true }
                 }
             }
     }
@@ -353,7 +353,8 @@ struct TranslatePanel: View {
 
     private func loadClipboard() {
         let text = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !text.isEmpty else { return }
+        // (A colour, a number or a web address has no language.)
+        guard !text.isEmpty, Wording.isIn(text) else { return }
         source = String(text.prefix(2000))
         translate()
     }

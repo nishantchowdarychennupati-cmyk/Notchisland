@@ -100,11 +100,11 @@ enum AnimationStyle: String, CaseIterable, Identifiable {
 
     var animation: Animation {
         switch self {
-        // Tuned like the iPhone's Dynamic Island: quick to move, one soft overshoot, settles cleanly.
-        case .dynamic: return .spring(response: 0.44, dampingFraction: 0.79)
+        // Like Apple's own island: off at once, and it arrives without a wobble.
+        case .dynamic: return .spring(response: 0.42, dampingFraction: 0.86)
         case .snappy: return .spring(response: 0.3, dampingFraction: 0.86)
         case .bouncy: return .spring(response: 0.46, dampingFraction: 0.62)
-        case .smooth: return .spring(response: 0.42, dampingFraction: 0.82)
+        case .smooth: return .spring(response: 0.48, dampingFraction: 1)
         case .gentle: return .spring(response: 0.6, dampingFraction: 0.95)
         }
     }
@@ -113,10 +113,10 @@ enum AnimationStyle: String, CaseIterable, Identifiable {
     /// notch instead of scaling up like a picture.
     var spreading: Animation {
         switch self {
-        case .dynamic: return .spring(response: 0.38, dampingFraction: 0.84)
+        case .dynamic: return .spring(response: 0.36, dampingFraction: 0.9)
         case .snappy: return .spring(response: 0.26, dampingFraction: 0.9)
         case .bouncy: return .spring(response: 0.4, dampingFraction: 0.68)
-        case .smooth: return .spring(response: 0.37, dampingFraction: 0.88)
+        case .smooth: return .spring(response: 0.42, dampingFraction: 1)
         case .gentle: return .spring(response: 0.54, dampingFraction: 0.96)
         }
     }
@@ -125,7 +125,7 @@ enum AnimationStyle: String, CaseIterable, Identifiable {
     /// instead of bouncing past it.
     var closing: Animation {
         switch self {
-        case .dynamic: return .spring(response: 0.36, dampingFraction: 0.94)
+        case .dynamic: return .spring(response: 0.34, dampingFraction: 0.96)
         case .snappy: return .spring(response: 0.26, dampingFraction: 0.96)
         case .bouncy: return .spring(response: 0.38, dampingFraction: 0.84)
         case .smooth: return .spring(response: 0.38, dampingFraction: 0.96)
@@ -431,7 +431,7 @@ final class Preferences: ObservableObject {
     @Published var artworkGlow: Bool = true { didSet { save(artworkGlow, "artworkGlow") } }
 
     // Clipboard
-    @Published var clipboardLimit: Int = 30 { didSet { save(clipboardLimit, "clipboardLimit") } }
+    @Published var clipboardLimit: Int = 150 { didSet { save(clipboardLimit, "clipboardLimit") } }
     @Published var clipboardPersist: Bool = false { didSet { save(clipboardPersist, "clipboardPersist") } }
     @Published var clipboardIgnoreConcealed: Bool = true { didSet { save(clipboardIgnoreConcealed, "clipboardIgnoreConcealed") } }
     @Published var clipboardPasteDirectly: Bool = false { didSet { save(clipboardPasteDirectly, "clipboardPasteDirectly") } }
@@ -522,7 +522,7 @@ final class Preferences: ObservableObject {
 
     // Polish
     @Published var hoverStretch: Bool = true { didSet { save(hoverStretch, "hoverStretch") } }
-    @Published var alertWobble: Bool = true { didSet { save(alertWobble, "alertWobble") } }
+    @Published var alertWobble: Bool = false { didSet { save(alertWobble, "alertWobble") } }
     @Published var autoCheckUpdates: Bool = true { didSet { save(autoCheckUpdates, "autoCheckUpdates") } }
 
     // MacNotch-style modules
@@ -544,6 +544,8 @@ final class Preferences: ObservableObject {
     /// ⌃⌥ with the arrow keys moves the window you're working in.
     @Published var windowKeys: Bool = true { didSet { save(windowKeys, "windowKeys") } }
     /// ⌃⌥K opens a line to type on.
+    /// The black swells where the pointer is while it's behind the camera.
+    @Published var pointerSwell: Bool = true { didSet { save(pointerSwell, "pointerSwell") } }
     @Published var typeKey: Bool = true { didSet { save(typeKey, "typeKey") } }
     /// Search looks for files, too (by asking Spotlight).
     @Published var searchFiles: Bool = true { didSet { save(searchFiles, "searchFiles") } }
@@ -934,7 +936,7 @@ final class Preferences: ObservableObject {
         showProgress = v("showProgress", true)
         artworkGlow = v("artworkGlow", true)
 
-        clipboardLimit = v("clipboardLimit", 30)
+        clipboardLimit = v("clipboardLimit", 150)
         clipboardPersist = v("clipboardPersist", false)
         clipboardIgnoreConcealed = v("clipboardIgnoreConcealed", true)
         clipboardPasteDirectly = v("clipboardPasteDirectly", false)
@@ -978,6 +980,7 @@ final class Preferences: ObservableObject {
         agentAnswers = v("agentAnswers", false)
         appLimits = v("appLimits", [String: Int]())
         windowKeys = v("windowKeys", true)
+        pointerSwell = v("pointerSwell", true)
         typeKey = v("typeKey", true)
         searchFiles = v("searchFiles", true)
         codeHostingEnabled = v("codeHostingEnabled", false)
@@ -1043,7 +1046,7 @@ final class Preferences: ObservableObject {
         recentColors = v("recentColors", [String]())
 
         hoverStretch = v("hoverStretch", true)
-        alertWobble = v("alertWobble", true)
+        alertWobble = v("alertWobble", false)
         autoCheckUpdates = v("autoCheckUpdates", true)
         mirrorShape = e("mirrorShape", MirrorShape.rounded)
         mirrorSize = v("mirrorSize", 170.0)

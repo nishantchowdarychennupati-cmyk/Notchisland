@@ -501,7 +501,7 @@ private struct CardBadge: View {
             }
             .scaleEffect(shown ? 1 : 0.6)
             .onAppear {
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.62).delay(0.08)) { shown = true }
+                withAnimation(Motion.move.delay(0.08)) { shown = true }
             }
     }
 }

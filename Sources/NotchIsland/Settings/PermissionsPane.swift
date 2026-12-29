@@ -24,7 +24,7 @@ struct PermissionsPane: View {
             } header: {
                 Text("For the most")
             } footer: {
-                Note("Press Allow, then switch NotchIsland on in the list that opens. This page notices by itself. macOS asks again after an update.")
+                Note("Press Allow, then switch NotchIsland on in the list that opens. This page notices by itself, and what you’ve allowed stays when NotchIsland is updated.")
             }
             Section("When you use them") {
                 ForEach([Permission.calendars, .reminders, .microphone, .speech, .systemAudio, .camera, .automation, .location, .bluetooth, .notifications, .fullDisk]) { row($0) }
@@ -67,7 +67,7 @@ struct PermissionButton: View {
                     .transition(.opacity)
             }
         }
-        .animation(.spring(response: 0.36, dampingFraction: 0.72), value: allowed)
+        .animation(Motion.move, value: allowed)
     }
 }
 

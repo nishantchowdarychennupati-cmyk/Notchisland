@@ -199,7 +199,7 @@ final class AppShelf: ObservableObject {
         if prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now) }
     }
 
-    func open(_ files: [URL], with app: Entry) { NSWorkspace.shared.open(files, withApplicationAt: app.url, configuration: .init()) }
+    func open(_ files: [URL], with app: Entry) { NSWorkspace.shared.open(files, withApplicationAt: app.url, configuration: NSWorkspace.OpenConfiguration()) }
 }
 
 /// A row of icons that swell as the pointer comes near, like the Dock.

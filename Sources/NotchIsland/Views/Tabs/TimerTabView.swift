@@ -106,45 +106,47 @@ struct CountdownView: View {
 
     private var startOptions: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
-                CardTitle("Timer", symbol: "timer", color: .orange)
+            // (No title: what it starts is the dial beside it.)
+            VStack(spacing: 8) {
                 Button { timer.start(minutes: Double(picked)) } label: {
-                    Label("Start \(picked) min", systemImage: "play.fill")
-                        .contentTransition(.numericText())
-                }
-                .buttonStyle(PillButtonStyle(tint: .orange, prominent: true))
-                Spacer(minLength: 0)
-                HStack(spacing: 6) {
-                    ForEach(Array(prefs.timerPresets.enumerated()), id: \.offset) { _, minutes in
-                        Button("\(minutes)m") { timer.start(minutes: Double(minutes)) }
+                    HStack {
+                        Label("Start", systemImage: "play.fill")
+                        Spacer(minLength: 4)
+                        Text("\(picked) min").contentTransition(.numericText())
                     }
                 }
-                .buttonStyle(PillButtonStyle(tint: .orange))
-                .lineLimit(1)
-                .fixedSize()
-                .help("Change these in Settings → Timer & Calendar")
+                .buttonStyle(WideButtonStyle(tint: .orange))
+                .frame(maxHeight: 50)
+                HStack(spacing: 8) {
+                    ForEach(Array(prefs.timerPresets.enumerated()), id: \.offset) { _, minutes in
+                        Button { timer.start(minutes: Double(minutes)) } label: {
+                            VStack(spacing: 0) {
+                                Text("\(minutes)").font(.system(size: 17, weight: .semibold))
+                                Text("min").font(.system(size: 10.5, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                            }
+                        }
+                        .accessibilityLabel("Start \(minutes) minutes")
+                    }
+                }
+                .buttonStyle(WideButtonStyle(prominent: false))
+                .help("Change these in Settings → Time & Weather")
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(9)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .islandCard()
             .staggerIn(0)
 
-            VStack(alignment: .leading, spacing: 8) {
-                CardTitle("Focus Session", symbol: "brain.head.profile", color: .orange)
-                Text("\(prefs.pomodoroFocus) min focus · \(prefs.pomodoroShortBreak) min break · \(prefs.pomodoroRounds) rounds")
-                    .font(.system(size: 11))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.85)
-                    .foregroundStyle(.white.opacity(0.6))
-                HStack(spacing: 8) {
-                    Label("Today \(stats.todayMinutes) min", systemImage: "checkmark.seal.fill")
-                    if stats.streak > 0 {
-                        Label("\(stats.streak)-day streak", systemImage: "flame.fill").foregroundStyle(.orange)
-                    }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    CardTitle("Focus Session", symbol: "brain.head.profile", color: .orange)
+                    Spacer(minLength: 0)
+                    if stats.streak > 1 { Label("\(stats.streak) days", systemImage: "flame.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange).help("Days in a row") }
                 }
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.6))
-                .help("This week: \(stats.weekMinutes) min")
+                Text("\(prefs.pomodoroFocus) min focus, \(prefs.pomodoroShortBreak) min break, \(prefs.pomodoroRounds) times")
+                    .font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(.white.opacity(0.6))
+                Text(stats.todayMinutes == 0 ? "None yet today" : "\(stats.todayMinutes) min today, \(stats.weekMinutes) this week")
+                    .font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(.white.opacity(0.6))
+                Spacer(minLength: 2)
                 Button {
                     timer.startPomodoro(.init(
                         focus: Double(prefs.pomodoroFocus), shortBreak: Double(prefs.pomodoroShortBreak),
@@ -153,9 +155,10 @@ struct CountdownView: View {
                 } label: {
                     Label("Start Focus", systemImage: "play.fill")
                 }
-                .buttonStyle(PillButtonStyle(tint: .orange, prominent: true))
+                .buttonStyle(WideButtonStyle(prominent: false))
+                .frame(height: 38)
             }
-            .padding(12)
+            .padding(.top, 9).padding([.horizontal, .bottom], 9)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()
             .staggerIn(1)
@@ -408,7 +411,7 @@ struct TimerDial: View {
                     .onEnded { _ in dragging = false }
             )
             .animation(.spring(response: 0.22, dampingFraction: 0.8), value: minutes)
-            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: dragging)
+            .animation(Motion.quick, value: dragging)
         }
         .accessibilityElement()
         .accessibilityLabel("Timer length")

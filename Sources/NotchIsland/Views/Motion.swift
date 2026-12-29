@@ -1,5 +1,20 @@
 import SwiftUI
 
+/// The springs everything in the island moves with. One small set, so that one thing answers like the next, and none of them
+/// wobbles: what people switch off first in apps like this one is the jiggle.
+enum Motion {
+    /// A press: down at once, and back without a bounce.
+    static let press = Animation.spring(response: 0.22, dampingFraction: 0.82)
+    /// Something small that changes: a highlight, an icon, a line in a list.
+    static let quick = Animation.spring(response: 0.28, dampingFraction: 0.88)
+    /// Something that goes from one place to another.
+    static let move = Animation.spring(response: 0.36, dampingFraction: 0.88)
+    /// Something large: a card, a page.
+    static let page = Animation.spring(response: 0.44, dampingFraction: 0.9)
+    /// The few things that are meant to be lively: a tick, a lock that opens.
+    static let pop = Animation.spring(response: 0.36, dampingFraction: 0.68)
+}
+
 // Item-level motion shared by the shelf, the baskets and the clipboard.
 
 extension AnyTransition {
@@ -98,7 +113,7 @@ struct ParallaxTilt: ViewModifier {
                             tilt = CGSize(width: (p.x / size.width - 0.5) * 2, height: (p.y / size.height - 0.5) * 2)
                         }
                     case .ended:
-                        withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { tilt = .zero }
+                        withAnimation(Motion.pop) { tilt = .zero }
                     }
                 }
         }

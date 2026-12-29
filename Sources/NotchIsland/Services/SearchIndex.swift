@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 struct Find: Identifiable {
     enum Kind: String {
         case answer = "", action = "Action", app = "App", module = "Module", setting = "Settings", command = "Command", file = "File", clip = "Clipboard", emoji = "Emoji",
-             shortcut = "Shortcut", event = "Calendar", ask = "Ask"
+             shortcut = "Shortcut", event = "Calendar", ask = "Ask", web = "Web"
 
         /// How much a good name counts, so that "notes" is the app before it's a file called Notes.
         var weight: Double {
@@ -21,7 +21,7 @@ struct Find: Identifiable {
             case .file: return 0.72
             case .clip: return 0.58
             case .emoji: return 0.52
-            case .ask: return 0.3
+            case .ask, .web: return 0.3
             }
         }
 
@@ -89,7 +89,7 @@ final class SearchIndex {
 
     func chose(_ find: Find, for typed: String) {
         // (Answers and questions are different every time.)
-        guard !model.prefs.incognito, ![.answer, .action, .ask, .clip, .event].contains(find.kind) else { return }
+        guard !model.prefs.incognito, ![.answer, .action, .ask, .web, .clip, .event].contains(find.kind) else { return }
         memory.chose(find.id, for: typed)
         if let data = try? JSONEncoder().encode(memory) { UserDefaults.standard.set(data, forKey: "searchMemory") }
     }
@@ -147,7 +147,7 @@ final class SearchIndex {
                 if scope == .emoji || scope == .all && q.count > 2 { found += self.emoji(q, all: scope == .emoji, memory) }
                 // What you usually mean goes first.
                 for i in found.indices { found[i].score += memory.boost(found[i].id, typed: typed) }
-                if scope == .all, !typed.isEmpty { found += self.answers(typed, home: home, best: found.map(\.score).max() ?? 0) }
+                if scope == .all, !typed.isEmpty { found += self.answers(typed, home: home, beside: found) }
                 let ready = found
                 DispatchQueue.main.async {
                     guard mine == self.run else { return }
@@ -266,16 +266,23 @@ final class SearchIndex {
         let type = UTType(filenameExtension: url.pathExtension) ?? (url.pathExtension.isEmpty ? .folder : .data)
         // Opened lately: up to a tenth better.
         let fresh = used.map { max(0, 1 - Date().timeIntervalSince($0) / (30 * 86400)) } ?? 0
-        return Find(id: "file:" + path, kind: .file, picture: .file(type), title: url.lastPathComponent, detail: folder == "~" ? "Home" : folder, score: match * Find.Kind.file.weight + 0.1 * fresh,
+        return Find(id: "file:" + path, kind: .file, picture: .file(type), title: url.lastPathComponent, detail: folder == "~" ? "Home" : folder, score: match * Find.Kind.file.weight + 0.1 * fresh + (isOwn(path) ? 0.08 : -0.03 * Double(min(max(path.split(separator: "/").count - 5, 0), 6))),
                     file: url, other: .init(verb: "Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }) { NSWorkspace.shared.open(url) }
     }
+
+    /// Where people keep what they made themselves, rather than what some tool has put on the disk.
+    private static let ownFolders = ["Desktop", "Documents", "Downloads", "Pictures", "Movies", "Music", "Library/Mobile Documents", "Library/CloudStorage"].map { NSHomeDirectory() + "/" + $0 }
+    private static func isOwn(_ path: String) -> Bool { ownFolders.contains { path.hasPrefix($0 + "/") } }
 
     /// Asks Spotlight for names. With nothing typed: what you've opened in the last days.
     private static func files(_ typed: String, _ memory: SearchMemory) -> [Find] {
         let words = typed.split(separator: " ").map { $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"").replacingOccurrences(of: "*", with: "\\*") }
         let noApps = "kMDItemContentTypeTree != \"com.apple.application\"cd"
-        var list = words.isEmpty ? ask("kMDItemLastUsedDate >= $time.now(-1209600) && \(noApps) && kMDItemContentTypeTree != \"public.folder\"cd")
-            : ask(words.map { "kMDItemDisplayName == \"\($0)*\"cdw" }.joined(separator: " && ") + " && " + noApps)
+        // Your own folders first: a developer's Mac has thousands of files called "report" that nobody is looking for.
+        let question = words.isEmpty ? "kMDItemLastUsedDate >= $time.now(-1209600) && \(noApps) && kMDItemContentTypeTree != \"public.folder\"cd"
+            : words.map { "kMDItemDisplayName == \"\($0)*\"cdw" }.joined(separator: " && ") + " && " + noApps
+        var list = ask(question, in: ownFolders)
+        if list.count < 60 { list += ask(question).filter { !isOwn($0.path) } }
         if list.isEmpty, typed.count > 2 { list = ask(words.map { "kMDItemDisplayName == \"*\($0)*\"cd" }.joined(separator: " && ") + " && " + noApps) }
         let q = QuickMatch.fold(typed)
         var finds = list.map { found -> Find in
@@ -288,9 +295,9 @@ final class SearchIndex {
         return Array(finds.prefix(60))
     }
 
-    private static func ask(_ question: String) -> [(path: String, used: Date?)] {
+    private static func ask(_ question: String, in folders: [String]? = nil) -> [(path: String, used: Date?)] {
         guard let query = MDQueryCreate(kCFAllocatorDefault, question as CFString, nil, nil) else { return [] }
-        MDQuerySetSearchScope(query, [kMDQueryScopeHome] as CFArray, 0)
+        MDQuerySetSearchScope(query, (folders ?? [kMDQueryScopeHome as String]) as CFArray, 0)
         MDQuerySetMaxCount(query, 400)
         guard MDQueryExecute(query, CFOptionFlags(kMDQuerySynchronous.rawValue)) else { return [] }
         let library = NSHomeDirectory() + "/Library/"
@@ -298,11 +305,13 @@ final class SearchIndex {
         for i in 0..<MDQueryGetResultCount(query) {
             guard let raw = MDQueryGetResultAtIndex(query, i) else { continue }
             let item = Unmanaged<MDItem>.fromOpaque(raw).takeUnretainedValue()
-            guard let path = MDItemCopyAttribute(item, kMDItemPath) as? String, !path.hasPrefix(library), !path.contains("/node_modules/"), !path.contains("/.") else { continue }
+            guard let path = MDItemCopyAttribute(item, kMDItemPath) as? String, !path.hasPrefix(library) || isOwn(path), !junk.contains(where: { path.contains($0) }) else { continue }
             list.append((path, MDItemCopyAttribute(item, kMDItemLastUsedDate) as? Date))
         }
         return list
     }
+
+    private static let junk = ["/node_modules/", "/.", "/site-packages/", "/vendor/", "/DerivedData/", "/toolcache/", "/hostedtoolcache/", "/Pods/", "/__pycache__/", ".photoslibrary/", ".app/"]
 
     // MARK: Clipboard and emoji
 
@@ -344,8 +353,9 @@ final class SearchIndex {
     // MARK: Answers
 
     /// Sums, money, words, web addresses, and everything you can say to the island.
-    private func answers(_ typed: String, home: String, best: Double) -> [Find] {
+    private func answers(_ typed: String, home: String, beside found: [Find]) -> [Find] {
         var list: [Find] = []
+        let best = found.map(\.score).max() ?? 0
         func answer(_ id: String, _ symbol: String, _ color: Color, _ title: String, _ detail: String, copy: String? = nil) {
             list.append(Find(id: "answer:" + id, kind: .answer, picture: .symbol(symbol, color), title: title, detail: detail, verb: "Copy", score: 5) { [model] in model.clipboard.copyText(copy ?? title) })
         }
@@ -371,13 +381,15 @@ final class SearchIndex {
             let hint = Assistant.preview(of: intent, typed: typed)
             let isAnswer: Bool
             switch intent { case .compute, .time: isAnswer = true; default: isAnswer = false }
-            if isAnswer { if !hint.title.isEmpty { answer("sum", hint.symbol, hint.color, hint.title, hint.text) } } else {
+            // "lock" is in the list of things to do already.
+            let isListed = found.contains { $0.kind == .command && $0.score > 0.7 }
+            if isAnswer { if !hint.title.isEmpty { answer("sum", hint.symbol, hint.color, hint.title, hint.text) } } else if !isListed {
                 // A name that fits exactly is meant, even if the word could also be an order ("focus", "notes").
-                list.append(Find(id: "answer:intent", kind: .action, picture: .symbol(hint.symbol, hint.color), title: hint.title, detail: hint.text, verb: "Do It", score: best > 0.96 ? 0.95 : 3) { [model] in model.assistant.type(typed, as: intent) })
+                list.append(Find(id: "answer:intent", kind: .action, picture: .symbol(hint.symbol, hint.color), title: hint.title, detail: hint.text, verb: Self.verb(for: intent), score: best > 0.96 ? 0.95 : 3) { [model] in model.assistant.type(typed, as: intent) })
             }
         }
         if list.isEmpty, best < 0.7, typed.count > 3, !typed.contains(" "), typed.allSatisfy(\.isLetter), let meaning = Self.definition(of: typed) {
-            list.append(Find(id: "answer:word", kind: .answer, picture: .symbol("character.book.closed.fill", .brown), title: typed.capitalized, detail: meaning, verb: "Look Up", score: 0.5) {
+            list.append(Find(id: "answer:word", kind: .answer, picture: .symbol("character.book.closed.fill", .brown), title: typed.capitalized, detail: meaning, verb: "Look Up", score: 0.28) {
                 if let url = URL(string: "dict://" + (typed.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? typed)) { NSWorkspace.shared.open(url) }
             })
         }
@@ -385,8 +397,18 @@ final class SearchIndex {
         if Intelligence.isReady, typed.count > 3 {
             list.append(Find(id: "ask:model", kind: .ask, picture: .symbol("sparkles", .purple), title: "Ask “\(typed)”", detail: "Apple Intelligence, on this Mac", verb: "Ask", score: isQuestion ? 2.5 : 0.12) { [model] in model.assistant.type(typed, as: .ask(typed)) })
         }
-        list.append(Find(id: "ask:web", kind: .ask, picture: .symbol("globe", .blue), title: "Search the web for “\(typed)”", verb: "Search", score: isQuestion ? 2.4 : 0.1) { Assistant.search(typed) })
+        list.append(Find(id: "ask:web", kind: .web, picture: .symbol("globe", .blue), title: "Search the web for “\(typed)”", verb: "Search", score: isQuestion ? 2.4 : 0.1) { Assistant.search(typed) })
         return list
+    }
+
+    private static func verb(for intent: VoiceIntent) -> String {
+        switch intent {
+        case .timer, .alarm, .focus: return "Start"
+        case .event, .reminder, .todo, .note: return "Add"
+        case .volume, .brightness, .set: return "Change"
+        case .weather, .battery, .nextEvent, .date, .timeLeft: return "Show"
+        default: return "Do It"
+        }
     }
 
     private static func sum(_ value: Double, _ code: String) -> String { value.formatted(.currency(code: code).precision(.fractionLength(value >= 1000 && value == value.rounded() ? 0 : 2))) }
@@ -450,7 +472,7 @@ final class SearchIndex {
     private lazy var commands: [Find] = {
         let model = self.model
         func make(_ id: String, _ title: String, _ symbol: String, _ color: Color, _ detail: String = "", _ go: @escaping () -> Void) -> Find {
-            Find(id: "do:" + id, kind: .command, picture: .symbol(symbol, color), title: title, detail: detail, verb: "Do It", go: go)
+            Find(id: "do:" + id, kind: .command, picture: .symbol(symbol, color), title: title, detail: detail == "Switch" ? "" : detail, verb: detail == "Switch" ? "Switch" : "Do It", go: go)
         }
         /// Once the notch has closed again.
         func after(_ go: @escaping () -> Void) -> () -> Void { { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: go) } }
@@ -501,7 +523,7 @@ final class SearchIndex {
     private static let extraWords: [String: [String]] = {
         var words: [String: [String]] = [
             "do:lock": ["lock mac"], "do:displayoff": ["screen off", "display off"], "do:sleep": ["suspend"], "do:restart": ["reboot"], "do:shutdown": ["power off", "turn off mac"], "do:logout": ["sign out"],
-            "do:dark": ["light mode", "appearance", "theme"], "do:awake": ["caffeine", "caffeinate", "no sleep", "amphetamine"], "do:mic": ["mute", "microphone"], "do:shot": ["screenshot", "capture area", "screen grab"],
+            "do:wifi": ["wifi", "wireless"], "do:night": ["warm screen", "blue light"], "do:dark": ["light mode", "appearance", "theme"], "do:awake": ["caffeine", "caffeinate", "no sleep", "amphetamine"], "do:mic": ["mute", "microphone"], "do:shot": ["screenshot", "capture area", "screen grab"],
             "do:shotwindow": ["screenshot window"], "do:record": ["screen recording", "record video"], "do:ocr": ["ocr", "read text", "qr code", "scan text"], "do:colour": ["color picker", "colour picker", "eyedropper", "pick color"],
             "do:focus": ["pomodoro", "concentrate"], "do:dictate": ["voice", "talk", "assistant"], "do:clean": ["clean keyboard", "wipe screen"], "do:trash": ["bin", "delete trash"], "do:speed": ["speed test", "internet speed", "wifi speed"],
             "do:desktop": ["show desktop", "hide windows"], "do:mission": ["all windows"], "do:paper": ["eye comfort", "grain"], "do:incognito": ["private"], "do:settings": ["preferences", "options"], "do:basket": ["file basket", "drop zone"],

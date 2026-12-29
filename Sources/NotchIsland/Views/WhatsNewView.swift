@@ -5,28 +5,26 @@ struct WhatsNewView: View {
     static let version = "12.0"
     static let size = CGSize(width: 660, height: 600)
     let onDone: () -> Void
-    @StateObject private var ring = RingModel()
     @State private var act = NotchStage.Act.closed
-    @State private var flight: CGFloat?
-    /// macOS withdraws Accessibility with every update of an app that isn't signed by a registered developer.
+    /// 12.0 has a signature of its own, so macOS wants to be asked once more.
     @State private var needsAccess = PermissionRepair.needsAccessibility
     @State private var askedForAccess = PermissionRepair.needsAccessibility
     @Environment(\.accessibilityReduceMotion) private var isCalm
     private let recheck = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private let items: [(title: String, text: String)] = [
-        ("Any size you like", "Pull a lower corner of the open island. Everything in it grows and shrinks along; more in Settings → Look."),
-        ("Edit photos, sort PDFs", "Crop, light, colour and ready-made looks. Put PDF pages in order, merge them, make scans searchable."),
-        ("A calmer island", "The row starts with the modules people use most. ⋯ shows all of them by name; right-click one to keep it in the row."),
-        ("Paste in order", "Choose several things you copied. Every ⌘V pastes the next one.")
+        ("All your apps", "Favourites that swell under the pointer, every app by name, and the menu bar icons your notch hides. Drop a file on an app to open it there."),
+        ("Motion without the wobble", "One set of springs for everything, and what opens is ready before you get there."),
+        ("Pages, redrawn", "Tall sliders in Controls, a clearer Timer and Dashboard, and titles you can read on any wallpaper."),
+        ("Permissions that stay", "Allow them once more for this version. From now on, updates keep them.")
     ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            NotchStage(act: act, style: .black, ring: ring, flight: flight).frame(height: 246)
+            NotchStage(act: act, style: .black).frame(height: 246)
             VStack(alignment: .leading, spacing: 0) {
-                Text("Drop a file on the notch. Pick what it becomes.").font(.system(size: 24, weight: .bold)).padding(.top, 26)
-                Text("Photos, films, sound, PDFs, Word, Excel, e-books, archives and fonts. It all happens on this Mac, and your original stays as it is.")
+                Text("Search grows out of the notch.").font(.system(size: 24, weight: .bold)).padding(.top, 26)
+                Text("Press ⌃⌥K and type an app, a file, a sum, a price in dollars, or “tea 4 min timer”. It learns what you mean, and what you type stays on this Mac.")
                     .font(.system(size: 13.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 5)
                 Grid(alignment: .topLeading, horizontalSpacing: 32, verticalSpacing: 18) {
                     ForEach([0, 2], id: \.self) { row in GridRow { ForEach(row..<row + 2, id: \.self) { item(items[$0]) } } }
@@ -36,7 +34,7 @@ struct WhatsNewView: View {
                 HStack(spacing: 10) {
                     if askedForAccess {
                         Image(systemName: needsAccess ? "hand.raised.fill" : "checkmark.circle.fill").foregroundStyle(needsAccess ? Color.orange : Color.green).contentTransition(.symbolEffect(.replace))
-                        Text(needsAccess ? "macOS wants Accessibility allowed again after an update." : "Accessibility is allowed.").font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text(needsAccess ? "Allow Accessibility once more, and from now on it stays." : "Accessibility is allowed.").font(.system(size: 12)).foregroundStyle(.secondary)
                         if needsAccess { Button("Allow…") { PermissionCenter.shared.ask(.accessibility) } }
                     }
                     Spacer(minLength: 0)
@@ -60,26 +58,23 @@ struct WhatsNewView: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
-    /// A photo is dragged to the notch, finds its format, and comes out as one. Once, then it stays on the ring.
+    /// Somebody types, and it finds. Once, then it rests on the last one.
     private func play() async {
-        ring.preview(.photo)
         func wait(_ seconds: Double) async -> Bool { (try? await Task.sleep(for: .seconds(seconds))) != nil }
-        guard !isCalm else { act = .ring; return }
+        let safari = [NotchStage.Line(app: "/Applications/Safari.app", title: "Safari", verb: "Open"), .init(symbol: "globe", color: .blue, title: "Search the web for “saf”", verb: "Web")]
+        let sum = [NotchStage.Line(symbol: "equal", color: .orange, title: "45", detail: "18% of 250", verb: "Copy")]
+        let tea = [NotchStage.Line(symbol: "timer", color: .orange, title: "Timer: Tea", detail: "4 min", verb: "Start")]
+        guard !isCalm else { act = .search("tea 4 min timer", tea); return }
         guard await wait(0.7) else { return }
-        flight = 0
-        withAnimation(.timingCurve(0.35, 0, 0.2, 1, duration: 1.15)) { flight = 1 }
-        guard await wait(0.72) else { return }
-        act = .ring
-        guard await wait(0.75) else { return }
-        for place in [0.12, 0.2, 0.29] {
-            withAnimation { ring.point(at: place) }
-            guard await wait(0.42) else { return }
+        act = .search("", [])
+        guard await wait(0.8) else { return }
+        for (words, lines) in [("saf", safari), ("18% of 250", sum), ("tea 4 min timer", tea)] {
+            for n in 1...words.count {
+                // (What it finds appears with the last letter that matters.)
+                act = .search(String(words.prefix(n)), n >= min(words.count, 3) && n > words.count - 2 ? lines : [])
+                guard await wait(words[words.index(words.startIndex, offsetBy: n - 1)] == " " ? 0.11 : 0.065) else { return }
+            }
+            guard await wait(1.7) else { return }
         }
-        guard await wait(0.35) else { return }
-        flight = nil
-        act = .made
-        guard await wait(2.4) else { return }
-        ring.preview(.photo)
-        act = .ring
     }
 }

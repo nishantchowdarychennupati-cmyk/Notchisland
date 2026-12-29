@@ -161,7 +161,7 @@ final class FloatingBasket: ObservableObject {
     // MARK: Items
 
     func add(_ urls: [URL]) {
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.7)) {
+        withAnimation(Motion.move) {
             for url in urls where !items.contains(url) { items.append(url) }
         }
         scheduleCollapse()
@@ -240,7 +240,7 @@ final class FloatingBasket: ObservableObject {
             frame.origin.x = min(max(frame.origin.x, f.minX + 8), f.maxX - size.width - 8)
             frame.origin.y = min(max(frame.origin.y, f.minY + 8), f.maxY - size.height - 8)
         }
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) { isCollapsed = collapsed }
+        withAnimation(Motion.move) { isCollapsed = collapsed }
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.32
             ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1)
@@ -424,7 +424,7 @@ private struct BasketView: View {
                 .allowsHitTesting(false)
         )
         .scaleEffect(basket.isTargeted ? 1.03 : 1)
-        .animation(.spring(response: 0.28, dampingFraction: 0.7), value: basket.isTargeted)
+        .animation(Motion.quick, value: basket.isTargeted)
     }
 
     private var header: some View {

@@ -120,7 +120,7 @@ struct WelcomeView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 5), spacing: 7) {
                 ForEach(IslandTab.standardOrder.filter { $0 != .home }) { tab in
                     let on = prefs.isEnabled(tab)
-                    Button { withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) { prefs.setEnabled(tab, !on) } } label: {
+                    Button { withAnimation(Motion.move) { prefs.setEnabled(tab, !on) } } label: {
                         HStack(spacing: 6) {
                             Image(systemName: tab.symbol).font(.system(size: 11.5, weight: .semibold)).frame(width: 16)
                             Text(tab.shortTitle).font(.system(size: 11.5, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)

@@ -484,7 +484,7 @@ struct EditorChip: ButtonStyle {
         configuration.label.font(.system(size: 12, weight: .semibold)).foregroundStyle(isOn ? .black : .white.opacity(isEnabled ? 0.85 : 0.25)).frame(maxWidth: .infinity).frame(minHeight: 30)
             .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(isOn ? 0.95 : configuration.isPressed ? 0.2 : 0.09)))
             .contentShape(Rectangle())
-            .scaleEffect(configuration.isPressed ? 0.95 : 1).animation(.spring(response: 0.22, dampingFraction: 0.7), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.95 : 1).animation(Motion.press, value: configuration.isPressed)
     }
 }
 
@@ -495,7 +495,7 @@ struct EditorButton: ButtonStyle {
         configuration.label.font(.system(size: 13, weight: .semibold)).foregroundStyle(isMain ? .black.opacity(isEnabled ? 1 : 0.5) : .white.opacity(0.9)).frame(maxWidth: .infinity).frame(height: 34)
             .background(Capsule().fill(.white.opacity(isMain ? (isEnabled ? (configuration.isPressed ? 0.8 : 0.95) : 0.3) : configuration.isPressed ? 0.2 : 0.1)))
             .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.96 : 1).animation(.spring(response: 0.22, dampingFraction: 0.7), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1).animation(Motion.press, value: configuration.isPressed)
     }
 }
 
