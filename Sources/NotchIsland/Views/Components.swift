@@ -1196,3 +1196,35 @@ private struct SpinningContent<C: View>: View {
             .onAppear { turned = true }
     }
 }
+
+// MARK: - Long lists and texts
+
+/// A long text that's only laid out where you look. (You can select within a block of some forty lines.)
+struct LongText: View {
+    let pieces: TextPieces
+    var spacing: CGFloat = 0
+
+    var body: some View {
+        // (Newlines at either end would only be empty space.)
+        if let first = pieces.list.first, pieces.list.count == 1 {
+            Text(first.text.trimmingCharacters(in: .newlines))
+        } else {
+            LazyVStack(alignment: .leading, spacing: spacing) {
+                ForEach(pieces.list) { piece in
+                    Text(piece.id == pieces.list.last?.id ? piece.text.trimmingCharacters(in: .newlines) : piece.text).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+    }
+}
+
+/// Rows under each other. A long list only builds those in view.
+struct Rows<Content: View>: View {
+    let count: Int
+    var spacing: CGFloat = 0
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if count > 30 { LazyVStack(alignment: .leading, spacing: spacing, content: content) } else { VStack(alignment: .leading, spacing: spacing, content: content) }
+    }
+}

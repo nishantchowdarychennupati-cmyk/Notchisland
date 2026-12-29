@@ -10,7 +10,7 @@ plain() { sed -e 's/^import AppKit$/import Foundation/' -e 's/^import ImageIO$/i
 net() { printf 'import Foundation\n#if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif\n'; plain "$1"; }
 prepare() { # suite folder
   case $1 in
-    words)    net $S/Services/LyricsService.swift > $2/LyricsService.swift; cp $S/Model/{QuickTimer,SongTitle,TextTools,PasteOrder}.swift $2/;;
+    words)    net $S/Services/LyricsService.swift > $2/LyricsService.swift; cp $S/Model/{QuickTimer,SongTitle,TextTools,PasteOrder,TextPieces}.swift $2/;;
     players)  net $S/Services/MediaController.swift | sed -e 's/\[CFString: Any\]/[String: Any]/' -e 's/ as CFDictionary)/ )/' -e 's/ as CFData,/ ,/' > $2/MediaController.swift; cp $S/Services/PlayerChoice.swift $2/;;
     typing)   cp $S/Model/{VoiceIntent,QuickThinking,SpokenName,TextTools}.swift $S/Services/SpeedTest.swift $2/
               python3 - "$S" "$2/Extract.swift" <<'P'

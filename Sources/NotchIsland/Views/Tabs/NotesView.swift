@@ -22,7 +22,7 @@ struct NotesView: View {
                     Button { model.search.show(for: .note) } label: { Image(systemName: "plus") }
                         .buttonStyle(IconButtonStyle(size: 20))
                         .hint("Add a line")
-                    if !notes.scratchpad.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if notes.scratchpad.contains(where: { !$0.isWhitespace }) {
                         Button { model.sendToAppleNotes() } label: { Image(systemName: "square.and.arrow.up") }
                             .buttonStyle(IconButtonStyle(size: 20))
                             .hint("Send a copy to Apple’s Notes")
@@ -34,7 +34,7 @@ struct NotesView: View {
                 if notes.scratchpad.isEmpty {
                     EmptyHint(symbol: "note.text", text: "Ideas, numbers, half a sentence", button: "Write Something…") { model.search.show(for: .note) }
                 } else { ScrollView(.vertical, showsIndicators: false) {
-                    Text(notes.scratchpad)
+                    LongText(pieces: notes.scratchpadPieces, spacing: 2)
                         .font(.system(size: 13))
                         .lineSpacing(2)
                         .foregroundStyle(Color.white.opacity(0.9))
@@ -64,7 +64,7 @@ struct NotesView: View {
                 if notes.todos.isEmpty {
                     EmptyHint(symbol: "checklist", text: "Nothing to do yet", button: "Add One…") { model.search.show(for: .todo) }
                 } else { ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 1) {
+                    Rows(count: notes.todos.count, spacing: 1) {
                         ForEach(notes.todos) { item in
                             Button { withAnimation(islandSpring) { notes.toggle(item) } } label: {
                                 HStack(spacing: 7) {

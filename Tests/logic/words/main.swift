@@ -64,4 +64,20 @@ let three = ["one", "two", "three"]
 for (keys, late) in [([0, 0.6, 1.2], 0.0), ([0, 0.6, 1.2], 0.59), ([0, 0.2, 0.4], 0.01), ([0, 0.2, 0.4], 0.19), ([0, 3, 6], 0.02), ([0, 3, 6], 1.4), ([0, 0.3, 5], 0.25), ([0, 1.6, 1.8], 0.15)] { eq(pasted(at: keys, reads: late), three, "in order \(keys) read after \(late)") }
 eq(pasted(at: [0, 0.4, 0.8, 1.2], reads: 0.1), three + ["three"], "the last one stays")
 do { var o = PasteOrder(count: 2); eq(o.next, 0, "first"); _ = o.press(); eq(o.next, 1, "second is next"); eq(o.isDone, false, "one to go"); _ = o.press(); eq(o.isDone, true, "done") }
+// Long texts in blocks
+func joined(_ p: TextPieces) -> String { p.list.map(\.text).joined(separator: "\n") }
+do {
+  eq(TextPieces("").list.count, 0, "nothing"); eq(TextPieces("one line").list.map(\.text), ["one line"], "one line"); eq(TextPieces("a\n\nb\n").list.map(\.text), ["a\n\nb\n"], "short stays whole"); eq(TextPieces("a\r\nb").list.map(\.text), ["a\nb"], "Windows lines")
+  let long = (1...6000).map { "Line \($0) of a long note" }.joined(separator: "\n"), p = TextPieces(long)
+  eq(joined(p), long, "nothing lost"); eq(p.list.count, 150, "blocks"); eq(p.list.allSatisfy { $0.text.split(separator: "\n").count == 40 }, true, "forty lines each"); eq(p.size, long.utf8.count, "size")
+  var q = TextPieces(); var from = long.startIndex
+  while from < long.endIndex { let to = long.index(from, offsetBy: Int.random(in: 1...700), limitedBy: long.endIndex) ?? long.endIndex; q.append(String(long[from..<to])); from = to }
+  eq(joined(q), long, "in scraps"); eq(q.list.map(\.text), p.list.map(\.text), "the same blocks"); eq(Set(q.list.map(\.id)).count, q.list.count, "each its own number")
+  let before = q.list; q.append("\nmore"); eq(Array(q.list.prefix(before.count - 1)), Array(before.prefix(before.count - 1)), "only the end changes")
+  q.keep(50_000); eq(q.size <= 50_000 && q.size > 45_000, true, "lets go of the oldest"); eq(q.list.last!.text.hasSuffix("more"), true, "keeps the end"); eq(q.list.first!.id > 0, true, "and their numbers")
+  let endless = String(repeating: "word ", count: 5000), e = TextPieces(endless); eq(e.list.map(\.text).joined(), endless, "an endless line, nothing lost"); eq(e.list.allSatisfy { $0.text.utf8.count <= 4000 && $0.text.hasSuffix("word ") }, true, "cut after words")
+  let family = String(repeating: "👨‍👩‍👧‍👦", count: 900), f = TextPieces(family); eq(f.list.map(\.text).joined(), family, "families stay together"); eq(f.list.allSatisfy { $0.text.count * 25 == $0.text.utf8.count }, true, "none torn apart")
+  let mixed = (0..<900).map { $0 % 7 == 0 ? "" : $0 % 50 == 3 ? String(repeating: "é€ ", count: 1500) : "x\($0)" }.joined(separator: "\n"), m = TextPieces(mixed); eq(m.list.map(\.text).joined().filter { $0 != "\n" }, mixed.filter { $0 != "\n" }, "mixed"); eq(m.list.dropLast().contains { $0.text.isEmpty }, false, "no empty blocks")
+  let t = Date(); for _ in 0..<5 { _ = TextPieces(long) }; print(String(format: "160,000 letters in blocks: %.1f ms", Date().timeIntervalSince(t) * 200))
+}
 print(bad == 0 ? "ALL \(n) PASS" : "\(bad) of \(n) failed")

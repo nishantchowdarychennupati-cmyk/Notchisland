@@ -10,6 +10,7 @@ struct TeleprompterView: View {
     let accent: Color
     /// Where each word sits, for following your voice.
     @State private var layout: ScriptLayout?
+    @State private var pieces = TextPieces()
     @State private var textWidth: CGFloat = 0
 
     init(model: IslandModel, prefs: Preferences, accent: Color) {
@@ -38,13 +39,17 @@ struct TeleprompterView: View {
             controls
                 .frame(width: 124)
         }
-        .onAppear { tp.loop = prefs.tpLoop }
+        .onAppear {
+            tp.loop = prefs.tpLoop
+            pieces = TextPieces(script)
+        }
         .onChange(of: prefs.tpLoop) { _, loop in tp.loop = loop }
         .onChange(of: prefs.teleprompterIndex) { _, _ in
             pacer.stop()
             tp.reset()
         }
-        .onChange(of: script) { _, _ in
+        .onChange(of: script) { _, script in
+            pieces = TextPieces(script)
             pacer.stop()
             if !tp.isActive { tp.reset() }
         }
@@ -81,12 +86,7 @@ struct TeleprompterView: View {
             ZStack(alignment: .topLeading) {
                 TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !tp.isPlaying && !tp.isGliding)) { context in
                     let offset = tp.offset(at: context.date)
-                    Text(script)
-                        .font(.system(size: prefs.tpFontSize, weight: .semibold, design: .rounded))
-                        .lineSpacing(prefs.tpFontSize * 0.3)
-                        .multilineTextAlignment(prefs.tpCenter ? .center : .leading)
-                        .foregroundStyle(script.isEmpty ? Color.white.opacity(0.4) : Color.white)
-                        .frame(width: max(geo.size.width - 32, 50), alignment: prefs.tpCenter ? .center : .leading)
+                    ScriptText(pieces: pieces, fontSize: prefs.tpFontSize, isCentred: prefs.tpCenter, width: max(geo.size.width - 32, 50), top: offset - readingY, viewHeight: geo.size.height)
                         .fixedSize(horizontal: false, vertical: true)
                         .background(GeometryReader { text in
                             Color.clear.preference(key: ScriptHeightKey.self, value: text.size.height)
@@ -243,6 +243,54 @@ struct TeleprompterView: View {
         prefs.teleprompterIndex = (prefs.currentScriptIndex + delta + count) % count
     }
 
+}
+
+/// The script in blocks. Those far from what you're reading only keep their place: one text as long as a speech would be a
+/// picture of hundreds of megabytes, and past a certain height macOS draws it blurred.
+private struct ScriptText: View {
+    let pieces: TextPieces
+    let fontSize: Double
+    let isCentred: Bool
+    let width: CGFloat
+    /// Where the window begins, from the top of the script.
+    let top: CGFloat
+    let viewHeight: CGFloat
+    /// How high each block is, once it has been laid out. Another size of letters or window starts again.
+    @State private var heights: [Int: CGFloat] = [:]
+    private var kind: String { "\(fontSize)|\(width)" }
+
+    var body: some View {
+        let gap = fontSize * 0.3, list = pieces.list, near = visible(gap)
+        VStack(alignment: .leading, spacing: gap) {
+            ForEach(list) { piece in
+                if let height = heights[piece.id], !near.contains(piece.id) { Color.clear.frame(width: width, height: height) } else {
+                    Text(piece.text)
+                        .font(.system(size: fontSize, weight: .semibold, design: .rounded))
+                        .lineSpacing(gap)
+                        .multilineTextAlignment(isCentred ? .center : .leading)
+                        .foregroundStyle(.white)
+                        .frame(width: width, alignment: isCentred ? .center : .leading)
+                        .background(GeometryReader { block in
+                            let height = block.size.height
+                            Color.clear.onAppear { if heights[piece.id] != height { heights[piece.id] = height } }.onChange(of: height) { _, new in heights[piece.id] = new }
+                        })
+                }
+            }
+        }
+        .onChange(of: kind) { _, _ in heights = [:] }
+        .onChange(of: pieces) { _, _ in heights = [:] }
+    }
+
+    /// The blocks in the window, and those within a page of it.
+    private func visible(_ gap: CGFloat) -> Set<Int> {
+        var y: CGFloat = 0, near = Set<Int>()
+        for piece in pieces.list {
+            guard let height = heights[piece.id] else { return Set(pieces.list.map(\.id)) }
+            if y + height > top - viewHeight, y < top + 2 * viewHeight { near.insert(piece.id) }
+            y += height + gap
+        }
+        return near
+    }
 }
 
 private struct ScriptHeightKey: PreferenceKey {

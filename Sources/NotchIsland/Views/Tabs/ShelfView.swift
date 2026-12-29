@@ -182,8 +182,8 @@ private struct RecentFileView: View {
         VStack(spacing: 4) {
             FileThumbnail(url: url, size: 46)
             Text(url.lastPathComponent)
-                .font(.system(size: 11, weight: .medium)).lineLimit(2).multilineTextAlignment(.center)
-                .frame(width: 74)
+                .font(.system(size: 11, weight: .medium)).lineLimit(2, reservesSpace: true).truncationMode(.middle).multilineTextAlignment(.center)
+                .frame(width: 80)
         }
         .padding(5)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(hovering ? 0.1 : 0)))
@@ -235,9 +235,10 @@ struct ShelfItemView: View {
                 .animation(Motion.quick, value: folderTargeted)
             Text(url.lastPathComponent)
                 .font(.system(size: 11, weight: .medium))
-                .lineLimit(2)
+                .lineLimit(2, reservesSpace: true)
+                .truncationMode(.middle)
                 .multilineTextAlignment(.center)
-                .frame(width: 76)
+                .frame(width: 80)
         }
         .padding(6)
         .background(

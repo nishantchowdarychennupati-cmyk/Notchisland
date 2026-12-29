@@ -359,6 +359,11 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             hide()
             return true
         }
+        // A whole document in one line would take seconds to lay out. Its start will do.
+        if key == "v", let text = NSPasteboard.general.string(forType: .string), text.utf8.count > 4000, let editor = field.currentEditor() as? NSTextView {
+            editor.insertText(text.prefix(2000).split(whereSeparator: \.isNewline).joined(separator: " "), replacementRange: editor.selectedRange())
+            return true
+        }
         if let action = edits[key] { return NSApp.sendAction(action, to: field.currentEditor(), from: self) }
         switch key {
         case "y":

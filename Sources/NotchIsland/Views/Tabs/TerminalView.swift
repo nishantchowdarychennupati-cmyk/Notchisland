@@ -6,8 +6,25 @@ final class QuickTerminal: ObservableObject {
     struct Entry: Identifiable {
         let id = UUID()
         let command: String
-        var output = ""
+        private(set) var output = ""
+        /// The same in blocks, for showing it.
+        private(set) var pieces = TextPieces()
         var status: Int32?
+
+        init(command: String, output: String = "", status: Int32? = nil) {
+            self.command = command
+            self.status = status
+            add(output)
+        }
+
+        mutating func add(_ text: String) {
+            output += text
+            pieces.append(output.utf8.count == text.utf8.count ? String(text.drop(while: \.isNewline)) : text)
+            // Keep memory bounded for chatty commands.
+            guard output.utf8.count > 400_000 else { return }
+            output = String(output.suffix(300_000))
+            pieces.keep(300_000)
+        }
         var isRunning: Bool { status == nil }
     }
 
@@ -78,7 +95,7 @@ final class QuickTerminal: ObservableObject {
             running = p
         } catch {
             if let i = entries.firstIndex(where: { $0.id == id }) {
-                entries[i].output = error.localizedDescription
+                entries[i].add(error.localizedDescription)
                 entries[i].status = -1
             }
         }
@@ -128,9 +145,7 @@ final class QuickTerminal: ObservableObject {
 
     private func appendOutput(_ text: String, to id: UUID) {
         guard let i = entries.firstIndex(where: { $0.id == id }) else { return }
-        entries[i].output += text
-        // Keep memory bounded for chatty commands.
-        if entries[i].output.count > 60_000 { entries[i].output = String(entries[i].output.suffix(50_000)) }
+        entries[i].add(text)
     }
 }
 
@@ -190,7 +205,7 @@ struct TerminalView: View {
                             }
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
                             if !entry.output.isEmpty {
-                                Text(entry.output.trimmingCharacters(in: .newlines))
+                                LongText(pieces: entry.pieces)
                                     .font(.system(size: 10.5, design: .monospaced))
                                     .foregroundStyle(.white.opacity(0.75))
                                     .textSelection(.enabled)
@@ -214,7 +229,9 @@ struct TerminalView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.45)))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)))
-            .onChange(of: terminal.entries.last?.output.count) { _, _ in
+            // (At the end, and it stays there while more comes in.)
+            .defaultScrollAnchor(.bottom)
+            .onChange(of: terminal.entries.last?.pieces.size) { _, _ in
                 if let last = terminal.entries.last { proxy.scrollTo(last.id, anchor: .bottom) }
             }
             .onChange(of: terminal.entries.count) { _, _ in

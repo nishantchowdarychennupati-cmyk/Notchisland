@@ -55,7 +55,7 @@ struct AgendaView: View {
                     EmptyHint(symbol: "calendar.badge.checkmark", text: calendar.selectedDay == nil ? "Nothing else coming up" : "Nothing planned", button: onAdd == nil ? "" : "New Event…") { onAdd?(.event) }
                 } else {
                     ScrollView(.vertical, showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 8) {
+                        Rows(count: list.count, spacing: 8) {
                             ForEach(list) { EventRow(event: $0) }
                         }
                     }
@@ -88,7 +88,7 @@ struct AgendaView: View {
                 EmptyHint(symbol: "checkmark.circle", text: "All done", button: onAdd == nil ? "" : "New Reminder…") { onAdd?(.reminder) }
             } else {
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    Rows(count: calendar.reminders.count, spacing: 2) {
                         ForEach(calendar.reminders) { reminder in
                             ReminderRow(reminder: reminder) {
                                 withAnimation(islandSpring) { calendar.complete(reminder) }

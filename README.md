@@ -13,7 +13,7 @@ Or build it yourself: `bash Install.command` on a Mac, or `Scripts/linux-build/`
 
 ## Search from the notch
 
-Press **⌃⌥K** and type. Apps, files, settings, emoji and what you've copied; sums, units, money (“100 usd in eur”) and words (“define ennui”); timers, events and reminders in your own words. Return does it, ⌘↩ shows a file in Finder. It learns what you mean by what you choose, and that stays on your Mac.
+Press **⌃⌥K** and type. Apps, files, settings, emoji and what you've copied; sums, units, money (“100 usd in eur”) and words (“define ennui”); timers, events and reminders in your own words. Return does it, ⌘↩ shows a file in Finder. It learns what you mean by what you choose, and that stays on your Mac. Rather ⌥Space or ⇧⌘Space? **Settings → Voice & Shortcuts**.
 
 ## Drop a file on the notch, pick what it becomes
 
@@ -35,7 +35,7 @@ MKV, WebM, AVI, FLV, OGG, Opus and WMA need [ffmpeg](https://ffmpeg.org) (free).
 
 ## What else it does
 
-![Six of the twenty modules](docs/modules.jpg)
+![Six of the twenty-one modules](docs/modules.jpg)
 
 - **Music:** any player and most websites, with covers, synced lyrics, shuffle, a volume for each app, and two players side by side. Also on the lock screen.
 - **Live activities:** timers, downloads, recordings, calls, the next event, live scores and conversions beside the notch; volume and brightness too.

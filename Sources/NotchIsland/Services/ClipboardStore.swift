@@ -25,7 +25,7 @@ struct ClipItem: Identifiable, Codable, Equatable {
     var imageURL: URL? { imagePath.map { URL(fileURLWithPath: $0) } }
 
     /// The start of the text. Laying out a whole copied document just to show four lines of it is slow.
-    var preview: String { text.count > 400 ? String(text.prefix(400)) : text }
+    var preview: String { text.utf8.count > 400 ? String(text.prefix(400)) : text }
 
     var symbol: String {
         switch kind {
@@ -51,7 +51,8 @@ struct ClipItem: Identifiable, Codable, Equatable {
     func matches(_ query: String) -> Bool {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return true }
-        return text.localizedCaseInsensitiveContains(q)
+        // (In a copied log file, its start will do.)
+        return (text.utf8.count > 50_000 ? String(text.prefix(50_000)) : text).localizedCaseInsensitiveContains(q)
             || (sourceApp ?? "").localizedCaseInsensitiveContains(q)
             || tags.contains { $0.localizedCaseInsensitiveContains(q) }
     }
@@ -114,6 +115,8 @@ final class ClipboardStore: ObservableObject {
         if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], let url = urls.first {
             item = ClipItem(text: url.path, kind: .file)
         } else if let string = pasteboard.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !string.isEmpty {
+            // Millions of letters aren't something to paste again from here, and they'd be written to disk with every copy.
+            guard string.utf8.count < 4_000_000 else { return }
             let kind = Self.kind(of: string)
             let clean = kind == .link && prefs.clipboardCleanLinks ? LinkCleaner.clean(string) : string
             if clean != string {
@@ -140,6 +143,7 @@ final class ClipboardStore: ObservableObject {
     }
 
     private static func kind(of string: String) -> ClipItem.Kind {
+        guard string.utf8.count < 5000 else { return .text }
         // Without the # it takes both letters and digits: "482913" is a code to type in, and "facade" is a word.
         if string.range(of: #"^(#[0-9A-Fa-f]{6}|(?=.*[0-9])(?=.*[A-Fa-f])[0-9A-Fa-f]{6})$"#, options: .regularExpression) != nil { return .color }
         if let url = URL(string: string), let scheme = url.scheme, ["http", "https"].contains(scheme.lowercased()), !string.contains(" ") { return .link }

@@ -195,7 +195,7 @@ struct ClipboardView: View {
 
     private var strip: some View {
         let nothing = showSnippets ? prefs.snippets.isEmpty : visible.isEmpty
-        return SideScroller(spacing: 8, isLong: !showSnippets && visible.count > 20) {
+        return SideScroller(spacing: 8, isLong: (showSnippets ? prefs.snippets.count : visible.count) > 20) {
             Group {
                 if showSnippets {
                     ForEach(Array(prefs.snippets.enumerated()), id: \.offset) { _, snippet in

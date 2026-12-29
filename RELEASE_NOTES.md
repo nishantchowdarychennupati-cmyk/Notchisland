@@ -5,8 +5,9 @@ First launch: the app isn't notarized, so go to **System Settings → Privacy & 
 
 ## New in 12.0
 
-- **Search grows out of the notch.** Press ⌃⌥K, or click the magnifying glass, and type. It finds apps, files, settings, emoji and what you've copied, and it does things: “18% of 250”, “100 usd in eur”, “tea 4 min timer”, “lunch with Sam tomorrow 1pm”, “define ennui”, “apple.com”, “lock”. ⌘1 to ⌘5 choose where to look, ⌘↩ shows a file in Finder, and a file can be dragged straight out of the list. It learns what you mean by what you choose, and that stays on your Mac.
+- **Search grows out of the notch.** Press ⌃⌥K, or click the magnifying glass, and type. It finds apps, files, settings, emoji and what you've copied, and it does things: “18% of 250”, “100 usd in eur”, “tea 4 min timer”, “lunch with Sam tomorrow 1pm”, “define ennui”, “apple.com”, “lock”. ⌘1 to ⌘5 choose where to look, ⌘↩ shows a file in Finder, and a file can be dragged straight out of the list. It learns what you mean by what you choose, and that stays on your Mac. ⌥Space or ⇧⌘Space can open it instead (Settings → Voice & Shortcuts).
 - **Apps.** A new module for what macOS took away with Launchpad: your favourites, which swell under the pointer like the Dock, and every app by name. Drop a file on an app to open it there.
+- **Icons that open while you drag.** Carry a file to the island and rest on Files, Convert or Apps for a moment: the module opens under your hand, and you let go where you want it.
 - **The menu bar icons your notch hides.** macOS leaves out icons that don't fit beside the notch without telling you. Apps → Menu Bar has all of them; click one and its menu opens. (Needs Accessibility.)
 - **Battery.** How the last day went as a curve, health, charge cycles, temperature, and how many watts go in or out. In System.
 - **Motion without the wobble.** Sixty different springs became one small set, and none of them jiggles. Presses, pages, cards and the island itself now move alike. If you liked the wobble, it's still in Settings → Look → Animation.
@@ -15,7 +16,7 @@ First launch: the app isn't notarized, so go to **System Settings → Privacy & 
 - **Pages, redrawn.** Tall sliders in Controls that give a little at either end, one big Start in Timer, a Dashboard that uses its cards, something to do on the empty Files page, and white titles you can read on any wallpaper.
 - **Permissions that stay.** Every build is now signed with the same certificate, so macOS keeps what you've allowed. Allow it once more for this version; from then on updates don't ask again.
 - **More of what you copied:** 150 things instead of 30, and long lists only draw what's in view.
-- **Fixed:** Translate trying to translate a copied colour or web address; titles out of line in Code & AI.
+- **Fixed:** Translate trying to translate a copied colour or web address; titles out of line in Code & AI; sums and prices with a decimal comma (“12,50 €”) read as 1250.
 
 ## New in 11.3
 

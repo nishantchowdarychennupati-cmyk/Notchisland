@@ -454,7 +454,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let prefs = Preferences.shared
         hotKeys.unregister(group: "main")
         if let combo = prefs.hotKey.combo {
-            hotKeys.register(keyCode: combo.key, modifiers: combo.modifiers) { [weak self] in
+            hotKeys.register(keyCode: combo.key, modifiers: combo.modifiers, tells: true) { [weak self] in
                 self?.model.toggleFromKeyboard()
             }
         }
@@ -498,7 +498,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             }
         }
         if let combo = prefs.searchKey.combo {
-            hotKeys.register(keyCode: combo.key, modifiers: combo.modifiers) { [weak self] in self?.model.search.toggle() }
+            hotKeys.register(keyCode: combo.key, modifiers: combo.modifiers, tells: true) { [weak self] in self?.model.search.toggle() }
         }
         if prefs.droppyHotKeys {
             // ⌃⌥V clipboard history (window, so you can search), ⌃⌥B baskets, ⌃⌥F file shelf.

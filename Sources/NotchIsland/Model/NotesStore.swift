@@ -9,8 +9,17 @@ struct TodoItem: Identifiable, Codable, Equatable {
 
 /// Quick notes and to-dos, saved in Application Support.
 final class NotesStore: ObservableObject {
-    @Published var scratchpad: String = "" { didSet { scheduleSave() } }
+    @Published var scratchpad: String = "" { didSet { pieces = nil; scheduleSave() } }
     @Published var todos: [TodoItem] = [] { didSet { scheduleSave() } }
+
+    private var pieces: TextPieces?
+    /// The scratchpad in blocks, for showing it.
+    var scratchpadPieces: TextPieces {
+        if let pieces { return pieces }
+        let new = TextPieces(scratchpad)
+        pieces = new
+        return new
+    }
 
     private var saveWork: DispatchWorkItem?
     private var loading = false

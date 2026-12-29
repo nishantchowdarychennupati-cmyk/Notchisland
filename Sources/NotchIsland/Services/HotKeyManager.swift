@@ -31,8 +31,35 @@ final class HotKeyManager {
         }
     }
 
-    /// `keyCode` is a virtual key code; `modifiers` is a Carbon mask (cmdKey, optionKey, ...).
-    func register(keyCode: UInt32, modifiers: UInt32, group: String = "main", handler: @escaping () -> Void) {
+    /// Why a shortcut might not do what you expect, for Settings to show. By key and modifiers.
+    final class Troubles: ObservableObject {
+        static let shared = Troubles()
+        @Published fileprivate(set) var notes: [String: String] = [:]
+        func note(_ combo: (key: UInt32, modifiers: UInt32)?) -> String? { combo.flatMap { notes["\($0.key)|\($0.modifiers)"] } }
+    }
+
+    /// Is somebody else listening for the same keys? (Ask before registering: this takes the shortcut for a moment.)
+    private func trouble(_ keyCode: UInt32, _ modifiers: UInt32) -> String? {
+        var found: Unmanaged<CFArray>?
+        if CopySymbolicHotKeys(&found) == noErr, let system = found?.takeRetainedValue() as? [[String: Any]] {
+            func number(_ entry: [String: Any], _ key: String) -> Int? { (entry[key] as? NSNumber)?.intValue }
+            if system.contains(where: { number($0, "kHISymbolicHotKeyCode") == Int(keyCode) && number($0, "kHISymbolicHotKeyModifiers") == Int(modifiers) && number($0, "kHISymbolicHotKeyEnabled") == 1 }) {
+                return "macOS uses this shortcut itself, so it may not get here. Change it in System Settings → Keyboard → Keyboard Shortcuts, or choose another."
+            }
+        }
+        var ref: EventHotKeyRef?
+        let status = RegisterEventHotKey(keyCode, modifiers, EventHotKeyID(signature: OSType(0x4E49_5350), id: 1), GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &ref)
+        if let ref { UnregisterEventHotKey(ref) }
+        return status == OSStatus(eventHotKeyExistsErr) ? "Another app listens for this shortcut, too, so both may answer. Choose another here or there." : nil
+    }
+
+    /// `keyCode` is a virtual key code; `modifiers` is a Carbon mask (cmdKey, optionKey, ...). With `tells`, Settings says when
+    /// something else has it.
+    func register(keyCode: UInt32, modifiers: UInt32, group: String = "main", tells: Bool = false, handler: @escaping () -> Void) {
+        if tells {
+            let note = trouble(keyCode, modifiers), name = "\(keyCode)|\(modifiers)"
+            if Troubles.shared.notes[name] != note { Troubles.shared.notes[name] = note }
+        }
         let id = nextID
         nextID += 1
         var ref: EventHotKeyRef?

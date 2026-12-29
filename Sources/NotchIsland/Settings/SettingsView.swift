@@ -739,9 +739,11 @@ struct GesturesPane: View {
             }
 
             Section {
+                // (What Search has isn't offered: macOS lets an app take a shortcut only once.)
                 Picker("Open or close the island", selection: $prefs.hotKey) {
-                    ForEach(HotKeyChoice.allCases) { Text($0.title).tag($0) }
+                    ForEach(HotKeyChoice.allCases.filter { $0 == prefs.hotKey || !sameKeys($0.combo, prefs.searchKey.combo) }) { Text($0.title).tag($0) }
                 }
+                ShortcutNote(combo: prefs.hotKey.combo)
                 Toggle("⌃⌥1 – ⌃⌥9 jump straight to a tab", isOn: $prefs.tabHotKeys)
                 Toggle("⌃⌥M mutes the microphone for every app", isOn: $prefs.muteHotKey)
             } header: {
@@ -1350,7 +1352,10 @@ struct ActionsPane: View {
     var body: some View {
         Form {
             Section {
-                Picker("Open Search with", selection: $prefs.searchKey) { ForEach(SearchKey.allCases) { Text($0.title).tag($0) } }
+                Picker("Open Search with", selection: $prefs.searchKey) {
+                    ForEach(SearchKey.allCases.filter { $0 == prefs.searchKey || !sameKeys($0.combo, prefs.hotKey.combo) }) { Text($0.title).tag($0) }
+                }
+                ShortcutNote(combo: prefs.searchKey.combo)
                 Toggle("Find files, too", isOn: $prefs.searchFiles)
                 LabeledContent("What it has learned") { Button("Forget It All") { search.index.forgetAll() } }
             } header: {
@@ -1661,6 +1666,24 @@ struct Fold<Content: View>: View {
 }
 
 /// What stands under a group of settings. (Before macOS 26, forms push it to the right, ragged lines and all.)
+/// Says so when something else listens for the same shortcut. Nothing at all when it's fine.
+struct ShortcutNote: View {
+    let combo: (key: UInt32, modifiers: UInt32)?
+    @ObservedObject private var troubles = HotKeyManager.Troubles.shared
+
+    var body: some View {
+        if let note = troubles.note(combo) {
+            Label { Text(note).foregroundStyle(.secondary) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+                .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+func sameKeys(_ a: (key: UInt32, modifiers: UInt32)?, _ b: (key: UInt32, modifiers: UInt32)?) -> Bool {
+    guard let a, let b else { return false }
+    return a.key == b.key && a.modifiers == b.modifiers
+}
+
 struct Note: View {
     private let text: Text
 
