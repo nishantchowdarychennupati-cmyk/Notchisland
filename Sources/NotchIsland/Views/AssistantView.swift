@@ -37,7 +37,7 @@ struct AssistantView: View {
                 Button { assistant.dismiss() } label: { Image(systemName: "xmark") }
                     .hint("Never mind")
                 if assistant.isListening && assistant.prompt == nil {
-                    Button { model.typeBar.show() } label: { Image(systemName: "keyboard") }
+                    Button { model.search.show() } label: { Image(systemName: "keyboard") }
                         .hint("Type instead (⌃⌥K)")
                         .transition(.opacity)
                 }

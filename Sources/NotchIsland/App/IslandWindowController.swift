@@ -327,6 +327,7 @@ final class IslandWindowController {
     func reposition() {
         guard let screen = targetScreen else { return }
         currentScreenFrame = screen.frame
+        model.display = screen.displayID
         if prefs.displayChoice == .all { activeDisplay = screen.displayID }
         updateSatellites(except: screen)
 
@@ -594,6 +595,7 @@ final class IslandWindowController {
 
     private var tabScrollsSideways: Bool {
         model.tab == .clipboard || (model.tab == .shelf && !model.shelf.items.isEmpty) || (model.tab == .capture && !model.captures.items.isEmpty)
+            || (model.tab == .apps && model.apps.page != .favourites)
     }
 
     /// Middle click plays or pauses. The side buttons go back and forth: songs on the closed island, tabs on the open one.
@@ -777,7 +779,7 @@ final class IslandWindowController {
             if model.isShowingAllLyrics { return true }
             if prefs.showLyrics, case .plain = model.lyrics.state { return true }
             return false
-        case .timer, .shelf, .clipboard, .mirror, .capture, .dashboard, .controls: return false
+        case .timer, .shelf, .clipboard, .mirror, .capture, .dashboard, .controls, .apps: return false
         default: return true
         }
     }

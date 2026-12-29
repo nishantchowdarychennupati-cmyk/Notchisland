@@ -578,7 +578,7 @@ final class Assistant: ObservableObject {
         }
     }
 
-    private static func search(_ words: String) {
+    static func search(_ words: String) {
         var link = URLComponents(string: "https://www.google.com/search")
         link?.queryItems = [URLQueryItem(name: "q", value: words)]
         if let url = link?.url { NSWorkspace.shared.open(url) }
@@ -629,6 +629,11 @@ final class AppCatalogue {
     struct App {
         let name: String
         let url: URL
+        /// The name Finder shows, in your language.
+        var shown = ""
+        /// Both, ready to compare with what's typed.
+        var folded = ""
+        var fileName: String?
     }
 
     static let shared = AppCatalogue()
@@ -651,11 +656,36 @@ final class AppCatalogue {
         }
     }
 
+    /// All of them, by name. (At once on the main queue if they're known, so a list doesn't flicker into place.)
+    func all(done: @escaping ([App]) -> Void) {
+        queue.async {
+            self.readIfNeeded()
+            let apps = self.apps
+            DispatchQueue.main.async { done(apps) }
+        }
+    }
+
+    /// Again when something was installed or removed: then the folder has changed.
     private func readIfNeeded() {
-        guard Date().timeIntervalSince(readAt) > 600 else { return }
-        apps = Self.read()
+        let stamp = Self.folders.map { folder in ((try? FileManager.default.attributesOfItem(atPath: folder))?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0 }
+        guard stamp != self.stamp || Date().timeIntervalSince(readAt) > 3600 else { return }
+        self.stamp = stamp
+        var seen = Set<String>()
+        apps = Self.read().filter { seen.insert($0.url.path).inserted }.map { app in
+            var app = app
+            let shown = FileManager.default.displayName(atPath: app.url.path)
+            app.shown = shown.hasSuffix(".app") ? String(shown.dropLast(4)) : shown
+            app.folded = QuickMatch.fold(app.shown)
+            let own = QuickMatch.fold(app.name)
+            app.fileName = own == app.folded ? nil : own
+            return app
+        }
+        .sorted { $0.shown.localizedStandardCompare($1.shown) == .orderedAscending }
         readAt = Date()
     }
+
+    private var stamp: [TimeInterval] = []
+    private static let folders = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", NSHomeDirectory() + "/Applications", "/System/Library/CoreServices/Applications"]
 
     /// The app, and whether its name is plainly the one that was said.
     func find(_ name: String, done: @escaping (App?, Bool) -> Void) {
@@ -667,9 +697,6 @@ final class AppCatalogue {
     }
 
     private static func read() -> [App] {
-        let home = NSHomeDirectory()
-        let folders = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", home + "/Applications",
-                       "/System/Library/CoreServices/Applications"]
         var found: [App] = [App(name: "Finder", url: URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"))]
         let files = FileManager.default
         for folder in folders {

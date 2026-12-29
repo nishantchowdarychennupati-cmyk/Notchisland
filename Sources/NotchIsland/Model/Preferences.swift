@@ -149,7 +149,7 @@ enum GlowStyle: String, CaseIterable, Identifiable {
 enum IslandTab: String, CaseIterable, Identifiable {
     // `home` keeps its stored name so existing settings carry over; it's shown as "Now Playing".
     case home, dashboard, timer, world, agenda, notes, shelf, clipboard, system, teleprompter, mirror, actions,
-         screenTime, bluetooth, translate, code, capture, terminal, controls, convert
+         screenTime, bluetooth, translate, code, capture, terminal, controls, convert, apps
     var id: Self { self }
 
     var title: String {
@@ -158,6 +158,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .dashboard: return "Dashboard"
         case .controls: return "Controls"
         case .convert: return "Convert"
+        case .apps: return "Apps"
         case .screenTime: return "Screen Time"
         case .bluetooth: return "Bluetooth"
         case .translate: return "Translate"
@@ -183,6 +184,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .dashboard: return "square.grid.2x2.fill"
         case .controls: return "switch.2"
         case .convert: return "arrow.2.squarepath"
+        case .apps: return "square.grid.3x3.fill"
         case .screenTime: return "hourglass"
         case .bluetooth: return "dot.radiowaves.left.and.right"
         case .translate: return "character.bubble.fill"
@@ -214,12 +216,12 @@ enum IslandTab: String, CaseIterable, Identifiable {
     }
 
     /// Order until you arrange them yourself: the everyday modules first.
-    static let standardOrder: [IslandTab] = [.home, .controls, .shelf, .convert, .clipboard, .agenda, .timer, .notes, .capture, .system, .dashboard, .world,
+    static let standardOrder: [IslandTab] = [.home, .controls, .apps, .shelf, .convert, .clipboard, .agenda, .timer, .notes, .capture, .system, .dashboard, .world,
                                              .mirror, .teleprompter, .actions, .screenTime, .bluetooth, .translate,
                                              .code, .terminal]
 
     /// In the row of a fresh install: what's used every day. Everything else is behind the ⋯ at its end.
-    static let defaultOn: [IslandTab] = [.home, .controls, .shelf, .convert, .clipboard, .agenda, .timer, .notes, .capture, .system]
+    static let defaultOn: [IslandTab] = [.home, .controls, .apps, .shelf, .convert, .clipboard, .agenda, .timer, .notes, .capture, .system]
     /// Before version 11 the row had all of these, which was a lot of tiny icons.
     static let oldDefault: Set<IslandTab> = Set(allCases).subtracting([.bluetooth, .translate, .code, .terminal, .convert])
 }
@@ -543,6 +545,8 @@ final class Preferences: ObservableObject {
     @Published var windowKeys: Bool = true { didSet { save(windowKeys, "windowKeys") } }
     /// ⌃⌥K opens a line to type on.
     @Published var typeKey: Bool = true { didSet { save(typeKey, "typeKey") } }
+    /// Search looks for files, too (by asking Spotlight).
+    @Published var searchFiles: Bool = true { didSet { save(searchFiles, "searchFiles") } }
     @Published var codeHostingEnabled: Bool = false { didSet { save(codeHostingEnabled, "codeHostingEnabled") } }
     @Published var dropActions: [String] = ["shelf", "airdrop", "zip", "jpeg"] { didSet { save(dropActions, "dropActions") } }
     /// The ring of formats while files are dragged to the notch.
@@ -559,8 +563,10 @@ final class Preferences: ObservableObject {
     @Published var moveFolder: String = "" { didSet { save(moveFolder, "moveFolder") } }
     @Published var snapEnabled: Bool = false { didSet { save(snapEnabled, "snapEnabled") } }
     @Published var eventCountdown: Bool = true { didSet { save(eventCountdown, "eventCountdown") } }
-    @Published var pinnedApps: [String] = ["/Applications/Safari.app", "/System/Applications/Mail.app",
-                                           "/System/Applications/Messages.app", "/System/Applications/Notes.app"] { didSet { save(pinnedApps, "pinnedApps") } }
+    /// Your favourite apps, by where they are. Until you choose some it's these four in the Dashboard, and your Dock everywhere else.
+    @Published var pinnedApps: [String] = usualApps { didSet { save(pinnedApps, "pinnedApps") } }
+    static let usualApps = ["/Applications/Safari.app", "/System/Applications/Mail.app", "/System/Applications/Messages.app", "/System/Applications/Notes.app"]
+    var ownApps: [String] { pinnedApps == Self.usualApps ? [] : pinnedApps }
 
     // Visualizer, activity priority, system notifications
     @Published var visualizerReactive: Bool = true { didSet { save(visualizerReactive, "visualizerReactive") } }
@@ -973,6 +979,7 @@ final class Preferences: ObservableObject {
         appLimits = v("appLimits", [String: Int]())
         windowKeys = v("windowKeys", true)
         typeKey = v("typeKey", true)
+        searchFiles = v("searchFiles", true)
         codeHostingEnabled = v("codeHostingEnabled", false)
         dropActions = v("dropActions", ["shelf", "airdrop", "zip", "jpeg"])
         dropRing = v("dropRing", true)
@@ -986,8 +993,7 @@ final class Preferences: ObservableObject {
         moveFolder = v("moveFolder", "")
         snapEnabled = v("snapEnabled", false)
         eventCountdown = v("eventCountdown", true)
-        pinnedApps = v("pinnedApps", ["/Applications/Safari.app", "/System/Applications/Mail.app",
-                                      "/System/Applications/Messages.app", "/System/Applications/Notes.app"])
+        pinnedApps = v("pinnedApps", Self.usualApps)
 
         weatherEnabled = v("weatherEnabled", false)
         weatherUseLocation = v("weatherUseLocation", true)

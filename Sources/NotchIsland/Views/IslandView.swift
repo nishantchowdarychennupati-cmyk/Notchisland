@@ -157,7 +157,7 @@ struct IslandView: View {
                 }
                 Divider()
             }
-            Button("Type to the Island…") { model.typeBar.show() }
+            Button("Search…") { model.search.show() }
             Button("Settings…") { model.openSettings() }
             Menu("Open in Window") {
                 ForEach(prefs.enabledTabs) { tab in

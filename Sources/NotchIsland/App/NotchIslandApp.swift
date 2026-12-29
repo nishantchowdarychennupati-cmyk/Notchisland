@@ -161,6 +161,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             // Only opens the ring: nothing is ever made of a file because a link says so.
             let file = URL(fileURLWithPath: items.first { $0.name.lowercased() == "file" }?.value ?? "")
             if FileManager.default.fileExists(atPath: file.path), file.path != "/" { model.pickFormat(for: [file]) } else { model.open(tab: .convert) }
+        case "search":
+            // (Only shows what there is: nothing is ever opened because a link says so.)
+            model.search.show(in: SearchIndex.Scope.allCases.first { $0.title.lowercased() == value("in").lowercased() } ?? .all)
         case "modules": model.open(); model.showsAllModules = true; model.keyboardHold = true
         case "desk": desk?.toggle()
         case "paper": PaperScreen.shared.toggle()
@@ -266,7 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             menu.addItem(.separator())
             islandMenuItem = showIsland
             func add(_ title: String, _ action: Selector, _ key: String = "") -> NSMenuItem { let item = NSMenuItem(title: title, action: action, keyEquivalent: key); item.target = self; menu.addItem(item); return item }
-            _ = add("Type to the Island…", #selector(typeToIsland))
+            _ = add("Search…", #selector(typeToIsland))
             _ = add("Show Desk Display", #selector(showDesk))
             pauseItem = add("Pause It for an Hour", #selector(pauseDesk))
             _ = add("Eye Break Now", #selector(breakNow))
@@ -427,7 +430,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
     }
 
-    @objc private func typeToIsland() { model.typeBar.show() }
+    @objc private func typeToIsland() { model.search.show() }
 
     /// ⌃⌥⌘D shows the desk display; ⌃⌥⌘↩ gives the keyboard to a break's notice.
     private func registerDeskKeys(_ on: Bool) {
@@ -495,7 +498,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             }
         }
         if prefs.typeKey {
-            hotKeys.register(keyCode: 40, modifiers: controlOption) { [weak self] in self?.model.typeBar.toggle() }
+            hotKeys.register(keyCode: 40, modifiers: controlOption) { [weak self] in self?.model.search.toggle() }
         }
         if prefs.droppyHotKeys {
             // ⌃⌥V clipboard history (window, so you can search), ⌃⌥B baskets, ⌃⌥F file shelf.

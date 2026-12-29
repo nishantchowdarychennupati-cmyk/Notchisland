@@ -112,9 +112,11 @@ struct ExpandedView: View {
                 }
                 HStack(spacing: 0) {
                     if side > 230 {
-                        if prefs.assistantEnabled {
-                            headerButton("waveform", "Speak to the island: timers, reminders, apps, questions…",
-                                         active: model.assistant.isListening) { model.assistant.toggle() }
+                        // (While it's listening to you, the same button stops it.)
+                        if model.assistant.isListening {
+                            headerButton("waveform", "Stop listening", active: true) { model.assistant.toggle() }
+                        } else {
+                            headerButton("magnifyingglass", "Search apps, files, settings, sums… (⌃⌥K)") { model.search.show() }
                         }
                         headerButton(model.isPinned ? "pin.fill" : "pin", model.isPinned ? "Let it close again" : "Keep the island open",
                                      active: model.isPinned) { model.isPinned.toggle() }
@@ -499,7 +501,7 @@ struct ModuleContent: View {
         case .timer: TimerTabView(model: model)
         case .world: WorldView(model: model, prefs: prefs)
         case .notes: NotesView(model: model, accent: model.accent)
-        case .agenda: AgendaView(calendar: model.calendar, prefs: prefs, onAdd: { model.typeBar.show(for: $0) })
+        case .agenda: AgendaView(calendar: model.calendar, prefs: prefs, onAdd: { model.search.show(for: $0) })
         case .shelf: ShelfView(shelf: model.shelf, accent: model.accent, isTargeted: model.isDropTargeted,
                                fileDragActive: model.isFileDragActive, model: model)
         case .clipboard: ClipboardView(store: model.clipboard, prefs: prefs, accent: model.accent, model: model)
@@ -515,6 +517,7 @@ struct ModuleContent: View {
         case .terminal: TerminalView(terminal: model.terminal, prefs: prefs, model: model)
         case .controls: ControlsView(model: model)
         case .convert: ConvertView(model: model, prefs: prefs)
+        case .apps: AppsView(model: model, prefs: prefs)
         }
     }
 }

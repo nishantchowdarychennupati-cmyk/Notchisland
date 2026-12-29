@@ -1,0 +1,684 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Search, growing out of the notch: apps, files, what you've copied, sums, emoji, settings, and everything you can say to
+/// the island. The same line also takes a new event, reminder, to-do or note (the ＋ in Agenda and Notes).
+final class SearchPanel: NSObject, NSTextFieldDelegate {
+    private unowned let model: IslandModel
+    let state = State()
+    let index: SearchIndex
+    fileprivate let field = NSTextField()
+    private var panel: KeyPanel?
+    private var observer: NSObjectProtocol?
+    /// What you typed before, the latest last: ↑ in the empty line goes through it. Forgotten when the app quits.
+    private var history: [String] = []
+    private var place: Int?
+    private var shrink: DispatchWorkItem?
+    private var pointer = NSPoint.zero
+
+    static let width: CGFloat = 640
+    private static let room = NSSize(width: 820, height: 620)
+
+    /// What the words are for: anything, or one thing in particular.
+    enum Purpose {
+        case anything, event, reminder, todo, note
+
+        var prompt: String {
+            switch self {
+            case .anything: return "Search or ask"
+            case .event: return "Lunch with Sam tomorrow 1pm"
+            case .reminder: return "Call mum at six"
+            case .todo: return "New to-do"
+            case .note: return "Jot something down"
+            }
+        }
+
+        func intent(_ text: String) -> VoiceIntent {
+            switch self {
+            case .anything: return Assistant.understand(typed: text)
+            case .event: return .event(text)
+            case .reminder: return .reminder(text)
+            case .todo: return .todo(text)
+            case .note: return .note(text)
+            }
+        }
+    }
+
+    final class State: ObservableObject {
+        @Published var isShown = false
+        @Published var purpose = Purpose.anything
+        @Published var scope = SearchIndex.Scope.all
+        @Published var text = ""
+        @Published var finds: [Find] = []
+        @Published var favourites: [Find] = []
+        @Published var suggestions: [Find] = []
+        @Published var selected = 0
+        @Published var hint: Assistant.Reply?
+        /// Height below the line you type on.
+        @Published var height: CGFloat = 0
+        /// The island as it was when Search came out of it. It goes back to the same place.
+        var rest = CGSize(width: 200, height: 32), restRadius: CGFloat = 10, flare: CGFloat = 6, gap: CGFloat = 0, notch: CGFloat = 32
+
+        enum Page { case start, list, apps, emoji, one }
+        var page: Page {
+            if purpose != .anything { return .one }
+            if scope == .emoji { return .emoji }
+            if text.isEmpty { return scope == .all ? .start : scope == .apps ? .apps : .list }
+            return .list
+        }
+        /// What ↑ ↓ ← → go through.
+        var items: [Find] { page == .start ? favourites + suggestions : finds }
+        var columns: Int { page == .emoji ? 13 : page == .apps ? 8 : 1 }
+        var size: CGSize { CGSize(width: SearchPanel.width, height: gap + notch + SearchView.line + height) }
+    }
+
+    init(model: IslandModel) {
+        self.model = model
+        index = SearchIndex(model: model)
+        super.init()
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.usesSingleLineMode = true
+        field.lineBreakMode = .byTruncatingHead
+        field.cell?.isScrollable = true
+        field.font = .systemFont(ofSize: 21, weight: .medium)
+        field.textColor = .white
+        field.delegate = self
+        field.setAccessibilityLabel("Search")
+        Rates.shared.onChange = { [weak self] in if self?.state.isShown == true { self?.look() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [index] in index.warmUp() }
+    }
+
+    func toggle() { state.isShown ? hide() : show() }
+
+    // MARK: Coming and going
+
+    func show(for purpose: Purpose = .anything, in scope: SearchIndex.Scope = .all) {
+        field.placeholderAttributedString = NSAttributedString(string: purpose.prompt, attributes: [
+            .font: NSFont.systemFont(ofSize: 21, weight: .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.38)
+        ])
+        let isUp = state.isShown
+        state.purpose = purpose
+        state.scope = scope
+        // It's open already: what you've typed stays, and only what it's for changes.
+        guard !isUp else { return look() }
+        let panel = self.panel ?? makePanel()
+        stand(panel)
+        field.stringValue = ""
+        place = nil
+        state.selected = 0
+        state.suggestions = purpose == .anything ? index.suggestions(3) : []
+        index.favourites(8) { [weak self] apps in
+            guard let self else { return }
+            state.favourites = apps
+            if state.page == .start { fit(at: true) }
+        }
+        model.shortcuts.loadIfNeeded()
+        look()
+        fit(at: true)
+        panel.contentView?.layoutSubtreeIfNeeded()
+        // Takes the keyboard without bringing the whole app forward, so the window you were in stays as it is.
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(field)
+        (field.currentEditor() as? NSTextView)?.insertionPointColor = .white
+        pointer = NSEvent.mouseLocation
+        if model.isOpen { model.close() }
+        if model.prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
+        DispatchQueue.main.async { self.state.isShown = true }
+    }
+
+    /// Exactly over the island, so that one seems to turn into the other.
+    private func stand(_ panel: NSPanel) {
+        let mouse = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main else { return }
+        let (notch, isReal) = IslandWindowController.notch(of: screen), bar = max(screen.frame.maxY - screen.visibleFrame.maxY, 24)
+        let isHome = model.isOn(screen) && (isReal || !model.isFloating)
+        if isHome {
+            let size = model.isVisible ? model.currentSize : CGSize(width: notch.width, height: notch.height)
+            (state.rest, state.restRadius, state.flare, state.gap, state.notch) = (size, model.isVisible ? model.bottomRadius : 10, max(model.topRadius, 6), 0, max(notch.height, 30))
+        } else {
+            // No camera to grow out of: it floats just below the menu bar.
+            (state.rest, state.restRadius, state.flare, state.gap, state.notch) = (CGSize(width: 220, height: bar + 30), 15, 0, bar + 6, 34)
+        }
+        panel.setFrame(NSRect(x: screen.frame.midX - Self.room.width / 2, y: screen.frame.maxY - Self.room.height, width: Self.room.width, height: Self.room.height), display: true)
+    }
+
+    func hide() {
+        guard state.isShown else { return }
+        state.isShown = false
+        index.stop()
+        // Lets go of the keyboard at once, and of the screen when it's back in the notch.
+        panel?.makeFirstResponder(nil)
+        panel?.ignoresMouseEvents = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) { [weak self] in
+            guard let self, !state.isShown else { return }
+            panel?.orderOut(nil)
+            panel?.ignoresMouseEvents = false
+            state.finds = []
+        }
+    }
+
+    // MARK: Looking
+
+    fileprivate func turn(to scope: SearchIndex.Scope) {
+        guard state.purpose == .anything, state.scope != scope else { return }
+        state.scope = scope
+        state.selected = 0
+        if model.prefs.tabHaptics { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+        look()
+    }
+
+    private func look() {
+        let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if state.text != text { state.text = text }
+        guard state.purpose == .anything else {
+            state.hint = text.isEmpty ? nil : Assistant.preview(of: state.purpose.intent(text), typed: text)
+            return fit()
+        }
+        state.hint = nil
+        if text.isEmpty, state.scope == .all {
+            index.stop()
+            state.finds = []
+            state.selected = 0
+            return fit()
+        }
+        let scope = state.scope
+        index.find(text, in: scope) { [weak self] finds in
+            guard let self, state.scope == scope else { return }
+            // What you've moved to stays chosen when files come in; otherwise it's always the best one.
+            let chosen = state.selected > 0 && state.items.indices.contains(state.selected) ? state.items[state.selected].id : nil
+            state.finds = finds
+            state.selected = chosen.flatMap { id in finds.firstIndex { $0.id == id } } ?? 0
+            fit()
+        }
+    }
+
+    /// Grows at once and shrinks a moment later, so the edge doesn't jump up and down with every letter.
+    private func fit(at once: Bool = false) {
+        shrink?.cancel()
+        let wanted = SearchView.height(of: state)
+        guard wanted < state.height, !once else { if state.height != wanted { state.height = wanted }; return }
+        let work = DispatchWorkItem { [weak self] in self?.state.height = wanted }
+        shrink = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16, execute: work)
+    }
+
+    /// The pointer chooses a line, but only when it's the pointer that moves and not the list under it.
+    fileprivate func point(at i: Int) {
+        let mouse = NSEvent.mouseLocation
+        guard abs(mouse.x - pointer.x) + abs(mouse.y - pointer.y) > 1 else { return }
+        pointer = mouse
+        if state.selected != i { state.selected = i }
+    }
+
+    // MARK: Doing
+
+    fileprivate func take(_ i: Int? = nil, other: Bool = false) {
+        let text = state.text
+        if !text.isEmpty {
+            history.removeAll { $0 == text }
+            history.append(text)
+            if history.count > 30 { history.removeFirst() }
+        }
+        if state.purpose != .anything {
+            guard !text.isEmpty else { return hide() }
+            let intent = state.purpose.intent(text)
+            hide()
+            return model.assistant.type(text, as: intent)
+        }
+        let items = state.items, i = i ?? state.selected
+        guard items.indices.contains(i) else { return }
+        let find = items[i]
+        if other {
+            guard let step = find.other else { return }
+            hide()
+            return step.go()
+        }
+        index.chose(find, for: text)
+        hide()
+        // (The keyboard is back with the app you were in by then, which is where a paste should land.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (find.kind == .clip || find.kind == .emoji ? 0.08 : 0)) { [model] in
+            find.go()
+            if find.verb == "Copy" { model.showPeek(.copied, for: 1.4) }
+        }
+    }
+
+    private func move(_ step: Int) {
+        let items = state.items
+        guard !items.isEmpty else { return }
+        let next = min(max(state.selected + step, 0), items.count - 1)
+        guard next != state.selected else { return }
+        state.selected = next
+        pointer = NSEvent.mouseLocation
+        if let panel { NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [.announcement: "\(items[next].title), \(items[next].verb)", .priority: NSAccessibilityPriorityLevel.high.rawValue]) }
+    }
+
+    private func upOrDown(_ step: Int) {
+        if state.page == .start {
+            let icons = state.favourites.count
+            // The row of icons is one line, however many there are.
+            if state.selected < icons { return step > 0 ? (state.suggestions.isEmpty ? () : move(icons - state.selected)) : recall(-1) }
+            if step < 0, state.selected == icons { return move(-icons) }
+            return move(step)
+        }
+        move(step * state.columns)
+    }
+
+    private func recall(_ step: Int) {
+        guard !history.isEmpty else { return }
+        let next = (place ?? history.count) + step
+        guard next >= 0 else { return }
+        place = next < history.count ? next : nil
+        field.stringValue = place.map { history[$0] } ?? ""
+        field.currentEditor()?.selectedRange = NSRange(location: (field.stringValue as NSString).length, length: 0)
+        look()
+    }
+
+    // MARK: Keys
+
+    func controlTextDidChange(_ notification: Notification) {
+        place = nil
+        state.selected = 0
+        look()
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        let isGrid = state.page == .start || state.page == .emoji || state.page == .apps
+        switch selector {
+        case #selector(NSResponder.insertNewline(_:)): take()
+        case #selector(NSResponder.cancelOperation(_:)):
+            // As in Spotlight: the first time it clears the line.
+            if field.stringValue.isEmpty { hide() } else {
+                field.stringValue = ""
+                place = nil
+                look()
+            }
+        case #selector(NSResponder.moveUp(_:)): upOrDown(-1)
+        case #selector(NSResponder.moveDown(_:)): upOrDown(1)
+        case #selector(NSResponder.moveLeft(_:)) where isGrid && (state.text.isEmpty || state.selected > 0): move(-1)
+        case #selector(NSResponder.moveRight(_:)) where isGrid && textView.selectedRange().location == (textView.string as NSString).length: move(1)
+        case #selector(NSResponder.insertTab(_:)): turn(to: SearchIndex.Scope(rawValue: (state.scope.rawValue + 1) % SearchIndex.Scope.allCases.count)!)
+        case #selector(NSResponder.insertBacktab(_:)): turn(to: SearchIndex.Scope(rawValue: (state.scope.rawValue + SearchIndex.Scope.allCases.count - 1) % SearchIndex.Scope.allCases.count)!)
+        default: return false
+        }
+        return true
+    }
+
+    /// ⌘1–5 what to search, ⌘↩ the other thing to do, ⌘Y Quick Look, ⌘, settings.
+    fileprivate func command(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection([.command, .control, .option]) == .command else { return false }
+        if event.keyCode == 36 || event.keyCode == 76 { take(other: true); return true }
+        let key = event.charactersIgnoringModifiers ?? ""
+        if let number = Int(key), let scope = SearchIndex.Scope(rawValue: number - 1) { turn(to: scope); return true }
+        // There's no menu bar to do these while another app is in front.
+        let edits: [String: Selector] = ["x": #selector(NSText.cut(_:)), "c": #selector(NSText.copy(_:)), "v": #selector(NSText.paste(_:)), "a": #selector(NSText.selectAll(_:)), "z": Selector(("undo:"))]
+        if key == "c", (field.currentEditor()?.selectedRange.length ?? 0) == 0, state.items.indices.contains(state.selected) {
+            let find = state.items[state.selected]
+            model.clipboard.copyText(find.file?.path ?? find.title)
+            model.showPeek(.copied, for: 1.4)
+            hide()
+            return true
+        }
+        if let action = edits[key] { return NSApp.sendAction(action, to: field.currentEditor(), from: self) }
+        switch key {
+        case "y":
+            if state.items.indices.contains(state.selected), let file = state.items[state.selected].file { FileTools.quickLook([file]) }
+        case ",": hide(); model.openSettings(at: .actions)
+        case "w", ".": hide()
+        default: return false
+        }
+        return true
+    }
+
+    // MARK: Window
+
+    private final class KeyPanel: NSPanel {
+        var onCommand: ((NSEvent) -> Bool)?
+        override var canBecomeKey: Bool { true }
+        override func performKeyEquivalent(with event: NSEvent) -> Bool { onCommand?(event) == true || super.performKeyEquivalent(with: event) }
+    }
+
+    private func makePanel() -> KeyPanel {
+        let panel = KeyPanel(contentRect: NSRect(origin: .zero, size: Self.room), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
+        panel.worksWhenModal = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.animationBehavior = .none
+        panel.onCommand = { [weak self] event in self?.command(event) ?? false }
+        let host = IslandHostingView(rootView: SearchView(state: state, search: self, prefs: model.prefs, accent: model.accent))
+        host.sizingOptions = []
+        panel.contentView = host
+        // A click anywhere else puts it away.
+        observer = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in self?.hide() }
+        self.panel = panel
+        return panel
+    }
+
+    fileprivate func speak() {
+        hide()
+        model.assistant.listen()
+    }
+
+    fileprivate func forget(_ find: Find) { index.forget(find.id); state.suggestions = index.suggestions(3); fit() }
+}
+
+// MARK: - What you see
+
+struct SearchView: View {
+    @ObservedObject var state: SearchPanel.State
+    let search: SearchPanel
+    @ObservedObject var prefs: Preferences
+    let accent: Color
+    @Namespace private var mark
+
+    static let line: CGFloat = 50
+    private static let row: CGFloat = 42, icon = CGSize(width: 76, height: 84), glyph: CGFloat = 47
+
+    static func height(of state: SearchPanel.State) -> CGFloat {
+        switch state.page {
+        case .one: return state.hint == nil ? 0 : 48
+        case .start: return (state.favourites.isEmpty ? 0 : icon.height + 14) + CGFloat(state.suggestions.count) * row + (state.suggestions.isEmpty ? 0 : 8)
+        case .list:
+            guard !state.finds.isEmpty else { return state.text.isEmpty ? 0 : 74 }
+            return min(state.finds.prefix(9).reduce(0) { $0 + ($1.kind == .answer ? 60 : row) }, row * 8.5) + 14
+        case .apps: return min(ceil(CGFloat(state.finds.count) / 8), 3.4) * icon.height + 14
+        case .emoji: return state.finds.isEmpty ? 74 : min(ceil(CGFloat(state.finds.count) / 13), 5.4) * glyph + 14
+        }
+    }
+
+    var body: some View {
+        let isOpen = state.isShown, still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let size = isOpen || still ? state.size : state.rest
+        let shape = NotchShape(topRadius: state.flare, bottomRadius: isOpen || still ? 30 : state.restRadius, gap: state.gap)
+        let glass = prefs.islandStyle.isGlass && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency && !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        let down = isOpen ? islandSpring : islandCloseSpring, across = isOpen ? islandSpreadSpring : islandCloseSpring
+
+        ZStack(alignment: .top) {
+            // (Darker than the island itself: a list has to be readable over anything.)
+            IslandBackground(shape: shape, style: glass ? prefs.islandStyle : .black, dim: max(prefs.glassDim, 0.58), isOpen: isOpen, notchHeight: state.notch, accent: accent, dropTargeted: false)
+                .background {
+                    shape.fill(.black).shadow(color: .black.opacity(0.45), radius: 22, y: 10)
+                        .mask(OutsideShape(base: shape).fill(style: FillStyle(eoFill: true)))
+                        .opacity(isOpen ? 1 : 0)
+                }
+            page
+                .frame(width: SearchPanel.width, height: state.size.height, alignment: .top)
+                .modifier(ContentReveal(style: prefs.contentEntrance, shown: isOpen))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .clipShape(shape)
+        }
+        .frame(width: size.width + 2 * state.flare)
+        .animation(across, value: size.width)
+        .frame(height: size.height, alignment: .top)
+        .animation(isOpen ? .spring(response: 0.34, dampingFraction: 0.9) : islandCloseSpring, value: state.height)
+        .animation(down, value: isOpen)
+        // Laid over the island without a jump, and lifted off it again once they're the same.
+        .animation(isOpen ? .easeOut(duration: 0.09) : .easeIn(duration: 0.1).delay(0.2)) { $0.opacity(isOpen ? 1 : 0) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .fontDesign(prefs.roundedFont ? .rounded : .default)
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+        .environment(\.onGlass, glass)
+    }
+
+    private var page: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: state.gap)
+            header.frame(height: state.notch)
+            HStack(spacing: 13) {
+                lead.frame(width: 28, height: 28)
+                SearchLine(field: search.field).frame(height: 28)
+            }
+            .padding(.horizontal, 20)
+            .frame(height: Self.line - 1)
+            Rectangle().fill(.white.opacity(state.height > 0 ? 0.1 : 0)).frame(height: 0.75).padding(.horizontal, 20)
+            results
+        }
+    }
+
+    /// What to search, beside the camera, where the island has its row of modules.
+    private var header: some View {
+        HStack(spacing: 0) {
+            if state.purpose == .anything {
+                HStack(spacing: 2) {
+                    ForEach(SearchIndex.Scope.allCases) { scope in
+                        let isOn = scope == state.scope
+                        Button { search.turn(to: scope) } label: {
+                            Image(systemName: scope.symbol).font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white.opacity(isOn ? 1 : 0.55))
+                                .frame(width: 32, height: 22)
+                                .background { if isOn { Capsule().fill(.white.opacity(0.2)).matchedGeometryEffect(id: "scope", in: mark) } }
+                                .frame(maxHeight: .infinity).contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressableStyle())
+                        .hint("\(scope.title) (⌘\(scope.rawValue + 1))")
+                        .accessibilityLabel(scope.title)
+                        .accessibilityAddTraits(isOn ? .isSelected : [])
+                    }
+                }
+                .animation(.spring(response: 0.3, dampingFraction: 0.84), value: state.scope)
+            }
+            Spacer(minLength: 0)
+            if prefs.assistantEnabled {
+                Button { search.speak() } label: { Image(systemName: "waveform") }
+                    .buttonStyle(HeaderButtonStyle(active: false, accent: accent))
+                    .hint("Say it instead")
+                    .accessibilityLabel("Speak to the island")
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    /// The picture of what Return takes.
+    @ViewBuilder private var lead: some View {
+        let item = state.items.indices.contains(state.selected) && !state.text.isEmpty && state.page == .list ? state.items[state.selected] : nil
+        ZStack {
+            if let item, case .app = item.picture {
+                FindPicture(picture: item.picture, size: 28).id(item.id).transition(.scale(scale: 0.7).combined(with: .opacity))
+            } else {
+                Image(systemName: state.hint?.symbol ?? state.scope.symbol)
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(state.hint?.color ?? Color.white.opacity(0.6))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        }
+        .animation(.spring(response: 0.26, dampingFraction: 0.8), value: item?.id)
+    }
+
+    @ViewBuilder private var results: some View {
+        switch state.page {
+        case .one:
+            if let hint = state.hint {
+                HStack(spacing: 8) {
+                    Text(hint.title).font(.system(size: 14, weight: .semibold)).lineLimit(1).layoutPriority(1)
+                    Text(hint.text).font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    ReturnMark(verb: "Add")
+                }
+                .padding(.horizontal, 20)
+                .frame(height: 48)
+            }
+        case .start:
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    ForEach(Array(state.favourites.enumerated()), id: \.element.id) { i, app in
+                        IconCell(find: app, isChosen: i == state.selected, mark: mark) { search.take(i) } onPoint: { search.point(at: i) }.frame(width: Self.icon.width, height: Self.icon.height)
+                    }
+                }
+                .padding(.vertical, 7)
+                ForEach(Array(state.suggestions.enumerated()), id: \.element.id) { i, find in line(find, i + state.favourites.count) }
+            }
+            .animation(.spring(response: 0.24, dampingFraction: 0.88), value: state.selected)
+        case .list where state.finds.isEmpty:
+            if !state.text.isEmpty {
+                Text("Nothing called “\(state.text)” here").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.55)).lineLimit(1).frame(height: 74)
+            }
+        case .list, .apps, .emoji:
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    Group {
+                        if state.page == .list {
+                            LazyVStack(spacing: 0) { ForEach(Array(state.finds.enumerated()), id: \.element.id) { i, find in line(find, i) } }
+                        } else {
+                            let side = state.page == .apps ? Self.icon : CGSize(width: Self.glyph, height: Self.glyph)
+                            LazyVGrid(columns: Array(repeating: GridItem(.fixed(side.width), spacing: 0), count: state.columns), spacing: 0) {
+                                ForEach(Array(state.finds.enumerated()), id: \.element.id) { i, find in
+                                    IconCell(find: find, isChosen: i == state.selected, mark: mark) { search.take(i) } onPoint: { search.point(at: i) }.frame(width: side.width, height: side.height)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.vertical, 7)
+                    .animation(.spring(response: 0.24, dampingFraction: 0.88), value: state.selected)
+                }
+                .frame(height: state.height)
+                .onChange(of: state.selected) { _, i in if state.finds.indices.contains(i) { withAnimation(.spring(response: 0.26, dampingFraction: 0.92)) { proxy.scrollTo(state.finds[i].id) } } }
+                .onChange(of: state.text) { if let first = state.finds.first { proxy.scrollTo(first.id, anchor: .top) } }
+            }
+        }
+    }
+
+    private func line(_ find: Find, _ i: Int) -> some View {
+        FindLine(find: find, isChosen: i == state.selected, mark: mark)
+            .frame(height: find.kind == .answer ? 60 : Self.row)
+            .contentShape(Rectangle())
+            .onTapGesture { search.take(i) }
+            .onContinuousHover { if case .active = $0 { search.point(at: i) } }
+            .modifier(DragsOut(file: find.file))
+            .contextMenu {
+                Button(find.verb) { search.take(i) }
+                if let other = find.other { Button(other.verb) { search.state.selected = i; search.take(other: true) } }
+                if let file = find.file { Button("Quick Look") { FileTools.quickLook([file]) } }
+                if search.index.remembers(find.id) { Button("Forget This") { search.forget(find) } }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(i == state.selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { search.take(i) }
+    }
+}
+
+/// A file or an app can be dragged straight out of the list.
+private struct DragsOut: ViewModifier {
+    let file: URL?
+    @ViewBuilder func body(content: Content) -> some View {
+        if let file { content.onDrag { FileDrag.outgoing = true; return NSItemProvider(contentsOf: file) ?? NSItemProvider() } } else { content }
+    }
+}
+
+private struct ReturnMark: View {
+    let verb: String
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(verb).font(.system(size: 12, weight: .semibold))
+            Image(systemName: "return").font(.system(size: 10.5, weight: .bold))
+        }
+        .foregroundStyle(.white.opacity(0.75))
+        .fixedSize()
+    }
+}
+
+private struct FindLine: View {
+    let find: Find
+    let isChosen: Bool
+    let mark: Namespace.ID
+
+    var body: some View {
+        HStack(spacing: 12) {
+            FindPicture(picture: find.picture, size: find.kind == .answer ? 32 : 26)
+            if find.kind == .answer {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(find.title).font(.system(size: find.title.count > 40 ? 14 : 21, weight: .semibold)).monospacedDigit().lineLimit(find.title.count > 40 ? 2 : 1).minimumScaleFactor(0.8)
+                        .contentTransition(.numericText())
+                    if !find.detail.isEmpty { Text(find.detail).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
+                }
+            } else {
+                Text(find.title).font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.middle).layoutPriority(1)
+                if !find.detail.isEmpty { Text(find.detail).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.5)).lineLimit(1).truncationMode(.head) }
+            }
+            Spacer(minLength: 8)
+            if isChosen { ReturnMark(verb: find.verb).transition(.opacity) } else if !find.kind.rawValue.isEmpty, find.detail != find.kind.rawValue {
+                Text(find.kind.rawValue).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.38)).fixedSize().transition(.opacity)
+            }
+        }
+        .padding(.horizontal, 11)
+        .frame(maxHeight: .infinity)
+        .background {
+            if isChosen { RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(0.15)).padding(.vertical, 1).matchedGeometryEffect(id: "chosen", in: mark) }
+        }
+        .padding(.horizontal, 9)
+    }
+}
+
+private struct IconCell: View {
+    let find: Find
+    let isChosen: Bool
+    let mark: Namespace.ID
+    let onTake: () -> Void
+    let onPoint: () -> Void
+
+    var body: some View {
+        let isText: Bool = { if case .text = find.picture { return true }; return false }()
+        Button(action: onTake) {
+            VStack(spacing: 5) {
+                FindPicture(picture: find.picture, size: isText ? 28 : 46)
+                    .scaleEffect(isChosen ? 1.08 : 1)
+                    .overlay(alignment: .bottom) { if find.kind == .app, find.verb == "Switch" { Circle().fill(.white.opacity(0.85)).frame(width: 3.5, height: 3.5).offset(y: 4.5) } }
+                if !isText { Text(find.title).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(isChosen ? 1 : 0.75)).lineLimit(1).padding(.horizontal, 3) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { if isChosen { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.14)).padding(1.5).matchedGeometryEffect(id: "chosen", in: mark) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .onContinuousHover { if case .active = $0 { onPoint() } }
+        .modifier(DragsOut(file: find.file))
+        .help(find.title)
+        .accessibilityLabel(find.title)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+}
+
+/// The picture at the beginning of a line.
+struct FindPicture: View {
+    let picture: Find.Picture
+    let size: CGFloat
+    private static let types = NSCache<NSString, NSImage>()
+
+    var body: some View {
+        switch picture {
+        case .app(let path): AppIcon(path: path).frame(width: size, height: size)
+        case .file(let type): Image(nsImage: Self.icon(of: type)).resizable().frame(width: size, height: size)
+        case .text(let text): Text(text).font(.system(size: size * 0.92)).fixedSize().frame(width: size, height: size)
+        case .swatch(let hex): RoundedRectangle(cornerRadius: size * 0.27, style: .continuous).fill(Color(hex: hex) ?? .gray).overlay(RoundedRectangle(cornerRadius: size * 0.27, style: .continuous).strokeBorder(.white.opacity(0.25), lineWidth: 0.75)).frame(width: size, height: size)
+        case .image(let path): FileThumbnail(url: URL(fileURLWithPath: path), size: size)
+        case .symbol(let name, let color):
+            // Like the icons in Settings: a coloured tile, so a list of them can be told apart at a glance.
+            RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
+                .fill(LinearGradient(colors: [tile(color).opacity(0.95), tile(color).opacity(0.72)], startPoint: .top, endPoint: .bottom))
+                .overlay { Image(systemName: name).font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(.white) }
+                .frame(width: size, height: size)
+        }
+    }
+
+    private func tile(_ color: Color) -> Color { color == .white || color == .gray ? Color(white: 0.42) : color }
+
+    private static func icon(of type: UTType) -> NSImage {
+        if let known = types.object(forKey: type.identifier as NSString) { return known }
+        let icon = ReadyIcon.ready(NSWorkspace.shared.icon(for: type))
+        types.setObject(icon, forKey: type.identifier as NSString)
+        return icon
+    }
+}
+
+private struct SearchLine: NSViewRepresentable {
+    let field: NSTextField
+    func makeNSView(context: Context) -> NSTextField { field }
+    func updateNSView(_ view: NSTextField, context: Context) {}
+}

@@ -5,7 +5,7 @@ struct AgendaView: View {
     @ObservedObject var calendar: CalendarService
     @ObservedObject var prefs: Preferences
     /// Opens the line to type on.
-    var onAdd: ((TypeBar.Purpose) -> Void)?
+    var onAdd: ((SearchPanel.Purpose) -> Void)?
 
     var body: some View {
         HStack(spacing: 10) {

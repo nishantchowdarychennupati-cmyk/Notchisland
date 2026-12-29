@@ -256,6 +256,9 @@ final class IslandModel: ObservableObject {
     @Published var isPinned = false
     /// Activities you've put away until they end (right-click → Hide).
     @Published private(set) var hiddenActivities: Set<String> = []
+    /// The display the island is on.
+    var display: CGDirectDisplayID = 0
+    func isOn(_ screen: NSScreen) -> Bool { screen.displayID == display }
     /// What the mouse wheel turns, and where it is.
     let wheelTargets = WheelTargets()
     /// The press on the closed island turned into a drag, so letting go isn't a click.
@@ -387,7 +390,8 @@ final class IslandModel: ObservableObject {
     let codeHosting = CodeHostingService()
     let agents = AgentMonitor()
     let questions = AgentQuestions()
-    private(set) lazy var typeBar = TypeBar(model: self)
+    private(set) lazy var apps = AppShelf(prefs: prefs)
+    private(set) lazy var search = SearchPanel(model: self)
     let snapper = WindowSnapper()
     let audioTap = AudioTap()
     let notifier = Notifier()
@@ -931,6 +935,7 @@ final class IslandModel: ObservableObject {
         if shown.contains(.clipboard) { Intelligence.check() }
         if shown.contains(.system) || shown.contains(.controls) { watch.readAccessories() }
         mixer.setVisible(shown.contains(.system))
+        if shown.contains(.apps) || apps.isVisible { apps.isVisible = shown.contains(.apps) }
         if visible != .teleprompter && pacer.isListening { pacer.stop() }
         if !open {
             // Next time it opens on the player again, not in the middle of the words.

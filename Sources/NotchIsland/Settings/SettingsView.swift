@@ -287,7 +287,7 @@ struct SettingsView: View {
         case .widgets: WidgetsPane(prefs: prefs, calendar: model.calendar)
         case .media: MediaPane(prefs: prefs)
         case .clipboard: ClipboardPane(prefs: prefs, store: model.clipboard)
-        case .actions: ActionsPane(prefs: prefs, shortcuts: model.shortcuts)
+        case .actions: ActionsPane(search: model.search, prefs: prefs, shortcuts: model.shortcuts)
         case .performance: PerformancePane(prefs: prefs, power: model.power)
         case .world: WorldPane(model: model, prefs: prefs)
         case .integrations: IntegrationsPane(model: model, prefs: prefs)
@@ -1341,6 +1341,7 @@ struct ClipboardPane: View {
 // MARK: - Shortcuts & Dictation
 
 struct ActionsPane: View {
+    let search: SearchPanel
     @ObservedObject var prefs: Preferences
     @ObservedObject var shortcuts: ShortcutsService
     @State private var intelligence: String? = "Checking…"
@@ -1348,11 +1349,13 @@ struct ActionsPane: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Type to the island (⌃⌥K)", isOn: $prefs.typeKey)
+                Toggle("Open Search with ⌃⌥K", isOn: $prefs.typeKey)
+                Toggle("Find files, too", isOn: $prefs.searchFiles)
+                LabeledContent("What it has learned") { Button("Forget It All") { search.index.forgetAll() } }
             } header: {
-                Text("Typing")
+                Text("Search")
             } footer: {
-                Note("Opens a line under the notch and shows what Return will do while you type: “tea 4 min timer”, “lunch with Sam tomorrow 1pm”, “18% of 250”, “safari”, “speed test”, or anything you can say. ↑ brings back what you typed before.")
+                Note("Finds apps, files, settings, emoji and what you’ve copied, and does things: “tea 4 min timer”, “lunch with Sam tomorrow 1pm”, “18% of 250”, “100 usd in eur”, “define ennui”. ⌘1 to ⌘5 choose where to look, ⌘↩ shows a file in Finder. It learns what you mean by what you choose; that stays on this Mac.")
             }
 
             Section {

@@ -14,7 +14,7 @@ final class TabWarmer {
 
     func start(after delay: TimeInterval = 4) {
         // Those that would do something just by being there (the camera, a translation) are left alone.
-        let safe: Set<IslandTab> = [.home, .controls, .shelf, .clipboard, .agenda, .timer, .system, .dashboard, .notes, .world, .capture, .teleprompter, .screenTime, .code, .actions, .convert, .terminal, .bluetooth]
+        let safe: Set<IslandTab> = [.home, .controls, .shelf, .clipboard, .agenda, .timer, .system, .dashboard, .notes, .world, .capture, .teleprompter, .screenTime, .code, .actions, .convert, .terminal, .bluetooth, .apps]
         let model = self.model, prefs = model.prefs
         waiting = prefs.enabledTabs.filter(safe.contains).map { tab in { AnyView(ModuleContent(model: model, prefs: prefs, tab: tab)) } }
         // Things that only show up later: files on the shelf, cards, the voice screen, the page of lyrics.

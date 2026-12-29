@@ -19,7 +19,7 @@ struct NotesView: View {
                 HStack {
                     CardTitle("Scratchpad", symbol: "note.text", color: .yellow)
                     Spacer()
-                    Button { model.typeBar.show(for: .note) } label: { Image(systemName: "plus") }
+                    Button { model.search.show(for: .note) } label: { Image(systemName: "plus") }
                         .buttonStyle(IconButtonStyle(size: 20))
                         .hint("Add a line")
                     if !notes.scratchpad.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -32,7 +32,7 @@ struct NotesView: View {
                         .hint("Open the Notes window")
                 }
                 if notes.scratchpad.isEmpty {
-                    EmptyHint(symbol: "note.text", text: "Ideas, numbers, half a sentence", button: "Write Something…") { model.typeBar.show(for: .note) }
+                    EmptyHint(symbol: "note.text", text: "Ideas, numbers, half a sentence", button: "Write Something…") { model.search.show(for: .note) }
                 } else { ScrollView(.vertical, showsIndicators: false) {
                     Text(notes.scratchpad)
                         .font(.system(size: 13))
@@ -57,12 +57,12 @@ struct NotesView: View {
                             .foregroundStyle(.white.opacity(0.55))
                             .contentTransition(.numericText())
                     }
-                    Button { model.typeBar.show(for: .todo) } label: { Image(systemName: "plus") }
+                    Button { model.search.show(for: .todo) } label: { Image(systemName: "plus") }
                         .buttonStyle(IconButtonStyle(size: 20))
                         .hint("Add a to-do")
                 }
                 if notes.todos.isEmpty {
-                    EmptyHint(symbol: "checklist", text: "Nothing to do yet", button: "Add One…") { model.typeBar.show(for: .todo) }
+                    EmptyHint(symbol: "checklist", text: "Nothing to do yet", button: "Add One…") { model.search.show(for: .todo) }
                 } else { ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 1) {
                         ForEach(notes.todos) { item in

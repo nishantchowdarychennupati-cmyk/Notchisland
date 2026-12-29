@@ -303,8 +303,10 @@ enum QuickUnits {
 
 /// How well what you typed matches a name: 0 not at all, 1 exactly. Finds "vsc" in "Visual Studio Code".
 enum QuickMatch {
-    static func score(_ query: String, _ name: String) -> Double {
-        let q = fold(query), n = fold(name)
+    static func score(_ query: String, _ name: String) -> Double { score(folded: fold(query), in: fold(name)) }
+
+    /// For long lists, whose names are folded once and kept.
+    static func score(folded q: String, in n: String) -> Double {
         guard !q.isEmpty, !n.isEmpty else { return 0 }
         if q == n { return 1 }
         if n.hasPrefix(q) { return 0.92 - 0.1 * lengthPenalty(q, n) }
@@ -329,7 +331,7 @@ enum QuickMatch {
         return 0
     }
 
-    private static func fold(_ s: String) -> String {
+    static func fold(_ s: String) -> String {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).trimmingCharacters(in: .whitespaces)
     }
 
