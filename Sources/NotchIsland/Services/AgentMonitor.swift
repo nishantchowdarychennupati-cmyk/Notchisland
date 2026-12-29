@@ -95,7 +95,7 @@ final class AgentMonitor: ObservableObject {
     func openTerminal() {
         for id in ["com.mitchellh.ghostty", "dev.warp.Warp-Stable", "com.googlecode.iterm2", "com.apple.Terminal"] {
             if let running = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
-                running.activate()
+                Front.bring(running)
                 return
             }
         }

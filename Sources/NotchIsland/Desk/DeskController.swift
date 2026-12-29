@@ -349,7 +349,8 @@ final class DeskController: ObservableObject {
                 case "1": if self.model.breaks.canPostpone { self.model.breaks.postpone(1) }
                 case "5": if self.model.breaks.canPostpone { self.model.breaks.postpone(5) }
                 case "s": if !self.store.s.strict { self.model.breaks.skip() }
-                default: self.notice?.resignKey(); self.notice?.orderFrontRegardless(); NSWorkspace.shared.frontmostApplication?.activate()
+                // Meant for the app you're in. (The keys only go back to it once the notice has left the screen.)
+                default: self.notice?.orderOut(nil); self.notice?.orderFrontRegardless()
                 }
                 return true
             }

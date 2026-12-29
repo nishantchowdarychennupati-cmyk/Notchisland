@@ -722,9 +722,7 @@ final class AreaSelector {
         let hadWindows = !windows.isEmpty
         windows.forEach { $0.orderOut(nil) }
         windows = []
-        if hadWindows, let app = previousApp, app.bundleIdentifier != Bundle.main.bundleIdentifier {
-            app.activate()
-        }
+        if hadWindows, let app = previousApp, app != .current { Front.hand(to: app) }
         previousApp = nil
         let done = completion
         completion = nil

@@ -292,7 +292,7 @@ final class JobCenter: ObservableObject {
     /// Brings forward the app a job runs in and, in Terminal, its very tab.
     func open(_ job: DeskJob) {
         if job.id.hasPrefix("agent-") { return agents.openTerminal() }
-        if job.id == "xcode" { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dt.Xcode").first?.activate(); return }
+        if job.id == "xcode" { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dt.Xcode").first.map(Front.bring); return }
         if job.id.hasPrefix("down-") { NSWorkspace.shared.open(FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]); return }
         if let tty = job.tty, NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Terminal").first != nil {
             let device = (tty.hasPrefix("/dev/") ? tty : "/dev/" + tty).filter { $0.isLetter || $0.isNumber || $0 == "/" }
@@ -302,7 +302,7 @@ final class JobCenter: ObservableObject {
         }
         var pid = job.pid ?? 0, steps = 0
         while pid > 1, steps < 12 {
-            if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular { app.activate(); return }
+            if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular { Front.bring(app); return }
             var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride, mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
             guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { break }
             pid = info.kp_eproc.e_ppid

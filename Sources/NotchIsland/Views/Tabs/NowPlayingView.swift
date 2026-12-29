@@ -31,7 +31,7 @@ struct NowPlayingView: View {
                 if let id = media.current?.appID,
                    let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
                     model.close()
-                    app.activate()
+                    Front.bring(app)
                 }
             } label: { artwork }
                 .buttonStyle(CoverStyle())

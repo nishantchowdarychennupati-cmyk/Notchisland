@@ -62,7 +62,7 @@ final class SceneKeeper {
         let p = CGPoint(x: (at.x - screen.frame.minX - r.minX) / r.width, y: (screen.frame.maxY - at.y - r.minY) / r.height)
         if Self.contains(plan.turntable, p) { model.media.playPause() } else if Self.contains(plan.sleeve, p) {
             guard let id = model.media.current?.appID, let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first else { return }
-            app.activate()
+            Front.bring(app)
         } else if let top = plan.stack.last, Self.contains(top, p) { model.media.previousTrack() }
     }
 
