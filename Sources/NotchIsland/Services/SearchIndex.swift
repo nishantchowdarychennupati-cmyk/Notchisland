@@ -113,31 +113,6 @@ final class SearchIndex {
             AppIcon.warm(["/System/Library/CoreServices/Finder.app"] + model.prefs.ownApps + Self.dock() + apps.map(\.url.path))
         }
         queue.async { _ = Emoji.all.count }
-        lookIntoFolders()
-    }
-
-    // MARK: Desktop, Documents and Downloads
-
-    /// macOS keeps what's in these from an app until you've allowed it, and Spotlight then says nothing about them either.
-    /// Nil until it's clear.
-    private(set) var seesFolders: Bool?
-
-    /// Finds out without making macOS ask: Spotlight knows of at least one thing in there, or it doesn't say.
-    private func lookIntoFolders() {
-        fileQueue.async {
-            let home = NSHomeDirectory()
-            let sees = !Self.ask("kMDItemFSName == \"*\"", in: [home + "/Desktop", home + "/Documents", home + "/Downloads"], most: 3).isEmpty
-            DispatchQueue.main.async { self.seesFolders = sees }
-        }
-    }
-
-    /// Looks into them, which makes macOS ask, once for each.
-    private func askForFolders() {
-        model.prefs.searchAskedFolders = true
-        fileQueue.async {
-            for name in ["Desktop", "Documents", "Downloads"] { _ = try? FileManager.default.contentsOfDirectory(atPath: NSHomeDirectory() + "/" + name) }
-            self.lookIntoFolders()
-        }
     }
 
     // MARK: Searching
@@ -151,11 +126,6 @@ final class SearchIndex {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.activationPolicy == .regular ? $0.bundleURL?.path : nil })
         var fixed: [Find] = []
         if scope == .all, !typed.isEmpty { fixed = commands + modules + settings + shortcuts + events }
-        // (Offered until you've taken it up once. In System Settings it can be changed at any time.)
-        var folders: [Find] = []
-        if seesFolders == false, model.prefs.searchFiles, !model.prefs.searchAskedFolders, scope == .files || scope == .all && typed.count > 2 {
-            folders = [Find(id: "ask:folders", kind: .setting, picture: .symbol("folder.badge.plus", .blue), title: "Search Desktop, Documents and Downloads, too", detail: "macOS asks once for each", verb: "Allow", score: 0.09) { [weak self] in self?.askForFolders() }]
-        }
         let home = Locale.current.currency?.identifier ?? "USD"
         AppCatalogue.shared.all { [weak self] apps in
             guard let self, mine == self.run else { return }
@@ -181,7 +151,7 @@ final class SearchIndex {
                 // What you usually mean goes first.
                 for i in found.indices { found[i].score += memory.boost(found[i].id, typed: typed) }
                 if scope == .all, !typed.isEmpty { found += self.answers(typed, home: home, beside: found) }
-                let ready = found + folders
+                let ready = found
                 DispatchQueue.main.async {
                     guard mine == self.run else { return }
                     // Files found a moment ago stay while the new ones are looked up, as long as they still fit.
@@ -328,10 +298,10 @@ final class SearchIndex {
         return Array(finds.prefix(60))
     }
 
-    private static func ask(_ question: String, in folders: [String]? = nil, most: Int = 400) -> [(path: String, used: Date?)] {
+    private static func ask(_ question: String, in folders: [String]? = nil) -> [(path: String, used: Date?)] {
         guard let query = MDQueryCreate(kCFAllocatorDefault, question as CFString, nil, nil) else { return [] }
         MDQuerySetSearchScope(query, (folders ?? [kMDQueryScopeHome as String]) as CFArray, 0)
-        MDQuerySetMaxCount(query, most)
+        MDQuerySetMaxCount(query, 400)
         guard MDQueryExecute(query, CFOptionFlags(kMDQuerySynchronous.rawValue)) else { return [] }
         let library = NSHomeDirectory() + "/Library/"
         var list: [(String, Date?)] = []

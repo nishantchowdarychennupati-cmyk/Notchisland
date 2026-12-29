@@ -40,7 +40,7 @@ final class TabWarmer {
             return
         }
         // Never while there's something to see.
-        guard !model.isOpen, !model.isHovering, model.peek == nil, !model.power.isScreenAsleep else { return next(in: 1.5) }
+        guard !model.isOpen, !model.isHovering, !model.isNear, !model.search.state.isShown, model.peek == nil, !model.power.isScreenAsleep else { return next(in: 1.5) }
         let build = waiting.removeFirst()
         autoreleasepool {
             let size = model.stage(for: .controls).size

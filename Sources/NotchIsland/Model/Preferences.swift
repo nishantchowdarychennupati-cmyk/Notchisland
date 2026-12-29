@@ -547,8 +547,6 @@ final class Preferences: ObservableObject {
     /// The black swells where the pointer is while it's behind the camera.
     @Published var pointerSwell: Bool = true { didSet { save(pointerSwell, "pointerSwell") } }
     @Published var searchKey: SearchKey = .controlOptionK { didSet { save(searchKey.rawValue, "searchKey") } }
-    /// You've been asked whether Search may look into Desktop, Documents and Downloads.
-    @Published var searchAskedFolders: Bool = false { didSet { save(searchAskedFolders, "searchAskedFolders") } }
     /// Search looks for files, too (by asking Spotlight).
     @Published var searchFiles: Bool = true { didSet { save(searchFiles, "searchFiles") } }
     @Published var codeHostingEnabled: Bool = false { didSet { save(codeHostingEnabled, "codeHostingEnabled") } }
@@ -986,7 +984,6 @@ final class Preferences: ObservableObject {
         // (Until 12.0 it was only on or off.)
         searchKey = e("searchKey", v("typeKey", true) ? SearchKey.controlOptionK : .none)
         searchFiles = v("searchFiles", true)
-        searchAskedFolders = v("searchAskedFolders", false)
         codeHostingEnabled = v("codeHostingEnabled", false)
         dropActions = v("dropActions", ["shelf", "airdrop", "zip", "jpeg"])
         dropRing = v("dropRing", true)

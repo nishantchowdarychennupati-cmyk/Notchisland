@@ -56,9 +56,12 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         @Published var suggestions: [Find] = []
         @Published var selected = 0
         @Published var hint: Assistant.Reply?
+        /// What the results are for.
+        @Published var answered = ""
         /// Height below the line you type on.
         @Published var height: CGFloat = 0
         /// The island as it was when Search came out of it. It goes back to the same place.
+        var isHome = false
         var rest = CGSize(width: 200, height: 32), restRadius: CGFloat = 10, flare: CGFloat = 6, gap: CGFloat = 0, notch: CGFloat = 32
 
         enum Page { case start, list, apps, emoji, one }
@@ -137,7 +140,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         if model.isOpen { model.close() }
         // The island's own pictures would shine through the glass. It's covered until Search goes back into it.
         uncover?.cancel()
-        let cover = DispatchWorkItem { [model, state] in if state.isShown, state.rest != .zero { model.isCovered = true } }
+        let cover = DispatchWorkItem { [model, state] in if state.isShown, state.isHome { model.isCovered = true } }
         uncover = cover
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.13, execute: cover)
         if model.prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
@@ -150,6 +153,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main else { return }
         let (notch, isReal) = IslandWindowController.notch(of: screen), bar = max(screen.frame.maxY - screen.visibleFrame.maxY, 24)
         let isHome = model.isOn(screen) && (isReal || !model.isFloating)
+        state.isHome = isHome
         if isHome {
             let size = model.isVisible ? model.currentSize : CGSize(width: notch.width, height: notch.height)
             (state.rest, state.restRadius, state.flare, state.gap, state.notch) = (size, model.isVisible ? model.bottomRadius : 10, max(model.topRadius, 6), 0, max(notch.height, 30))
@@ -209,6 +213,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             // What you've moved to stays chosen when files come in; otherwise it's always the best one.
             let chosen = state.selected > 0 && state.items.indices.contains(state.selected) ? state.items[state.selected].id : nil
             state.finds = finds
+            state.answered = text
             state.selected = chosen.flatMap { id in finds.firstIndex { $0.id == id } } ?? 0
             fit()
         }
@@ -217,6 +222,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     /// Grows at once and shrinks a moment later, so the edge doesn't jump up and down with every letter.
     private func fit(at once: Bool = false) {
         shrink?.cancel()
+        // (Nothing found yet isn't the same as nothing found.)
+        if !once, state.page == .list, state.finds.isEmpty, state.answered != state.text { return }
         let wanted = SearchView.height(of: state)
         guard wanted < state.height, !once else { if state.height != wanted { state.height = wanted }; return }
         let work = DispatchWorkItem { [weak self] in self?.state.height = wanted }
@@ -427,10 +434,13 @@ struct SearchView: View {
                         .mask(OutsideShape(base: shape).fill(style: FillStyle(eoFill: true)))
                         .opacity(isOpen ? 1 : 0)
                 }
-            page
-                .frame(width: SearchPanel.width, height: state.size.height, alignment: .top)
-                .modifier(ContentReveal(style: prefs.contentEntrance, shown: isOpen))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // Laid out at its final size, but without a say in the outline's: that one grows out of the notch around it.
+            Color.clear
+                .overlay(alignment: .top) {
+                    page
+                        .frame(width: SearchPanel.width, height: state.size.height, alignment: .top)
+                        .modifier(ContentReveal(style: prefs.contentEntrance, shown: isOpen))
+                }
                 .clipShape(shape)
         }
         .frame(width: size.width + 2 * state.flare)
@@ -447,6 +457,8 @@ struct SearchView: View {
         .environment(\.onGlass, glass)
     }
 
+    private struct Shown: Equatable { let page: SearchPanel.State.Page, text: String, ids: [String] }
+
     private var page: some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: state.gap)
@@ -458,7 +470,8 @@ struct SearchView: View {
             .padding(.horizontal, 20)
             .frame(height: Self.line - 1)
             Rectangle().fill(.white.opacity(state.height > 0 ? 0.1 : 0)).frame(height: 0.75).padding(.horizontal, 20)
-            results
+            // New results are simply there, as in Spotlight: lines that slide past each other or fade can't be read.
+            results.transaction(value: Shown(page: state.page, text: state.text, ids: state.finds.map(\.id))) { $0.animation = nil }
         }
     }
 
@@ -536,7 +549,8 @@ struct SearchView: View {
             }
             .animation(.spring(response: 0.24, dampingFraction: 0.88), value: state.selected)
         case .list where state.finds.isEmpty:
-            if !state.text.isEmpty {
+            // (Not before everything has been looked through.)
+            if !state.text.isEmpty, state.answered == state.text {
                 Text("Nothing called “\(state.text)” here").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.55)).lineLimit(1).frame(height: 74)
             }
         case .list, .apps, .emoji:
@@ -556,8 +570,6 @@ struct SearchView: View {
                     }
                     .padding(.vertical, 7)
                     .animation(Motion.quick, value: state.selected)
-                    // New results are simply there, as in Spotlight. Lines that slide past each other can't be read.
-                    .transaction(value: state.finds.map(\.id)) { $0.animation = nil }
                 }
                 .frame(height: state.height)
                 .onChange(of: state.selected) { _, i in if state.finds.indices.contains(i) { withAnimation(.spring(response: 0.26, dampingFraction: 0.92)) { proxy.scrollTo(state.finds[i].id) } } }
