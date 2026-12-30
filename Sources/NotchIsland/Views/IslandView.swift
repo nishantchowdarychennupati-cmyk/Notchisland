@@ -273,7 +273,7 @@ struct IslandView: View {
                     view.opacity(compact ? 1 : 0).blur(radius: compact ? 0 : 5)
                 }
                 .allowsHitTesting(compact)
-                .accessibilityHidden(!compact)
+                .reachable(compact)
 
                 if model.isPrimed || model.isOpen {
                     ExpandedView(model: model, prefs: prefs)
@@ -282,7 +282,7 @@ struct IslandView: View {
                         .modifier(ContentReveal(style: prefs.contentEntrance, shown: model.isOpen && !model.isYielding))
                         .padding(.top, model.isFloating ? 6 : 0)
                         .allowsHitTesting(model.isOpen)
-                        .accessibilityHidden(!model.isOpen)
+                        .reachable(model.isOpen)
                         .transition(.identity)
                 }
 

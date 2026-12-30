@@ -34,7 +34,7 @@ eq(m.current?.title, "Film", "film alone"); eq(m.current?.isPlaying, true, "film
 log = []; m.playPause(); spin(0.6); eq(log, ["system pause"], "pause goes to film"); eq(m.current?.isPlaying, false, "paused"); eq(troubles, 0, "no trouble")
 // Only the song
 log = []; m.playPause(); spin(0.5); m.playOnly(.spotify); spin(1.6); eq(log, ["system play", "system pause", "Spotify play"], "film paused, song plays"); eq(m.current?.title, "Song", "song"); eq(m.current?.isPlaying, true, "on"); eq(troubles, 0, "still none")
-log = []; m.seek(to: 12.84); spin(0.2); eq(log, ["tell application \"Spotify\" to set player position to 12.84"], "exact seek")
+log = []; m.seek(to: 12.84); spin(0.2); eq(log, ["Spotify set player position to 12.84"], "exact seek")
 // The other order: macOS tells about Spotify before Spotify has answered.
 do { running = []; world = [:]; let k = MediaController(prefs: Preferences()); let y = SystemNowPlaying.me!
   y.tell(film(true)); spin(0.1); running = ["com.spotify.client"]; world["Spotify"] = (true, "Early", 1)
@@ -54,4 +54,24 @@ for front in [NowPlaying.Source.system, .spotify] {
   eq(Set(k.players.filter(\.isPlaying).map(\.title)), ["Film", "Duo"], "both on"); log = []; k.pauseAll(); spin(0.7)
   eq(log.contains("Spotify pause"), true, "song told to stop (\(front))"); eq(log.contains("system pause"), true, "film told to stop (\(front))"); eq(k.current?.isPlaying, false, "shown as paused (\(front))")
   eq(log.contains { $0.hasSuffix(" play") }, false, "nothing starts instead") }
+// A player that says it has stopped may be quitting. Nobody asks it anything then, because that would start it again.
+do { running = ["com.apple.Music"]; world = ["Music": (true, "Tune", 40)]; let k = MediaController(prefs: Preferences()), all = DistributedNotificationCenter.default()
+  func says(_ state: String?) { all.post(name: Notification.Name("com.apple.Music.playerInfo"), object: nil, userInfo: state.map { ["Player State": $0] }) }
+  k.refreshAll(); spin(0.3); eq(k.current?.title, "Tune", "tune"); eq(k.current?.isPlaying, true, "tune plays")
+  asked = 0; started = []; says("Stopped"); k.refreshAll(); spin(0.1); eq(k.current?.isPlaying, true, "not taken at its word at once")
+  spin(0.4); eq(k.current?.isPlaying, false, "paused"); eq(k.position(at: Date()), 0, "at the start"); k.refreshAll(); spin(0.2); eq(asked, 0, "left alone while it may be quitting")
+  running = []; NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didTerminateApplicationNotification, object: nil, userInfo: ["app": NSRunningApplication("com.apple.Music")]); spin(0.1)
+  eq(k.current == nil, true, "gone with Music"); spin(2.4); eq(asked, 0, "never asked"); eq(started, [], "and never started")
+  // Between two songs it says so too, and goes on at once.
+  running = ["com.apple.Music"]; world["Music"] = (true, "First", 100); says("Playing"); spin(0.3); eq(k.current?.title, "First", "first song")
+  says("Stopped"); world["Music"] = (true, "Second", 0); spin(0.1); says("Playing"); spin(0.5); eq(k.current?.title, "Second", "second song"); eq(k.current?.isPlaying, true, "without a pause")
+  // At the end of a list it stays open: the last song is still there to be played again, also once it has been asked.
+  says("Stopped"); world["Music"] = nil; spin(3); eq(k.current?.title, "Second", "last song stays"); eq(k.current?.isPlaying, false, "paused at the end"); eq(asked > 0, true, "asked again later")
+  // (Without a word about its state it's asked at once, as ever.)
+  world["Music"] = (true, "Third", 0); says(nil); spin(0.3); eq(k.current?.title, "Third", "asked at once")
+  // It quits just before the script gets there: nothing starts it.
+  k.refreshAll(); running = []; spin(0.3); eq(started, [], "too late for the script"); k.refreshAll(); spin(0.1); eq(k.current == nil, true, "and gone")
+  // Started only so that macOS can ask about it: nobody speaks to it, until it's yours.
+  running = ["com.apple.Music"]; Front.guest = "com.apple.Music"; asked = 0; k.refreshAll(); says("Playing"); spin(0.3); eq(asked, 0, "a guest is left alone"); eq(k.current == nil, true, "and not shown")
+  k.start(.music); spin(0.3); eq(Front.guest, nil, "play makes it yours"); eq(k.current?.isPlaying, true, "and it plays") }
 print(bad == 0 ? "ALL \(n) PASS" : "\(bad) of \(n) failed")

@@ -16,14 +16,13 @@ struct ExpandedView: View {
             let plain = CGSize(width: model.openSize.width - 36, height: model.contentHeight)
             let zoom = IslandSize.zoom(plain, needs: CGSize(width: 700, height: 136))
             ZStack(alignment: .top) {
-                PageDeck(model: model, prefs: prefs, hover: hover)
+                PageDeck(model: model, prefs: prefs, hover: hover, isCovered: model.assistant.isBusy || model.showsAllModules)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     // Steps back while the island is listening to you or answering.
                     .opacity(model.assistant.isBusy || model.showsAllModules ? 0 : 1)
                     .blur(radius: model.assistant.isBusy || model.showsAllModules ? 12 : 0)
                     .scaleEffect(model.assistant.isBusy || model.showsAllModules ? 0.96 : 1)
                     .allowsHitTesting(!model.assistant.isBusy && !model.showsAllModules)
-                    .accessibilityHidden(model.assistant.isBusy || model.showsAllModules)
                 if model.showsAllModules, !model.assistant.isBusy {
                     ModuleStage(size: CGSize(width: plain.width / zoom, height: plain.height / zoom), zoom: zoom) { AllModules(model: model, prefs: prefs) }
                         .transition(.blurReplace.combined(with: .scale(1.03)))

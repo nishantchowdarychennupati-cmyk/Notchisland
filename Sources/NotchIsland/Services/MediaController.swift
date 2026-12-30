@@ -27,8 +27,9 @@ struct NowPlaying: Equatable {
         /// Apps queried with AppleScript (the browser reports through the extension instead).
         static let appleScriptSources: [Source] = [.spotify, .music]
 
+        /// (One that has only been started so that macOS can ask about it doesn't count. It's about to quit again.)
         func isRunning() -> Bool {
-            guard let bundleID else { return false }
+            guard let bundleID, bundleID != Front.guest else { return false }
             return !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
         }
     }
@@ -149,6 +150,8 @@ final class MediaController: ObservableObject {
     /// When each player's position was read. Kept per player: with one shared time, a second player
     /// reporting in made the first one's progress jump backwards.
     private var sampleTimes: [NowPlaying.Source: Date] = [:]
+    /// A player that has just stopped may be about to quit, so until then it's left alone.
+    private var quietUntil: [NowPlaying.Source: Date] = [:]
     private var publishPending = false
     private var artworkKey = ""
     private var lastTrackKey = ""
@@ -170,12 +173,11 @@ final class MediaController: ObservableObject {
         self.prefs = prefs
 
         let dnc = DistributedNotificationCenter.default()
-        observers.append(dnc.addObserver(forName: Notification.Name("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main) { [weak self] _ in
-            self?.refresh(.spotify)
-        })
-        observers.append(dnc.addObserver(forName: Notification.Name("com.apple.Music.playerInfo"), object: nil, queue: .main) { [weak self] _ in
-            self?.refresh(.music)
-        })
+        for (name, source) in [("com.spotify.client.PlaybackStateChanged", NowPlaying.Source.spotify), ("com.apple.Music.playerInfo", .music)] {
+            observers.append(dnc.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] note in
+                self?.told(by: source, hasStopped: note.userInfo?["Player State"] as? String == "Stopped")
+            })
+        }
 
         let ws = NSWorkspace.shared.notificationCenter
         observers.append(ws.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] note in
@@ -350,23 +352,44 @@ final class MediaController: ObservableObject {
         for source in NowPlaying.Source.appleScriptSources { refresh(source) }
     }
 
+    /// A player says that something has changed, so it's asked what's on. "Stopped" can also be its goodbye: then it isn't asked
+    /// anything until it has had the time to quit.
+    private func told(by source: NowPlaying.Source, hasStopped: Bool) {
+        let until = hasStopped ? Date().addingTimeInterval(2.5) : nil
+        quietUntil[source] = until
+        guard let until else { return refresh(source) }
+        // (It says so between two songs as well, and goes on at once.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self, self.quietUntil[source] == until, self.states[source] != nil else { return }
+            self.rewind(source)
+            self.heard(source)
+            self.publish()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { [weak self] in
+            guard let self, self.quietUntil[source] == until else { return }
+            self.refresh(source)
+        }
+    }
+
+    /// The song or list has come to its end. It stays, paused at the start, so play has something to play.
+    private func rewind(_ source: NowPlaying.Source, at time: Date = Date()) {
+        guard var last = states[source] else { return }
+        (last.isPlaying, last.position) = (false, 0)
+        store(last, for: source, at: time)
+    }
+
     private func refresh(_ source: NowPlaying.Source) {
         guard source.isRunning() else {
             if states[source] != nil { store(nil, for: source); publish() }
             return
         }
+        if let until = quietUntil[source], Date() < until { return }
         queue.async { [weak self] in
             guard let self else { return }
             let (value, hasStopped) = self.queryAppleScript(source)
             let time = Date()
             DispatchQueue.main.async {
-                // The song or list has come to its end. It stays, paused at the start, so play has something to play.
-                if hasStopped, var last = self.states[source] {
-                    (last.isPlaying, last.position) = (false, 0)
-                    self.store(last, for: source, at: time)
-                } else {
-                    self.store(value, for: source, at: time)
-                }
+                if hasStopped, self.states[source] != nil { self.rewind(source, at: time) } else { self.store(value, for: source, at: time) }
                 // macOS spoke of this player before it answered itself: that was the same one, not a second.
                 if self.states[source] != nil, let twin = self.states[.system], twin.appBundleID == source.bundleID {
                     self.store(self.parked, for: .system)
@@ -376,6 +399,22 @@ final class MediaController: ObservableObject {
                 self.publish()
             }
         }
+    }
+
+    /// A few words to Music or Spotify, which never start it. (A script by itself does: with the question of what's on arriving just
+    /// after a player had quit, it came straight back.)
+    private static func say(_ words: String, to source: NowPlaying.Source) -> (answer: NSAppleEventDescriptor?, error: NSDictionary?) {
+        var error: NSDictionary?
+        let answer = NSAppleScript(source: """
+        if application "\(source.appName)" is running then
+        with timeout of 4 seconds
+        tell application "\(source.appName)"
+        \(words)
+        end tell
+        end timeout
+        end if
+        """)?.executeAndReturnError(&error)
+        return (answer, error)
     }
 
     /// What the player says, and whether it's there but has nothing on any more.
@@ -390,9 +429,7 @@ final class MediaController: ObservableObject {
         let loveExpr = source == .music
             ? "try\n        set lv to (favorited of current track) as string\n    on error\n        try\n            set lv to (loved of current track) as string\n        end try\n    end try"
             : ""
-        let script = """
-        with timeout of 4 seconds
-        tell application "\(source.appName)"
+        let (answer, error) = Self.say("""
             if player state is stopped then return "stopped"
             set t to name of current track
             set a to artist of current track
@@ -407,11 +444,8 @@ final class MediaController: ObservableObject {
             end try
             \(loveExpr)
             return (player state as string) & "||" & t & "||" & a & "||" & \(artExpr) & "||" & d & "||" & p & "||" & al & "||" & sh & "||" & rp & "||" & lv
-        end tell
-        end timeout
-        """
-        var error: NSDictionary?
-        let output = NSAppleScript(source: script)?.executeAndReturnError(&error).stringValue
+            """, to: source)
+        let output = answer?.stringValue
         note(error, from: source)
         guard let output, output != "stopped" else { return (nil, output != nil) }
 
@@ -652,9 +686,7 @@ final class MediaController: ObservableObject {
         case .music:
             let spare = spareCover.flatMap { $0.title == track.title ? $0.data : nil }
             queue.async {
-                var error: NSDictionary?
-                let script = NSAppleScript(source: "with timeout of 4 seconds\ntell application \"Music\" to get raw data of artwork 1 of current track\nend timeout")
-                let own = script?.executeAndReturnError(&error).data
+                let own = Self.say("return raw data of artwork 1 of current track", to: .music).answer?.data
                 deliver(own.flatMap { $0.count > 100 ? $0 : nil } ?? spare)
             }
         }
@@ -823,6 +855,8 @@ final class MediaController: ObservableObject {
 
     /// Opens Music or Spotify if need be, and plays.
     func start(_ source: NowPlaying.Source) {
+        // (Even one that's only there for macOS's question: it's yours now.)
+        if Front.guest == source.bundleID { Front.guest = nil }
         guard !source.isRunning() else { return startWhenReady(source, tries: 3) }
         guard let id = source.bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
         let quietly = NSWorkspace.OpenConfiguration()
@@ -848,8 +882,7 @@ final class MediaController: ObservableObject {
     /// One command for Music or Spotify. Never waits long: an app showing a question would hold up everything else.
     private func tell(_ source: NowPlaying.Source, _ command: String, then done: ((Bool) -> Void)? = nil) {
         queue.async { [weak self] in
-            var error: NSDictionary?
-            NSAppleScript(source: "with timeout of 4 seconds\ntell application \"\(source.appName)\" to \(command)\nend timeout")?.executeAndReturnError(&error)
+            let error = Self.say(command, to: source).error
             self?.note(error, from: source)
             done?(error == nil)
         }
@@ -921,19 +954,13 @@ final class MediaController: ObservableObject {
         let value = track.loved ? "true" : "false"
         holdUntil = Date().addingTimeInterval(0.8)
         queue.async { [weak self] in
-            var error: NSDictionary?
-            let script = """
-            with timeout of 4 seconds
-            tell application "Music"
-                try
-                    set favorited of current track to \(value)
-                on error
-                    set loved of current track to \(value)
-                end try
-            end tell
-            end timeout
-            """
-            NSAppleScript(source: script)?.executeAndReturnError(&error)
+            _ = Self.say("""
+            try
+                set favorited of current track to \(value)
+            on error
+                set loved of current track to \(value)
+            end try
+            """, to: .music)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { self?.refresh(.music) }
         }
     }

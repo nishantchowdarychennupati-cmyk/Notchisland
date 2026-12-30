@@ -139,8 +139,10 @@ final class PermissionCenter: ObservableObject {
     @Published private(set) var asked: Set<Permission> = []
     /// Other apps, but not all of them.
     @Published private(set) var isAllowedInPart = false
-    /// macOS is about to ask, or has asked, and there's no answer yet.
-    @Published private(set) var waiting: Permission?
+    /// Being asked for just now: macOS's question is on its way, or a player is waiting for your answer to it.
+    @Published private(set) var waiting: Set<Permission> = []
+    /// Neither Music nor Spotify has ever been opened on this Mac, so there's nothing yet that macOS could ask about.
+    @Published private(set) var hasNoPlayer = false
     /// Called on the main queue when something has just been allowed or withdrawn.
     let changed = PassthroughSubject<Permission, Never>()
 
@@ -221,8 +223,11 @@ final class PermissionCenter: ObservableObject {
             DispatchQueue.main.async { self?.take([.notifications: state]) }
         }
         Self.queue.async { [weak self] in
-            let state = Self.automation(asking: false)
-            DispatchQueue.main.async { self?.take([.automation: state]) }
+            let state = Self.automation(asking: false), isEarly = state == .unknown && Self.lastPlayer == nil
+            DispatchQueue.main.async {
+                self?.take([.automation: state])
+                if self?.hasNoPlayer != isEarly { self?.hasNoPlayer = isEarly }
+            }
         }
     }
 
@@ -289,10 +294,24 @@ final class PermissionCenter: ObservableObject {
         }
     }
 
+    private static let players = ["com.apple.Music", "com.spotify.client"]
+    private static func isRunning(_ app: String) -> Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: app).isEmpty }
+
+    /// The player you used last, if you've ever used one. (Every Mac has Music. The first time it's opened it puts its welcome over
+    /// whatever you're doing and won't quit before you've been through that, so it has to be you who opens it.)
+    private static var lastPlayer: URL? {
+        let used = players.compactMap { id -> (app: URL, time: Date)? in
+            guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id), let item = MDItemCreateWithURL(nil, app as CFURL),
+                  let time = MDItemCopyAttribute(item, kMDItemLastUsedDate) as? Date else { return nil }
+            return (app, time)
+        }
+        return used.max { $0.time < $1.time }?.app
+    }
+
     /// Whether Music and Spotify may be controlled. Only running apps can say. (Not on the main queue: it can wait.)
     private static func automation(asking: Bool) -> State {
         var result = State.unknown
-        for app in ["com.apple.Music", "com.spotify.client"] where !NSRunningApplication.runningApplications(withBundleIdentifier: app).isEmpty {
+        for app in players where isRunning(app) {
             let target = NSAppleEventDescriptor(bundleIdentifier: app)
             guard let address = target.aeDesc else { continue }
             let answer = AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, asking)
@@ -328,7 +347,7 @@ final class PermissionCenter: ObservableObject {
 
     func ask(_ permission: Permission) {
         refresh()
-        guard !isAllowed(permission) else { return }
+        guard !isAllowed(permission), !waiting.contains(permission) else { return }
         let again = asked.contains(permission)
         asked.insert(permission)
         watch()
@@ -343,7 +362,7 @@ final class PermissionCenter: ObservableObject {
                 let before = PermissionGuide.questions().map(\.number)
                 let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
                 _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-                self.lead(to: permission, past: before)
+                Task { await self.lead(to: permission, past: before) }
             }
             // An entry from an earlier build is switched on but has no effect, and no switching helps. Once per start, clear
             // it, so that the entry in System Settings belongs to this very app. (One for a few apps only can be widened.)
@@ -357,7 +376,7 @@ final class PermissionCenter: ObservableObject {
             if again { return permission.openSettings() }
             let before = PermissionGuide.questions().map(\.number)
             _ = CGRequestScreenCaptureAccess()
-            lead(to: permission, past: before)
+            Task { await lead(to: permission, past: before) }
         case .calendars:
             question(permission) { done in events.requestFullAccessToEvents { granted, _ in done(granted) } }
         case .reminders:
@@ -378,20 +397,7 @@ final class PermissionCenter: ObservableObject {
             guard state(.bluetooth) == .notAsked, !again else { return permission.openSettings() }
             radio = CBCentralManager(delegate: nil, queue: nil, options: [CBCentralManagerOptionShowPowerAlertKey: false])
         case .automation:
-            guard waiting != permission else { return }
-            waiting = permission
-            withPlayer { [weak self] guest in
-                // An old "no", or an answer given to an earlier build, is cleared so that macOS asks again.
-                if Self.automation(asking: false) == .denied { PermissionRepair.clear(["AppleEvents"]) }
-                let begun = Date(), state = Self.automation(asking: true), wasQuick = Date().timeIntervalSince(begun) < 0.5
-                DispatchQueue.main.async {
-                    if let guest, guest == Front.guest { guest.terminate() }
-                    self?.waiting = nil
-                    self?.take([.automation: state])
-                    // (A "no" that took a moment was yours.)
-                    if state != .allowed, wasQuick { permission.openSettings() } else { Front.giveBack(orComeBack: guest != nil) }
-                }
-            }
+            Task { await askAboutPlayers() }
         case .fullDisk:
             // Trying is what puts the app on the list.
             _ = try? Data(contentsOf: URL(fileURLWithPath: NSHomeDirectory() + "/Library/DoNotDisturb/DB/Assertions.json"))
@@ -399,45 +405,45 @@ final class PermissionCenter: ObservableObject {
         }
     }
 
-    /// macOS only asks about a player that's running. With neither open, the one you used last is started out of sight, to be quit
+    /// macOS only asks about a player that's running. With neither open, the one you used last is started out of sight, and quits
     /// again afterwards. (Without that the button led to a list NotchIsland wasn't on.)
-    private func withPlayer(_ work: @escaping (NSRunningApplication?) -> Void) {
-        let players = ["com.spotify.client", "com.apple.Music"]
-        func lastUsed(_ app: URL) -> Date { MDItemCreateWithURL(nil, app as CFURL).flatMap { MDItemCopyAttribute($0, kMDItemLastUsedDate) as? Date } ?? .distantPast }
-        guard players.allSatisfy({ NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }),
-              let url = players.compactMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }).max(by: { lastUsed($0) < lastUsed($1) })
-        else { return Self.queue.async { work(nil) } }
-        let how = NSWorkspace.OpenConfiguration()
-        how.activates = false
-        how.hides = true
-        how.addsToRecentItems = false
-        NSWorkspace.shared.openApplication(at: url, configuration: how) { [weak self] app, _ in
-            if let app {
-                DispatchQueue.main.async {
-                    Front.guest = app
-                    self?.keepAway(app)
-                }
+    @MainActor private func askAboutPlayers() async {
+        waiting.insert(.automation)
+        // (The one from the last time may still be on its way out.)
+        while Front.guest != nil { try? await Task.sleep(for: .milliseconds(100)) }
+        var guest: NSRunningApplication?
+        if !Self.players.contains(where: Self.isRunning) {
+            guard let app = await Self.away({ Self.lastPlayer }) else {
+                hasNoPlayer = true
+                waiting.remove(.automation)
+                return
             }
-            Self.queue.async {
-                let begun = Date()
-                while app != nil, Self.automation(asking: false) == .unknown, Date().timeIntervalSince(begun) < 15 { Thread.sleep(forTimeInterval: 0.2) }
-                work(app)
-            }
+            let quietly = NSWorkspace.OpenConfiguration()
+            (quietly.activates, quietly.hides, quietly.addsToRecentItems) = (false, true, false)
+            Front.guest = Bundle(url: app)?.bundleIdentifier
+            guest = try? await NSWorkspace.shared.openApplication(at: app, configuration: quietly)
         }
+        let (state, wasQuick) = await Self.away {
+            let started = Date()
+            while guest != nil, Self.automation(asking: false) == .unknown, Date().timeIntervalSince(started) < 15 { Thread.sleep(forTimeInterval: 0.2) }
+            // An old "no", or an answer given to an earlier build, is cleared so that macOS asks again.
+            if Self.automation(asking: false) == .denied { PermissionRepair.clear(["AppleEvents"]) }
+            let begun = Date(), state = Self.automation(asking: true)
+            return (state, Date().timeIntervalSince(begun) < 0.5)
+        }
+        // (One you've gone to in the meantime is yours, and stays.)
+        if Front.guest != nil { guest?.terminate() }
+        waiting.remove(.automation)
+        take([.automation: state])
+        // (A "no" that took a moment was yours.)
+        if state != .allowed, wasQuick { Permission.automation.openSettings() } else { Front.giveBack() }
+        // Nobody may speak to it before it's gone: that would bring it back.
+        for _ in 0..<50 where guest?.isTerminated == false { try? await Task.sleep(for: .milliseconds(100)) }
+        Front.guest = nil
     }
 
-    /// The first time it's ever opened, Music puts its welcome over whatever you're doing, though it's told to stay out of sight,
-    /// and it won't quit while that's there. So it's hidden as soon as it shows, until a moment after your answer.
-    private func keepAway(_ guest: NSRunningApplication, for rest: Int = 30) {
-        let isOver = waiting != .automation, sinceAnswer = isOver ? Double(30 - rest) / 10 : 1
-        // Unless you've opened it yourself: then a click or a key has just brought it up. (Not the one that was your answer.)
-        let isYours = guest.isActive && [CGEventType.leftMouseDown, .keyDown].contains {
-            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) < min(sinceAnswer, 0.6)
-        }
-        guard !guest.isTerminated, rest > 0, !isYours else { return Front.guest = nil }
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        if windows.contains(where: { $0[kCGWindowOwnerPID as String] as? pid_t == guest.processIdentifier && $0[kCGWindowLayer as String] as? Int == 0 }) { guest.hide() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.keepAway(guest, for: isOver ? rest - 1 : rest) }
+    private static func away<T>(_ work: @escaping () -> T) async -> T {
+        await withCheckedContinuation { done in queue.async { done.resume(returning: work()) } }
     }
 
     /// macOS's question for these only leads on to System Settings, and the guide goes along from there.
@@ -445,29 +451,33 @@ final class PermissionCenter: ObservableObject {
     /// System Settings mustn't be opened behind its back: the question would stay where it is, and NotchIsland only gets on the
     /// list a good half second after it has appeared, while System Settings reads that list once, when it opens. But when no
     /// question comes, you've answered it before (or it's a version that doesn't put it), and there's only the switch.
-    private func lead(to permission: Permission, past before: [Int], since begun: Date = Date()) {
-        let isSilent = permission == .accessibility && Permission.hasNewLists
-        if !isSilent, let question = PermissionGuide.questions().first(where: { !before.contains($0.number) }) {
-            return PermissionGuide.shared.show(permission, beside: question.number)
+    @MainActor private func lead(to permission: Permission, past before: [Int]) async {
+        let begun = Date(), isSilent = permission == .accessibility && Permission.hasNewLists
+        var patience = isSilent ? 0.9 : 1.5
+        waiting.insert(permission)
+        defer { waiting.remove(permission) }
+        while Date().timeIntervalSince(begun) < patience {
+            if !isSilent, let question = PermissionGuide.questions().first(where: { !before.contains($0.number) }) {
+                return PermissionGuide.shared.show(permission, beside: question.number)
+            }
+            // (On a slow Mac it takes seconds from the start of the program that puts it to its window. One that's been there for
+            // longer may have nothing to ask.)
+            if !isSilent, let start = Self.questionerStart { patience = start > begun.addingTimeInterval(-3) ? 10 : 5 }
+            try? await Task.sleep(for: .milliseconds(100))
         }
-        // (On a slow Mac it takes seconds from the start of the program that puts it to its window.)
-        let patience = isSilent ? 0.9 : Self.isQuestionComing(since: begun) ? 10 : 1.5
-        guard Date().timeIntervalSince(begun) < patience else { return permission.openSettings() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.lead(to: permission, past: before, since: begun) }
+        permission.openSettings()
     }
 
-    /// The small program of macOS's own that puts these questions has just been started.
-    private static func isQuestionComing(since begun: Date) -> Bool {
+    /// Since when the small program of macOS's own that puts these questions has been there, if it is.
+    private static var questionerStart: Date? {
         var request: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_UID, Int32(getuid())], size = 0
-        guard sysctl(&request, 4, nil, &size, nil, 0) == 0, size > 0 else { return false }
+        guard sysctl(&request, 4, nil, &size, nil, 0) == 0, size > 0 else { return nil }
         var all = [kinfo_proc](repeating: kinfo_proc(), count: size / MemoryLayout<kinfo_proc>.stride + 8)
         size = all.count * MemoryLayout<kinfo_proc>.stride
-        guard sysctl(&request, 4, &all, &size, nil, 0) == 0 else { return false }
-        return all.prefix(size / MemoryLayout<kinfo_proc>.stride).contains { process in
-            // (macOS keeps the first sixteen letters of its name.)
-            withUnsafeBytes(of: process.kp_proc.p_comm) { $0.starts(with: "universalAccessA".utf8) }
-                && Double(process.kp_proc.p_un.__p_starttime.tv_sec) > begun.timeIntervalSince1970 - 3
-        }
+        guard sysctl(&request, 4, &all, &size, nil, 0) == 0 else { return nil }
+        // (macOS keeps the first sixteen letters of its name.)
+        let own = all.prefix(size / MemoryLayout<kinfo_proc>.stride).filter { withUnsafeBytes(of: $0.kp_proc.p_comm) { $0.starts(with: "universalAccessA".utf8) } }
+        return own.map { Date(timeIntervalSince1970: Double($0.kp_proc.p_un.__p_starttime.tv_sec)) }.max()
     }
 
     /// Puts macOS's own question. When it answers "no" straight away, no question appeared: you've answered it before,

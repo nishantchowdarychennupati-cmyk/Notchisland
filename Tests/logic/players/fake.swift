@@ -22,16 +22,22 @@ func CGImageSourceCreateWithData(_ d: Data, _ o: Any?) -> Int? { d.isEmpty ? nil
 func CGImageSourceCreateThumbnailAtIndex(_ s: Int, _ i: Int, _ o: [String: Any]) -> CGImage? { CGImage(o["d"] as! Int) }
 // Players that behave: scripts change this world.
 var world: [String: (playing: Bool, title: String, pos: Double)] = [:]
+enum Front { static var guest: String? }
+/// How many scripts reached a player, and which players one of them has started. (On a Mac any script to a closed one does.)
+var asked = 0, started: [String] = []
 var log: [String] = []
 let lock = NSLock()
 final class Descriptor { let stringValue: String?; let data: Data; init(_ s: String?, _ d: Data = Data([1])) { stringValue = s; data = d } }
+typealias NSAppleEventDescriptor = Descriptor
 final class NSAppleScript { static let errorNumber = "n"; let s: String; init?(source: String) { s = source }
   @discardableResult func executeAndReturnError(_ e: UnsafeMutablePointer<NSDictionary?>) -> Descriptor { lock.lock(); defer { lock.unlock() }
-    let app = s.contains("\"Spotify\"") ? "Spotify" : "Music"
+    let app = s.contains("\"Spotify\"") ? "Spotify" : "Music", id = app == "Spotify" ? "com.spotify.client" : "com.apple.Music"
+    if !running.contains(id) { if s.hasPrefix("if application \"\(app)\" is running then\n") { return Descriptor(nil) }; started.append(app); running.insert(id) }
+    asked += 1
     if s.contains("raw data") { return Descriptor(nil) }
-    if s.contains("\" to pause") { world[app]?.playing = false; log.append("\(app) pause"); return Descriptor(nil) }
-    if s.contains("\" to play\n") { world[app]?.playing = true; log.append("\(app) play"); return Descriptor(nil) }
-    if s.contains("set player position") { log.append(s.components(separatedBy: "\n")[1]); return Descriptor(nil) }
+    if s.contains("\npause\n") { world[app]?.playing = false; log.append("\(app) pause"); return Descriptor(nil) }
+    if s.contains("\nplay\n") { world[app]?.playing = true; log.append("\(app) play"); return Descriptor(nil) }
+    if s.contains("set player position") { log.append(app + " " + s.components(separatedBy: "\n")[3]); return Descriptor(nil) }
     guard let w = world[app] else { return Descriptor("stopped") }
     return Descriptor([w.playing ? "playing" : "paused", w.title, "Artist", "", "200", "\(w.pos)", "Al", "false", "off", "false"].joined(separator: "||")) } }
 final class Preferences { enum P { case auto, music, spotify, system }; var preferredPlayer = P.auto; var systemMedia = true }

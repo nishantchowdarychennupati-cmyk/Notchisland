@@ -1039,8 +1039,13 @@ private struct LivePulse: View {
     }
 }
 
-/// What a module shows when there's nothing in it yet: one icon, one line, centred.
 extension View {
+    /// Within VoiceOver's reach or not, as a whole. (`accessibilityHidden(false)` by itself also brings back everything in there
+    /// that's hidden, such as a page that's only being prepared. With a group around it, it doesn't.)
+    func reachable(_ isReachable: Bool) -> some View {
+        accessibilityElement(children: .contain).accessibilityHidden(!isReachable)
+    }
+
     /// What a button that's only a picture does: for the pointer that rests on it, and by name for VoiceOver.
     func hint(_ text: String) -> some View {
         let end = [": ", " (", ". ", ", ", "; "].compactMap { text.range(of: $0)?.lowerBound }.min() ?? text.endIndex
@@ -1061,6 +1066,7 @@ struct RefreshButton: View {
     }
 }
 
+/// What a module shows when there's nothing in it yet: one icon, one line, centred.
 struct EmptyHint: View {
     let symbol: String
     let text: String

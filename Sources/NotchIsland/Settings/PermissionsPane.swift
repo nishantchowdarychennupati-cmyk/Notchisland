@@ -70,8 +70,11 @@ struct PermissionButton: View {
                 Label("Allowed", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
                     .transition(.scale(scale: 0.7).combined(with: .opacity))
-            } else if center.waiting == permission {
+            } else if center.waiting.contains(permission) {
                 ProgressView().controlSize(.small).accessibilityLabel("Waiting for your answer").transition(.opacity)
+            } else if permission == .automation, center.hasNoPlayer {
+                Text("On first use").foregroundStyle(.secondary).transition(.opacity)
+                    .help("macOS asks as soon as you play something in Music or Spotify")
             } else {
                 // (About the players macOS can be made to ask as often as you like.)
                 let isBeyondAsking = permission != .automation && (center.state(permission) == .denied || center.asked.contains(permission))
@@ -81,6 +84,7 @@ struct PermissionButton: View {
         }
         .animation(Motion.move, value: allowed)
         .animation(Motion.move, value: center.waiting)
+        .animation(Motion.move, value: center.hasNoPlayer)
     }
 }
 

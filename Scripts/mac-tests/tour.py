@@ -435,7 +435,16 @@ if part in ('allow','players'):
         # Music and Spotify with neither open: one is started out of sight, so that macOS can ask, and is quit again afterwards. (Only hidden,
         # if it has never been opened before: its welcome doesn't let it quit.)
         run('pkill','-x','Music'); forbid(); start(expandedWidth=860,contentHeight=150); url('notchisland://settings?page=permissions'); time.sleep(2.5); r=rows(); say(len(r),'buttons to allow'); mine=lambda: run('sudo','sqlite3',U,"SELECT service,auth_value,indirect_object_identifier FROM access WHERE client='local.notchisland.app'").replace('\n',' ; ') or 'none'
-        say('Music was last used:',run('mdls','-raw','-name','kMDItemLastUsedDate','/System/Applications/Music.app'))
+        used=lambda: run('mdls','-raw','-name','kMDItemLastUsedDate','/System/Applications/Music.app'); music=lambda: run('pgrep','-l','-x','Music') or 'closed'; first=lambda: 'says "On first use"' if 'On first use' in ui('state') else 'has a button'
+        was=used(); say('Music was last used:',was,'| the line of the players',first(),'| Music:',music())
+        if '(null)' in was:
+            # Never opened, there's nothing to ask about yet, and nothing starts. You open it yourself, go through its welcome and quit it: from then on there's a button.
+            shot('pl-0-first-use'); run('open','-a','Music',t=40); time.sleep(9)
+            for _ in range(3):
+                x=run('./ui','press',run('pgrep','-x','Music').split('\n')[0],'Start Listening|^Continue'); say('its welcome:',x); time.sleep(2)
+                if x.startswith('none'): break
+            shot('pl-0-welcome'); url('notchisland://settings?page=permissions'); time.sleep(2.5); say('while it is open: the line',first(),'|',len(rows()),'buttons'); run('osascript','-e','tell application "Music" to quit'); time.sleep(4); url('notchisland://settings?page=permissions'); time.sleep(2.5)
+            r=rows(); say('after quitting it: Music:',music(),'| last used:',used(),'| the line',first(),'|',len(r),'buttons'); shot('pl-0-used')
         for name,button in (('pl-5-no','^Don.t Allow'),('pl-6-yes','^(Allow|OK)$')):
             r=rows(); f=fronts(14); follow(lambda: ui('press',r[8]),14); say('   in front:',f()); say('Music:',run('pgrep','-l','-x','Music') or 'closed','| on screen:',showing()); [say('   can be pressed there:',[l.split('\t')[3] for l in run('./ui','list',x,t=40).splitlines() if len(l.split('\t'))>3]) for x in run('pgrep','-x','UserNotificationCenter').split()]
             f=fronts(6); question(name,button); time.sleep(3); shot(name+'-after'); say('   in front:',f()); say('Music:',run('pgrep','-l','-x','Music') or 'closed','| on screen:',showing(),'| System Settings:',settings() or 'closed','| entries:',mine(),'| buttons to allow:',len(rows()))
@@ -460,6 +469,36 @@ if part in ('allow','players'):
     run('osascript','-e','tell application "System Events" to tell process "System Settings" to set position of window 1 to {60,130}'); time.sleep(2.2); shot('al-new-2-moved')
     r=rows(); say(ui('press',r[-1]) if r else 'none'); time.sleep(5); shot('al-new-5-disk'); say('page:',title()); run('pkill','-x','System Settings'); time.sleep(10); shot('al-new-6-closed')
     r=rows(); say(ui('press',r[0]) if r else 'none'); time.sleep(6.5); shot('al-new-7-screen'); say('page:',title()); run('pkill','-x','System Settings'); run('defaults','delete',D,'pretendNewLists')
+if part=='quits':
+    # A player you quit has to stay away. (A script sent to it just then would start it again.) The first two times without NotchIsland, to compare. After part music.
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); ps=lambda: run('pgrep','-x','Music').split(); back=0; tell=lambda w: run('osascript','-e','tell application "Music" to '+w)
+    for n in range(14):
+        if n==2: start(expandedWidth=860,contentHeight=150)
+        elif n<2: quit()
+        tell('play (first track of library playlist 1)'); time.sleep(3.2+n%3*.7)
+        if n in (5,9): tell('pause'); time.sleep(1)
+        state=tell('get player state as string'); isOpen=n>2 and n%2==0
+        if isOpen: url('notchisland://open?tab=home'); time.sleep(1.5+n*.83%2.4); shot('quits-%d'%n,TOP)
+        was=ps(); out=[]; last=was; t=time.time(); q=subprocess.Popen(['osascript','-e','tell application "Music" to quit'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+        while time.time()-t<8:
+            now=ps()
+            if now!=last: out.append('%.1f s: %s'%(time.time()-t,' '.join(now) or 'gone')); last=now
+            time.sleep(.06)
+        back+=bool(last); say('quit',n+1,'without NotchIsland' if n<2 else 'island open' if isOpen else 'island closed','|',state,'| was',' '.join(was),'→',' | '.join(out) or 'still there','→ CAME BACK' if last else '→ stays away')
+        if isOpen: shot('quits-%d-after'%n,TOP); url('notchisland://close')
+        run('pkill','-x','Music'); time.sleep(1.5)
+    say('came back',back,'times of 14')
+if part=='hid':
+    # What VoiceOver can reach: with the pointer on the icon of a page that isn't showing, that page is prepared, but it isn't there yet.
+    for s in ('Calendar','Reminders','BluetoothAlways'): run('tccutil','reset',s,D)
+    names=lambda: [x[3] for x in (l.split('\t') for l in ui('list').splitlines()) if len(x)>3]
+    start(expandedWidth=860,contentHeight=150); away(); say('closed:',names()); url('notchisland://open?tab=apps'); time.sleep(2); at=[l.split('\t') for l in ui('list').splitlines()]; before=[a[3] for a in at if len(a)>3]; say('open:',before)
+    for name in ('Agenda','Files','Now Playing'):
+        r=next((x for x in at if len(x)>6 and x[3]==name),None)
+        if not r: say('no icon',name); continue
+        x,y=[int(v) for v in r[6].split(' ')[0].split(',')]; w,h=[int(v) for v in r[6].split(' ')[1].split('x')]
+        mouse('move',x+w/2,y+h/2,.2); time.sleep(1); new=[a for a in names() if a not in before]; say('pointing at',name,'→ new within reach:',new or 'nothing')
+    shot('hid-island',TOP); mouse('click'); time.sleep(1.2); say('after a click on it:',names()); url('notchisland://modules'); time.sleep(1.5); say('all modules:',names()); away(); url('notchisland://close'); time.sleep(1.5); say('closed again:',names())
 if part=='row':
     # More modules than fit: the row's ends are soft only where there's more to come, and the icon you're on is always whole.
     every=['home','controls','apps','shelf','convert','clipboard','agenda','timer','notes','capture','system','dashboard','world','mirror','teleprompter','actions','screenTime','bluetooth','translate','code','terminal']

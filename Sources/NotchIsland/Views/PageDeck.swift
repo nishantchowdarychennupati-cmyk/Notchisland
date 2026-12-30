@@ -8,6 +8,8 @@ struct PageDeck: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
     @ObservedObject var hover: TabHover
+    /// Something else is in its place just now.
+    let isCovered: Bool
     /// Besides the one on show: the last one while it leaves, and the one you're pointing at.
     @State private var kept: [IslandTab] = []
     @State private var tidying: Task<Void, Never>?
@@ -53,7 +55,8 @@ struct PageDeck: View {
             .environment(\.wheelTargets, isOn ? wheelTargets : nil)
             .modifier(PageMotion(style: prefs.tabTransition, side: side))
             .allowsHitTesting(isOn)
-            .accessibilityHidden(!isOn)
+            .reachable(isOn && !isCovered)
+            .accessibilityLabel(tab.title)
             .zIndex(isOn ? 1 : 0)
             .transition(.asymmetric(insertion: isOn ? arriving : .identity, removal: .identity))
     }
