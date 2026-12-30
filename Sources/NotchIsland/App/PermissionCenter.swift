@@ -329,10 +329,13 @@ final class PermissionCenter: ObservableObject {
 
         switch permission {
         case .accessibility:
+            // (By now it's on the list. The new lists offer it below their + button when it has just asked.)
+            if again, !Permission.hasNewLists { return permission.openSettings() }
             let prompt: () -> Void = {
+                let before = PermissionGuide.questions().map(\.number)
                 let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
                 _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-                self.openOnceListed(permission)
+                self.lead(to: permission, past: before)
             }
             // An entry from an earlier build is switched on but has no effect, and no switching helps. Once per start, clear
             // it, so that the entry in System Settings belongs to this very app. (One for a few apps only can be widened.)
@@ -343,8 +346,10 @@ final class PermissionCenter: ObservableObject {
                 DispatchQueue.main.async(execute: prompt)
             }
         case .screenRecording:
+            if again { return permission.openSettings() }
+            let before = PermissionGuide.questions().map(\.number)
             _ = CGRequestScreenCaptureAccess()
-            DispatchQueue.main.asyncAfter(deadline: .now() + (again ? 0 : 0.7)) { permission.openSettings() }
+            lead(to: permission, past: before)
         case .calendars:
             question(permission) { done in events.requestFullAccessToEvents { granted, _ in done(granted) } }
         case .reminders:
@@ -381,17 +386,19 @@ final class PermissionCenter: ObservableObject {
         }
     }
 
-    /// Opens System Settings once NotchIsland is on its list: it reads the list when it opens and doesn't look again.
+    /// macOS's question for these only leads on to System Settings, and the guide goes along from there.
     ///
-    /// The one about other apps is put by a small program of macOS's own, which also makes the entry. How soon it's there
-    /// depends on the Mac, so this waits for its question. When none comes, you've answered it before (or it's a version
-    /// that doesn't put it), and the switch in System Settings is what counts.
-    private func openOnceListed(_ permission: Permission, looks: Int = 0) {
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        let isThere = windows.contains { $0[kCGWindowOwnerName as String] as? String == "universalAccessAuthWarn" }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (isThere ? 0.6 : 0.1)) { [weak self] in
-            if isThere || looks > (Permission.hasNewLists ? 6 : 13) { permission.openSettings() } else { self?.openOnceListed(permission, looks: looks + 1) }
+    /// System Settings mustn't be opened behind its back: the question would stay where it is, and NotchIsland only gets on the
+    /// list a good half second after it has appeared, while System Settings reads that list once, when it opens. But when no
+    /// question comes, you've answered it before (or it's a version that doesn't put it), and there's only the switch.
+    private func lead(to permission: Permission, past before: [Int], since begun: Date = Date()) {
+        let isSilent = permission == .accessibility && Permission.hasNewLists
+        if !isSilent, let question = PermissionGuide.questions().first(where: { !before.contains($0.number) }) {
+            return PermissionGuide.shared.show(permission, beside: question.number)
         }
+        // (On a Mac that has just started, its question can take a while.)
+        guard Date().timeIntervalSince(begun) < (permission == .accessibility && !isSilent ? 2.5 : 0.9) else { return permission.openSettings() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.lead(to: permission, past: before, since: begun) }
     }
 
     /// Puts macOS's own question. When it answers "no" straight away, no question appeared: you've answered it before,

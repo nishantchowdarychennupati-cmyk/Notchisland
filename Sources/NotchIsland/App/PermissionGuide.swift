@@ -2,10 +2,10 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// The steps, beside the window of System Settings, for the lists an app can't put itself on.
+/// The steps to a permission, beside whatever macOS shows for it: its question first, then the window of System Settings.
 ///
-/// Since macOS 27.3 that's how an app may use other apps or the whole disk: you add it with the + button and answer a row of
-/// warnings. That's more than anyone keeps in mind while clicking, so it stays in view until it's done.
+/// Since macOS 27.3 you even have to add an app to some of the lists with the + button, and answer a row of warnings. That's
+/// more than anyone keeps in mind while clicking, so it stays in view until it's done.
 final class PermissionGuide {
     static let shared = PermissionGuide()
 
@@ -14,6 +14,10 @@ final class PermissionGuide {
         @Published var isDone = false
         /// The step you're at, where that can be told.
         @Published var step: Int?
+        /// macOS put its own question first, and that's still there.
+        @Published var isAtQuestion = false
+        /// The way led through that question, so it's the first step.
+        @Published var isByQuestion = false
     }
 
     private let state = State()
@@ -24,14 +28,21 @@ final class PermissionGuide {
     /// Where System Settings was a moment ago, and where the guide went because of that.
     private var lastSeen: NSRect?, place: NSPoint?
     private var withoutSheet = 0
+    /// macOS's question, by the number of its window, and for how long it has been gone.
+    private var question: Int?, withoutQuestion = 0
     /// Allowed for a few apps only: then there's another way to go from there.
     private var wasInPart = false
 
-    func show(_ permission: Permission) {
+    func show(_ permission: Permission, beside question: Int? = nil) {
         wasInPart = OtherApps.areAllowedInPart
+        // (Once you've come through the question, that step stays, with its tick.)
+        state.isByQuestion = question != nil || (timer != nil && state.permission == permission && state.isByQuestion)
+        state.isAtQuestion = question != nil
+        self.question = question
+        withoutQuestion = 0
         state.permission = permission
         state.isDone = false
-        state.step = permission.hasSheets ? 0 : nil
+        state.step = question != nil ? 0 : state.isByQuestion ? 1 : permission.hasSheets || permission.hasPasswordOnly ? 0 : nil
         begun = Date()
         (lastSeen, place) = (nil, nil)
         let panel = self.panel ?? makePanel()
@@ -69,11 +80,47 @@ final class PermissionGuide {
 
     // MARK: Where it stands
 
+    /// macOS's questions that only lead on to System Settings. They're put by small programs of its own.
+    static func questions() -> [(number: Int, frame: NSRect)] {
+        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
+              let height = NSScreen.screens.first?.frame.maxY else { return [] }
+        return windows.compactMap { window in
+            guard let owner = window[kCGWindowOwnerName as String] as? String, owner == "universalAccessAuthWarn" || owner == "UserNotificationCenter",
+                  let number = window[kCGWindowNumber as String] as? Int, let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                  let box = CGRect(dictionaryRepresentation: bounds), box.width > 200, box.height > 80 else { return nil }
+            return (number, NSRect(x: box.minX, y: height - box.maxY, width: box.width, height: box.height))
+        }
+    }
+
+    /// Beside the question as long as that's there, and then over to System Settings, if that's where you went.
+    private func follow(_ question: Int) {
+        if let frame = Self.questions().first(where: { $0.number == question })?.frame {
+            withoutQuestion = 0
+            defer { lastSeen = frame }
+            return stand(beside: frame)
+        }
+        withoutQuestion += 1
+        if let settings = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").first,
+           settings.isActive || (settings.launchDate ?? .distantPast) > begun, Self.windows(of: settings.processIdentifier) != nil {
+            self.question = nil
+            NSAnimationContext.runAnimationGroup({ $0.duration = 0.16; panel?.animator().alphaValue = 0 }, completionHandler: { [weak self] in
+                guard let self, self.timer != nil, !self.state.isDone else { return }
+                self.show(self.state.permission)
+            })
+        } else if withoutQuestion > 20 {
+            // You've said no. (System Settings takes a few seconds to open.)
+            hide()
+        }
+    }
+
     /// Beside System Settings, and along with it when you move that. (Once it has come to rest: running after it would be restless.)
     private func follow() {
         guard let panel, !state.isDone else { return }
         PermissionCenter.shared.watch()
         if state.permission == .accessibility, OtherApps.areAllowedInPart != wasInPart, !OtherApps.areAllowed { return show(.accessibility) }
+        if let question { return follow(question) }
+        // (On its way over from there.)
+        guard !state.isAtQuestion else { return }
         guard let settings = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").first else {
             // Closed again. (It takes a moment to open.)
             if Date().timeIntervalSince(begun) > 8 { hide() }
@@ -84,9 +131,13 @@ final class PermissionGuide {
             return
         }
         defer { lastSeen = frame }
-        if state.permission.hasSheets { look(at: sheets) }
+        look(at: sheets)
+        stand(beside: frame)
+    }
+
+    private func stand(beside frame: NSRect) {
         // (You've put it somewhere else yourself: then that's where it stays.)
-        guard frame == lastSeen, !panel.isVisible || place == nil || panel.frame.origin == place else { return }
+        guard let panel, frame == lastSeen, !panel.isVisible || place == nil || panel.frame.origin == place else { return }
         let size = panel.frame.size, centre = NSPoint(x: frame.midX, y: frame.midY)
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(centre, $0.frame, false) }) ?? NSScreen.main else { return }
         let room = screen.visibleFrame.insetBy(dx: 10, dy: 10)
@@ -100,12 +151,21 @@ final class PermissionGuide {
 
     /// Which of its questions macOS is showing, by how large they are. (That's all it tells an app that isn't allowed yet.)
     private func look(at sheets: [NSSize]) {
+        let isAskingForPassword = sheets.contains { $0.width < 400 && $0.height > 80 }
         let large = sheets.filter { $0.width >= 400 }
-        withoutSheet = large.isEmpty ? withoutSheet + 1 : 0
         var step = state.step
+        if state.permission.hasPasswordOnly {
+            withoutSheet = isAskingForPassword ? 0 : withoutSheet + 1
+            let first = state.isByQuestion ? 1 : 0
+            if isAskingForPassword { step = first + 1 } else if withoutSheet > 2 { step = first }
+            if step != state.step { withAnimation(Motion.move) { state.step = step } }
+            return
+        }
+        guard state.permission.hasSheets else { return }
+        withoutSheet = large.isEmpty ? withoutSheet + 1 : 0
         if let question = large.first(where: { (510..<570).contains($0.width) }) {
             // (The one for the password is small, and lies over the warnings.)
-            step = question.height < 440 ? 1 : sheets.contains { $0.width < 400 && $0.height > 80 } ? 3 : 2
+            step = question.height < 440 ? 1 : isAskingForPassword ? 3 : 2
         } else if !large.isEmpty {
             step = nil
         } else if withoutSheet > 3 {
@@ -168,6 +228,8 @@ final class PermissionGuide {
 extension Permission {
     /// The way there leads through a row of questions that can be told apart.
     fileprivate var hasSheets: Bool { self == .accessibility && Self.hasNewLists && !OtherApps.areAllowedInPart }
+    /// The way there is a switch and a password.
+    fileprivate var hasPasswordOnly: Bool { self == .accessibility && !Self.hasNewLists }
 
     /// What to click, in the words of macOS.
     fileprivate var steps: [String] {
@@ -178,9 +240,9 @@ extension Permission {
             return ["Click **+** below the list and choose **NotchIsland**. (It’s in the list already? Take it out with **−** first.)",
                     "Click **Override System Protections**, not Choose Apps: the keys and the menu bar belong to all of them.",
                     "Click **OK** beside each of the warnings, down to the last, then **Allow** below them.",
-                    "Enter your password."]
+                    "Confirm with your password."]
         case .accessibility:
-            return ["Switch **NotchIsland** on. If it isn’t in the list, click **+** and choose it in Applications.", "Enter your password if macOS asks for it."]
+            return ["Switch **NotchIsland** on. If it isn’t in the list, click **+** and choose it in Applications.", "Confirm with Touch ID or your password."]
         case .fullDisk where Self.hasNewLists:
             return ["In **Privacy & Security**, open **Full Disk Access**.", "Click **+** and choose **NotchIsland**.", "Choose the whole Mac, click **OK** beside each warning, and confirm."]
         case .fullDisk:
@@ -212,7 +274,7 @@ private struct PermissionGuideView: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 36, height: 36)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Allow NotchIsland").font(.system(size: 14, weight: .semibold))
-                    Text(state.permission.title).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.6))
+                    Text(state.permission.title).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.7))
                 }
                 Spacer(minLength: 0)
                 Button(action: onClose) {
@@ -223,7 +285,7 @@ private struct PermissionGuideView: View {
                 .accessibilityLabel("Close")
             }
             VStack(alignment: .leading, spacing: 11) {
-                ForEach(Array(state.permission.steps.enumerated()), id: \.offset) { i, step in
+                ForEach(Array(((state.isByQuestion ? ["In macOS’s question, click **Open System Settings**."] : []) + state.permission.steps).enumerated()), id: \.offset) { i, step in
                     let isNow = state.step == i, isPast = (state.step ?? -1) > i
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text("\(i + 1)").font(.system(size: 11, weight: .bold)).monospacedDigit()
@@ -233,14 +295,16 @@ private struct PermissionGuideView: View {
                             .frame(width: 20, height: 20)
                             .background(Circle().fill(isPast ? AnyShapeStyle(.green) : AnyShapeStyle(.white.opacity(isNow ? 1 : 0.14))))
                         Text(.init(step)).font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
-                            .opacity(state.step == nil || isNow ? 1 : 0.6)
+                            .opacity(state.step == nil || isNow ? 1 : 0.7)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityValue(isPast ? "Done" : isNow ? "Now" : "")
                 }
             }
-            Text(state.permission.reason).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
-            Button("Show That Page Again") { state.permission.openSettings() }.buttonStyle(PillButtonStyle(tint: .white))
+            Text(state.permission.reason).font(.system(size: 11)).foregroundStyle(.white.opacity(0.7)).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
+            if !state.isAtQuestion {
+                Button("Show That Page Again") { state.permission.openSettings() }.buttonStyle(PillButtonStyle(tint: .white))
+            }
         }
         .padding(18)
         .frame(width: 320, alignment: .leading)
@@ -255,6 +319,8 @@ private struct PermissionGuideView: View {
             }
         }
         .foregroundStyle(.white)
+        // (Often a white window is behind it, and it's all small print.)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.black.opacity(0.34)))
         .background(GlassSurface(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)))
     }
 }
