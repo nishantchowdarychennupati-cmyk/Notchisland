@@ -84,6 +84,7 @@ struct NotesView: View {
                     }
                 } }
             }
+            .movesAlong(with: notes.todos.map(\.id))
             .padding(12)
             .frame(width: 240)
             .frame(maxHeight: .infinity, alignment: .topLeading)

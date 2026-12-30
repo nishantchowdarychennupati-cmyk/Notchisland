@@ -209,6 +209,7 @@ struct ClipboardView: View {
             }
             .padding(.vertical, 2)
         }
+        .movesAlong(with: store.items.map(\.id))
         .overlay {
             if nothing {
                 if showSnippets, let model {
@@ -224,6 +225,7 @@ struct ClipboardView: View {
                 ForEach(visible) { item in card(item, height: 112, width: nil) }
             }
             .padding(.vertical, 2)
+            .movesAlong(with: store.items.map(\.id))
             if visible.isEmpty {
                 emptyState(store.items.isEmpty ? "Copy something and it shows up here" : "Nothing matches")
             }
@@ -401,28 +403,29 @@ struct ClipCard: View {
                         .transition(.opacity)
                 }
             }
-            .overlay(alignment: .bottomTrailing) {
-                if hovering && (onPin != nil || onDelete != nil) {
-                    HStack(spacing: 0) {
-                        if let onFlag {
-                            Button(action: onFlag) { Image(systemName: item.isFlagged ? "star.slash" : "star") }.hint(item.isFlagged ? "Not a favourite any more" : "Favourite")
-                        }
-                        if let onPin {
-                            Button(action: onPin) { Image(systemName: item.pinned ? "pin.slash" : "pin") }.hint(item.pinned ? "Unpin" : "Pin: stays when the history is cleared")
-                        }
-                        if let onDelete {
-                            Button(action: onDelete) { Image(systemName: "trash") }.hint("Delete")
-                        }
-                    }
-                    .buttonStyle(IconButtonStyle(size: 20))
-                    .padding(4)
-                    .background(Capsule().fill(.black.opacity(0.5)))
-                    .padding(3)
-                    .transition(.opacity.combined(with: .scale(scale: 0.85, anchor: .bottomTrailing)))
-                }
-            }
         }
         .buttonStyle(CardPress())
+        // (Beside the card's own button, not in it: there, VoiceOver couldn't reach them, and the whole card gave way when you pressed one.)
+        .overlay(alignment: .bottomTrailing) {
+            if hovering && (onPin != nil || onDelete != nil) {
+                HStack(spacing: 0) {
+                    if let onFlag {
+                        Button(action: onFlag) { Image(systemName: item.isFlagged ? "star.slash" : "star") }.hint(item.isFlagged ? "Not a favourite any more" : "Favourite")
+                    }
+                    if let onPin {
+                        Button(action: onPin) { Image(systemName: item.pinned ? "pin.slash" : "pin") }.hint(item.pinned ? "Unpin" : "Pin: stays when the history is cleared")
+                    }
+                    if let onDelete {
+                        Button(action: onDelete) { Image(systemName: "trash") }.hint("Delete")
+                    }
+                }
+                .buttonStyle(IconButtonStyle(size: 20))
+                .padding(4)
+                .background(Capsule().fill(.black.opacity(0.5)))
+                .padding(3)
+                .transition(.opacity.combined(with: .scale(scale: 0.85, anchor: .bottomTrailing)))
+            }
+        }
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hovering = h } }
         .parallaxTilt()
         .animation(Motion.quick, value: copied)

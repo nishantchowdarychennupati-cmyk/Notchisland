@@ -39,7 +39,6 @@ struct ShelfView: View {
                         }
                     }
                     .padding(.horizontal, 4)
-                    .animation(Motion.move, value: shelf.items)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .islandCard()
@@ -62,8 +61,9 @@ struct ShelfView: View {
                 tools
             }
         }
+        .movesAlong(with: shelf.items)
+        .movesAlong(with: recents.files)
         .animation(islandSpring, value: fileDragActive)
-        .animation(.spring(response: 0.4, dampingFraction: 0.86), value: recents.files.isEmpty)
         .onAppear { if !isRehearsal && prefs.shelfRecents { recents.start() } }
         .onChange(of: prefs.shelfRecents) { _, on in on ? recents.start() : recents.stop() }
         .onDisappear { recents.stop() }

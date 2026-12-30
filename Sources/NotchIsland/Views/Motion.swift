@@ -29,6 +29,14 @@ extension AnyTransition {
     }
 }
 
+extension View {
+    /// What comes, goes or changes places without a click of yours moves as well, instead of just being there: something you copy,
+    /// a finished download. (What a click has already set in motion keeps its own way.)
+    func movesAlong<Value: Equatable>(with value: Value) -> some View {
+        transaction(value: value) { if $0.animation == nil, !$0.disablesAnimations { $0.animation = Motion.page } }
+    }
+}
+
 struct PoofModifier: ViewModifier {
     let isGone: Bool
 

@@ -563,6 +563,7 @@ struct CodeView: View {
                     }
                 }
             }
+            .movesAlong(with: questions.open.map(\.id) + agents.sessions.map(\.id))
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .islandCard()

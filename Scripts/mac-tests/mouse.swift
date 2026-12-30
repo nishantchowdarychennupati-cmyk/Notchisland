@@ -97,6 +97,9 @@ case "wiggle":  // into the notch and out of it, n(2) times, at uneven speeds
     for i in 0..<Int(n(2)) { glide(to: CGPoint(x: mid + CGFloat(drand48() * 120 - 60), y: 6), 0.03 + drand48() * 0.12, .mouseMoved); usleep(UInt32(20_000 + drand48() * 220_000)); glide(to: CGPoint(x: mid + CGFloat(i % 2 == 0 ? 420 : -420), y: 260), 0.03 + drand48() * 0.1, .mouseMoved); usleep(UInt32(drand48() * 160_000)) }
 case "storm":  // n(2) quick clicks where the pointer is
     for _ in 0..<Int(n(2)) { post(.leftMouseDown, here); usleep(18_000); post(.leftMouseUp, here); usleep(45_000) }
+case "service":  // as if it had been chosen from the Services menu, for the files that follow
+    let board = NSPasteboard(name: NSPasteboard.Name("notchisland-test")); board.clearContents(); board.writeObjects(CommandLine.arguments.dropFirst(3).map { NSURL(fileURLWithPath: $0) })
+    print(NSPerformService(CommandLine.arguments[2], board))
 case "size": let f = NSScreen.main!.frame; print(Int(f.width), Int(f.height), AXIsProcessTrusted() ? "trusted" : "untrusted")
 default: break
 }

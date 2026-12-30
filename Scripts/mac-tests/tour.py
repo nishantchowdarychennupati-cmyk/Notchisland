@@ -480,7 +480,7 @@ if part in ('allow','players','back'):
         mouse('type','three '); mouse('key',1,'m'); time.sleep(1.2); say('TextEdit has:',repr(open('/tmp/typed.txt').read())); shot('pl-4-back'); run('pkill','-x','TextEdit')
         # Music and Spotify with neither open: one is started out of sight, so that macOS can ask, and is quit again afterwards. (Only hidden,
         # if it has never been opened before: its welcome doesn't let it quit.)
-        run('pkill','-x','Music'); forbid(); start(expandedWidth=860,contentHeight=150); url('notchisland://settings?page=permissions'); time.sleep(2.5); r=rows(); say(len(r),'buttons to allow'); mine=lambda: run('sudo','sqlite3',U,"SELECT service,auth_value,indirect_object_identifier FROM access WHERE client='local.notchisland.app'").replace('\n',' ; ') or 'none'
+        run('pkill','-x','Music'); forbid(); start(expandedWidth=860,contentHeight=150,playersAllowed=False); url('notchisland://settings?page=permissions'); time.sleep(2.5); r=rows(); say(len(r),'buttons to allow'); mine=lambda: run('sudo','sqlite3',U,"SELECT service,auth_value,indirect_object_identifier FROM access WHERE client='local.notchisland.app'").replace('\n',' ; ') or 'none'
         used=lambda: run('mdls','-raw','-name','kMDItemLastUsedDate','/System/Applications/Music.app'); music=lambda: run('pgrep','-l','-x','Music') or 'closed'; first=lambda: 'says "On first use"' if 'On first use' in ui('state') else 'has a button'
         was=used(); say('Music was last used:',was,'| the line of the players',first(),'| Music:',music())
         if '(null)' in was:
@@ -491,6 +491,11 @@ if part in ('allow','players','back'):
                 if x.startswith('none'): break
             shot('pl-0-welcome'); url('notchisland://settings?page=permissions'); time.sleep(2.5); say('while it is open: the line',first(),'|',len(rows()),'buttons'); say(run('./ui','menu',music_pid(),'^Quit Music')); time.sleep(4); url('notchisland://settings?page=permissions'); time.sleep(2.5)
             r=rows(); say('after quitting it: Music:',music(),'| last used:',used(),'| the line',first(),'|',len(r),'buttons'); shot('pl-0-used')
+        # "No" several times: each time you're back in the settings, although the player it was about quits at that very moment.
+        ends=[]
+        for n in range(4):
+            ui('press',rows()[8]); time.sleep(7); question('pl-5-again%d'%n,'^Don.t Allow'); time.sleep(3.5); ends.append(mouse('front').strip()); time.sleep(1)
+        say('back in the settings:',sum('NotchIsland' in e for e in ends),'of',len(ends),ends)
         for name,button in (('pl-5-no','^Don.t Allow'),('pl-6-yes','^(Allow|OK)$')):
             r=rows(); f=fronts(14); follow(lambda: ui('press',r[8]),14); say('   in front:',f()); say('Music:',run('pgrep','-l','-x','Music') or 'closed','| on screen:',showing()); [say('   can be pressed there:',[l.split('\t')[3] for l in run('./ui','list',x,t=40).splitlines() if len(l.split('\t'))>3]) for x in run('pgrep','-x','UserNotificationCenter').split()]
             f=fronts(6); question(name,button); time.sleep(3); shot(name+'-after'); say('   in front:',f()); say('Music:',run('pgrep','-l','-x','Music') or 'closed','| on screen:',showing(),'| System Settings:',settings() or 'closed','| entries:',mine(),'| buttons to allow:',len(rows()))
@@ -592,11 +597,24 @@ if part=='cards':
     away(); url('notchisland://close'); time.sleep(6); box=(W//2-370,0,740,170)
     film('search-closes',6,lambda:(url('notchisland://search'),time.sleep(1.6),mouse('escape'),time.sleep(.6)),box); rows=run('./frames','shots/search-closes.mov','row','60','16',t=90); open('shots/search-closes.txt','w').write(rows)
     v=[(float(l.split('|')[0]),l.split('|')[1].strip()) for l in rows.splitlines() if l.split('|')[0].strip().replace('.','',1).isdigit()]; last=max([t for t,r in v if len(r)>0] or [3]); say('Search has gone at',last); run('./frames','shots/search-closes.mov','shots/film-search-closes.png','%.2f'%(last-.35),'%.2f'%(last+.85),'36','6','.45',t=80)
-    # What you copy drops in; what you delete goes up in a puff.
+    # What you copy drops in; what you delete goes up in a puff. The three buttons on a card, with real clicks.
     start(expandedWidth=860,contentHeight=150,clipboardEnabled=True); url('notchisland://open?tab=clipboard'); time.sleep(2); box=(W//2-430,0,860,190); copy=lambda t: subprocess.run('pbcopy',input=t,text=True)
-    copy('The first thing'); time.sleep(1.5); film('drop-in',5,lambda:(copy('The second thing'),time.sleep(1.8)),box); strip('drop-in',0,.9,24,4,'0.55'); shot('clips',box)
-    r=[l.split('\t') for l in ui('list').splitlines()]; say([x[3] for x in r if len(x)>3]); mouse('move',W/2-350,120,.3); time.sleep(.6); shot('clips-pointed',box); name=next((x[3] for x in [l.split('\t') for l in ui('list').splitlines()] if len(x)>3 and re.search('^(Delete|Remove|Trash|Bin)',x[3])),None); say('to delete:',name)
-    film('poof',4,lambda:say(ui('press','^(Delete|Remove|Trash|Bin)')),box); strip('poof',0,.9,24,4,'0.55'); url('notchisland://close')
+    rows=lambda: [x for x in (l.split('\t') for l in ui('list').splitlines()) if len(x)>6]; clips=lambda: [x[3] for x in rows() if 'thing' in x[3]]
+    def small(what):
+        x=next((x for x in rows() if re.search(what,x[3])),None)
+        if not x: return None
+        a,b=x[6].split(' '); a=[int(float(v)) for v in a.split(',')]; b=[int(float(v)) for v in b.split('x')]; return a[0]+b[0]//2,a[1]+b[1]//2
+    copy('The first thing'); time.sleep(1.5); film('drop-in',4,lambda:(copy('The second thing'),time.sleep(1.8)),box); run('./frames','shots/drop-in.mov','shots/film-drop-in.png','1.2','2.6','36','6','.4',t=80); say('copied:',clips())
+    mouse('move',W/2-350,120,.3); time.sleep(.6); shot('clips-pointed',box)
+    for what in ('^Favourite','^Pin'):
+        p=small(what); say(what,p)
+        if p: mouse('move',*p,.2); mouse('click',*p); time.sleep(.8); mouse('move',W/2-350,120,.2); time.sleep(.4)
+    shot('clips-after',box); say('on the card now:',[x[3] for x in rows() if re.search('^(Not a fav|Unpin|Favourite|Pin|Delete)',x[3])],'| clipboard:',run('pbpaste')); p=small('^Delete'); say('Delete',p)
+    if p: mouse('move',*p,.2); time.sleep(.3); film('poof',4,lambda:(mouse('click',*p),time.sleep(1)),box); run('./frames','shots/poof.mov','shots/film-poof.png','1.2','2.4','36','6','.4',t=80)
+    say('left:',clips())
+    # Files that arrive on the shelf: the first in place of the empty page, the second beside it.
+    for n in (1,2): open('/tmp/arrives%d.txt'%n,'w').write('x'*900)
+    url('notchisland://open?tab=shelf'); time.sleep(2); film('arrives',5,lambda:(say('service:',mouse('service','Add to NotchIsland Shelf','/tmp/arrives1.txt')),time.sleep(1.5),say('service:',mouse('service','Add to NotchIsland Shelf','/tmp/arrives2.txt')),time.sleep(1.2)),box); run('./frames','shots/arrives.mov','shots/film-arrives.png','1.2','4.2','48','6','.4',t=80); say('on the shelf:',[x[3] for x in rows() if 'arrives' in x[3]]); url('notchisland://close')
 if part=='late':
     # A song is on already when NotchIsland starts, and macOS has yet to ask about Music: the island shows it with its cover all the same, its
     # buttons work, and nothing is asked over the welcome guide or What's New. After part music.

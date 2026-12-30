@@ -77,8 +77,9 @@ enum Front {
         guard let app = isHere && isThere(.current) ? .current : places.first(where: { $0.app != .current && isThere($0.app) })?.app else { return }
         func look(_ left: Int) {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                // (The question is still closing.)
-                if left > 0, let front = holder, front != .current, front.activationPolicy != .regular { return look(left - 1) }
+                // (The question is still closing, or macOS hasn't decided yet who comes next.)
+                let front = holder
+                if left > 0, front != .current, front?.activationPolicy != .regular { return look(left - (front == nil ? 3 : 1)) }
                 goBack(to: app, since: now)
             }
         }
@@ -98,11 +99,15 @@ enum Front {
     /// Only from an app that macOS has chosen since then, not from one you have. (A click has chosen, too.)
     private static func goBack(to app: NSRunningApplication, since closed: Date) {
         func hasClicked() -> Bool { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown) < Date().timeIntervalSince(closed) }
-        guard isThere(app), isElsewhere(than: app), !hasClicked(),
-              let latest = places.first, latest.app.isTerminated || latest.since > closed.addingTimeInterval(-0.5) else { return }
+        guard isThere(app), isElsewhere(than: app), !hasClicked() else { return }
+        // (You've been there all along. One that isn't on the list yet has come this very moment.)
+        if let latest = places.first, latest.app == holder, latest.since < closed.addingTimeInterval(-0.5) { return }
         if app == .current { NSApp.activate(ignoringOtherApps: true) } else if NSApp.isActive { hand(to: app) } else { app.activate() }
         // (Whoever isn't in front can only ask for that, and macOS doesn't always do it.)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if app != .current, isElsewhere(than: app), !hasClicked() { bring(app) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            guard isElsewhere(than: app), !hasClicked() else { return }
+            if app == .current { NSApp.activate(ignoringOtherApps: true) } else { bring(app) }
+        }
     }
 
     /// Who has the keyboard. Nobody, now and then, once an app has closed: macOS 15 then names what draws its login window.

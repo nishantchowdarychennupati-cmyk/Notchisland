@@ -78,6 +78,7 @@ struct ConvertView: View {
                     }
                 }
             }
+            .movesAlong(with: converter.recent.map(\.id))
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

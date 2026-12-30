@@ -306,6 +306,7 @@ private struct MixerPage: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
         }
+        .movesAlong(with: mixer.apps.map(\.id))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear { mixer.refresh() }
     }
