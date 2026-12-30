@@ -440,6 +440,12 @@ if part in ('allow','players'):
     run('osascript','-e','tell application "System Events" to tell process "System Settings" to set position of window 1 to {60,130}'); time.sleep(2.2); shot('al-new-2-moved')
     r=rows(); say(ui('press',r[-1]) if r else 'none'); time.sleep(5); shot('al-new-5-disk'); say('page:',title()); run('pkill','-x','System Settings'); time.sleep(10); shot('al-new-6-closed')
     r=rows(); say(ui('press',r[0]) if r else 'none'); time.sleep(6.5); shot('al-new-7-screen'); say('page:',title()); run('pkill','-x','System Settings'); run('defaults','delete',D,'pretendNewLists')
+if part=='row':
+    # More modules than fit: the row's ends are soft only where there's more to come, and the icon you're on is always whole.
+    every=['home','controls','apps','shelf','convert','clipboard','agenda','timer','notes','capture','system','dashboard','world','mirror','teleprompter','actions','screenTime','bluetooth','translate','code','terminal']
+    start(expandedWidth=860,contentHeight=150,enabledTabs=every)
+    for t in ('home','controls','clipboard','system','teleprompter','code','terminal'): url('notchisland://open?tab='+t); time.sleep(1.8); shot('row-'+t,(W//2-440,0,880,44))
+    url('notchisland://close'); time.sleep(1)
 if part=='photos':
     every=['home','controls','shelf','convert','clipboard','agenda','timer','notes','capture','system','dashboard','world','mirror','teleprompter','actions','screenTime','bluetooth','translate','code','terminal']
     start(expandedWidth=860,contentHeight=150)
