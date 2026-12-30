@@ -385,7 +385,7 @@ if part=='privacy':
     look('plain',NEW[:-1])
     run('pkill','-x','System Settings'); run('tccutil','reset','Accessibility',D); say('reset:',run('tccutil','reset','Accessibility',D)); start(expandedWidth=860,contentHeight=150)
     url('notchisland://settings?page=permissions'); time.sleep(3); shot('pv-app-before'); say(ui('press','^Allow')); time.sleep(1.2); shot('pv-app-asks'); time.sleep(4); shot('pv-app-after')
-if part in ('allow','players'):
+if part in ('allow','players','back'):
     # From nothing allowed to allowed, the way a person goes: the app's button, macOS's question, the list, and the guide beside it.
     G='/Library/Application Support/com.apple.TCC/TCC.db'; U=HOME+G; ME=os.environ.get('USER','runner'); WORD='notchisland'
     say(run('sw_vers','-productVersion')); say('someone to ask:',run('sudo','sysadminctl','-addUser','tester','-fullName','Tester','-password',WORD,'-admin')[-160:]); say('counts:',subprocess.run(['dscl','.','-authonly','tester',WORD],capture_output=True,text=True).returncode==0)
@@ -440,6 +440,26 @@ if part in ('allow','players'):
                 time.sleep(.1)
         th=threading.Thread(target=look); th.start(); return lambda: (th.join(),' | '.join(out))[1]
     showing=lambda: ' | '.join(l for l in mouse('appear',.1).splitlines() if 'Music' in l) or 'nothing of Music'
+    if part=='back':
+        # Closing System Settings, after NotchIsland had sent you there: the keyboard has to be back where you were. (Mostly macOS sees to
+        # that by itself, but not every time.)
+        say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); T='/tmp/typed.txt'; open(T,'w').write(''); right=0; there=lambda: (lambda x: bool(x.strip()) and 'error' not in x)(title())
+        forbid(); start(expandedWidth=860,contentHeight=150); run('open','-a','TextEdit',T); time.sleep(3.5)
+        def trip(name,press,to,key=None,again=False):
+            global right
+            say('press:',press()) if again else press(); t=time.time()
+            if again: question('back-asks')
+            while time.time()-t<15 and not there(): time.sleep(.25)
+            time.sleep(.5+len(name)*.37%1.7); f=fronts(2.4); r=run('osascript','-e','tell application "System Events" to tell process "System Settings" to click button 1 of window 1'); seen=f(); ok=seen.split('|')[-1].strip().split(' ',1)[-1]==to
+            if key:
+                mouse('type',key); time.sleep(.2); mouse('key',1,'m'); time.sleep(.9); has=open(T).read(); ok=ok and has.endswith(key); seen+=' | TextEdit has: %r'%has
+            right+=ok; say(name,'| in front:',seen,'' if ok else '→ WRONG',r if 'error' in r else '')
+        def island():
+            url('notchisland://open?tab=apps'); time.sleep(1.7); ui('press','Menu Bar'); time.sleep(.7); r=ui('press','Allow Access'); url('notchisland://close'); return r
+        for n in range(10): run('open','-a','TextEdit'); time.sleep(1); trip('from the island '+'.'*n,island,'TextEdit','%s '%'abcdefghij'[n],n==0)
+        for n in range(3): run('osascript','-e','tell application "Finder" to activate'); time.sleep(1); trip('from Finder '+'.'*n,island,'Finder')
+        for n in range(4): run('open','-a','TextEdit'); url('notchisland://settings?page=permissions'); time.sleep(2.2); trip('from its own settings '+'.'*n,lambda: ui('press','^Open Settings'),'NotchIsland')
+        shot('back'); say('right',right,'of 17'); run('pkill','-x','TextEdit'); sys.exit()
     if part=='players':
         # "Deny" to a question that came from the island: the guide goes with it, and what you type next reaches the app you were in.
         forbid(); start(expandedWidth=860,contentHeight=150); open('/tmp/typed.txt','w').write(''); run('open','-a','TextEdit','/tmp/typed.txt'); time.sleep(3.5); mouse('type','one '); time.sleep(.4)

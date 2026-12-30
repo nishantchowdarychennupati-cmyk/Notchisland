@@ -105,7 +105,7 @@ struct WelcomeView: View {
             }
             HStack(spacing: 14) {
                 Text("It opens on").font(.system(size: 13, weight: .medium))
-                Picker("", selection: $prefs.openMode) { ForEach(OpenMode.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented).labelsHidden().frame(width: 220)
+                Picker("", selection: $prefs.openMode) { ForEach(OpenMode.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
             }
             Spacer(minLength: 0)
         }
@@ -197,15 +197,17 @@ struct WelcomeView: View {
                 tip("Say it", "Hold the notch and say “timer for ten minutes” or “what’s next?”")
                 tip("Search", "⌃⌥K finds apps, files, sums and more")
             }
+            Button("Show Me the Island") { if !model.isOpen { model.toggleFromKeyboard() } }.padding(.leading, Self.tipWidth)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 34)
-        .overlay(alignment: .bottomTrailing) { Button("Show Me the Island") { if !model.isOpen { model.toggleFromKeyboard() } }.padding(.trailing, 34).padding(.bottom, 14) }
     }
+
+    private static let tipWidth: CGFloat = 130
 
     private func tip(_ title: String, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(title).font(.system(size: 13, weight: .semibold)).frame(width: 130, alignment: .leading)
+            Text(title).font(.system(size: 13, weight: .semibold)).frame(width: Self.tipWidth, alignment: .leading)
             Text(text).font(.system(size: 13)).foregroundStyle(.secondary)
         }
     }

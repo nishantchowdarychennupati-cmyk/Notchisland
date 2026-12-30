@@ -13,9 +13,9 @@ struct WhatsNewView: View {
     private let recheck = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private let items: [(title: String, text: String)] = [
-        ("All your apps", "Favourites that swell under the pointer, every app by name, and the menu bar icons your notch hides. Drop a file on an app to open it there."),
+        ("All your apps", "Favourites that swell under the pointer, every app by name, and the menu bar icons your notch hides. Drop a file on an app to open it."),
         ("Motion without the wobble", "One set of springs for everything, and what opens is ready before you get there."),
-        ("Pages, redrawn", "Tall sliders in Controls, a clearer Timer and Dashboard, and titles you can read on any wallpaper."),
+        ("Pages, redrawn", "Tall sliders in Controls, a clearer Timer and Dashboard, and titles that stay readable."),
         ("Permissions that stay", "Allow them once more, with a guide that shows you where. From now on, updates keep them.")
     ]
 

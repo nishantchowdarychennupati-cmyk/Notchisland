@@ -355,6 +355,7 @@ final class PermissionCenter: ObservableObject {
         let again = asked.contains(permission)
         asked.insert(permission)
         watch()
+        Front.leave()
         // A question from an app without a Dock icon can end up behind the window you're working in.
         NSApp.activate(ignoringOtherApps: true)
 

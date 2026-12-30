@@ -107,7 +107,9 @@ enum Symbol {
 enum SystemSettingsLink {
     /// Opens a System Settings pane by its identifier (e.g. "com.apple.BluetoothSettings").
     static func openPane(_ identifier: String) {
-        if let url = URL(string: "x-apple.systempreferences:\(identifier)") { NSWorkspace.shared.open(url) }
+        guard let url = URL(string: "x-apple.systempreferences:\(identifier)") else { return }
+        Front.leave()
+        NSWorkspace.shared.open(url)
     }
 
     /// Opens a list under Privacy & Security.

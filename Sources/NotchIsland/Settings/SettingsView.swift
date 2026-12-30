@@ -1230,9 +1230,7 @@ struct MediaPane: View {
             if ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0)) {
                 Section {
                     LabeledContent("Seeing two?") {
-                        Button("Open Menu Bar Settings") {
-                            if let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") { NSWorkspace.shared.open(url) }
-                        }
+                        Button("Open Menu Bar Settings") { SystemSettingsLink.openPane("com.apple.ControlCenter-Settings.extension") }
                     }
                 } footer: {
                     Note("This version of macOS shows its own Live Activities for Music and Clock in the menu bar. Turn them off there if you only want the island’s.")

@@ -120,8 +120,8 @@ final class PermissionGuide {
         if state.permission == .accessibility, OtherApps.areAllowedInPart != wasInPart, !OtherApps.areAllowed { return show(.accessibility) }
         if let question { return follow(question) }
         guard let settings = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").first else {
-            // Closed again. (It takes a moment to open.)
-            if Date().timeIntervalSince(begun) > 8 { hide() }
+            // Closed again. (Or not open yet: that takes a moment.)
+            if lastSeen != nil || Date().timeIntervalSince(begun) > 8 { hide() }
             return
         }
         guard let (frame, sheets) = Self.windows(of: settings.processIdentifier) else {

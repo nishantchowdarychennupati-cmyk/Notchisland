@@ -5,10 +5,17 @@ import AppKit
 /// A link, a question or a window of its own makes NotchIsland the active app, and macOS doesn't go back by itself once
 /// that's over: the next keys would go nowhere. So whoever stepped forward calls `giveBack()` when it's done.
 enum Front {
-    private static var last: NSRunningApplication?
+    /// Where you were, the latest first: apps, and NotchIsland too if it had a window open. (Not only the latest: it may have
+    /// quit since.)
+    private static var places: [(app: NSRunningApplication, since: Date)] = []
     private static var observers: [NSObjectProtocol] = []
     /// When NotchIsland came to the front, and whether a link brought it there and not you.
     private static var since = Date.distantPast, wasCalled = false
+    /// It came, and no app with a Dock icon has come since.
+    private static var isHere = false
+    /// NotchIsland has sent you to System Settings, and where you were before that.
+    private static var isAway = false, origin: NSRunningApplication?
+    private static let settings = "com.apple.systempreferences"
     /// A player that's only started so that macOS can ask about it, and quits again afterwards. Once you go to it yourself it's yours.
     static var guest: String?
 
@@ -18,6 +25,12 @@ enum Front {
         observers = [
             NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) {
                 remember($0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
+            },
+            NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) {
+                guard isAway, ($0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier == settings else { return }
+                let closed = Date()
+                // (By then macOS has decided who comes next.)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { comeBack(closed) }
             },
             // Every window of its own: settings, editors, modules, the camera.
             NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) {
@@ -30,10 +43,47 @@ enum Front {
     /// (Only apps with a Dock icon: the others come and go by themselves.)
     private static func remember(_ app: NSRunningApplication?) {
         guard let app else { return }
-        if app == .current { since = Date(); return }
+        if app == .current { (since, isHere) = (Date(), true); return }
         if app.bundleIdentifier == guest { guest = nil }
         wasCalled = false
-        if app.activationPolicy == .regular { last = app }
+        guard app.activationPolicy == .regular else { return }
+        if isHere, NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) && $0.level == .normal }) { enter(.current) }
+        isHere = false
+        if app.bundleIdentifier == settings { origin = places.first { $0.app != app }?.app }
+        enter(app)
+    }
+
+    private static func enter(_ app: NSRunningApplication) {
+        places.removeAll { $0.app == app || $0.app.isTerminated }
+        places.insert((app, Date()), at: 0)
+        if places.count > 6 { places.removeLast() }
+    }
+
+    /// NotchIsland opens System Settings, or asks macOS something that can lead there.
+    static func leave() { isAway = true }
+
+    /// System Settings has closed again. Mostly macOS goes back by itself to where you were, but when you came by way of
+    /// NotchIsland it's now and then Finder's turn, or nobody's.
+    private static func comeBack(_ closed: Date) {
+        // (It may only have closed to open again. And if you'd left it before, you're where you want to be.)
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: settings).isEmpty else { return }
+        isAway = false
+        guard let app = origin, !app.isTerminated, !app.isHidden, isNowhere(but: app),
+              let latest = places.first, latest.app.isTerminated || latest.since > closed.addingTimeInterval(-0.5) else { return }
+        if app == .current { NSApp.activate(ignoringOtherApps: true) } else if NSApp.isActive { hand(to: app) } else { app.activate() }
+        // (Whoever isn't in front can only ask for that, and macOS doesn't always do it.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if app != .current, isNowhere(but: app) { bring(app) } }
+    }
+
+    /// Nobody has the keyboard, or only somebody macOS falls back on.
+    private static func isNowhere(but app: NSRunningApplication) -> Bool {
+        guard let front = NSWorkspace.shared.frontmostApplication else { return true }
+        return front != app && (front == .current || front.isTerminated || front.bundleIdentifier == "com.apple.finder")
+    }
+
+    private static func hand(to app: NSRunningApplication) {
+        NSApp.yieldActivation(to: app)
+        app.activate(from: .current)
     }
 
     /// A link has just been followed. macOS makes the app it's for the active one, now or in a moment.
@@ -52,9 +102,8 @@ enum Front {
             // and the desk display have no title bar, but take the keys for as long as they're up.)
             let isOpen = NSApp.windows.contains { $0.isVisible && ($0.styleMask.contains(.titled) ? !wasCalled || $0.level == .normal : $0.isKeyWindow) }
             guard NSApp.isActive || NSWorkspace.shared.frontmostApplication == .current, NSApp.modalWindow == nil, !isOpen,
-                  let last, !last.isTerminated, !last.isHidden else { return }
-            NSApp.yieldActivation(to: last)
-            last.activate(from: .current)
+                  let app = places.first(where: { $0.app != .current && !$0.app.isTerminated && !$0.app.isHidden })?.app else { return }
+            hand(to: app)
         }
     }
 
