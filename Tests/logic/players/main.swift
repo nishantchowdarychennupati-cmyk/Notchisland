@@ -15,7 +15,8 @@ func film(_ on: Bool) -> SystemNowPlaying.Info { .init(bundleID: "com.apple.Safa
 let m = MediaController(prefs: Preferences()); let sys = SystemNowPlaying.me!
 var cards: [String] = []; m.onTrackChange = { t, _ in cards.append(t) }; var troubles = 0; m.onTrouble = { _ in troubles += 1 }
 sys.tell(film(true)); spin(0.1)
-eq(m.current?.title, "Film", "film"); eq(m.players.count, 0, "alone: no switcher"); eq(m.thumbnail != nil, true, "cover")
+eq(m.current?.title, "Film", "film"); eq(m.players.count, 0, "alone: no switcher"); eq(m.thumbnail != nil, true, "cover"); eq(m.current?.jumps, true, "a film jumps ten seconds")
+do { let k = MediaController(prefs: Preferences()), y = SystemNowPlaying.me!; y.tell(.init(bundleID: "com.apple.Music", appName: "Music", title: "Only one", artist: "Artist", isPlaying: true, duration: 200, position: 10, abilities: [0,1,2,24])); spin(0.1); eq(k.current?.title, "Only one", "one song"); eq(k.current?.jumps, false, "a single song has arrows all the same"); y.tell(nil); spin(0.1); SystemNowPlaying.me = sys }
 // …then a song in Spotify. macOS now only talks about Spotify.
 running = ["com.spotify.client"]; world["Spotify"] = (true, "Song", 10); m.refreshAll(); spin(0.2)
 sys.tell(.init(bundleID: "com.spotify.client", appName: "Spotify", title: "Song", artist: "Artist", isPlaying: true, duration: 200, position: 10)); spin(0.2)

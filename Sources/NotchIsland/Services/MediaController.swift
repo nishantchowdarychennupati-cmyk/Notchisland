@@ -76,8 +76,9 @@ struct NowPlaying: Equatable {
     /// Shuffle and repeat are buttons on a web page (see `PageModes`).
     var pageModes = false
     var supportsModes: Bool { pageModes || source == .music || source == .spotify || (source == .system && abilities.map { $0.contains(SystemNowPlaying.Command.shuffle.rawValue) } ?? false) }
-    /// A film or a single video has no next one: its buttons jump ten seconds instead.
-    var jumps: Bool { source == .system && !can(.next) && duration > 0 && can(.seek) }
+    /// A film or a single video has no next one: its buttons jump ten seconds instead. (A single song in Music doesn't have one
+    /// either, but it's still a song.)
+    var jumps: Bool { source == .system && !can(.next) && duration > 0 && can(.seek) && !Source.appleScriptSources.contains { $0.bundleID == appBundleID } }
 
     enum RepeatMode: String {
         case off, all, one

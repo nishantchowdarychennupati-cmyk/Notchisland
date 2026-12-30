@@ -37,6 +37,7 @@ struct NowPlayingView: View {
                 .buttonStyle(CoverStyle())
                 .disabled(media.current?.appID == nil)
                 .hint(media.current.map { "Open \($0.sourceLabel)" } ?? "")
+                .accessibilityHidden(media.current?.appID == nil)
             ZStack(alignment: .topLeading) {
                 if let lines = allLines {
                     wordsPage(lines).transition(.blurReplace)

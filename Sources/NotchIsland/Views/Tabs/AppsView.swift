@@ -75,7 +75,7 @@ struct AppsView: View {
     @ViewBuilder private var menuBar: some View {
         if permissions.state(.accessibility) != .allowed {
             PermissionPrompt(symbol: "menubar.rectangle", title: "Icons the notch hides", message: "Not every icon in the menu bar fits beside the notch. With your permission they’re all here.",
-                             buttonTitle: "Allow Access") { permissions.ask(.accessibility) }
+                             buttonTitle: "Allow Access", isWaiting: permissions.waiting.contains(.accessibility)) { permissions.ask(.accessibility) }
         } else if bar.items.isEmpty {
             EmptyHint(symbol: "menubar.rectangle", text: bar.isRead ? "No other app has an icon in the menu bar" : "Looking…").islandCard()
         } else {

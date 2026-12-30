@@ -65,6 +65,12 @@ def playing():
     try: j=json.loads(helper('get','--micros')); return j if isinstance(j,dict) else {}
     except ValueError: return {}
 def music_pid(): return run('pgrep','-x','Music').split('\n')[0]
+def play_song():
+    # (A song opened while Music is still starting is only added to the library.)
+    if not music_pid(): run('open','-g','-a','Music',t=40); time.sleep(5)
+    run('open','-g','-a','Music','ci/song.m4a',t=40); time.sleep(3)
+    if not playing().get('playing'): say('   from its menu:',run('./ui','menu',music_pid(),'^Play$')); time.sleep(2)
+    return playing()
 def answer(button='^(Allow|OK)$'):
     for x in run('pgrep','-x','UserNotificationCenter').split():
         r=run('./ui','press',x,button,t=40)
@@ -485,7 +491,7 @@ if part=='quits':
     for n in range(14):
         if n==2: start(expandedWidth=860,contentHeight=150)
         elif n<2: quit()
-        run('open','-g','-a','Music','ci/song.m4a',t=40); time.sleep(4.5+n%3*.7)
+        play_song(); time.sleep(n%3*.7)
         if n==2: time.sleep(2); answer(); time.sleep(3)
         if n in (5,9): helper('send','1'); time.sleep(1)
         j=playing(); state='playing' if j.get('playing') else 'not playing'; isOpen=n>2 and n%2==0
@@ -501,8 +507,8 @@ if part=='quits':
     say('came back',back,'times of 14')
 if part=='sysplay':
     # What macOS itself says about the song that's playing, and what the island shows of it when it may not ask Music. After part music.
-    U=HOME+'/Library/Application Support/com.apple.TCC/TCC.db'; quit(); answer('^Don.t Allow'); run('open','-g','-a','Music','ci/song.m4a',t=40)
-    for i in range(4): time.sleep(2); j=playing(); say({k:len(v) if k=='artworkData' and v else v for k,v in j.items() if k!='supportedCommands'},'commands',[c.get('id') for c in j.get('supportedCommands') or [] if c.get('enabled',True)])
+    U=HOME+'/Library/Application Support/com.apple.TCC/TCC.db'; quit(); answer('^Don.t Allow'); play_song()
+    for i in range(3): time.sleep(1.5); j=playing(); say({k:len(v) if k=='artworkData' and v else v for k,v in j.items() if k!='supportedCommands'},'commands',[c.get('id') for c in j.get('supportedCommands') or [] if c.get('enabled',True)])
     say('may not ask Music:',run('sudo','sqlite3',U,"UPDATE access SET auth_value=0 WHERE client='local.notchisland.app' AND service='kTCCServiceAppleEvents'") or 'done'); run('sudo','killall','tccd'); time.sleep(1); start(expandedWidth=860,contentHeight=150); time.sleep(2); answer('^Don.t Allow'); time.sleep(1)
     url('notchisland://open?tab=home'); time.sleep(2.5); shot('sysplay',TOP); url('notchisland://close'); time.sleep(1.5); shot('sysplay-closed',TOP); run('pkill','-x','Music')
 if part=='hid':

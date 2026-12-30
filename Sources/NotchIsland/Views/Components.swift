@@ -974,6 +974,8 @@ struct PermissionPrompt: View {
     let message: String
     let buttonTitle: String
     var tint: Color = .white
+    /// Pressed, and macOS's question is on its way.
+    var isWaiting = false
     let action: () -> Void
 
     var body: some View {
@@ -988,9 +990,14 @@ struct PermissionPrompt: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.6))
                     .fixedSize(horizontal: false, vertical: true)
-                Button(buttonTitle, action: action)
-                    .buttonStyle(PillButtonStyle(tint: tint))
-                    .padding(.top, 2)
+                Button(action: action) {
+                    Text(buttonTitle).opacity(isWaiting ? 0 : 1)
+                        .overlay { if isWaiting { ProgressView().controlSize(.small).scaleEffect(0.8).transition(.opacity) } }
+                }
+                .buttonStyle(PillButtonStyle(tint: tint))
+                .allowsHitTesting(!isWaiting)
+                .animation(Motion.quick, value: isWaiting)
+                .padding(.top, 2)
             }
             Spacer(minLength: 0)
         }

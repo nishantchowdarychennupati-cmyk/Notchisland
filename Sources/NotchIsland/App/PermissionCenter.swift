@@ -156,8 +156,10 @@ final class PermissionCenter: ObservableObject {
     private var hasLooked = false
     private var hasCleared = false
     private var cancellables = Set<AnyCancellable>()
-    /// `tccutil` and questions that wait for an answer, one after another.
+    /// `tccutil` and looking things up, one after another.
     static let queue = DispatchQueue(label: "notchisland.permissions", qos: .userInitiated)
+    /// The question about a player waits for your answer, and nothing else has to wait with it.
+    private static let answers = DispatchQueue(label: "notchisland.permissions.players", qos: .userInitiated)
 
     private init() {
         // Back from System Settings.
@@ -222,6 +224,8 @@ final class PermissionCenter: ObservableObject {
             }
             DispatchQueue.main.async { self?.take([.notifications: state]) }
         }
+        // (While macOS is asking about them, the answer comes by itself.)
+        guard !waiting.contains(.automation) else { return }
         Self.queue.async { [weak self] in
             let state = Self.automation(asking: false), isEarly = state == .unknown && Self.lastPlayer == nil
             DispatchQueue.main.async {
@@ -358,6 +362,7 @@ final class PermissionCenter: ObservableObject {
         case .accessibility:
             // (By now it's on the list. The new lists offer it below their + button when it has just asked.)
             if again, !Permission.hasNewLists { return permission.openSettings() }
+            waiting.insert(permission)
             let prompt: () -> Void = {
                 let before = PermissionGuide.questions().map(\.number)
                 let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
@@ -443,7 +448,7 @@ final class PermissionCenter: ObservableObject {
     }
 
     private static func away<T>(_ work: @escaping () -> T) async -> T {
-        await withCheckedContinuation { done in queue.async { done.resume(returning: work()) } }
+        await withCheckedContinuation { done in answers.async { done.resume(returning: work()) } }
     }
 
     /// macOS's question for these only leads on to System Settings, and the guide goes along from there.
