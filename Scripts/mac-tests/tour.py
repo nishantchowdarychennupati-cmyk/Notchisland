@@ -390,7 +390,7 @@ if part=='allow':
         shot(name); q=[x for x in run('pgrep','-x','universalAccessAuthWarn|UserNotificationCenter').split() if x.isdigit()]
         for x in q:
             a=run('./ui','press',x,button,t=40); say('in the question:',a)
-            if 'pressed' in a: return
+            if 'pressed' in a: time.sleep(1.5); say('its program afterwards:',run('pgrep','-l','-x','universalAccessAuthWarn') or 'gone'); return
     def give(s):
         say('given behind its back:',s,run('sudo','sqlite3',G,"INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,csreq,flags) VALUES('kTCCService%s','local.notchisland.app',0,2,3,1,NULL,0)"%s)); run('sudo','killall','tccd')
     settings=lambda: run('pgrep','-x','System Settings').split('\n')[0]
@@ -412,7 +412,7 @@ if part=='allow':
             say('by its dialog:',run('osascript','-e','tell application "System Events" to get {name, name of windows} of (every process whose name is "SecurityAgent" or name contains "Authentication" or name is "coreautha")'))
             say(run('osascript','-e','tell application "System Events" to tell process "SecurityAgent" to set value of text field 2 of window 1 to "%s"'%WORD)); say(run('osascript','-e','tell application "System Events" to tell process "SecurityAgent" to click button 2 of window 1')); time.sleep(1.5); shot(name+'-again'); say('then:',run('./ui','switch',p,'NotchIsland','look',t=40))
     forbid(); start(expandedWidth=860,contentHeight=150,replaceSystemHUD=True); say('taps before:',mouse('taps',pid()))
-    url('notchisland://settings?page=permissions'); time.sleep(2.5); shot('al-1-before'); follow(lambda: ui('press','^Allow'),3.4); question('al-2-asks'); time.sleep(4.5); shot('al-3-guide'); say('page:',title(),'| in the list:',run('./ui','switch',settings(),'NotchIsland','look',t=40),'| entries:',entries())
+    url('notchisland://settings?page=permissions'); time.sleep(2.5); shot('al-1-before'); follow(lambda: ui('press','^Allow'),12 if run('sw_vers','-productVersion').startswith('27') else 3.4); question('al-2-asks'); time.sleep(4.5); shot('al-3-guide'); say('page:',title(),'| in the list:',run('./ui','switch',settings(),'NotchIsland','look',t=40),'| entries:',entries())
     switch('al-4'); time.sleep(3); shot('al-6-later'); say('entries:',entries(),'| taps after switching it on:',mouse('taps',pid())); say('buttons:',len(rows()))
     # Screen Recording, the same way.
     run('pkill','-x','System Settings'); time.sleep(1.5); url('notchisland://settings?page=permissions'); time.sleep(1.5); follow(lambda: ui('press','^Allow'),3.4); question('al-7-screen-asks'); time.sleep(4.5); shot('al-7-screen-guide'); say('page:',title(),'| in the list:',run('./ui','switch',settings(),'NotchIsland','look',t=40),'| entries:',entries())

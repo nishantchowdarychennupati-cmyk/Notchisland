@@ -396,9 +396,24 @@ final class PermissionCenter: ObservableObject {
         if !isSilent, let question = PermissionGuide.questions().first(where: { !before.contains($0.number) }) {
             return PermissionGuide.shared.show(permission, beside: question.number)
         }
-        // (On a Mac that has just started, its question can take a while.)
-        guard Date().timeIntervalSince(begun) < (permission == .accessibility && !isSilent ? 2.5 : 0.9) else { return permission.openSettings() }
+        // (On a slow Mac it takes seconds from the start of the program that puts it to its window.)
+        let patience = isSilent ? 0.9 : Self.isQuestionComing(since: begun) ? 10 : 1.5
+        guard Date().timeIntervalSince(begun) < patience else { return permission.openSettings() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.lead(to: permission, past: before, since: begun) }
+    }
+
+    /// The small program of macOS's own that puts these questions has just been started.
+    private static func isQuestionComing(since begun: Date) -> Bool {
+        var request: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_UID, Int32(getuid())], size = 0
+        guard sysctl(&request, 4, nil, &size, nil, 0) == 0, size > 0 else { return false }
+        var all = [kinfo_proc](repeating: kinfo_proc(), count: size / MemoryLayout<kinfo_proc>.stride + 8)
+        size = all.count * MemoryLayout<kinfo_proc>.stride
+        guard sysctl(&request, 4, &all, &size, nil, 0) == 0 else { return false }
+        return all.prefix(size / MemoryLayout<kinfo_proc>.stride).contains { process in
+            // (macOS keeps the first sixteen letters of its name.)
+            withUnsafeBytes(of: process.kp_proc.p_comm) { $0.starts(with: "universalAccessA".utf8) }
+                && Double(process.kp_proc.p_un.__p_starttime.tv_sec) > begun.timeIntervalSince1970 - 3
+        }
     }
 
     /// Puts macOS's own question. When it answers "no" straight away, no question appeared: you've answered it before,
