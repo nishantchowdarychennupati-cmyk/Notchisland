@@ -92,7 +92,7 @@ final class HoverPeek {
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.ignoresMouseEvents = true
-        panel.hidesOnDeactivate = false
+        panel.stays()
         self.panel = panel
         return panel
     }

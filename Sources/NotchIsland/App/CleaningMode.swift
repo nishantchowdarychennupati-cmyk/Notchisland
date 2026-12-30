@@ -17,7 +17,7 @@ final class CleaningMode {
             let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             panel.level = .screenSaver
             panel.backgroundColor = .black
-            panel.hidesOnDeactivate = false
+            panel.stays()
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
             panel.contentView = IslandHostingView(rootView: CleaningView(keyboardLocked: locked) { [weak self] in self?.stop() })
             panel.setFrame(screen.frame, display: true)

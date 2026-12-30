@@ -65,6 +65,48 @@ enum Front {
         if places.count > 6 { places.removeLast() }
     }
 
+    /// One of its own windows comes forward, with a Dock icon and its own menus at the top, as with any other app.
+    static func show(_ window: NSWindow?) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+        takeMenus(looks: 2)
+    }
+
+    /// When NotchIsland was the active app before it had a Dock icon (after a link, or with Search open), macOS leaves the menus of
+    /// the app before it up there until it has been away once. So for a blink it's the Dock's turn: that has no windows and no menus.
+    private static func takeMenus(looks: Int) {
+        guard looks > 0, visit == nil, NSApp.activationPolicy() == .regular else { return }
+        guard NSApp.isActive, NSWorkspace.shared.menuBarOwningApplication != .current,
+              let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else {
+            // (It may only be about to become the active one.)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { takeMenus(looks: looks - 1) }
+            return
+        }
+        func back() {
+            guard let visit else { return }
+            NotificationCenter.default.removeObserver(visit)
+            self.visit = nil
+            NSApp.activate(ignoringOtherApps: true)
+            // (It can only ask for that. If the Dock has kept the keys, once more.)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                if NSWorkspace.shared.frontmostApplication == dock { NSRunningApplication.current.activate(options: .activateAllWindows) }
+            }
+        }
+        visit = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in back() }
+        hand(to: dock)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: back)
+    }
+    private static var visit: NSObjectProtocol?
+
+    /// One of its own windows has closed. Once none is left it does without a Dock icon again, and without menus. (A moment later:
+    /// ⌘W lights "Window" up in the menu bar, and if the menus went just then, macOS would bring them back that way the next time.)
+    static func rest() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            if !EditorWindow.isAnyOpen { NSApp.setActivationPolicy(.accessory) }
+        }
+    }
+
     /// NotchIsland opens System Settings, or has macOS ask you something, which can lead there.
     static func leave() { isAway = true }
 

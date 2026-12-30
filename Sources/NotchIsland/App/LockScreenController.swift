@@ -226,7 +226,7 @@ final class LockScreenController {
         panel.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         panel.isReleasedWhenClosed = false
-        panel.hidesOnDeactivate = false
+        panel.stays()
         panel.isMovable = false
         panel.sharingType = .none
         // Set only when needed: leaving it alone is what lets clicks through the see-through parts.

@@ -27,6 +27,12 @@ final class Updater: ObservableObject {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 
+    /// The way macOS writes it, with the build in brackets: the only thing that tells two builds of one version apart.
+    static var shown: String {
+        func own(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "0" }
+        return "Version \(own("CFBundleShortVersionString")) (\(own("CFBundleVersion")))"
+    }
+
     func startAutomaticChecks(_ enabled: Bool) {
         timer?.invalidate()
         timer = nil

@@ -215,7 +215,7 @@ final class PermissionGuide {
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.isMovableByWindowBackground = true
-        panel.hidesOnDeactivate = false
+        panel.stays()
         panel.isReleasedWhenClosed = false
         panel.appearance = NSAppearance(named: .darkAqua)
         self.panel = panel

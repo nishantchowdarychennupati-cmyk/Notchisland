@@ -182,19 +182,17 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         onEnd()
         contentView = nil
-        if !Self.isOpen(besides: self), !Self.othersOpen() { NSApp.setActivationPolicy(.accessory) }
+        Front.rest()
     }
 
     /// An app without a Dock icon loses its windows behind those of others. While one of these is open, it has one.
     func present() {
         center()
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        makeKeyAndOrderFront(nil)
+        Front.show(self)
     }
     /// Settings, Notes and the like.
     static var othersOpen: () -> Bool = { false }
-    static func isOpen(besides closing: NSWindow?) -> Bool { NSApp.windows.contains { $0 is EditorWindow && $0 !== closing && $0.isVisible } }
+    static var isAnyOpen: Bool { othersOpen() || NSApp.windows.contains { $0 is EditorWindow && ($0.isVisible || $0.isMiniaturized) } }
 }
 
 private struct PhotoEditorView: View {

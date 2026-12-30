@@ -32,6 +32,17 @@ if a[1] == "menu" {
     guard let bar = get(app, kAXMenuBarAttribute), let hit = find(bar as! AXUIElement, 0) else { print("none: \(a[3])"); exit(1) }
     let title = get(hit, kAXTitleAttribute) as? String ?? ""; print("chose \(title) → \(AXUIElementPerformAction(hit, kAXPressAction as CFString).rawValue)"); exit(0)
 }
+// All its menus, as they are at the top of the screen.
+if a[1] == "menus" {
+    func list(_ e: AXUIElement, _ depth: Int) {
+        for c in get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+            let role = get(c, kAXRoleAttribute) as? String ?? "", title = get(c, kAXTitleAttribute) as? String ?? "", key = get(c, "AXMenuItemCmdChar") as? String ?? ""
+            if role != "AXMenu" { print(String(repeating: "   ", count: depth) + (title.isEmpty ? "—" : title) + (key.isEmpty ? "" : "  [\(key) \(get(c, "AXMenuItemCmdModifiers") ?? 0 as AnyObject)]") + (get(c, kAXEnabledAttribute) as? Bool == false ? "  (off)" : "")) }
+            if depth < 4 { list(c, role == "AXMenu" ? depth : depth + 1) }
+        }
+    }
+    if let bar = get(app, kAXMenuBarAttribute) { list(bar as! AXUIElement, 0) }; exit(0)
+}
 var roots: [(AXUIElement, String)] = []
 func add(_ e: AXUIElement, _ name: String) { if !roots.contains(where: { CFEqual($0.0, e) }) { roots.append((e, name)) } }
 for w in get(app, kAXWindowsAttribute) as? [AXUIElement] ?? [] { add(w, get(w, kAXTitleAttribute) as? String ?? "") }

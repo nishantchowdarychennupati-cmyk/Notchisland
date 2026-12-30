@@ -1552,7 +1552,7 @@ struct AboutPane: View {
                     AppIcon(path: Bundle.main.bundlePath, points: 128).frame(width: 72, height: 72)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("NotchIsland").font(.system(size: 22, weight: .bold, design: .rounded))
-                        Text("Version \(updater.currentVersion)").foregroundStyle(.secondary)
+                        Text(Updater.shown).foregroundStyle(.secondary).textSelection(.enabled)
                         HStack(spacing: 14) {
                             if let page = URL(string: "https://github.com/" + Updater.repository), !Updater.repository.isEmpty { Link("Releases", destination: page) }
                             Button("Licences") { if let file = Bundle.main.url(forResource: "Licences", withExtension: "txt") { Front.open(file) } }.buttonStyle(.link)

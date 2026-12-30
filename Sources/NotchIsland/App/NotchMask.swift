@@ -36,6 +36,7 @@ final class NotchMask {
         w.isOpaque = true
         w.hasShadow = false
         w.ignoresMouseEvents = true
+        w.stays()
         // Just below the menu bar: its see-through background shows black while its text and icons
         // stay on top (and the island stays above everything).
         w.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)

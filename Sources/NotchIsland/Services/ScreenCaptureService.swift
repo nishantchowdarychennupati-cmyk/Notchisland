@@ -510,6 +510,7 @@ final class ScreenCaptureService: NSObject, ObservableObject {
         window.isOpaque = false
         window.backgroundColor = .clear
         window.ignoresMouseEvents = true
+        window.stays()
         window.level = .statusBar
         window.sharingType = .none
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
@@ -696,7 +697,7 @@ final class AreaSelector {
             window.isOpaque = false
             window.backgroundColor = .clear
             window.hasShadow = false
-            window.hidesOnDeactivate = false
+            window.stays()
             window.level = .screenSaver
             // (Not in the picture itself. For tests: `defaults write local.notchisland.app pretendVisible -bool YES`.)
             window.sharingType = UserDefaults.standard.bool(forKey: "pretendVisible") ? .readOnly : .none

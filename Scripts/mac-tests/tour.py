@@ -663,6 +663,86 @@ if part=='folder':
         x,y=[int(v) for v in r[6].split(' ')[0].split(',')]; w,h=[int(v) for v in r[6].split(' ')[1].split('x')]; b=subprocess.Popen(['./beat',pid(),'4'],stdout=subprocess.PIPE,text=True); mouse('move',x+w/2,y+h/2,.2); time.sleep(3); shot('folder-peek'); say(b.communicate()[0].strip()[-240:])
     for n in ('one.txt','two.txt'): open('/tmp/watched/'+n,'w').write('x'); time.sleep(.3)
     time.sleep(2.2); shot('folder-watched',TOP); say('from the watched folder:',[l.split('\t')[3] for l in ui('list').splitlines() if re.search('one.txt|two.txt',l)]); url('notchisland://close'); run('rm','-rf',B)
+if part=='blink':
+    # A window opened from Search, by the gear and by a link, frame by frame: does it look away for a moment while the Dock steps in?
+    T='/tmp/typed.txt'; open(T,'w').write(''); say(run('sw_vers','-productVersion')); start(expandedWidth=860,contentHeight=150,showMenuBarIcon=True)
+    run('open','-a','TextEdit',T); time.sleep(1.5); url('notchisland://settings'); time.sleep(2.5); mouse('key',13,'m'); time.sleep(1.5)
+    for name,first,do in (('search',lambda: url('notchisland://search'),lambda: mouse('key',43,'m')),('link',lambda: None,lambda: url('notchisland://settings')),('icon',lambda: None,lambda: run('open','-a',APP))):
+        run('open','-a','TextEdit',T); time.sleep(1); first(); time.sleep(1.4); film('blink-'+name,4,do,(0,0,1300,420)); strip('blink-'+name,'most',1,40,5,'0.4'); time.sleep(.5); mouse('key',13,'m'); time.sleep(1.5)
+    run('pkill','-x','TextEdit'); sys.exit()
+if part=='menus':
+    # Its menus, one by one: what's in them, and does it do that?
+    say(run('sw_vers','-productVersion')); say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); T='/tmp/typed.txt'; open(T,'w').write('')
+    def there(): return [' '.join(l.split('\t')[1:4])[:60] for l in ui('windows').splitlines() if l.split('\t')[3:4]==['0']]
+    start(expandedWidth=860,contentHeight=150,showMenuBarIcon=True); run('open','-a','TextEdit',T); time.sleep(2.5); url('notchisland://settings'); time.sleep(2.5); say(ui('menus')); say(there())
+    for x,y,n in ((92,8,'app'),(175,8,'edit'),(220,8,'window'),(275,8,'help')): mouse('move',x,y,.2); mouse('click'); time.sleep(1); shot('menus-'+n,(0,0,700,520)); mouse('escape'); time.sleep(.5)
+    for what in ('^About NotchIsland','^Welcome','^What.s New$'): say(ui('menu',what)); time.sleep(1.8); say(there(),mouse('front').strip()); shot('menus-'+re.sub('[^a-z]','',what.lower())); mouse('key',13,'m'); time.sleep(1.2)
+    url('notchisland://settings'); time.sleep(1.5); say(ui('menu','^Hide Others')); time.sleep(1.5); say(there(),mouse('front').strip(),'| TextEdit hidden:',run('osascript','-e','tell application "System Events" to get visible of process "TextEdit"')); say(ui('menu','^Show All')); time.sleep(1.5); say('TextEdit visible:',run('osascript','-e','tell application "System Events" to get visible of process "TextEdit"')); mouse('key',13,'m'); time.sleep(1)
+    # ⌘H and ⌘Q in Search are for Search.
+    for k,n in ((4,'⌘H'),(12,'⌘Q')): run('open','-a','TextEdit'); time.sleep(1); was=pid(); url('notchisland://search'); time.sleep(1.4); mouse('key',k,'m'); time.sleep(1.4); say(n,'in Search: still running',pid()==was and bool(was),there(),mouse('front').strip()); shot('menus-search-%d'%k,TOP)
+    run('pkill','-x','TextEdit'); sys.exit()
+if part=='hide':
+    # ⌥⌘H in another app, and ⌘H in one of its own windows: the island is no window, it has to stay. (And everything else that floats.)
+    say(run('sw_vers','-productVersion')); say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); T='/tmp/typed.txt'; open(T,'w').write('')
+    def there(): return [' '.join(l.split('\t')[1:4])[:60] for l in ui('windows').splitlines()]
+    start(expandedWidth=860,contentHeight=150,showMenuBarIcon=True); run('open','-a','TextEdit',T); time.sleep(2.5); say('before:',there()); shot('hide-0',TOP)
+    mouse('key',4,'om'); time.sleep(1.5); say('after ⌥⌘H in TextEdit:',there()); shot('hide-1-others',TOP)
+    mouse('move',W/2,8,.3); time.sleep(1.5); say('the pointer on it:',there()); shot('hide-2-hover',TOP); away()
+    run('open','-a','TextEdit',T); time.sleep(1); url('notchisland://settings'); time.sleep(2.5); say('settings open:',there(),mouse('front').strip()); mouse('key',4,'m'); time.sleep(1.5); say('after ⌘H in the settings:',there(),mouse('front').strip()); shot('hide-3-own')
+    mouse('move',W/2,8,.3); time.sleep(1.5); say('the pointer on it:',there()); shot('hide-4-hover',TOP); away()
+    run('open','-a',APP); time.sleep(2); say('its icon clicked:',there(),mouse('front').strip()); shot('hide-5-back'); mouse('key',13,'m'); time.sleep(1.5); say('settings closed:',there(),mouse('front').strip())
+    # A module in a window of its own, and the desk display, while the others are hidden.
+    run('open','-a','TextEdit',T); time.sleep(1); url('notchisland://settings'); time.sleep(2); mouse('key',4,'m'); time.sleep(1); url('notchisland://open?tab=music'); time.sleep(1.8); say('opened by a link while hidden:',there(),mouse('front').strip()); shot('hide-6-link'); url('notchisland://close'); time.sleep(1); say('closed:',there(),mouse('front').strip())
+    run('pkill','-x','TextEdit'); sys.exit()
+if part=='bar':
+    # Whose menus are at the top once one of its windows has opened? (menus/keyboard, with the time it changed)
+    say(run('sw_vers','-productVersion')); say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); T='/tmp/typed.txt'; open(T,'w').write('')
+    right=[0,0]
+    def opened(name,do,to='NotchIsland/NotchIsland',secs=2.6,pic=True):
+        w=subprocess.Popen(['./mouse','bar',str(secs)],stdout=subprocess.PIPE,text=True); time.sleep(.35); r=do(); out=w.communicate()[0].strip().split('\n'); ok=out[-1].endswith(to); right[0]+=ok; right[1]+=1
+        say(name,'|',' → '.join(out),'' if ok else '→ WRONG',(r or '').strip()[:60])
+        # (Only the menus: is one of them lit up although none is open?)
+        if to.startswith('NotchIsland'): right.append(0); shot('lit-%02d'%(len(right)-2),(0,0,420,24))
+        if pic: shot('bar-'+re.sub('[^a-z]+','-',name.lower()).strip('-'))
+    def menu(what): return run('osascript','-e','tell application "System Events" to tell process "NotchIsland" to click menu bar item 1 of menu bar 2','-e','delay 0.4','-e','tell application "System Events" to tell process "NotchIsland" to click (first menu item of menu 1 of menu bar item 1 of menu bar 2 whose name starts with "%s")'%what)[-90:]
+    def gear():
+        for l in ui('list').splitlines():
+            f=l.split('\t')
+            if len(f)>6 and 'NotchIsland Settings' in f[3]+f[4]: x,y=[int(v) for v in f[6].split(' ')[0].split(',')]; w,h=[int(v) for v in f[6].split(' ')[1].split('x')]; mouse('move',x+w/2,y+h/2,.15); mouse('click'); return ''
+        return 'no gear'
+    def shut(to): opened('  closed again',lambda: mouse('key',13,'m'),to,1.6,False)
+    if '--ways' in sys.argv or os.path.exists('ci/ways'):
+        for way in range(8):
+            run('defaults','write',D,'menusWay','-int',way); start(expandedWidth=860,contentHeight=150,showMenuBarIcon=True); say('########## way',way); was=list(right)
+            for app in ('Finder','TextEdit'):
+                def back(): run('open','-a',app,*([T] if app=='TextEdit' else [])); time.sleep(1.2)
+                back(); time.sleep(1); opened('settings by link, from '+app,lambda: url('notchisland://settings'),pic=False); shut(app+'/'+app)
+                back(); url('notchisland://search'); time.sleep(1.2); opened('settings from search, from '+app,lambda: mouse('key',43,'m'),pic=False); shut(app+'/'+app)
+                back(); opened('opened again, from '+app,lambda: run('open','-a',APP),pic=False); shut(app+'/'+app)
+                if way<2: back(); url('notchisland://open?tab=controls'); time.sleep(1.6); opened('settings by the gear, from '+app,gear,pic=False); shut(app+'/'+app); url('notchisland://close')
+            say('way',way,'right',right[0]-was[0],'of',right[1]-was[1]); say(open('shots/app.txt').read()[-2600:]); open('shots/app.txt','w').close()
+        run('pkill','-x','TextEdit'); sys.exit()
+    start(expandedWidth=860,contentHeight=150,showMenuBarIcon=True)
+    for app in ('Finder','TextEdit'):
+        def back(): run('open','-a',app,*([T] if app=='TextEdit' else [])); time.sleep(1.2)
+        back(); time.sleep(1.5); opened('settings by link, from '+app,lambda: url('notchisland://settings')); shut(app+'/'+app)
+        back(); url('notchisland://open?tab=controls'); time.sleep(1.6); opened('settings by the gear, from '+app,gear); shut(app+'/'+app)
+        back(); opened('opened again, from '+app,lambda: run('open','-a',APP),pic=False); shut(app+'/'+app)
+        for what in ('Settings','Notes','Teleprompter','What','Welcome'): back(); opened(what+' by the menu, from '+app,lambda: menu(what),secs=4.6,pic=False); shut(app+'/'+app)
+        back(); url('notchisland://search'); time.sleep(1.2); opened('settings from search, from '+app,lambda: mouse('key',43,'m')); opened('  over to '+app,back,app+'/'+app,2.4,False); opened('  and back by its icon',lambda: run('open','-a',APP),pic=False); shut(app+'/'+app)
+    run('open','-a','Finder'); start(whatsNewSeen='11.0'); time.sleep(.5); opened('news at the start',lambda: None); shut('Finder/Finder'); start(hasLaunchedBefore=False); time.sleep(.5); opened('welcome at the start',lambda: None)
+    say('right',right[0],'of',right[1]); run('pkill','-x','TextEdit'); sys.exit()
+if part=='notify':
+    # The question about notifications is a banner at the top right. Does it come, what does macOS itself say about it, and is the app on the list?
+    say(run('sw_vers','-productVersion')); say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); start(expandedWidth=860,contentHeight=150); url('notchisland://settings?page=permissions'); time.sleep(2.5)
+    def rows(): return [l.split('\t') for l in ui('list').splitlines() if len(l.split('\t'))>3 and re.match('Allow|Open Settings',l.split('\t')[3])]
+    def seen(): return ' | '.join(l for l in run('log','show','--last','40s','--style','compact','--info','--predicate','(process == "usernoted" OR process == "NotchIsland" OR process == "NotificationCenter" OR process == "UserNotificationCenter") AND (eventMessage CONTAINS[c] "notchisland" OR eventMessage CONTAINS[c] "authoriz")',t=90).split('\n') if re.search('authoriz|Request|suppress|allow|denied|prompt|present',l,re.I))[:3500]
+    b=rows(); say(len(b),[x[3] for x in b]); w=subprocess.Popen(['./mouse','appear','8'],stdout=subprocess.PIPE,text=True); at=[i for i,x in enumerate(b)]; say(ui('press',b[-2][0]))
+    for n,s in enumerate((.6,.8,1.5,3,3)): time.sleep(s); shot('notify-%d'%n)
+    say('windows:',w.communicate()[0].strip().replace('\n',' | ')); say('buttons now:',[x[3] for x in rows()]); say('macOS says:',seen()); say('who runs:',run('pgrep','-lx','NotificationCenter|usernoted|UserNotificationCenter|donotdisturbd').replace('\n',' ')); say('its entry:',run('/bin/sh','-c',"defaults read com.apple.ncprefs apps 2>/dev/null | grep -B6 -A12 -i notchisland | tr '\\n' ' '")[:900])
+    b=rows(); say('again:',ui('press',b[-2][0])); time.sleep(7); shot('notify-again'); run('pkill','-x','System Settings')
+    # A notice that's sent all the same: does it arrive?
+    say('macOS says:',seen()[-1200:])
 if part=='spot':
     # When does Spotlight know a new file, and how does it want to be asked? And the same words in Search.
     say(run('sw_vers','-productVersion'),'|',run('mdutil','-sa').replace('\n',' ')); say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); DESK=HOME+'/Desktop/'

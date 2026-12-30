@@ -20,7 +20,7 @@ final class IslandPanel: NSPanel {
         panel.hasShadow = false
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
         panel.isMovable = false
-        panel.hidesOnDeactivate = false
+        panel.stays()
         panel.ignoresMouseEvents = true
         panel.animationBehavior = .none
         // The island keeps answering while a file dialog is open.
@@ -30,6 +30,15 @@ final class IslandPanel: NSPanel {
         // The island is dark in light mode, too, and so are the menus that come out of it.
         panel.appearance = NSAppearance(named: .darkAqua)
         return panel
+    }
+}
+
+extension NSWindow {
+    /// For what floats above everything and isn't a window to you: it's there whichever app you're in, and stays when NotchIsland
+    /// is hidden with ⌘H, or by "Hide Others" in another app.
+    func stays() {
+        hidesOnDeactivate = false
+        canHide = false
     }
 }
 

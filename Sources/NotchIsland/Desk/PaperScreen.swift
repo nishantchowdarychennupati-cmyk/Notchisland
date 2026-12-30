@@ -191,7 +191,8 @@ final class PaperScreen: ObservableObject {
 
     private func sheetFor(_ screen: NSScreen) -> Sheet {
         let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        (panel.isOpaque, panel.backgroundColor, panel.hasShadow, panel.ignoresMouseEvents, panel.isReleasedWhenClosed, panel.hidesOnDeactivate, panel.alphaValue) = (false, .clear, false, true, false, false, 0)
+        (panel.isOpaque, panel.backgroundColor, panel.hasShadow, panel.ignoresMouseEvents, panel.isReleasedWhenClosed, panel.alphaValue) = (false, .clear, false, true, false, 0)
+        panel.stays()
         // Over menus too: a menu on bare glass in the middle of a sheet of paper would jump out.
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.popUpMenuWindow)) + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]

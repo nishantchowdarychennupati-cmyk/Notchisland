@@ -102,7 +102,7 @@ struct OverviewPane: View {
                     AppIcon(path: Bundle.main.bundlePath, points: 128).frame(width: 54, height: 54)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("NotchIsland").font(.system(size: 26, weight: .bold))
-                        Text("Version \(model.updater.currentVersion)").font(.system(size: 12.5)).foregroundStyle(.secondary)
+                        Text(Updater.shown).font(.system(size: 12.5)).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Toggle("Show the island", isOn: $prefs.islandEnabled).controlSize(.large)

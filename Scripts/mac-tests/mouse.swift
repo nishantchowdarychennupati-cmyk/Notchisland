@@ -32,6 +32,13 @@ func letGo() { let e = CGEvent(keyboardEventSource: src, virtualKey: 55, keyDown
 switch a[1] {
 case "flags": print("held:", NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue)
 case "front": print(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nobody")
+case "bar":  // whose menus are up there, and who has the keyboard, each time one of them changes, for n(2) seconds
+    let begun = Date(); var was = ""
+    while Date().timeIntervalSince(begun) < n(2) {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        let now = "\(NSWorkspace.shared.menuBarOwningApplication?.localizedName ?? "nobody")/\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nobody")"
+        if now != was { print(String(format: "%.2f", Date().timeIntervalSince(begun)), now); fflush(stdout); was = now }
+    }
 case "move": glide(to: CGPoint(x: n(2), y: n(3)), max(n(4), 0.02), .mouseMoved)
 case "key":
     var f: CGEventFlags = []

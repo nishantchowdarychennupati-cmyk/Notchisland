@@ -63,7 +63,7 @@ final class PinnedPicture: NSPanel {
         backgroundColor = .clear
         hasShadow = true
         level = .floating
-        hidesOnDeactivate = false
+        stays()
         isReleasedWhenClosed = false
         animationBehavior = .none
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]

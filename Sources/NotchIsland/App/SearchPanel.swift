@@ -537,7 +537,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         case "y":
             if state.items.indices.contains(state.selected), let file = state.items[state.selected].file { FileTools.quickLook([file]) }
         case ",": hide(); model.openSettings(at: .actions)
-        case "w", ".": hide()
+        // (The last ones, too: otherwise they'd be for the whole island, which would quit or hide.)
+        case "w", ".", "q", "h", "m": hide()
         default: return false
         }
         return true
@@ -566,7 +567,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
         panel.worksWhenModal = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
-        panel.hidesOnDeactivate = false
+        panel.stays()
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
         panel.acceptsMouseMovedEvents = true

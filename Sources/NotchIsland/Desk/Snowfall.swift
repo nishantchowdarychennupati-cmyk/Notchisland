@@ -54,7 +54,8 @@ final class Snowfall {
 
     private func panel(_ frame: NSRect, _ level: NSWindow.Level) -> NSPanel {
         let p = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        (p.isOpaque, p.backgroundColor, p.hasShadow, p.level, p.ignoresMouseEvents, p.isReleasedWhenClosed, p.hidesOnDeactivate) = (false, .clear, false, level, true, false, false)
+        (p.isOpaque, p.backgroundColor, p.hasShadow, p.level, p.ignoresMouseEvents, p.isReleasedWhenClosed) = (false, .clear, false, level, true, false)
+        p.stays()
         p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         p.contentView = NSView(frame: NSRect(origin: .zero, size: frame.size))
         return p

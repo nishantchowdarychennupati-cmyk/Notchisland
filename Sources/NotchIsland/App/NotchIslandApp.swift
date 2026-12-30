@@ -14,38 +14,45 @@ enum NotchIslandApp {
         if ConvertCommand.runs(CommandLine.arguments) { return }
         let app = NSApplication.shared
         app.delegate = delegate
-        app.mainMenu = menu()
+        app.mainMenu = menu(app)
         app.run()
     }
 
     /// Seen while Settings or a window is open; it's also what makes copying, pasting and closing work there.
-    private static func menu() -> NSMenu {
+    private static func menu(_ app: NSApplication) -> NSMenu {
         let bar = NSMenu()
-        func add(_ title: String, _ items: [NSMenuItem]) {
-            let item = NSMenuItem(title: title, action: nil, keyEquivalent: ""), menu = NSMenu(title: title)
-            items.forEach(menu.addItem)
-            item.submenu = menu
-            bar.addItem(item)
+        @discardableResult func add(_ title: String, to menu: NSMenu? = nil, _ items: [NSMenuItem]) -> NSMenu {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: ""), own = NSMenu(title: title)
+            items.forEach(own.addItem)
+            item.submenu = own
+            (menu ?? bar).addItem(item)
+            return own
         }
-        func item(_ title: String, _ action: Selector, _ key: String, _ target: AnyObject? = nil, shift: Bool = false) -> NSMenuItem {
+        func item(_ title: String, _ action: Selector, _ key: String = "", _ target: AnyObject? = nil, with keys: NSEvent.ModifierFlags = []) -> NSMenuItem {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
             item.target = target
-            if shift { item.keyEquivalentModifierMask = [.command, .shift] }
+            item.keyEquivalentModifierMask = keys.union(.command)
             return item
         }
-        add("NotchIsland", [
-            item("Settings…", #selector(AppDelegate.openSettings), ",", delegate), .separator(),
-            item("Hide NotchIsland", #selector(NSApplication.hide(_:)), "h"), .separator(),
-            item("Quit NotchIsland", #selector(NSApplication.terminate(_:)), "q")
-        ])
+        let own = add("NotchIsland", [item("About NotchIsland", #selector(AppDelegate.openAbout), "", delegate), .separator(), item("Settings…", #selector(AppDelegate.openSettings), ",", delegate), .separator()])
+        app.servicesMenu = add("Services", to: own, [])
+        for item in [
+            .separator(), item("Hide NotchIsland", #selector(NSApplication.hide(_:)), "h"),
+            item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", with: .option), item("Show All", #selector(NSApplication.unhideAllApplications(_:))),
+            .separator(), item("Quit NotchIsland", #selector(NSApplication.terminate(_:)), "q")
+        ] { own.addItem(item) }
         add("Edit", [
-            item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "z", shift: true), .separator(),
+            item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "z", with: .shift), .separator(),
             item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"), item("Paste", #selector(NSText.paste(_:)), "v"),
-            item("Select All", #selector(NSText.selectAll(_:)), "a")
+            item("Paste and Match Style", #selector(NSTextView.pasteAsPlainText(_:)), "v", with: [.option, .shift]),
+            item("Delete", #selector(NSText.delete(_:))), item("Select All", #selector(NSText.selectAll(_:)), "a")
         ])
-        add("Window", [
-            item("Close", #selector(NSWindow.performClose(_:)), "w"), item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Zoom", #selector(NSWindow.performZoom(_:)), "")
+        // (macOS adds what it can do with windows, and those that are open.)
+        app.windowsMenu = add("Window", [
+            item("Close", #selector(NSWindow.performClose(_:)), "w"), item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Zoom", #selector(NSWindow.performZoom(_:))),
+            .separator(), item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)))
         ])
+        app.helpMenu = add("Help", [item("Welcome Guide", #selector(AppDelegate.openWelcome), "", delegate), item("What’s New", #selector(AppDelegate.openWhatsNew), "", delegate)])
         return bar
     }
 }
@@ -73,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        EditorWindow.othersOpen = { [weak self] in self?.isWindowOpen(besides: nil) ?? false }
+        EditorWindow.othersOpen = { [weak self] in self?.isWindowOpen ?? false }
         // An app that's busy must never hold up the island for long. (macOS waits six seconds by default.)
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
         PermissionRepair.afterUpdate()
@@ -340,12 +347,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             settingsWindow = window
         }
         // Show a Dock icon while settings are open so the window behaves like a normal app.
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        settingsWindow?.makeKeyAndOrderFront(nil)
+        Front.show(settingsWindow)
         // Opens on the settings themselves, not with the cursor in the search field.
         DispatchQueue.main.async { [weak self] in self?.settingsWindow?.makeFirstResponder(nil) }
     }
+
+    @objc func openAbout() { model.openSettings(at: .about) }
 
     // MARK: - Welcome guide
 
@@ -366,9 +373,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             window.center()
             welcomeWindow = window
         }
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        welcomeWindow?.makeKeyAndOrderFront(nil)
+        Front.show(welcomeWindow)
     }
 
     // MARK: - What's New
@@ -390,9 +395,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             window.center()
             newsWindow = window
         }
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        newsWindow?.makeKeyAndOrderFront(nil)
+        Front.show(newsWindow)
     }
 
     // MARK: - Teleprompter editor window
@@ -413,9 +416,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if !window.setFrameUsingName("TeleprompterEditor") { window.center() }
             editorWindow = window
         }
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        editorWindow?.makeKeyAndOrderFront(nil)
+        Front.show(editorWindow)
     }
 
     @objc private func toggleIsland() {
@@ -578,9 +579,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if !window.setFrameUsingName("NotesWindow") { window.center() }
             notesWindow = window
         }
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        notesWindow?.makeKeyAndOrderFront(nil)
+        Front.show(notesWindow)
     }
 
     // MARK: - Floating camera window
@@ -626,8 +625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         guard [settingsWindow, editorWindow, notesWindow, welcomeWindow, newsWindow].contains(where: { $0 != nil && $0 === closing }) else { return }
         // Now macOS may ask about the player that's running.
         if closing === welcomeWindow || closing === newsWindow { model.media.isGuiding = false }
-        // Drop the Dock icon once no NotchIsland windows are left open.
-        if !isWindowOpen(besides: closing), !EditorWindow.isOpen(besides: nil) { NSApp.setActivationPolicy(.accessory) }
+        Front.rest()
         // Out of sight it would still follow every change, and keep its pictures in memory. The next time it's made anew.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self, closing?.isVisible == false, closing?.isMiniaturized == false else { return }
@@ -644,8 +642,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 2) { malloc_zone_pressure_relief(nil, 0) }
     }
 
-    private func isWindowOpen(besides closing: NSWindow?) -> Bool {
-        [settingsWindow, editorWindow, notesWindow, welcomeWindow, newsWindow].contains { $0 != nil && $0 !== closing && $0?.isVisible == true }
+    private var isWindowOpen: Bool {
+        [settingsWindow, editorWindow, notesWindow, welcomeWindow, newsWindow].contains { $0?.isVisible == true || $0?.isMiniaturized == true }
     }
 }
 
