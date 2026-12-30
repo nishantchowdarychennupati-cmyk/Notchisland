@@ -130,6 +130,7 @@ struct DashboardPane: View {
                             Image(systemName: "minus.circle.fill").foregroundStyle(.red)
                         }
                         .buttonStyle(.plain)
+                        .hint("Remove")
                     }
                 }
                 Button("Add App…") {

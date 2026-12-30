@@ -193,6 +193,7 @@ struct MonthGrid: View {
     private func arrow(_ symbol: String, _ step: Int) -> some View {
         Button { go(step) } label: { Image(systemName: symbol) }
             .buttonStyle(IconButtonStyle(size: 17))
+            .hint(step < 0 ? "Month before" : "Month after")
     }
 
     private func go(_ step: Int) {

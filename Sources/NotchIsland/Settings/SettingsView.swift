@@ -967,10 +967,12 @@ struct TabsPane: View {
                             Image(systemName: "chevron.up")
                         }
                         .disabled(index == 0)
+                        .hint("Move \(tab.title) up")
                         Button { prefs.moveTabs(from: IndexSet(integer: index), to: index + 2) } label: {
                             Image(systemName: "chevron.down")
                         }
                         .disabled(index == order.count - 1)
+                        .hint("Move \(tab.title) down")
                         Button { model.openModuleWindow(tab) } label: { Image(systemName: "macwindow") }
                             .hint("Open \(tab.title) in its own window")
                     }
@@ -1054,8 +1056,10 @@ struct ActivitiesPane: View {
                         Spacer()
                         Button { model.moveActivity(index, by: -1) } label: { Image(systemName: "chevron.up") }
                             .disabled(index == 0)
+                            .hint("Move \(activity.title) up")
                         Button { model.moveActivity(index, by: 1) } label: { Image(systemName: "chevron.down") }
                             .disabled(index == list.count - 1)
+                            .hint("Move \(activity.title) down")
                     }
                     .buttonStyle(.borderless)
                 }
@@ -1288,6 +1292,7 @@ struct ClipboardPane: View {
                         Spacer()
                         Button(role: .destructive) { prefs.clipboardTags.removeAll { $0 == tag } } label: { Image(systemName: "minus.circle") }
                             .buttonStyle(.borderless)
+                            .hint("Remove #\(tag)")
                     }
                 }
                 HStack {
@@ -1480,7 +1485,7 @@ struct AppPickerList: View {
                 AppIcon(bundleID: id).frame(width: 18, height: 18)
                 Text(SystemNowPlaying.appName(for: id))
                 Spacer()
-                Button(role: .destructive) { apps.removeAll { $0 == id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+                Button(role: .destructive) { apps.removeAll { $0 == id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).hint("Remove")
             }
         }
         Button("Add App…") {

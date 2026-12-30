@@ -452,7 +452,7 @@ final class PermissionCenter: ObservableObject {
         waiting.remove(.automation)
         take([.automation: state])
         // (A "no" that took a moment was yours.)
-        if state != .allowed, wasQuick { Permission.automation.openSettings() } else { Front.giveBack() }
+        if state != .allowed, wasQuick { Permission.automation.openSettings() } else { Front.answered() }
         // Nobody may speak to it before it's gone: that would bring it back.
         for _ in 0..<50 where guest?.isTerminated == false { try? await Task.sleep(for: .milliseconds(100)) }
         Front.guest = nil
@@ -504,7 +504,7 @@ final class PermissionCenter: ObservableObject {
         put { granted in
             DispatchQueue.main.async { [weak self] in
                 self?.refresh()
-                if !granted, Date().timeIntervalSince(begun) < 0.5 { permission.openSettings() } else { Front.giveBack() }
+                if !granted, Date().timeIntervalSince(begun) < 0.5 { permission.openSettings() } else { Front.answered() }
             }
         }
     }

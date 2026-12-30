@@ -226,6 +226,7 @@ struct LockButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
+        .accessibilityLabel(playerHint(symbol))
     }
 }
 

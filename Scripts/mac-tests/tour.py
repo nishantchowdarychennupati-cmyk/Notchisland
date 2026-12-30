@@ -56,6 +56,7 @@ def strip(name,nth=0,seconds=0.6,count=20,cols=5,scale='0.5',lead=0.05):
         else: runs.append([(t,d)])
     runs=[r for r in runs if len(r)>=4]
     for i,r in enumerate(runs): gaps=[b[0]-a[0] for a,b in zip(r,r[1:])]; say('%s movement %d at %.2f: %.2f s, %d frames, %.0f a second, longest gap %.0f ms'%(name,i,r[0][0],r[-1][0]-r[0][0],len(r),len(r)/max(r[-1][0]-r[0][0],.01),max(gaps)*1000))
+    if nth=='most': nth=max(range(len(runs)),key=lambda i:sum(d for t,d in runs[i])) if runs else 0
     for i in ([nth] if isinstance(nth,int) else nth):
         if i<len(runs): a=runs[i][0][0]-lead; run('./frames','shots/%s.mov'%name,'shots/film-%s-%d.png'%(name,i),str(a),str(a+seconds),str(count),str(cols),scale,t=80)
 part=sys.argv[1]
@@ -551,9 +552,12 @@ if part=='swell':
         for x in (-90,-70,-45,0,45,70,90): mouse('move',W/2+x*.5,14,.1); mouse('move',W/2+x,14,.15); time.sleep(.7); pic('1-in%+d'%x)
         for n,(ax,ay,bx,by) in enumerate(((40,14,190,14),(-40,14,-190,14),(80,14,190,14),(-80,14,-190,14),(70,20,110,90),(-70,20,-110,90),(20,20,24,120),(88,14,130,14),(-88,14,-130,14))):
             mouse('move',W/2+ax,ay,.12); time.sleep(.35); mouse('move',W/2+bx,by,.2); time.sleep(1.1); pic('2-out%d'%n); away(); time.sleep(.8); pic('3-away%d'%n)
-        # Straight through, before it opens, as when you go along the menu bar.
-        start(openMode='hover',**d); away(); time.sleep(1)
-        for n in range(8): e=1 if n%2 else -1; mouse('move',W/2-e*200,12,.2); time.sleep(.3); mouse('move',W/2+e*200,12,.1+n*.02); time.sleep(1.2); pic('4-through%d'%n)
+        # Straight through, as when you go along the menu bar: it doesn't open. (Each time from afar, or an island that had opened would stay so.)
+        start(openMode='hover',**d); away(); time.sleep(1); isopen=lambda: any('All modules' in r for r in ui('list').splitlines()); count=0
+        for n in range(8): e=1 if n%2 else -1; away(); mouse('move',W/2-e*560,12,.15); time.sleep(.25); mouse('move',W/2+e*560,12,.28+n*.09); time.sleep(.5); pic('4-through%d'%n); o=isopen(); count+=o; time.sleep(1 if o else 0)
+        say('opened',count,'times of 8 while passing by'); away(); time.sleep(1.2); seen=[]
+        for x,y,s in ((-300,300,.3),(40,500,.4),(-420,10,.35),(60,70,.2)): away(); time.sleep(.9); mouse('move',W/2+x,y,.1); time.sleep(.2); mouse('move',W/2+x*.05,11,s); time.sleep(.55); seen.append(isopen())
+        say('opened when you go to it:',seen); away(); time.sleep(1)
         # And while it goes from side to side: nothing past the corners either.
         start(**click,**d); away(); mouse('move',W/2,14,.2); film('swell',4,lambda:[mouse('move',W/2+x,14,.22) for x in (88,-88,60,-60,88,-150)],(W//2-150,0,300,60)); run('./frames','shots/swell.mov','shots/film-swell%s.png'%('-bare' if s else ''),'1.2','3.2','30','5','1',t=60); away()
 if part=='drops':
@@ -568,6 +572,31 @@ if part=='drops':
         # A click on the last one brings it to the front.
         if s=='notch': mouse('move',W/2+230,17,.25); time.sleep(.5); pic('3-pointed'); mouse('click'); time.sleep(.3); away(); time.sleep(1.6); pic('4-swapped')
     run('pkill','-x','Music')
+if part=='split':
+    # Does a bubble come out in one go? Filmed beside a dot of another program, which shows how well the test Mac keeps up. (After part music.)
+    play_song(); say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); box=(W//2-20,0,330,64); quietly=lambda u: run('open','-g',u)
+    def three(send,wait=2.5): send('notchisland://timer?minutes=20'); time.sleep(wait); send('notchisland://stopwatch'); time.sleep(wait)
+    for name,send in (('link',url),('quiet',quietly)):
+        start(visualizerReactive=False,pretendNotch='185x33'); away(); time.sleep(1); q=subprocess.Popen(['./pulse',str(W//2-20),'44','330','20','12']); time.sleep(.6)
+        film('split-'+name,8,lambda:three(send),box); q.wait(20); open('shots/split-%s.txt'%name,'w').write(run('./frames','shots/split-%s.mov'%name,'row','16','54',t=90)); run('./frames','shots/split-%s.mov'%name,'shots/film-split-%s.png'%name,'1.5','3.0','60','6','1',t=80)
+    # Nobody filming: what the app is doing meanwhile, and how fast it answers.
+    start(visualizerReactive=False,pretendNotch='185x33'); away(); time.sleep(1); busy('bubbles, by link',lambda:three(url),6); start(visualizerReactive=False,pretendNotch='185x33'); away(); time.sleep(1); busy('bubbles, quietly',lambda:three(quietly),6)
+    for name,send in (('link',url),('quiet',quietly)):
+        start(visualizerReactive=False,pretendNotch='185x33'); away(); time.sleep(1); send('notchisland://timer?minutes=20'); time.sleep(3)
+        q=subprocess.Popen(['sample',pid(),'2','1','-mayDie','-file','shots/sample-split-%s.txt'%name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(.5); send('notchisland://stopwatch'); q.wait(90)
+    run('pkill','-x','Music')
+if part=='cards':
+    # Cards unfold out of the notch with what's on them; Search shrinks back into it; files drop into the shelf and go up in a puff.
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); box=(W//2-230,0,460,190); start(pretendNotch='185x33'); away(); time.sleep(1)
+    film('card',9,lambda:url('notchisland://timer?minutes=0.05&name=Tea'),box); strip('card','most',1.2,36,6,'0.72',.1)
+    away(); url('notchisland://close'); time.sleep(6); box=(W//2-370,0,740,170)
+    film('search-closes',6,lambda:(url('notchisland://search'),time.sleep(1.6),mouse('escape'),time.sleep(.6)),box); rows=run('./frames','shots/search-closes.mov','row','60','16',t=90); open('shots/search-closes.txt','w').write(rows)
+    v=[(float(l.split('|')[0]),l.split('|')[1].strip()) for l in rows.splitlines() if l.split('|')[0].strip().replace('.','',1).isdigit()]; last=max([t for t,r in v if len(r)>0] or [3]); say('Search has gone at',last); run('./frames','shots/search-closes.mov','shots/film-search-closes.png','%.2f'%(last-.35),'%.2f'%(last+.85),'36','6','.45',t=80)
+    # What you copy drops in; what you delete goes up in a puff.
+    start(expandedWidth=860,contentHeight=150,clipboardEnabled=True); url('notchisland://open?tab=clipboard'); time.sleep(2); box=(W//2-430,0,860,190); copy=lambda t: subprocess.run('pbcopy',input=t,text=True)
+    copy('The first thing'); time.sleep(1.5); film('drop-in',5,lambda:(copy('The second thing'),time.sleep(1.8)),box); strip('drop-in',0,.9,24,4,'0.55'); shot('clips',box)
+    r=[l.split('\t') for l in ui('list').splitlines()]; say([x[3] for x in r if len(x)>3]); mouse('move',W/2-350,120,.3); time.sleep(.6); shot('clips-pointed',box); name=next((x[3] for x in [l.split('\t') for l in ui('list').splitlines()] if len(x)>3 and re.search('^(Delete|Remove|Trash|Bin)',x[3])),None); say('to delete:',name)
+    film('poof',4,lambda:say(ui('press','^(Delete|Remove|Trash|Bin)')),box); strip('poof',0,.9,24,4,'0.55'); url('notchisland://close')
 if part=='late':
     # A song is on already when NotchIsland starts, and macOS has yet to ask about Music: the island shows it with its cover all the same, its
     # buttons work, and nothing is asked over the welcome guide or What's New. After part music.

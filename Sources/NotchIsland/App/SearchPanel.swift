@@ -628,6 +628,7 @@ struct SearchView: View {
         let shape = NotchShape(topRadius: state.flare, bottomRadius: isOpen || still ? SearchPanel.radius : state.restRadius, gap: state.gap)
         let glass = prefs.islandStyle.isGlass && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency && !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         let down = isOpen ? islandSpring : islandCloseSpring, across = isOpen ? islandSpreadSpring : islandCloseSpring
+        let appearing: Animation? = state.isHome && !state.wasOpen && !still ? nil : .easeOut(duration: 0.1)
 
         ZStack(alignment: .top) {
             // (Darker than the island itself: a list has to be readable over anything.)
@@ -653,7 +654,9 @@ struct SearchView: View {
         .animation(isOpen ? .spring(response: 0.34, dampingFraction: 0.9) : islandCloseSpring, value: state.height)
         .animation(down, value: isOpen)
         // It lies over the closed island from the first frame, as black as that one is, and is lifted off once they're the same again.
-        .animation(isOpen ? (state.isHome && !state.wasOpen && !still ? nil : .easeOut(duration: 0.1)) : .easeIn(duration: 0.1).delay(0.2)) { $0.modifier(Laid(amount: isOpen ? 1 : 0, onChange: search.lies)) }
+        .animation(isOpen ? appearing : .easeIn(duration: 0.1).delay(0.2)) { $0.opacity(isOpen ? 1 : 0) }
+        // (What's under it is back a moment before.)
+        .animation(isOpen ? appearing : .linear(duration: 0.02).delay(0.14)) { $0.modifier(Laid(amount: isOpen ? 1 : 0, onChange: search.lies)) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .fontDesign(prefs.roundedFont ? .rounded : .default)
         .foregroundStyle(.white)
@@ -808,14 +811,14 @@ struct SearchView: View {
     }
 }
 
-/// How much Search covers what it grew out of. It says when that has gone from sight, however long the frames took.
+/// Says when Search has covered what it grew out of, and when it's about to let go of it, however long the frames took.
 private struct Laid: ViewModifier, Animatable {
     var amount: Double
     let onChange: (Bool) -> Void
     var animatableData: Double { get { amount } set { amount = newValue } }
 
     func body(content: Content) -> some View {
-        content.opacity(amount).onChange(of: amount > 0.99) { _, isOver in onChange(isOver) }
+        content.onChange(of: amount > 0.99) { _, isOver in onChange(isOver) }
     }
 }
 

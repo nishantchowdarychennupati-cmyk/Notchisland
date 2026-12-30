@@ -134,7 +134,7 @@ struct ClipboardView: View {
                 .textFieldStyle(.plain)
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain).foregroundStyle(.white.opacity(0.5))
+                    .buttonStyle(.plain).foregroundStyle(.white.opacity(0.5)).hint("Clear")
             }
         }
         .font(.system(size: 12))
@@ -405,13 +405,13 @@ struct ClipCard: View {
                 if hovering && (onPin != nil || onDelete != nil) {
                     HStack(spacing: 0) {
                         if let onFlag {
-                            Button(action: onFlag) { Image(systemName: item.isFlagged ? "star.slash" : "star") }
+                            Button(action: onFlag) { Image(systemName: item.isFlagged ? "star.slash" : "star") }.hint(item.isFlagged ? "Not a favourite any more" : "Favourite")
                         }
                         if let onPin {
-                            Button(action: onPin) { Image(systemName: item.pinned ? "pin.slash" : "pin") }
+                            Button(action: onPin) { Image(systemName: item.pinned ? "pin.slash" : "pin") }.hint(item.pinned ? "Unpin" : "Pin: stays when the history is cleared")
                         }
                         if let onDelete {
-                            Button(action: onDelete) { Image(systemName: "trash") }
+                            Button(action: onDelete) { Image(systemName: "trash") }.hint("Delete")
                         }
                     }
                     .buttonStyle(IconButtonStyle(size: 20))

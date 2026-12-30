@@ -88,9 +88,7 @@ final class IslandWindowController {
     /// How far a smooth wheel has turned towards its next click.
     private var wheelTravel: CGFloat = 0
     private var lastWheel: TimeInterval = 0
-    private var lastPointer: (point: NSPoint, time: TimeInterval) = (.zero, 0)
-    /// Points per second, to tell reaching for the notch from passing by it.
-    private var pointerSpeed: CGFloat = 0
+    private var pace = PointerPace()
 
     /// Fixed canvas; the island grows inside it. Transparent areas pass clicks through.
     private static let panelSize = NSSize(width: 1800, height: 620)
@@ -436,15 +434,7 @@ final class IslandWindowController {
                 model.snapper.mouseDragged(to: NSEvent.mouseLocation, screen: screen)
             }
         case .mouseMoved:
-            let point = NSEvent.mouseLocation, time = event.timestamp
-            let passed = time - lastPointer.time
-            if passed > 0.001 {
-                let distance = hypot(point.x - lastPointer.point.x, point.y - lastPointer.point.y)
-                let speed = distance / CGFloat(passed)
-                // After a pause the first event covers a long wait, so its speed is already low.
-                pointerSpeed = passed > 0.12 ? speed : pointerSpeed * 0.5 + speed * 0.5
-            }
-            lastPointer = (point, time)
+            pace.move(to: NSEvent.mouseLocation, at: event.timestamp)
         default:
             break
         }
@@ -1019,7 +1009,7 @@ final class IslandWindowController {
                 return
             }
             guard prefs.openMode == .hover, !waitForExit, !isButtonDown, openWork == nil, hoverZoneContains(mouse) else { return }
-            openWhenSettled(after: prefs.hoverDelay, patience: 8)
+            openWhenSettled(after: prefs.hoverDelay, patience: 20)
         } else {
             openWork?.cancel()
             openWork = nil
@@ -1063,16 +1053,15 @@ final class IslandWindowController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.32, execute: work)
     }
 
-    /// Opens once the pointer has slowed down on the notch. A pointer that's still racing is on its way to a
-    /// menu, so it gets a few more moments before the island makes up its mind.
+    /// Opens once the pointer has settled on the notch. One that's only passing by, on its way to a menu, gets a few more
+    /// moments before the island makes up its mind.
     private func openWhenSettled(after delay: TimeInterval, patience: Int) {
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.openWork = nil
             guard self.hoverZoneContains(NSEvent.mouseLocation), !self.isButtonDown, !self.waitForExit, !self.model.isOpen,
                   !self.prefs.effectivePassThroughKey.isPressed else { return }
-            let still = ProcessInfo.processInfo.systemUptime - self.lastPointer.time > 0.05
-            if self.prefs.hoverIntent, !still, self.pointerSpeed > 700, patience > 0 {
+            if self.prefs.hoverIntent, patience > 0, self.pace.isPassing(NSEvent.mouseLocation, at: ProcessInfo.processInfo.systemUptime) {
                 self.openWhenSettled(after: 0.045, patience: patience - 1)
             } else {
                 self.model.open()

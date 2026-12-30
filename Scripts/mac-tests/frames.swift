@@ -15,6 +15,19 @@ if a[2] == "measure" {
     }
     exit(0)
 }
+if a[2] == "row" {  // frames <movie> row <y> [<y> …]: where it's dark along these rows, in every frame
+    let track = asset.tracks(withMediaType: .video)[0], reader = try! AVAssetReader(asset: asset), ys = a[3...].compactMap(Int.init)
+    let out = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]); reader.add(out); reader.startReading()
+    while let s = out.copyNextSampleBuffer(), let b = CMSampleBufferGetImageBuffer(s) {
+        CVPixelBufferLockBaseAddress(b, .readOnly); let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b), r = CVPixelBufferGetBytesPerRow(b), p = CVPixelBufferGetBaseAddress(b)!.assumingMemoryBound(to: UInt8.self)
+        let rows = ys.filter { $0 < h }.map { y -> String in
+            var runs: [[Int]] = []; for x in 0..<w { let q = p + y * r + x * 4; if Int(q[0]) + Int(q[1]) + Int(q[2]) < 390 { if let l = runs.last, x - l[1] < 3 { runs[runs.count - 1][1] = x } else { runs.append([x, x]) } } }
+            return runs.map { "\($0[0])-\($0[1])" }.joined(separator: " ")
+        }
+        CVPixelBufferUnlockBaseAddress(b, .readOnly); print(String(format: "%.3f | ", CMSampleBufferGetPresentationTimeStamp(s).seconds) + rows.joined(separator: " | "))
+    }
+    exit(0)
+}
 if a[2] == "changes" {  // how much of the picture changes from one frame to the next, sampled
     let track = asset.tracks(withMediaType: .video)[0], reader = try! AVAssetReader(asset: asset)
     let out = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]); reader.add(out); reader.startReading()

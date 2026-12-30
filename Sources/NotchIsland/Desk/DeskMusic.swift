@@ -90,6 +90,7 @@ struct MusicLook: View {
     private func control(_ symbol: String, _ size: CGFloat, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: symbol).font(.system(size: size * c.u, weight: .semibold)).contentTransition(.symbolEffect(.replace)).frame(width: size * 1.7 * c.u, height: 10 * c.u).contentShape(Rectangle()) }
             .buttonStyle(PressableStyle())
+            .accessibilityLabel(playerHint(symbol))
     }
 
     // MARK: Words

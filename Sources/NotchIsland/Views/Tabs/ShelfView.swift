@@ -254,6 +254,7 @@ struct ShelfItemView: View {
                         .foregroundStyle(.white, .gray)
                 }
                 .buttonStyle(.plain)
+                .hint("Take it out of the shelf")
                 .offset(x: 2, y: -2)
             }
         }

@@ -166,6 +166,7 @@ struct TeleprompterView: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonStyle(PressableStyle())
+                .hint(tp.isActive || pacer.isListening ? "Pause" : "Start")
                 Button { prefs.tpMirror.toggle() } label: {
                     Image(systemName: "arrow.left.and.right.righttriangle.left.righttriangle.right.fill")
                         .foregroundStyle(prefs.tpMirror ? accent : Color.white)
@@ -193,13 +194,13 @@ struct TeleprompterView: View {
             .help("Scrolls as you speak: slows down, pauses and catches up with you")
 
             HStack(spacing: 4) {
-                Button { changeSpeed(-5) } label: { Image(systemName: "tortoise.fill") }
+                Button { changeSpeed(-5) } label: { Image(systemName: "tortoise.fill") }.hint("Slower")
                 Text("\(Int(prefs.tpSpeed))")
                     .font(.system(size: 12, weight: .semibold))
                     .monospacedDigit()
                     .frame(width: 30)
                     .help("Scroll speed (points per second)")
-                Button { changeSpeed(5) } label: { Image(systemName: "hare.fill") }
+                Button { changeSpeed(5) } label: { Image(systemName: "hare.fill") }.hint("Faster")
             }
             .buttonStyle(IconButtonStyle(size: 22))
             .disabled(prefs.tpFollowVoice)

@@ -422,7 +422,7 @@ struct JobsPane: View {
         }
     }
 
-    private func chime(_ title: String, _ on: Binding<Bool>, _ sound: Chime) -> some View { HStack { Toggle("Chime: " + title, isOn: on); Button { Chime.play(sound, volume: store.s.chimeVolume) } label: { Image(systemName: "play.circle") }.buttonStyle(.plain) } }
+    private func chime(_ title: String, _ on: Binding<Bool>, _ sound: Chime) -> some View { HStack { Toggle("Chime: " + title, isOn: on); Button { Chime.play(sound, volume: store.s.chimeVolume) } label: { Image(systemName: "play.circle") }.buttonStyle(.plain).hint("Hear it") } }
 }
 
 // MARK: - Record

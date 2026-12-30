@@ -9,6 +9,7 @@ struct IslandView: View {
     /// Count alerts: each one sets off a glow and a wobble, also when the last one hasn't faded yet.
     @State private var glows = 0
     @State private var wobbles = 0
+    @State private var hasBubbles = false
 
     init(model: IslandModel, prefs: Preferences) {
         self.model = model
@@ -200,32 +201,9 @@ struct IslandView: View {
             Divider()
             Button("Hide the Island") { prefs.islandEnabled = false }
         }
-        // (Added after the island's hit area so the bubble is clickable.)
-        // A second live activity sits in its own little bubble beside the island (click it to swap).
-        // It splits off like a drop of liquid, and is drawn back in when there's only one left.
-        .overlay(alignment: .topTrailing) {
-            let bubbles = model.bubbles
-            let gap: CGFloat = 6, diameter = model.bubbleSize
-            // (Its lower corner is further down when the island is higher than a bubble.)
-            let lower = model.bottomRadius - max(size.height - model.floatGap - diameter, 0)
-            ForEach(Array(bubbles.enumerated()), id: \.element.key) { index, activity in
-                let split = { (progress: CGFloat) in
-                    DropletSplit(progress: progress, diameter: diameter, wall: index == 0 ? gap + flare : gap,
-                                 corners: index > 0 ? (diameter, diameter) : (model.isFloating ? model.bottomRadius : 0, lower))
-                }
-                ActivityBubble(model: model, prefs: prefs, activity: activity,
-                               extra: index == bubbles.count - 1 ? model.activities.count - 1 - bubbles.count : 0)
-                    .modifier(split(1))
-                    .offset(x: (diameter + gap) * CGFloat(index + 1), y: model.floatGap)
-                    .transition(.asymmetric(
-                        // Waits for the island to finish closing, then splits off it.
-                        insertion: .modifier(active: split(0), identity: split(1))
-                            .animation(Motion.page.delay(0.3 + Double(index) * 0.09)),
-                        // Gone in a blink: it usually leaves because the island is opening over it.
-                        removal: .opacity.combined(with: .scale(scale: 0.6, anchor: .leading)).animation(.easeOut(duration: 0.09))
-                    ))
-            }
-        }
+        // (Added after the island's hit area so the bubble is clickable. And from behind, so that it never lies over what the island shows.)
+        .background(alignment: .topTrailing) { bubbles(beside: size) }
+        .onChange(of: model.bubbles.isEmpty, initial: true) { hasBubbles = !$1 }
         .animation(Motion.page, value: model.bubbles.map(\.key))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // Album art doesn't fade out in one place and in at another: it travels between the closed island
@@ -250,6 +228,30 @@ struct IslandView: View {
         .animation(down, value: model.isOpen)
         .animation(down, value: model.compact.key)
         .animation(down, value: card?.key)
+    }
+
+    /// A second live activity sits in its own little bubble beside the island (click it to swap), and a third beside that one. They come
+    /// out from behind the island and split off it like drops of liquid.
+    private func bubbles(beside size: CGSize) -> some View {
+        let bubbles = model.bubbles, gap: CGFloat = 6, diameter = model.bubbleSize
+        // (Its lower corner is further down when the island is higher than a bubble.)
+        let lower = model.bottomRadius - max(size.height - model.floatGap - diameter, 0)
+        return ForEach(Array(bubbles.enumerated()), id: \.element.key) { index, activity in
+            let place = CGSize(width: (diameter + gap) * CGFloat(index + 1), height: model.floatGap)
+            let drop = Droplet(diameter: diameter, wall: index == 0 ? gap + model.topRadius : gap,
+                               corners: index > 0 ? (diameter, diameter) : (model.isFloating ? model.bottomRadius : 0, lower))
+            // The first waits for the island to finish closing, and the second for the first. One that joins them needn't wait.
+            let wait = hasBubbles ? 0.05 : 0.3 + Double(index) * 0.26
+            ActivityBubble(model: model, prefs: prefs, activity: activity,
+                           extra: index == bubbles.count - 1 ? model.activities.count - 1 - bubbles.count : 0)
+                .offset(place)
+                .zIndex(Double(-index))
+                .transition(.asymmetric(
+                    insertion: .droplet(drop, place: place).animation(Motion.page.delay(wait)),
+                    // Gone in a blink: it usually leaves because the island is opening over it.
+                    removal: .opacity.combined(with: .scale(scale: 0.6, anchor: .leading)).animation(.easeOut(duration: 0.09))
+                ))
+        }
     }
 
     /// Everything inside the outline. Each part is laid out at its own final size, centred under the camera,
@@ -298,7 +300,7 @@ struct IslandView: View {
                         .id(card.key)
                         // Unfolds out of the notch, and clears before the island shrinks back.
                         .transition(.asymmetric(
-                            insertion: .modifier(active: CardReveal(progress: 1), identity: CardReveal(progress: 0))
+                            insertion: .modifier(active: CardReveal(isOut: false), identity: CardReveal(isOut: true))
                                 .animation(islandSpring.delay(0.02)),
                             removal: .opacity.combined(with: .scale(scale: 0.94, anchor: .top)).animation(.easeOut(duration: 0.13))
                         ))
@@ -403,72 +405,78 @@ struct ClearOfArtwork: ViewModifier, Animatable {
 
 // MARK: - Droplet
 
-/// The second activity's bubble leaving the island: joined to it by a neck that thins and snaps, like a
-/// drop of liquid splitting in two (and the reverse when it goes back).
-struct DropletSplit: ViewModifier, Animatable {
-    /// 0 inside the island, 1 in its place beside it.
-    var progress: CGFloat
-    let diameter: CGFloat
-    /// Distance from the bubble's resting place to the side of what it leaves: the island, or the bubble before it.
-    let wall: CGFloat
-    /// How round that side is at the top and at the bottom.
-    let corners: (top: CGFloat, bottom: CGFloat)
-
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
+extension AnyTransition {
+    /// Splits off what's beside it.
+    static func droplet(_ drop: Droplet, place: CGSize) -> AnyTransition {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .opacity }
+        return .modifier(active: DropletSplit(isOut: false, drop: drop, place: place), identity: DropletSplit(isOut: true, drop: drop, place: place))
     }
+}
+
+/// A bubble leaving the island, or the bubble before it: joined to it by a neck that thins and snaps, like a drop of liquid
+/// splitting in two. It's put around a bubble that's already in its `place`, and is only seen on the way there.
+///
+/// (Each part goes its way by itself. With one `progress` for the whole, worked out anew for every frame, whatever is inside is animated a
+/// second time by the animation the transition brings: the bubble stayed small and pale until everything else had long arrived.)
+struct DropletSplit: ViewModifier {
+    let isOut: Bool
+    let drop: Droplet
+    /// The bubble's corner, seen from where it's laid out.
+    let place: CGSize
 
     func body(content: Content) -> some View {
-        let travel = (diameter + wall) * (1 - progress)
-        let scale = 0.6 + 0.4 * min(max(progress, 0), 1.05), full = diameter / 2, radius = full * scale
+        let progress: CGFloat = isOut ? 1 : 0
         content
-            .scaleEffect(scale)
-            // Its icon isn't readable while it's still part of the island.
-            .opacity(Double(min(max(progress * 3 - 0.3, 0), 1)))
-            .offset(x: -travel)
+            // (Its icon comes into view as it leaves. The black is there from the start.)
+            .opacity(isOut ? 1 : 0)
+            .modifier(DropletWay(progress: progress, drop: drop, place: place))
             .background(alignment: .topLeading) {
-                // (It always lets go before the bubble is at rest. Else the second one stayed stuck to the first.)
-                DropletNeck(separation: wall - travel + full - radius, radius: radius, reach: min(full * 0.62, wall - 1.6),
-                            corners: (min(max(corners.top, 0), full), min(max(corners.bottom, 0), full)), full: full)
-                    .fill(.black)
-                    .frame(width: diameter, height: diameter)
-                    .offset(x: -wall)
-                    .allowsHitTesting(false)
+                ZStack {
+                    DropletShape(progress: progress, drop: drop, isNeck: true)
+                    DropletShape(progress: progress, drop: drop, isNeck: false)
+                }
+                .foregroundStyle(.black)
+                .frame(width: drop.diameter, height: drop.diameter)
+                .offset(place)
+                .allowsHitTesting(false)
             }
     }
 }
 
-/// The neck between a side (x = 0) and a circle `separation` points away from it.
-private struct DropletNeck: Shape {
-    let separation: CGFloat, radius: CGFloat
-    /// The neck lets go at this distance.
-    let reach: CGFloat
-    let corners: (top: CGFloat, bottom: CGFloat)
-    /// Half as high as the side.
-    let full: CGFloat
+/// What's in the bubble grows and moves along with the drop.
+private struct DropletWay: GeometryEffect {
+    var progress: CGFloat
+    let drop: Droplet
+    let place: CGSize
+    var animatableData: CGFloat { get { progress } set { progress = newValue } }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let scale = drop.scale(progress), x = place.width + drop.diameter / 2, y = place.height + drop.diameter / 2
+        return ProjectionTransform(CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: x * (1 - scale) + drop.middle(progress) - drop.middle(1), ty: y * (1 - scale)))
+    }
+}
+
+/// The drop itself, or its neck. (Nothing before it sets out: what it leaves may still be on its way itself. And nothing once it's there.)
+private struct DropletShape: Shape {
+    var progress: CGFloat
+    let drop: Droplet
+    let isNeck: Bool
+    var animatableData: CGFloat { get { progress } set { progress = newValue } }
 
     func path(in rect: CGRect) -> Path {
-        guard separation > -radius * 1.2, separation < reach else { return Path() }
-        let hold = 1 - max(separation, 0) / reach
-        let middle = rect.midY
-        let atWall = radius * (0.35 + 0.6 * hold)
-        let waist = radius * 0.72 * pow(hold, 1.3)
-        let angle = 0.35 + 0.75 * hold
-        let centre = separation + radius
-        let x = centre - radius * cos(angle), y = radius * sin(angle)
-        // It grows out of the outline, wherever that is at this height: no little horns at a round side.
-        func side(_ corner: CGFloat) -> CGFloat {
-            let past = atWall - (full - corner)
-            return past > 0 ? (corner * corner - past * past).squareRoot() - corner - 1 : -1
-        }
+        guard progress > 0.001, progress < 1 else { return Path() }
+        func at(_ p: CGPoint) -> CGPoint { CGPoint(x: rect.minX - drop.wall + p.x, y: rect.midY + p.y) }
         var path = Path()
-        path.move(to: CGPoint(x: side(corners.top), y: middle - atWall))
-        path.addQuadCurve(to: CGPoint(x: x, y: middle - y), control: CGPoint(x: max(separation, 0) * 0.5, y: middle - waist))
-        path.addLine(to: CGPoint(x: x, y: middle + y))
-        path.addQuadCurve(to: CGPoint(x: side(corners.bottom), y: middle + atWall),
-                          control: CGPoint(x: max(separation, 0) * 0.5, y: middle + waist))
-        path.closeSubpath()
+        if !isNeck {
+            let radius = drop.diameter / 2 * drop.scale(progress), middle = at(CGPoint(x: drop.middle(progress), y: 0))
+            path.addEllipse(in: CGRect(x: middle.x - radius, y: middle.y - radius, width: radius * 2, height: radius * 2))
+        } else if let neck = drop.neck(progress) {
+            path.move(to: at(neck.top))
+            path.addQuadCurve(to: at(neck.topJoin), control: at(neck.topBend))
+            path.addLine(to: at(neck.bottomJoin))
+            path.addQuadCurve(to: at(neck.bottom), control: at(neck.bottomBend))
+            path.closeSubpath()
+        }
         return path
     }
 }
@@ -543,22 +551,17 @@ private struct PointerSwell: View {
     }
 }
 
-/// Card content sharpens and settles downwards as it comes out of the notch.
-struct CardReveal: ViewModifier, Animatable {
-    var progress: Double
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
-    }
+/// Card content sharpens and settles downwards as it comes out of the notch. (Each effect by itself: see `DropletSplit`.)
+struct CardReveal: ViewModifier {
+    let isOut: Bool
 
     func body(content: Content) -> some View {
-        let p = max(progress, 0)
+        let settled = isOut || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         content
-            .blur(radius: 6 * min(p, 1))
+            .blur(radius: settled ? 0 : 6)
+            .modifier(DrawnScale(scale: settled ? 1 : 0.88, dy: settled ? 0 : -14).ignoredByLayout())
             // Readable well before the card has finished unfolding.
-            .opacity(min((1 - min(p, 1)) * 1.6, 1))
-            .scaleEffect(1 - 0.12 * p, anchor: .top)
-            .offset(y: -14 * p)
+            .animation(.easeOut(duration: 0.2).delay(0.03)) { $0.opacity(isOut ? 1 : 0) }
     }
 }
 
@@ -1128,7 +1131,8 @@ struct ActivityBubble: View {
                     .offset(x: 4, y: 2)
             }
         }
-        .scaleEffect(hovering ? 1.12 : 1)
+        // (Its top stays at the top of the screen.)
+        .scaleEffect(hovering ? 1.12 : 1, anchor: model.isFloating ? .center : .top)
         .contentShape(Circle())
         .onHover { hovering = $0 }
         .onTapGesture { model.chooseActivity(activity) }

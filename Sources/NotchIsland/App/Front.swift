@@ -65,8 +65,25 @@ enum Front {
         if places.count > 6 { places.removeLast() }
     }
 
-    /// NotchIsland opens System Settings, or asks macOS something that can lead there.
+    /// NotchIsland opens System Settings, or has macOS ask you something, which can lead there.
     static func leave() { isAway = true }
+
+    /// You've answered macOS's question: on where you were. Mostly macOS sees to that itself, but not when the player it was about
+    /// quits at that very moment.
+    static func answered() {
+        giveBack()
+        let now = Date()
+        // (In one of its own windows, or in the app you were in, or have gone to while it asked.)
+        guard let app = isHere && isThere(.current) ? .current : places.first(where: { $0.app != .current && isThere($0.app) })?.app else { return }
+        func look(_ left: Int) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                // (The question is still closing.)
+                if left > 0, let front = holder, front != .current, front.activationPolicy != .regular { return look(left - 1) }
+                goBack(to: app, since: now)
+            }
+        }
+        look(20)
+    }
 
     /// System Settings has closed again. Mostly macOS goes back by itself to where you were, but when you came by way of
     /// NotchIsland it's now and then another app's turn, or nobody's.
@@ -74,18 +91,30 @@ enum Front {
         // (It may only have closed to open again. And if you'd left it before, you're where you want to be.)
         guard NSRunningApplication.runningApplications(withBundleIdentifier: settings).isEmpty else { return }
         isAway = false
-        // A click since then has chosen, too.
+        guard let app = before.first(where: isThere) else { return }
+        goBack(to: app, since: closed)
+    }
+
+    /// Only from an app that macOS has chosen since then, not from one you have. (A click has chosen, too.)
+    private static func goBack(to app: NSRunningApplication, since closed: Date) {
         func hasClicked() -> Bool { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown) < Date().timeIntervalSince(closed) }
-        guard let app = before.first(where: isThere), isElsewhere(than: app), !hasClicked(),
+        guard isThere(app), isElsewhere(than: app), !hasClicked(),
               let latest = places.first, latest.app.isTerminated || latest.since > closed.addingTimeInterval(-0.5) else { return }
         if app == .current { NSApp.activate(ignoringOtherApps: true) } else if NSApp.isActive { hand(to: app) } else { app.activate() }
         // (Whoever isn't in front can only ask for that, and macOS doesn't always do it.)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if app != .current, isElsewhere(than: app), !hasClicked() { bring(app) } }
     }
 
+    /// Who has the keyboard. Nobody, now and then, once an app has closed: macOS 15 then names what draws its login window.
+    private static var holder: NSRunningApplication? {
+        let front = NSWorkspace.shared.frontmostApplication
+        guard front?.bundleIdentifier == "com.apple.loginwindow" else { return front }
+        return (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true ? front : nil
+    }
+
     /// The keyboard is with another app, or with nobody. (A question from macOS keeps it.)
     private static func isElsewhere(than app: NSRunningApplication) -> Bool {
-        guard let front = NSWorkspace.shared.frontmostApplication else { return true }
+        guard let front = holder else { return true }
         return front != app && (front == .current || front.isTerminated || front.activationPolicy == .regular)
     }
 

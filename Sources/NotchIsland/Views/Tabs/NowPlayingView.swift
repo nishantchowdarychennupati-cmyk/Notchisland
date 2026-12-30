@@ -195,6 +195,7 @@ struct NowPlayingView: View {
                             .contentTransition(.symbolEffect(.replace))
                     }
                     .buttonStyle(PressableStyle())
+                    .hint(track.isPlaying ? "Pause" : "Play")
                     SkipButton(forward: true, symbol: media.skipSymbol(true), action: media.nextTrack)
                 }
                 HStack(spacing: 6) {
@@ -361,7 +362,7 @@ private struct SkipButton: View {
                 .frame(width: 36, height: 34)
         }
         .buttonStyle(PressableStyle())
-        .hint(symbol.hasSuffix("10") ? (forward ? "Ten seconds on" : "Ten seconds back") : (forward ? "Next" : "Previous"))
+        .hint(playerHint(symbol))
     }
 }
 

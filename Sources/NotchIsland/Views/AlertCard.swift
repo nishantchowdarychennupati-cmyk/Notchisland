@@ -471,6 +471,7 @@ struct AlertCardView: View {
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(PressableStyle())
+        .hint(playerHint(symbol))
     }
 
     /// "L 80% · R 75% · Case 60%" → one ring each.

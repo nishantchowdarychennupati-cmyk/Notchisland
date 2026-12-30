@@ -20,70 +20,52 @@ enum Motion {
 extension AnyTransition {
     /// Removing something: it swells, blurs away and bursts into a little puff of particles.
     static var poof: AnyTransition {
-        .modifier(active: PoofModifier(progress: 1), identity: PoofModifier(progress: 0))
+        .modifier(active: PoofModifier(isGone: true), identity: PoofModifier(isGone: false))
     }
 
     /// Adding something: it drops in from above with a soft bounce.
     static var dropIn: AnyTransition {
-        .modifier(active: DropInModifier(progress: 1), identity: DropInModifier(progress: 0))
+        .modifier(active: DropInModifier(isIn: false), identity: DropInModifier(isIn: true))
     }
 }
 
-struct PoofModifier: ViewModifier, Animatable {
-    var progress: Double
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
-    }
+struct PoofModifier: ViewModifier {
+    let isGone: Bool
 
     func body(content: Content) -> some View {
-        let p = min(max(progress, 0), 1)
         content
-            .scaleEffect(1 + 0.18 * p)
-            .blur(radius: 7 * p)
-            .opacity(1 - p)
-            .overlay {
-                if p > 0.001 && p < 0.999 { PoofParticles(progress: p) }
-            }
+            .scaleEffect(isGone ? 1.18 : 1)
+            .blur(radius: isGone ? 7 : 0)
+            .opacity(isGone ? 0 : 1)
+            .overlay { PoofParticles(progress: isGone ? 1 : 0).fill(.white.opacity(0.85)).allowsHitTesting(false) }
     }
 }
 
-private struct PoofParticles: View {
-    let progress: Double
-    private static let count = 12
+/// A dozen dots that fly apart, quickly there and slowly gone.
+private struct PoofParticles: Shape {
+    var progress: Double
+    var animatableData: Double { get { progress } set { progress = newValue } }
 
-    var body: some View {
-        ZStack {
-            ForEach(0..<Self.count, id: \.self) { i in
-                let angle = Double(i) / Double(Self.count) * 2 * .pi + (i.isMultiple(of: 2) ? 0.2 : -0.15)
-                let reach = (i.isMultiple(of: 3) ? 46.0 : 34.0) * progress
-                // Quick fade in, long fade out.
-                let alpha = min(1, progress * 5) * (1 - progress)
-                Circle()
-                    .fill(Color.white.opacity(0.85))
-                    .frame(width: 2 + 5 * (1 - progress), height: 2 + 5 * (1 - progress))
-                    .offset(x: cos(angle) * reach, y: sin(angle) * reach)
-                    .opacity(alpha)
-                    .blur(radius: 0.6)
-            }
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard progress > 0.001, progress < 0.999 else { return path }
+        for i in 0..<12 {
+            let angle = Double(i) / 12 * 2 * .pi + (i.isMultiple(of: 2) ? 0.2 : -0.15), reach = (i.isMultiple(of: 3) ? 46.0 : 34.0) * progress
+            let size = 6.5 * min(progress * 5, 1) * (1 - progress)
+            path.addEllipse(in: CGRect(x: rect.midX + cos(angle) * reach - size / 2, y: rect.midY + sin(angle) * reach - size / 2, width: size, height: size))
         }
-        .allowsHitTesting(false)
+        return path
     }
 }
 
-struct DropInModifier: ViewModifier, Animatable {
-    var progress: Double
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
-    }
+struct DropInModifier: ViewModifier {
+    let isIn: Bool
 
     func body(content: Content) -> some View {
-        let p = max(progress, 0)
         content
-            .scaleEffect(1 - 0.4 * min(p, 1))
-            .offset(y: -22 * p)
-            .opacity(1 - min(p, 1))
+            .scaleEffect(isIn ? 1 : 0.6)
+            .offset(y: isIn ? 0 : -22)
+            .opacity(isIn ? 1 : 0)
     }
 }
 

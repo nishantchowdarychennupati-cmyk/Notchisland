@@ -1063,6 +1063,14 @@ extension View {
     }
 }
 
+/// What a player's button is called, from what's drawn on it.
+func playerHint(_ symbol: String) -> String {
+    let isBack = symbol.contains("backward")
+    if symbol.hasPrefix("play") { return "Play" }
+    if symbol.hasPrefix("pause") { return "Pause" }
+    return symbol.hasSuffix("10") ? (isBack ? "Ten seconds back" : "Ten seconds on") : (isBack ? "Previous" : "Next")
+}
+
 /// Reads something again. The arrow goes round once, so you see that it did, even when nothing is new.
 struct RefreshButton: View {
     let help: String
