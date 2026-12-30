@@ -49,8 +49,8 @@ final class MenuBarReader: ObservableObject {
             var found: [Item] = []
             let drawn = DrawnBar.read()
             for app in apps {
-                // Apple's own row of clock, Wi-Fi and the like is always there.
-                if ["com.apple.controlcenter", "com.apple.Spotlight", "com.apple.systemuiserver", "com.apple.TextInputMenuAgent", DrawnBar.painter].contains(app.id) { continue }
+                // Apple's own row of clock, Wi-Fi and the like is always there. (In macOS 27 Spotlight's is Siri's.)
+                if ["com.apple.controlcenter", "com.apple.Spotlight", "com.apple.campo", "com.apple.Siri", "com.apple.systemuiserver", "com.apple.TextInputMenuAgent", DrawnBar.painter].contains(app.id) { continue }
                 let element = AXUIElementCreateApplication(app.pid)
                 AXUIElementSetMessagingTimeout(element, 0.25)
                 var icons = Self.element(element, "AXExtrasMenuBar").map { Self.children($0) } ?? []
