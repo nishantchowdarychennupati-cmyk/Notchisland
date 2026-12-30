@@ -190,10 +190,13 @@ if part in ('clicks','oldclicks'):
     if go('Another basket'): mouse('click'); time.sleep(1.4); shot('basket-two'); two=wins(); say('after a click on +:',len(two))
     if go('Close and empty'): mouse('click'); time.sleep(1.2); say('after a click on x:',len(wins())); shot('basket-closed')
 if part=='swap':
-    # as an update goes: the old one is running with music on, then the new one takes its place
+    # as an update goes: the old one is running with music on and its own settings, then the new one takes its place
+    if not os.path.exists('/tmp/old/NotchIsland.app'): run('mkdir','-p','/tmp/old'); say('old:',run('hdiutil','attach','-nobrowse','-mountpoint','/tmp/old','ci/NotchIsland.dmg')[-60:])
+    version=lambda: run('defaults','read',APP+'/Contents/Info','CFBundleShortVersionString')
     run('open','-a','Music','ci/song.m4a'); time.sleep(4); run('osascript','-e','tell application "Music" to play')
-    quit(); run('rm','-rf',APP); run('cp','-R','/tmp/old/NotchIsland.app','/Applications/'); start(); url('notchisland://open?tab=home'); time.sleep(5); url('notchisland://close'); shot('swap-old')
-    quit(); run('rm','-rf',APP); run('cp','-R','/Volumes/NotchIsland/NotchIsland.app','/Applications/'); start(); url('notchisland://open?tab=home'); time.sleep(6); shot('swap-new'); n=len(ui('list').splitlines()); say('after the update the island answers:',n)
+    quit(); run('defaults','delete',D); run('rm','-rf',APP); run('cp','-R','/tmp/old/NotchIsland.app','/Applications/'); start(whatsNewSeen=version()); url('notchisland://open?tab=home'); time.sleep(5); url('notchisland://close'); shot('swap-old'); say('old one',version(),'keeps',len(run('defaults','read',D).splitlines()),'lines of settings')
+    quit(); run('rm','-rf',APP); run('cp','-R','/Volumes/NotchIsland/NotchIsland.app','/Applications/'); run('open',APP); time.sleep(4); shot('swap-news'); say('new one',version(),'runs:',pid() or 'no')
+    mouse('key',36); time.sleep(1.2); shot('swap-news-gone'); url('notchisland://open?tab=home'); time.sleep(6); shot('swap-new'); n=len(ui('list').splitlines()); say('after the update the island answers:',n); say('row:',run('defaults','read',D,'enabledTabs').replace('\n',''))
     if n<5: run('sample',pid(),'2','-file','shots/sample-swap.txt')
     url('notchisland://close')
 if part=='dialog':
@@ -356,6 +359,20 @@ if part=='search':
     mouse('key',18,'m'); time.sleep(.3); mouse('type','calculator'); time.sleep(.7); mouse('key',36); time.sleep(2.5); say('calculator runs:',run('pgrep','-x','Calculator')); run('pkill','-x','Calculator')
     url('notchisland://search'); time.sleep(1); mouse('type','c'); time.sleep(.6); shot('f-learned',BIG); mouse('escape'); mouse('escape'); time.sleep(.6)
     url('notchisland://open?tab=controls'); time.sleep(1.5); film('search-over',4,lambda:(url('notchisland://search'),time.sleep(1.2),mouse('escape')),BIG); strip('search-over',(0,1))
+    # Pointing at the notch while Search is open means nothing; afterwards the island opens again as always. A shortcut for the island puts Search away.
+    opened=lambda: any('All modules' in r or 'All Modules' in r for r in ui('list').splitlines())
+    away(); url('notchisland://search'); time.sleep(1); mouse('move',W/2,8,.3); mouse('move',W/2+6,10,.1); time.sleep(1); say('island open while pointing at the notch behind Search:',opened()); shot('search-point',BIG); mouse('escape'); time.sleep(.6); mouse('move',W/2-4,9,.1); time.sleep(.8); say('and right after Search:',opened()); away(); mouse('move',W/2,8,.3); mouse('move',W/2+3,9,.1); time.sleep(1.2); say('back again on the notch:',opened())
+    p=next((r[6] for r in (l.split('\t') for l in ui('list').splitlines()) if len(r)>6 and re.search('^Search',r[3]+' '+r[4])),None); say('the magnifying glass is at',p)
+    if p:
+        x,y=[int(v) for v in p.split(' ')[0].split(',')]; w,h=[int(v) for v in p.split(' ')[1].split('x')]; mouse('move',x+w/2,y+h/2,.2); film('search-click',3,lambda:(mouse('click'),time.sleep(1.2),mouse('type','q')),BIG); strip('search-click',(0,)); shot('search-clicked',BIG); mouse('escape'); mouse('escape'); time.sleep(.6)
+    away(); url('notchisland://search'); time.sleep(1); url('notchisland://open?tab=timer'); time.sleep(1.2); say('a link opens the island over Search:',opened()); shot('search-then-open',BIG); url('notchisland://close'); time.sleep(.8)
+    # Its window is larger than what you see of it: a click beside Search goes where it's aimed, and puts Search away.
+    words=lambda: run('osascript','-e','tell application "TextEdit" to get text of document 1')
+    run('osascript','-e','tell application "TextEdit" to activate','-e','tell application "TextEdit" to make new document','-e','tell application "TextEdit" to set bounds of window 1 to {%d,%d,%d,%d}'%(W//2-380,330,W//2+380,660),t=40); time.sleep(2.5)
+    mouse('type','one '); url('notchisland://search'); time.sleep(1); mouse('move',W/2,500,.2); time.sleep(.2); mouse('click'); time.sleep(.8); mouse('type','two '); time.sleep(.6); say('a click below Search reaches TextEdit:',words()); shot('search-below',BIG)
+    # The pointer keeps still, and Search grows under it.
+    mouse('move',W/2,281,.2); url('notchisland://search'); time.sleep(1); mouse('type','saf'); time.sleep(1.3); shot('search-under',BIG); mouse('click'); time.sleep(.8); say('the line that came up under the pointer, clicked:',run('pbpaste')[:60]); shot('search-under-after',BIG)
+    mouse('escape'); mouse('escape'); run('osascript','-e','tell application "TextEdit" to quit saving no'); time.sleep(1)
     url('notchisland://search'); time.sleep(1); mouse('type','safari'); time.sleep(.6); mouse('click'); time.sleep(3); idle('After Search'); shot('f-after')
 
 if part=='abuse':
@@ -404,6 +421,8 @@ if part=='heavy':
     url('notchisland://open?tab=teleprompter'); time.sleep(1); mouse('move',W/2-150,130,.2); shot('hv-speech',(W//2-460,0,920,320)); busy('Scrolling a long speech',lambda:[mouse('fingers',0,-1600,.7) for i in range(4)],5); time.sleep(.6); shot('hv-speech-far',(W//2-460,0,920,320)); say('memory',mem(),'MB')
     # a command that prints a lot
     url('notchisland://open?tab=terminal'); time.sleep(1.2); say(ui('press','seq 1 20000')); busy('A command that prints 20000 lines',lambda:None,4); shot('hv-terminal',(W//2-460,0,920,260)); say('memory',mem(),'MB')
+    mouse('move',W/2,120,.2); mouse('fingers',0,700,.6); time.sleep(1); shot('hv-terminal-up',(W//2-460,0,920,260)); say(ui('press','uptime')); time.sleep(1.5); shot('hv-terminal-next',(W//2-460,0,920,260))
+    mouse('move',W/2,120,.2); mouse('wheel',3,4); time.sleep(.5); shot('hv-terminal-wheel',(W//2-460,0,920,260)); say(ui('press','seq 1 20000')); time.sleep(4); shot('hv-terminal-end',(W//2-460,0,920,260))
     url('notchisland://open?tab=clipboard'); time.sleep(1); mouse('move',W/2,120,.2); busy('Scrolling 400 clips',lambda:[mouse('fingers',-900,0,.8) for i in range(3)],4); shot('hv-clipboard-far',(W//2-460,0,920,260))
     url('notchisland://search'); time.sleep(1); q=watched('heavy-typing',4); time.sleep(.3); busy('Typing in Search',lambda:mouse('type','clip number 39'),4); q.wait(60); shot('hv-search',(W//2-430,0,860,560)); mouse('escape'); mouse('escape'); time.sleep(.5)
     # a huge copy, and the same pasted into Search
@@ -531,7 +550,7 @@ if part=='keys':
     def take(n): open('shots/mem-%s.txt'%n,'w').write('\n====\n'.join([run('footprint',pid(),t=40),run('vmmap','--summary',pid(),t=60),'\n'.join(run('heap',pid(),t=60).splitlines()[:140])]))
     take('before'); a=mem(); url('notchisland://settings?page=appearance'); time.sleep(4); b=mem()
     for p in ('modules','music','actions','convert','lock'): url('notchisland://settings?page='+p); time.sleep(1.2)
-    c=mem(); window('set-before'); mouse('key',13,'m'); time.sleep(5); d=mem(); url('notchisland://settings'); time.sleep(2.5); window('set-again'); mouse('key',13,'m'); time.sleep(1); say('memory: %d MB, settings open %d, after six pages %d, closed again %d'%(a,b,c,d)); time.sleep(4); take('after'); say('footprint',[re.search(r'Footprint: *([\d.]+ \w+)',open('shots/mem-%s.txt'%n).read()) and re.search(r'Footprint: *([\d.]+ \w+)',open('shots/mem-%s.txt'%n).read())[1] for n in ('before','after')])
+    c=mem(); window('set-before'); mouse('key',13,'m'); time.sleep(5); d=mem(); url('notchisland://settings'); time.sleep(2.5); window('set-again'); mouse('key',13,'m'); time.sleep(1); say('memory: %d MB, settings open %d, after six pages %d, closed again %d'%(a,b,c,d)); time.sleep(30); say('half a minute later',mem()); take('after'); say('footprint',[re.search(r'Footprint: *([\d.]+ \w+)',open('shots/mem-%s.txt'%n).read()) and re.search(r'Footprint: *([\d.]+ \w+)',open('shots/mem-%s.txt'%n).read())[1] for n in ('before','after')])
 
 if part=='waits':
     # A menu or a question may stay open for as long as you like: the island goes on behind it, and nobody takes it for frozen.
@@ -543,17 +562,20 @@ if part=='waits':
     url('notchisland://timer?minutes=20'); time.sleep(1.5); url('notchisland://open?tab=timer'); time.sleep(1.4); shot('wait-timer',BOX)
     url('notchisland://open?tab=capture'); time.sleep(1.4); p=middle('Screenshot options')
     if p:
-        mouse('move',p[0],p[1],.3); mouse('click'); time.sleep(1); shot('wait-menu-1',BOX); url('notchisland://show?text=Still here'); time.sleep(.7); shot('wait-menu-2',BOX); time.sleep(22); shot('wait-menu-3',BOX); say('a menu open for 24 seconds, still the same process:',a==pid()); mouse('escape'); time.sleep(.6); shot('wait-menu-4',BOX)
+        mouse('move',p[0],p[1],.3); mouse('click'); time.sleep(1); shot('wait-menu-1',BOX); time.sleep(23); shot('wait-menu-3',BOX); say('a menu open for 24 seconds, still the same process:',a==pid()); mouse('escape'); time.sleep(.6); shot('wait-menu-4',BOX)
     run('osascript','-e','tell application "TextEdit" to activate','-e','tell application "TextEdit" to make new document',t=40); time.sleep(3)
     url('notchisland://open?tab=convert'); time.sleep(1.5); say(ui('press','^Choose')); time.sleep(2); shot('wait-dialog'); time.sleep(23); say('a dialog open for 25 seconds, still the same process:',a==pid()); mouse('escape'); time.sleep(1.2); mouse('type','back again '); time.sleep(.8)
     say('after the dialog TextEdit has:',run('osascript','-e','tell application "TextEdit" to get text of document 1')); url('notchisland://close'); time.sleep(1); shot('wait-end')
+    # Something chosen in it: the island comes back with the ring for it, or with it on the shelf.
+    for tab,press in (('convert','^Choose'),('shelf','Choose')):
+        url('notchisland://open?tab='+tab); time.sleep(1.5); say(ui('press',press)); time.sleep(2); mouse('key',5,'ms'); time.sleep(1.2); mouse('type',Z[4]); time.sleep(.8); mouse('key',36); time.sleep(1.2); shot('wait-choose-'+tab); mouse('key',36); time.sleep(1.6); shot('wait-chosen-'+tab,BOX); mouse('escape'); mouse('escape'); time.sleep(.6)
     run('osascript','-e','tell application "TextEdit" to quit saving no')
 
 if part=='area':
     # Choosing a part of the screen: your app stays the active one, Esc ends it, and the keys are where they were.
     def words(): return run('osascript','-e','tell application "TextEdit" to get text of document 1')
     front=lambda: run('osascript','-e','tell application "System Events" to get name of first process whose frontmost is true')
-    start(); away(); run('osascript','-e','tell application "TextEdit" to activate','-e','tell application "TextEdit" to make new document',t=40); time.sleep(3)
+    start(pretendVisible=True); away(); run('osascript','-e','tell application "TextEdit" to activate','-e','tell application "TextEdit" to make new document',t=40); time.sleep(3)
     mouse('type','one '); mouse('key',1,'cos'); time.sleep(.8); say('in front while choosing:',front()); run('screencapture','-x','-C',S('area-1'))
     mouse('escape'); time.sleep(.6); mouse('type','two '); time.sleep(.6); say('typed after Esc:',words())
     mouse('key',1,'cos'); time.sleep(.6); mouse('move',int(W*.3),int(H*.3),.2); mouse('down'); mouse('dragto',int(W*.5),int(H*.5),.5); shot('area-2'); mouse('keydown',49); mouse('dragto',int(W*.6),int(H*.6),.4); mouse('keyup',49); mouse('dragto',int(W*.7),int(H*.65),.3); shot('area-3'); mouse('up'); time.sleep(1.8); shot('area-4')
@@ -564,6 +586,34 @@ if part=='area':
     mouse('dragto',int(W*.2)+2,int(H*.2)+2,.4); mouse('up'); time.sleep(.6); say('a drag that comes to nothing leaves nothing behind:',words()); shot('area-5')
     if beats: say('while dragging:',beats.communicate(timeout=20)[0].strip()[-300:])
     run('osascript','-e','tell application "TextEdit" to quit saving no')
+
+if part=='gate':
+    # Downloaded as Safari marks it, copied by Finder: does macOS stop it the same way as before, with "Open Anyway" in the settings?
+    import uuid
+    quit(); say('Gatekeeper:',run('spctl','--status')); say(run('sudo','spctl','--global-enable')); say('now:',run('spctl','--status'))
+    run('osascript','-e','tell application "Finder" to close every window')
+    for name,dmg in (('new','ci/Trial.dmg'),('old','ci/NotchIsland.dmg')):
+        for v in ('/Volumes/NotchIsland','/Volumes/NotchIsland 1'): run('hdiutil','detach','-force',v)
+        run('rm','-rf',APP,'/tmp/g-'+name); run('mkdir','-p','/tmp/g-'+name); file='/tmp/g-%s/NotchIsland.dmg'%name; run('cp',dmg,file)
+        run('xattr','-w','com.apple.quarantine','0083;%x;Safari;%s'%(int(time.time()),str(uuid.uuid4()).upper()),file)
+        run('open',file); time.sleep(9); shot('gate-%s-dmg'%name)
+        say(name,'copied by Finder:',run('osascript','-e','with timeout of 60 seconds','-e','tell application "Finder" to duplicate item "NotchIsland.app" of disk "NotchIsland" to (path to applications folder) with replacing','-e','end timeout',t=70)[:200])
+        say(name,'marked:',run('xattr','-p','com.apple.quarantine',APP)); say(name,'signature:',run('codesign','--verify','--deep','--strict','-vv',APP)); say(name,'spctl:',run('spctl','-a','-vvv','-t','exec',APP)); say(name,'policy:',run('syspolicy_check','distribution',APP)[:900])
+        run('open',APP); time.sleep(8); shot('gate-%s-open'%name); say(name,'runs:',pid() or 'no')
+        # "Move to Trash" is the button Return presses, so "Done" it is.
+        for _ in range(2): say(name,'pressed',run('./ui','press',run('pgrep','-x','CoreServicesUIAgent').split('\n')[0],'^Done$')[-120:]); time.sleep(1.5)
+        shot('gate-%s-after'%name); run('open','x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security'); time.sleep(7); shot('gate-%s-settings'%name)
+        there=[l for l in run('./ui','list',run('pgrep','-x','System Settings').split('\n')[0],t=60).splitlines() if 'Anyway' in l]; say(name,'Open Anyway:',there[0][:200] if there else 'not there')
+        run('pkill','-x','System Settings'); time.sleep(1); quit()
+
+if part=='memo':
+    # What each page of the settings takes, and what's left of it half a minute after it's closed.
+    def surfaces(): return [l for l in run('vmmap',pid(),t=60).splitlines() if l.startswith('IOSurface')]
+    def foot(): m=re.search(r'Footprint: *([\d.]+ \w+)',run('footprint',pid(),t=40)); return m and m[1]
+    start(); away(); time.sleep(8); say('at rest',mem(),'MB',foot(),len(surfaces()),'surfaces')
+    for page in ('home','appearance','lock','desk','widgets','paper','convert'):
+        url('notchisland://settings?page='+page); time.sleep(4); a=(mem(),foot(),len(surfaces())); mouse('key',13,'m'); time.sleep(25); L=surfaces(); say('page',page,'open',a,'| closed',mem(),foot(),len(L)); open('shots/surfaces-%s.txt'%page,'w').write('\n'.join(L))
+    open('shots/heap-memo.txt','w').write('\n'.join(run('heap',pid(),t=60).splitlines()[:200]))
 
 if part=='panes':
     # Does every link to System Settings open the page it names?
