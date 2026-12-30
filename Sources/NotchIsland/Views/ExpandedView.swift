@@ -261,6 +261,9 @@ struct TabSwitcher: View {
     @State private var dragSpeed: CGFloat = 0
     @State private var pressed = false
     @State private var hovered: IslandTab?
+    /// Where a scrolling bar has nothing more to show.
+    @State private var ends = Ends()
+    private struct Ends: Equatable { var left = true, right = true }
 
     /// Space the header keeps free around the bar on its side of the notch.
     static let sidePadding: CGFloat = 26
@@ -281,12 +284,20 @@ struct TabSwitcher: View {
     var body: some View {
         if needsScroll {
             ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) { bar }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    bar.onGeometryChange(for: Ends.self) { [maxWidth] bar in
+                        let frame = bar.frame(in: .scrollView)
+                        return Ends(left: frame.minX > -2, right: frame.maxX < maxWidth + 2)
+                    } action: { ends = $0 }
+                }
                     .frame(width: maxWidth)
-                    // Soft ends, so icons slide out of view instead of being cut off.
-                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06),
-                                                 .init(color: .black, location: 0.94), .init(color: .clear, location: 1)],
-                                         startPoint: .leading, endPoint: .trailing))
+                    // Soft where there's more, so icons slide out of view instead of being cut off. (The first and the last are whole.)
+                    .mask {
+                        LinearGradient(stops: [.init(color: .black.opacity(ends.left ? 1 : 0), location: 0), .init(color: .black, location: 0.06),
+                                               .init(color: .black, location: 0.94), .init(color: .black.opacity(ends.right ? 1 : 0), location: 1)],
+                                       startPoint: .leading, endPoint: .trailing)
+                            .animation(Motion.quick, value: ends)
+                    }
                     .onChange(of: model.tab) { _, tab in
                         withAnimation(islandSpring) { proxy.scrollTo(tab, anchor: .center) }
                     }

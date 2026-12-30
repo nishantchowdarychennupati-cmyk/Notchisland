@@ -416,7 +416,10 @@ if part in ('allow','players'):
         # "Deny" to a question that came from the island: the guide goes with it, and what you type next reaches the app you were in.
         forbid(); start(expandedWidth=860,contentHeight=150); open('/tmp/typed.txt','w').write(''); run('open','-a','TextEdit','/tmp/typed.txt'); time.sleep(3.5); mouse('type','one '); time.sleep(.4)
         url('notchisland://open?tab=apps'); time.sleep(2); say(ui('press','Menu Bar')); time.sleep(1.2); shot('pl-1'); follow(lambda: ui('press','Allow Access'),12 if run('sw_vers','-productVersion').startswith('27') else 3); question('pl-2-asks','^Deny'); time.sleep(1); shot('pl-3-denied'); time.sleep(1.5); say('windows left:',mouse('appear',.1).replace('\n',' | ')); say('in front:',front())
-        mouse('type','two '); mouse('key',1,'m'); time.sleep(1.2); say('TextEdit has:',repr(open('/tmp/typed.txt').read())); shot('pl-4'); run('pkill','-x','TextEdit')
+        mouse('type','two '); mouse('key',1,'m'); time.sleep(1.2); say('TextEdit has:',repr(open('/tmp/typed.txt').read())); shot('pl-4')
+        # A second time it leads straight to the list. Closing System Settings has to bring you back as well.
+        url('notchisland://open?tab=apps'); time.sleep(2); ui('press','Menu Bar'); time.sleep(1.2); say(ui('press','Allow Access')); time.sleep(6); shot('pl-4-list'); say('page:',title()); say(run('osascript','-e','tell application "System Events" to tell process "System Settings" to click button 1 of window 1')); time.sleep(2.5); say('in front after closing System Settings:',front())
+        mouse('type','three '); mouse('key',1,'m'); time.sleep(1.2); say('TextEdit has:',repr(open('/tmp/typed.txt').read())); shot('pl-4-back'); run('pkill','-x','TextEdit')
         # Music and Spotify with neither open: one is started out of sight, so that macOS can ask, and is quit again afterwards.
         run('pkill','-x','Music'); forbid(); start(expandedWidth=860,contentHeight=150); url('notchisland://settings?page=permissions'); time.sleep(2.5); r=rows(); say(len(r),'buttons to allow'); mine=lambda: run('sudo','sqlite3',U,"SELECT service,auth_value,indirect_object_identifier FROM access WHERE client='local.notchisland.app'").replace('\n',' ; ') or 'none'
         for name,button in (('pl-5-no','^Don.t Allow'),('pl-6-yes','^(Allow|OK)$')):
