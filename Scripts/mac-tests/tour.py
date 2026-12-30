@@ -412,6 +412,18 @@ if part in ('allow','players'):
             say('by its dialog:',run('osascript','-e','tell application "System Events" to get {name, name of windows} of (every process whose name is "SecurityAgent" or name contains "Authentication" or name is "coreautha")'))
             say(run('osascript','-e','tell application "System Events" to tell process "SecurityAgent" to set value of text field 2 of window 1 to "%s"'%WORD)); say(run('osascript','-e','tell application "System Events" to tell process "SecurityAgent" to click button 2 of window 1')); time.sleep(1.5); shot(name+'-again'); say('then:',run('./ui','switch',p,'NotchIsland','look',t=40))
     front=lambda: run('osascript','-e','tell application "System Events" to get name of first process whose frontmost is true')
+    # Which app is in front, and when that changes.
+    def fronts(secs):
+        import threading
+        out=[]
+        def look():
+            t=time.time(); was=''
+            while time.time()-t<secs:
+                n=run('sh','-c','lsappinfo info -only name "$(lsappinfo front)"').split('=')[-1].strip().strip('"')
+                if n!=was: out.append('%.1f %s'%(time.time()-t,n)); was=n
+                time.sleep(.1)
+        th=threading.Thread(target=look); th.start(); return lambda: (th.join(),' | '.join(out))[1]
+    showing=lambda: ' | '.join(l for l in mouse('appear',.1).splitlines() if 'Music' in l) or 'nothing of Music'
     if part=='players':
         # "Deny" to a question that came from the island: the guide goes with it, and what you type next reaches the app you were in.
         forbid(); start(expandedWidth=860,contentHeight=150); open('/tmp/typed.txt','w').write(''); run('open','-a','TextEdit','/tmp/typed.txt'); time.sleep(3.5); mouse('type','one '); time.sleep(.4)
@@ -420,12 +432,20 @@ if part in ('allow','players'):
         # A second time it leads straight to the list. Closing System Settings has to bring you back as well.
         url('notchisland://open?tab=apps'); time.sleep(2); ui('press','Menu Bar'); time.sleep(1.2); say(ui('press','Allow Access')); time.sleep(6); shot('pl-4-list'); say('page:',title()); say(run('osascript','-e','tell application "System Events" to tell process "System Settings" to click button 1 of window 1')); time.sleep(2.5); say('in front after closing System Settings:',front())
         mouse('type','three '); mouse('key',1,'m'); time.sleep(1.2); say('TextEdit has:',repr(open('/tmp/typed.txt').read())); shot('pl-4-back'); run('pkill','-x','TextEdit')
-        # Music and Spotify with neither open: one is started out of sight, so that macOS can ask, and is quit again afterwards.
+        # Music and Spotify with neither open: one is started out of sight, so that macOS can ask, and is quit again afterwards. (Only hidden,
+        # if it has never been opened before: its welcome doesn't let it quit.)
         run('pkill','-x','Music'); forbid(); start(expandedWidth=860,contentHeight=150); url('notchisland://settings?page=permissions'); time.sleep(2.5); r=rows(); say(len(r),'buttons to allow'); mine=lambda: run('sudo','sqlite3',U,"SELECT service,auth_value,indirect_object_identifier FROM access WHERE client='local.notchisland.app'").replace('\n',' ; ') or 'none'
+        say('Music was last used:',run('mdls','-raw','-name','kMDItemLastUsedDate','/System/Applications/Music.app'))
         for name,button in (('pl-5-no','^Don.t Allow'),('pl-6-yes','^(Allow|OK)$')):
-            r=rows(); follow(lambda: ui('press',r[8]),14); say('Music:',run('pgrep','-l','-x','Music') or 'closed'); [say('   can be pressed there:',[l.split('\t')[3] for l in run('./ui','list',x,t=40).splitlines() if len(l.split('\t'))>3]) for x in run('pgrep','-x','UserNotificationCenter').split()]
-            question(name,button); time.sleep(3); shot(name+'-after'); say('Music:',run('pgrep','-l','-x','Music') or 'closed','| System Settings:',settings() or 'closed','| entries:',mine(),'| buttons to allow:',len(rows()))
-        quit(); start(expandedWidth=860,contentHeight=150); url('notchisland://settings?page=permissions'); time.sleep(2.5); shot('pl-7-again'); say('after a new start, Music closed: buttons to allow:',len(rows())); sys.exit()
+            r=rows(); f=fronts(14); follow(lambda: ui('press',r[8]),14); say('   in front:',f()); say('Music:',run('pgrep','-l','-x','Music') or 'closed','| on screen:',showing()); [say('   can be pressed there:',[l.split('\t')[3] for l in run('./ui','list',x,t=40).splitlines() if len(l.split('\t'))>3]) for x in run('pgrep','-x','UserNotificationCenter').split()]
+            f=fronts(6); question(name,button); time.sleep(3); shot(name+'-after'); say('   in front:',f()); say('Music:',run('pgrep','-l','-x','Music') or 'closed','| on screen:',showing(),'| System Settings:',settings() or 'closed','| entries:',mine(),'| buttons to allow:',len(rows()))
+        quit(); start(expandedWidth=860,contentHeight=150); url('notchisland://settings?page=permissions'); time.sleep(2.5); shot('pl-7-again'); say('after a new start, Music closed: buttons to allow:',len(rows()))
+        # Opened by yourself while macOS is asking, it's yours: it stays, whatever the answer.
+        run('pkill','-x','Music'); forbid(); start(expandedWidth=860,contentHeight=150,playersAllowed=False); url('notchisland://settings?page=permissions'); time.sleep(2.5); r=rows(); say(len(r),'buttons to allow'); follow(lambda: ui('press',r[8]),8); say('before the click, on screen:',showing())
+        at=run('osascript','-e','tell application "System Events" to tell process "Dock" to get {position, size} of (first UI element of list 1 whose name is "Music")'); say('Music in the Dock:',at); v=[int(x) for x in re.findall(r'-?\d+',at)][:4]
+        if len(v)==4:
+            f=fronts(5); mouse('move',v[0]+v[2]/2,v[1]+v[3]/2,.2); time.sleep(.2); mouse('click'); time.sleep(3); shot('pl-8-mine'); say('after the click, on screen:',showing()); say('   in front:',f()); question('pl-8-mine-asks','^Don.t Allow'); time.sleep(4); shot('pl-8-mine-after'); say('Music:',run('pgrep','-l','-x','Music') or 'closed','| on screen:',showing(),'| entries:',mine(),'| in front:',front()); run('pkill','-x','Music'); time.sleep(1)
+        sys.exit()
     forbid(); start(expandedWidth=860,contentHeight=150,replaceSystemHUD=True); say('taps before:',mouse('taps',pid()))
     url('notchisland://settings?page=permissions'); time.sleep(2.5); shot('al-1-before'); follow(lambda: ui('press','^Allow'),12 if run('sw_vers','-productVersion').startswith('27') else 3.4); question('al-2-asks'); time.sleep(4.5); shot('al-3-guide'); say('page:',title(),'| in the list:',run('./ui','switch',settings(),'NotchIsland','look',t=40),'| entries:',entries())
     switch('al-4'); time.sleep(3); shot('al-6-later'); say('entries:',entries(),'| taps after switching it on:',mouse('taps',pid())); say('buttons:',len(rows()))

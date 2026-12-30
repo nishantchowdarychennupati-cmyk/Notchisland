@@ -380,16 +380,16 @@ final class PermissionCenter: ObservableObject {
         case .automation:
             guard waiting != permission else { return }
             waiting = permission
-            Self.withPlayer { [weak self] guest in
+            withPlayer { [weak self] guest in
                 // An old "no", or an answer given to an earlier build, is cleared so that macOS asks again.
                 if Self.automation(asking: false) == .denied { PermissionRepair.clear(["AppleEvents"]) }
                 let begun = Date(), state = Self.automation(asking: true), wasQuick = Date().timeIntervalSince(begun) < 0.5
                 DispatchQueue.main.async {
-                    if let guest, !guest.isActive { guest.terminate() }
+                    if let guest, guest == Front.guest { guest.terminate() }
                     self?.waiting = nil
                     self?.take([.automation: state])
                     // (A "no" that took a moment was yours.)
-                    if state != .allowed, wasQuick { permission.openSettings() } else { Front.giveBack() }
+                    if state != .allowed, wasQuick { permission.openSettings() } else { Front.giveBack(orComeBack: guest != nil) }
                 }
             }
         case .fullDisk:
@@ -399,23 +399,45 @@ final class PermissionCenter: ObservableObject {
         }
     }
 
-    /// macOS only asks about a player that's running. With neither open, one is started out of sight, to be quit again afterwards.
-    /// (Without that the button led to a list NotchIsland wasn't on.)
-    private static func withPlayer(_ work: @escaping (NSRunningApplication?) -> Void) {
+    /// macOS only asks about a player that's running. With neither open, the one you used last is started out of sight, to be quit
+    /// again afterwards. (Without that the button led to a list NotchIsland wasn't on.)
+    private func withPlayer(_ work: @escaping (NSRunningApplication?) -> Void) {
         let players = ["com.spotify.client", "com.apple.Music"]
+        func lastUsed(_ app: URL) -> Date { MDItemCreateWithURL(nil, app as CFURL).flatMap { MDItemCopyAttribute($0, kMDItemLastUsedDate) as? Date } ?? .distantPast }
         guard players.allSatisfy({ NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }),
-              let url = players.lazy.compactMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }).first else { return queue.async { work(nil) } }
+              let url = players.compactMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }).max(by: { lastUsed($0) < lastUsed($1) })
+        else { return Self.queue.async { work(nil) } }
         let how = NSWorkspace.OpenConfiguration()
         how.activates = false
         how.hides = true
         how.addsToRecentItems = false
-        NSWorkspace.shared.openApplication(at: url, configuration: how) { app, _ in
-            queue.async {
+        NSWorkspace.shared.openApplication(at: url, configuration: how) { [weak self] app, _ in
+            if let app {
+                DispatchQueue.main.async {
+                    Front.guest = app
+                    self?.keepAway(app)
+                }
+            }
+            Self.queue.async {
                 let begun = Date()
-                while app != nil, automation(asking: false) == .unknown, Date().timeIntervalSince(begun) < 15 { Thread.sleep(forTimeInterval: 0.2) }
+                while app != nil, Self.automation(asking: false) == .unknown, Date().timeIntervalSince(begun) < 15 { Thread.sleep(forTimeInterval: 0.2) }
                 work(app)
             }
         }
+    }
+
+    /// The first time it's ever opened, Music puts its welcome over whatever you're doing, though it's told to stay out of sight,
+    /// and it won't quit while that's there. So it's hidden as soon as it shows, until a moment after your answer.
+    private func keepAway(_ guest: NSRunningApplication, for rest: Int = 30) {
+        let isOver = waiting != .automation, sinceAnswer = isOver ? Double(30 - rest) / 10 : 1
+        // Unless you've opened it yourself: then a click or a key has just brought it up. (Not the one that was your answer.)
+        let isYours = guest.isActive && [CGEventType.leftMouseDown, .keyDown].contains {
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) < min(sinceAnswer, 0.6)
+        }
+        guard !guest.isTerminated, rest > 0, !isYours else { return Front.guest = nil }
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        if windows.contains(where: { $0[kCGWindowOwnerPID as String] as? pid_t == guest.processIdentifier && $0[kCGWindowLayer as String] as? Int == 0 }) { guest.hide() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.keepAway(guest, for: isOver ? rest - 1 : rest) }
     }
 
     /// macOS's question for these only leads on to System Settings, and the guide goes along from there.
