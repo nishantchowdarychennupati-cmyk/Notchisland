@@ -332,9 +332,7 @@ final class PermissionCenter: ObservableObject {
             let prompt: () -> Void = {
                 let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
                 _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-                // The question only appears once, and not at all on some versions of macOS. The switch is what counts.
-                // (With the new lists nothing appears either, but the + button then offers NotchIsland by itself.)
-                DispatchQueue.main.asyncAfter(deadline: .now() + (Permission.hasNewLists ? 0.2 : 0.7)) { permission.openSettings() }
+                self.openOnceListed(permission)
             }
             // An entry from an earlier build is switched on but has no effect, and no switching helps. Once per start, clear
             // it, so that the entry in System Settings belongs to this very app. (One for a few apps only can be widened.)
@@ -380,6 +378,19 @@ final class PermissionCenter: ObservableObject {
             // Trying is what puts the app on the list.
             _ = try? Data(contentsOf: URL(fileURLWithPath: NSHomeDirectory() + "/Library/DoNotDisturb/DB/Assertions.json"))
             permission.openSettings()
+        }
+    }
+
+    /// Opens System Settings once NotchIsland is on its list: it reads the list when it opens and doesn't look again.
+    ///
+    /// The one about other apps is put by a small program of macOS's own, which also makes the entry. How soon it's there
+    /// depends on the Mac, so this waits for its question. When none comes, you've answered it before (or it's a version
+    /// that doesn't put it), and the switch in System Settings is what counts.
+    private func openOnceListed(_ permission: Permission, looks: Int = 0) {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let isThere = windows.contains { $0[kCGWindowOwnerName as String] as? String == "universalAccessAuthWarn" }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (isThere ? 0.6 : 0.1)) { [weak self] in
+            if isThere || looks > (Permission.hasNewLists ? 6 : 13) { permission.openSettings() } else { self?.openOnceListed(permission, looks: looks + 1) }
         }
     }
 

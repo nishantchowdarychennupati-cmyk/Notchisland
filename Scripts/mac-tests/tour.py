@@ -372,11 +372,19 @@ if part=='privacy':
 if part=='allow':
     # From nothing allowed to allowed, the way a person goes: the app's button, macOS's question, the list, and the guide beside it.
     G='/Library/Application Support/com.apple.TCC/TCC.db'; U=HOME+G; ME=os.environ.get('USER','runner'); WORD='notchisland'
-    say(run('sw_vers','-productVersion')); say('password set:',subprocess.run(['sudo','dscl','.','-passwd','/Users/'+ME,WORD],capture_output=True,text=True)); say('it counts:',subprocess.run(['dscl','.','-authonly',ME,WORD],capture_output=True,text=True).returncode)
+    say(run('sw_vers','-productVersion')); say('someone to ask:',run('sudo','sysadminctl','-addUser','tester','-fullName','Tester','-password',WORD,'-admin')[-160:]); say('counts:',subprocess.run(['dscl','.','-authonly','tester',WORD],capture_output=True,text=True).returncode==0)
     def forbid():
         quit(); run('pkill','-x','System Settings')
         for d in (G,U): run('sudo','sqlite3',d,"DELETE FROM access WHERE client='local.notchisland.app'")
         run('sudo','killall','tccd'); time.sleep(1.5)
+    # What comes when, once the button is pressed: macOS's question, the app's entry in the list, System Settings.
+    def follow(press,secs=6):
+        w=subprocess.Popen(['./mouse','appear',str(secs)],stdout=subprocess.PIPE,text=True); t=time.time(); say(press(),'at %.2f'%(time.time()-t)); seen=''
+        while time.time()-t<secs:
+            e=entries()
+            if e!=seen: say('   entry at %.2f: %s'%(time.time()-t,e or 'gone')); seen=e
+            time.sleep(.04)
+        say('   windows:',w.communicate()[0].strip().replace('\n',' | '))
     def give(s):
         say('given behind its back:',s,run('sudo','sqlite3',G,"INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,csreq,flags) VALUES('kTCCService%s','local.notchisland.app',0,2,3,1,NULL,0)"%s)); run('sudo','killall','tccd')
     settings=lambda: run('pgrep','-x','System Settings').split('\n')[0]
@@ -387,17 +395,20 @@ if part=='allow':
     entries=lambda: run('sudo','sqlite3',G,"SELECT service,auth_value,auth_reason,length(csreq) FROM access WHERE client='local.notchisland.app'").replace('\n',' ; ')
     # The real switch, and the password macOS wants for it. (Changing the database behind an app's back is something macOS doesn't tell the app.)
     def switch(name):
-        p=settings(); say('the switch:',run('./ui','switch',p,'NotchIsland',t=40) if p else 'System Settings is not running'); time.sleep(2.2); shot(name+'-password'); mouse('type',WORD); time.sleep(.4); mouse('key',36); time.sleep(1.5); shot(name+'-switched')
+        p=settings(); say('the switch:',run('./ui','switch',p,'NotchIsland',t=40) if p else 'System Settings is not running'); time.sleep(2.2); shot(name+'-password'); mouse('key',48,'s'); time.sleep(.3); mouse('key',0,'m'); mouse('type','tester'); time.sleep(.2); mouse('key',48); time.sleep(.3); mouse('type',WORD); time.sleep(.4); shot(name+'-typed'); mouse('key',36); t=time.time()
+        while time.time()-t<9 and 'on' not in mouse('taps',pid()): time.sleep(.1)
+        say('the app has noticed after %.1f s:'%(time.time()-t),mouse('taps',pid())); time.sleep(.5); shot(name+'-switched')
         is_=run('./ui','switch',p,'NotchIsland','look',t=40); say('then:',is_)
         if not re.search(r'is (1|true)',is_):
             say('by its dialog:',run('osascript','-e','tell application "System Events" to get {name, name of windows} of (every process whose name is "SecurityAgent" or name contains "Authentication" or name is "coreautha")'))
             say(run('osascript','-e','tell application "System Events" to tell process "SecurityAgent" to set value of text field 2 of window 1 to "%s"'%WORD)); say(run('osascript','-e','tell application "System Events" to tell process "SecurityAgent" to click button 2 of window 1')); time.sleep(1.5); shot(name+'-again'); say('then:',run('./ui','switch',p,'NotchIsland','look',t=40))
     forbid(); start(expandedWidth=860,contentHeight=150,replaceSystemHUD=True); say('taps before:',mouse('taps',pid()))
-    url('notchisland://settings?page=permissions'); time.sleep(2.5); shot('al-1-before'); say(ui('press','^Allow')); time.sleep(1.1); shot('al-2-asks'); time.sleep(5); shot('al-3-guide'); say('page:',title(),'| in the list:',listed(),'| entries:',entries())
+    url('notchisland://settings?page=permissions'); time.sleep(2.5); shot('al-1-before'); follow(lambda: ui('press','^Allow')); shot('al-3-guide'); say('page:',title(),'| in the list:',listed(),'| entries:',entries())
     switch('al-4'); time.sleep(3); shot('al-6-later'); say('entries:',entries(),'| taps after switching it on:',mouse('taps',pid())); say('buttons:',len(rows()))
     if 'on' not in mouse('taps',pid()): time.sleep(3); shot('al-7-still'); say('taps a little later:',mouse('taps',pid()))
+    run('osascript','-e','tell application "System Events" to tell process "System Settings" to click button 1 of window 1'); time.sleep(2); shot('al-8-closed'); say('windows left:',mouse('appear',.1).replace('\n',' | '))
     # The new lists of macOS 27.3: other words, and the guide goes along when System Settings is moved.
-    forbid(); start(expandedWidth=860,contentHeight=150,replaceSystemHUD=True,pretendNewLists=True); url('notchisland://settings?page=permissions'); time.sleep(2.5); r=rows(); say(len(r),'buttons to allow'); say(ui('press',r[0]) if r else 'none'); time.sleep(6); shot('al-new-1'); say('page:',title())
+    forbid(); start(expandedWidth=860,contentHeight=150,replaceSystemHUD=True,pretendNewLists=True); url('notchisland://settings?page=permissions'); time.sleep(2.5); r=rows(); say(len(r),'buttons to allow'); follow(lambda: ui('press',r[0])); shot('al-new-1'); say('page:',title(),'| in the list:',listed(),'| entries:',entries())
     run('osascript','-e','tell application "System Events" to tell process "System Settings" to set position of window 1 to {60,130}'); time.sleep(2.2); shot('al-new-2-moved'); switch('al-new-3'); time.sleep(3.5); shot('al-new-4-gone')
     r=rows(); say(ui('press',r[-1]) if r else 'none'); time.sleep(5); shot('al-new-5-disk'); say('page:',title()); run('pkill','-x','System Settings'); time.sleep(10); shot('al-new-6-closed')
     r=rows(); say(ui('press',r[0]) if r else 'none'); time.sleep(6.5); shot('al-new-7-screen'); say('page:',title()); run('pkill','-x','System Settings'); run('defaults','delete',D,'pretendNewLists')

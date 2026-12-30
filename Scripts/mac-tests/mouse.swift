@@ -40,6 +40,19 @@ case "key":
 case "keydown", "keyup": CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(n(2)), keyDown: a[1] == "keydown")?.post(tap: .cghidEventTap); usleep(60_000)
 case "type":  // letters, whatever the keyboard's layout
     for letter in CommandLine.arguments[2] { for down in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down)!; var u = Array(String(letter).utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u); e.post(tap: .cghidEventTap); usleep(18_000) } }
+case "appear":  // for n(2) seconds: when windows come and go, and whose they are
+    var before = Set<String>(); let begun = Date()
+    while Date().timeIntervalSince(begun) < n(2) {
+        let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let now = Set(all.compactMap { w -> String? in
+            guard let owner = w[kCGWindowOwnerName as String] as? String, let box = w[kCGWindowBounds as String] as? [String: Double], let wide = box["Width"], let high = box["Height"], high > 60 else { return nil }
+            return "\(owner) \(Int(wide))x\(Int(high))"
+        })
+        let at = String(format: "%.2f", Date().timeIntervalSince(begun))
+        for o in now.subtracting(before).sorted() { print("+" + at, o) }
+        for o in before.subtracting(now).sorted() { print("-" + at, o) }
+        before = now; usleep(40_000)
+    }
 case "click": post(.leftMouseDown, here); usleep(70_000); post(.leftMouseUp, here)
 case "escape": for d in [true, false] { CGEvent(keyboardEventSource: src, virtualKey: 53, keyDown: d)?.post(tap: .cghidEventTap); usleep(30_000) }
 case "paste": for d in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: 9, keyDown: d)!; e.flags = .maskCommand; e.post(tap: .cghidEventTap); usleep(30_000) }; letGo()
