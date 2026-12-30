@@ -9,6 +9,14 @@ for s in Accessibility ScreenCapture PostEvent ListenEvent; do allow "$G" kTCCSe
 for c in /bin/bash /usr/bin/osascript $(sudo sqlite3 "$U" "SELECT DISTINCT client FROM access WHERE client LIKE '/%'"); do for t in com.apple.Music com.apple.finder com.apple.systemevents com.apple.Notes com.apple.TextEdit; do may "$c" 1 $t; done; done
 for t in com.apple.Music com.apple.systemevents com.apple.Notes com.apple.finder; do may local.notchisland.app 0 $t; done
 sudo killall tccd 2>/dev/null
+# (Now and then macOS refuses every script after that, the test's own ones too, without asking. Then: whose files they are, and once more.
+# Not on macOS 27, where nobody may write there anyway.)
+if [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 27 ]; then
+  for i in 1 2 3 4; do
+    r=$(perl -e 'alarm 20; exec @ARGV' osascript -e 'tell application "System Events" to get name of first process' 2>&1); echo "may the test steer other apps? $r"
+    case "$r" in *1743*) ls -la "${U%/*}"; sudo chown "$(id -u):$(id -g)" "${U%/*}"/*; killall tccd; sudo killall tccd; sleep 2;; *) break;; esac
+  done
+fi
 for k in reduceMotion reduceTransparency; do echo "$k was $(defaults read com.apple.universalaccess $k 2>&1 | tail -1)"; sudo defaults write /Users/runner/Library/Preferences/com.apple.universalaccess $k -bool false 2>&1 | tail -1; defaults write com.apple.universalaccess $k -bool false 2>&1 | tail -1; done
 sudo chown runner /Users/runner/Library/Preferences/com.apple.universalaccess.plist 2>/dev/null; killall cfprefsd universalaccessd 2>/dev/null; sleep 1.5
 for k in reduceMotion reduceTransparency; do echo "$k is $(defaults read com.apple.universalaccess $k 2>&1 | tail -1)"; done

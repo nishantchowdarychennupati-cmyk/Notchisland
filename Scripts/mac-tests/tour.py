@@ -543,16 +543,31 @@ if part=='sysplay':
 if part=='swell':
     # Behind the camera the black swells where the pointer is. Once it has left, whichever way, the edge has to be as it was: no line at a corner.
     # (As PNG, to be measured afterwards.)
-    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); pic=lambda n: run('screencapture','-x','-R%d,0,300,60'%(W//2-150),'shots/swell-%s.PNG'%n)
-    start(openMode='click',pretendNotch='185x33',visualizerReactive=False); away(); time.sleep(1.2); pic('0-before')
-    for x in (-90,-70,-45,0,45,70,90): mouse('move',W/2+x*.5,14,.1); mouse('move',W/2+x,14,.15); time.sleep(.7); pic('1-in%+d'%x)
-    for n,(ax,ay,bx,by) in enumerate(((40,14,190,14),(-40,14,-190,14),(80,14,190,14),(-80,14,-190,14),(70,20,110,90),(-70,20,-110,90),(20,20,24,120),(88,14,130,14),(-88,14,-130,14))):
-        mouse('move',W/2+ax,ay,.12); time.sleep(.35); mouse('move',W/2+bx,by,.2); time.sleep(1.1); pic('2-out%d'%n); away(); time.sleep(.8); pic('3-away%d'%n)
-    # Straight through, before it opens, as when you go along the menu bar.
-    start(pretendNotch='185x33',visualizerReactive=False); away(); time.sleep(1)
-    for n in range(8): d=1 if n%2 else -1; mouse('move',W/2-d*200,12,.2); time.sleep(.3); mouse('move',W/2+d*200,12,.1+n*.02); time.sleep(1.2); pic('4-through%d'%n)
-    # And while it goes from side to side: nothing past the corners either.
-    start(openMode='click',pretendNotch='185x33',visualizerReactive=False); away(); mouse('move',W/2,14,.2); film('swell',4,lambda:[mouse('move',W/2+x,14,.22) for x in (88,-88,60,-60,88,-150)],(W//2-150,0,300,60)); run('./frames','shots/swell.mov','shots/film-swell.png','1.2','3.2','30','5','1',t=60); away()
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); click=dict(openMode='click')
+    # (Bare: with nothing beside the notch the island is as narrow as the camera, and the swelling meets both corners.)
+    for s,d in (('',{}),('bare-',dict(weatherEnabled=False))):
+        d=dict(pretendNotch='185x33',visualizerReactive=False,**d); pic=lambda n: run('screencapture','-x','-R%d,0,300,60'%(W//2-150),'shots/swell-%s%s.PNG'%(s,n))
+        start(**click,**d); away(); time.sleep(1.2); pic('0-before')
+        for x in (-90,-70,-45,0,45,70,90): mouse('move',W/2+x*.5,14,.1); mouse('move',W/2+x,14,.15); time.sleep(.7); pic('1-in%+d'%x)
+        for n,(ax,ay,bx,by) in enumerate(((40,14,190,14),(-40,14,-190,14),(80,14,190,14),(-80,14,-190,14),(70,20,110,90),(-70,20,-110,90),(20,20,24,120),(88,14,130,14),(-88,14,-130,14))):
+            mouse('move',W/2+ax,ay,.12); time.sleep(.35); mouse('move',W/2+bx,by,.2); time.sleep(1.1); pic('2-out%d'%n); away(); time.sleep(.8); pic('3-away%d'%n)
+        # Straight through, before it opens, as when you go along the menu bar.
+        start(openMode='hover',**d); away(); time.sleep(1)
+        for n in range(8): e=1 if n%2 else -1; mouse('move',W/2-e*200,12,.2); time.sleep(.3); mouse('move',W/2+e*200,12,.1+n*.02); time.sleep(1.2); pic('4-through%d'%n)
+        # And while it goes from side to side: nothing past the corners either.
+        start(**click,**d); away(); mouse('move',W/2,14,.2); film('swell',4,lambda:[mouse('move',W/2+x,14,.22) for x in (88,-88,60,-60,88,-150)],(W//2-150,0,300,60)); run('./frames','shots/swell.mov','shots/film-swell%s.png'%('-bare' if s else ''),'1.2','3.2','30','5','1',t=60); away()
+if part=='drops':
+    # Three things going on: the second and the third sit in little bubbles beside the island. They split off it like drops, and once they're in
+    # their place, nothing is left between them. (As PNG, to be measured afterwards. After part music.)
+    play_song(); say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); box=(W//2-20,0,330,64)
+    for s,d in (('notch',dict(pretendNotch='185x33')),('floating',dict(pretendNotch='',floatingPill=True)),('high',dict(pretendNotch='200x44'))):
+        pic=lambda n: run('screencapture','-x','-R%d,%d,%d,%d'%box,'shots/drops-%s-%s.PNG'%(s,n)); start(visualizerReactive=False,**d); away(); time.sleep(1)
+        film('drops-'+s,7,lambda:(url('notchisland://timer?minutes=20'),time.sleep(2),url('notchisland://stopwatch'),time.sleep(2)),box); pic('1-rest'); run('./frames','shots/drops-%s.mov'%s,'shots/film-drops-%s.png'%s,'1.2','5.2','60','6','1',t=80)
+        # Open, and closed again: both at once.
+        film('again-'+s,6,lambda:(mouse('move',W/2,12,.2),time.sleep(1.4),mouse('move',W/2,H*.8,.2),time.sleep(1.6)),box); pic('2-again'); run('./frames','shots/again-%s.mov'%s,'shots/film-again-%s.png'%s,'2.6','4.6','60','6','1',t=80)
+        # A click on the last one brings it to the front.
+        if s=='notch': mouse('move',W/2+230,17,.25); time.sleep(.5); pic('3-pointed'); mouse('click'); time.sleep(.3); away(); time.sleep(1.6); pic('4-swapped')
+    run('pkill','-x','Music')
 if part=='late':
     # A song is on already when NotchIsland starts, and macOS has yet to ask about Music: the island shows it with its cover all the same, its
     # buttons work, and nothing is asked over the welcome guide or What's New. After part music.

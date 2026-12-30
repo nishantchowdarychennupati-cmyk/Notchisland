@@ -894,9 +894,9 @@ final class IslandWindowController {
     private func bubblesRect() -> NSRect {
         let count = CGFloat(model.bubbles.count)
         let frame = panel.frame
-        let diameter = model.notchSize.height
+        let diameter = model.bubbleSize
         let x = frame.midX + (model.currentSize.width + 2 * model.topRadius) / 2 + 6
-        return NSRect(x: x - 3, y: frame.maxY - diameter - 3, width: count * (diameter + 6), height: diameter + 6)
+        return NSRect(x: x - 3, y: frame.maxY - model.floatGap - diameter - 3, width: count * (diameter + 6), height: diameter + model.floatGap + 6)
     }
 
     private func setYield(_ yield: Bool) {

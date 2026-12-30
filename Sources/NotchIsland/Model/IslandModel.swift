@@ -1828,6 +1828,9 @@ final class IslandModel: ObservableObject {
         return isOpen ? 6 : (card != nil ? 5 : 2)
     }
 
+    /// The bubbles beside the closed island are as high as it is.
+    var bubbleSize: CGFloat { isFloating ? notchSize.height - 4 : notchSize.height }
+
     var topRadius: CGFloat { isFloating ? 0 : (isOpen ? 14 : (card != nil ? 10 : 6)) }
     var bottomRadius: CGFloat {
         if isOpen { return isYielding ? SearchPanel.radius : CGFloat(prefs.cornerRadius) }

@@ -205,17 +205,21 @@ struct IslandView: View {
         // It splits off like a drop of liquid, and is drawn back in when there's only one left.
         .overlay(alignment: .topTrailing) {
             let bubbles = model.bubbles
-            let gap: CGFloat = 6, diameter = model.notchSize.height
+            let gap: CGFloat = 6, diameter = model.bubbleSize
+            // (Its lower corner is further down when the island is higher than a bubble.)
+            let lower = model.bottomRadius - max(size.height - model.floatGap - diameter, 0)
             ForEach(Array(bubbles.enumerated()), id: \.element.key) { index, activity in
-                let wall = index == 0 ? gap + flare : gap
+                let split = { (progress: CGFloat) in
+                    DropletSplit(progress: progress, diameter: diameter, wall: index == 0 ? gap + flare : gap,
+                                 corners: index > 0 ? (diameter, diameter) : (model.isFloating ? model.bottomRadius : 0, lower))
+                }
                 ActivityBubble(model: model, prefs: prefs, activity: activity,
                                extra: index == bubbles.count - 1 ? model.activities.count - 1 - bubbles.count : 0)
-                    .modifier(DropletSplit(progress: 1, diameter: diameter, wall: wall))
-                    .offset(x: (diameter + gap) * CGFloat(index + 1))
+                    .modifier(split(1))
+                    .offset(x: (diameter + gap) * CGFloat(index + 1), y: model.floatGap)
                     .transition(.asymmetric(
                         // Waits for the island to finish closing, then splits off it.
-                        insertion: .modifier(active: DropletSplit(progress: 0, diameter: diameter, wall: wall),
-                                             identity: DropletSplit(progress: 1, diameter: diameter, wall: wall))
+                        insertion: .modifier(active: split(0), identity: split(1))
                             .animation(Motion.page.delay(0.3 + Double(index) * 0.09)),
                         // Gone in a blink: it usually leaves because the island is opening over it.
                         removal: .opacity.combined(with: .scale(scale: 0.6, anchor: .leading)).animation(.easeOut(duration: 0.09))
@@ -405,8 +409,10 @@ struct DropletSplit: ViewModifier, Animatable {
     /// 0 inside the island, 1 in its place beside it.
     var progress: CGFloat
     let diameter: CGFloat
-    /// Distance from the bubble's resting place to the island's side.
+    /// Distance from the bubble's resting place to the side of what it leaves: the island, or the bubble before it.
     let wall: CGFloat
+    /// How round that side is at the top and at the bottom.
+    let corners: (top: CGFloat, bottom: CGFloat)
 
     var animatableData: CGFloat {
         get { progress }
@@ -415,13 +421,16 @@ struct DropletSplit: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         let travel = (diameter + wall) * (1 - progress)
+        let scale = 0.6 + 0.4 * min(max(progress, 0), 1.05), full = diameter / 2, radius = full * scale
         content
-            .scaleEffect(0.6 + 0.4 * min(max(progress, 0), 1.05))
+            .scaleEffect(scale)
             // Its icon isn't readable while it's still part of the island.
             .opacity(Double(min(max(progress * 3 - 0.3, 0), 1)))
             .offset(x: -travel)
             .background(alignment: .topLeading) {
-                DropletNeck(separation: wall - travel, radius: diameter / 2)
+                // (It always lets go before the bubble is at rest. Else the second one stayed stuck to the first.)
+                DropletNeck(separation: wall - travel + full - radius, radius: radius, reach: min(full * 0.62, wall - 1.6),
+                            corners: (min(max(corners.top, 0), full), min(max(corners.bottom, 0), full)), full: full)
                     .fill(.black)
                     .frame(width: diameter, height: diameter)
                     .offset(x: -wall)
@@ -430,22 +439,14 @@ struct DropletSplit: ViewModifier, Animatable {
     }
 }
 
-/// The neck between the island's side (x = 0) and a circle `separation` points away from it.
+/// The neck between a side (x = 0) and a circle `separation` points away from it.
 private struct DropletNeck: Shape {
-    var separation: CGFloat
-    let radius: CGFloat
+    let separation: CGFloat, radius: CGFloat
     /// The neck lets go at this distance.
-    private var reach: CGFloat { radius * 0.62 }
-
-    init(separation: CGFloat, radius: CGFloat) {
-        self.separation = separation
-        self.radius = radius
-    }
-
-    var animatableData: CGFloat {
-        get { separation }
-        set { separation = newValue }
-    }
+    let reach: CGFloat
+    let corners: (top: CGFloat, bottom: CGFloat)
+    /// Half as high as the side.
+    let full: CGFloat
 
     func path(in rect: CGRect) -> Path {
         guard separation > -radius * 1.2, separation < reach else { return Path() }
@@ -456,11 +457,17 @@ private struct DropletNeck: Shape {
         let angle = 0.35 + 0.75 * hold
         let centre = separation + radius
         let x = centre - radius * cos(angle), y = radius * sin(angle)
+        // It grows out of the outline, wherever that is at this height: no little horns at a round side.
+        func side(_ corner: CGFloat) -> CGFloat {
+            let past = atWall - (full - corner)
+            return past > 0 ? (corner * corner - past * past).squareRoot() - corner - 1 : -1
+        }
         var path = Path()
-        path.move(to: CGPoint(x: -1, y: middle - atWall))
+        path.move(to: CGPoint(x: side(corners.top), y: middle - atWall))
         path.addQuadCurve(to: CGPoint(x: x, y: middle - y), control: CGPoint(x: max(separation, 0) * 0.5, y: middle - waist))
         path.addLine(to: CGPoint(x: x, y: middle + y))
-        path.addQuadCurve(to: CGPoint(x: -1, y: middle + atWall), control: CGPoint(x: max(separation, 0) * 0.5, y: middle + waist))
+        path.addQuadCurve(to: CGPoint(x: side(corners.bottom), y: middle + atWall),
+                          control: CGPoint(x: max(separation, 0) * 0.5, y: middle + waist))
         path.closeSubpath()
         return path
     }
@@ -673,13 +680,17 @@ struct CompactView: View {
         let grow: CGFloat = model.isHovering && prefs.hoverGrow ? 7 : 0
 
         HStack(spacing: 0) {
+            // (Without a side, while it steps aside for the menu bar, half of an icon would still be drawn behind the camera. On the
+            // screen nobody sees that, but in a screenshot everybody does.)
             leading(content)
                 .frame(width: side + grow)
+                .opacity(side > 0 ? 1 : 0)
                 .id(content.key + "-l")
                 .transition(.blurReplace.combined(with: .scale(0.6)))
             Color.clear.frame(width: notch.width)
             trailing(content)
                 .frame(width: side + grow)
+                .opacity(side > 0 ? 1 : 0)
                 .id(content.key + "-r")
                 .transition(.blurReplace.combined(with: .scale(0.6)))
         }
@@ -1090,7 +1101,7 @@ struct ActivityBubble: View {
     @State private var hovering = false
 
     var body: some View {
-        let size = model.notchSize.height
+        let size = model.bubbleSize
         ZStack {
             Circle().fill(Color.black)
             Circle().strokeBorder(
