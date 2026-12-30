@@ -147,7 +147,7 @@ struct WelcomeView: View {
         VStack(alignment: .leading, spacing: 18) {
             heading("Allow what you want", "All of it is optional. macOS asks about anything else the first time you use it.")
             VStack(spacing: 0) {
-                row("speaker.wave.2.fill", "Volume and brightness in the notch", "Instead of the macOS pop-up. Needs Accessibility") {
+                row("speaker.wave.2.fill", "Volume and brightness in the notch", "Instead of the macOS pop-up. Needs your permission") {
                     HStack(spacing: 10) {
                         if prefs.replaceSystemHUD { PermissionButton(permission: .accessibility) }
                         Toggle("", isOn: $prefs.replaceSystemHUD).labelsHidden().toggleStyle(.switch)

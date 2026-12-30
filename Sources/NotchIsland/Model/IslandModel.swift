@@ -769,11 +769,16 @@ final class IslandModel: ObservableObject {
         switch permission {
         case .accessibility:
             // A tap on the keyboard whose permission is gone holds up every key.
-            if !AXIsProcessTrusted() {
+            if !OtherApps.areAllowed {
                 mediaKeys.stop()
                 notifications.stop()
             }
             updateBackgroundServices()
+            if OtherApps.needRestart, !screenCapture.isRecording, !camera.isRecording {
+                showPeek(.info(symbol: "checkmark.circle.fill", text: "Allowed. Starting again…"), for: 5)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { PermissionCenter.relaunch() }
+                return
+            }
         case .calendars, .reminders: calendar.reload()
         case .camera: camera.permissionChanged()
         case .automation: media.refreshAll()
@@ -791,7 +796,8 @@ final class IslandModel: ObservableObject {
             bluetooth.refresh()
         }
         if PermissionCenter.shared.isAllowed(permission), PermissionCenter.shared.asked.contains(permission) {
-            showPeek(.info(symbol: "checkmark.circle.fill", text: "\(permission.title) allowed"), for: 2.2)
+            // (Its name in macOS 27 is longer than the island.)
+            showPeek(.info(symbol: "checkmark.circle.fill", text: permission == .accessibility ? "Allowed" : "\(permission.title) allowed"), for: 2.2)
         }
     }
 
@@ -885,10 +891,10 @@ final class IslandModel: ObservableObject {
 
     func startCleaning() {
         close()
-        // Locking the keyboard needs Accessibility. Ask first: the question would be hidden behind the black screen.
+        // Locking the keyboard needs a permission. Ask first: the question would be hidden behind the black screen.
         guard WindowSnapper.hasPermission else {
             PermissionCenter.shared.ask(.accessibility)
-            return showPeek(.info(symbol: "hand.raised.fill", text: "Allow Accessibility"), for: 4)
+            return showPeek(.info(symbol: "hand.raised.fill", text: "Needs your permission first"), for: 4)
         }
         cleaning.start()
     }

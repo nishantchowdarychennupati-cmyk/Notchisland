@@ -309,7 +309,7 @@ final class ClipboardStore: ObservableObject {
 
     // MARK: - Paste (needs Accessibility permission)
 
-    static var canPaste: Bool { AXIsProcessTrusted() }
+    static var canPaste: Bool { OtherApps.areAllowed }
 
     private func pasteIntoFrontApp(after tries: Int = 0) {
         guard !onlyCopies, Self.canPaste else { return }

@@ -21,10 +21,18 @@ struct PermissionsPane: View {
                         Button("Reopen NotchIsland") { PermissionCenter.relaunch() }
                     }
                 }
+                if Permission.hasNewLists, center.isAllowed(.accessibility) {
+                    LabeledContent {
+                        Button("Open Settings…") { SystemSettingsLink.open("Privacy_Accessibility") }
+                    } label: {
+                        Text("The blue mark in the menu bar")
+                        Text("macOS shows it while an app uses this permission. To hide it for NotchIsland, click ⓘ beside it in that list and switch Live Activities off.")
+                    }
+                }
             } header: {
                 Text("For the most")
             } footer: {
-                Note("Press Allow, then switch NotchIsland on in the list that opens. This page notices by itself, and what you’ve allowed stays when NotchIsland is updated.")
+                Note("Press Allow, and a small guide beside System Settings shows what to click. This page notices by itself, and what you’ve allowed stays when NotchIsland is updated.")
             }
             Section("When you use them") {
                 ForEach([Permission.calendars, .reminders, .microphone, .speech, .systemAudio, .camera, .automation, .location, .bluetooth, .notifications, .fullDisk]) { row($0) }
@@ -41,7 +49,7 @@ struct PermissionsPane: View {
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 1) {
                 Text(permission.title)
-                Text(permission.purpose).font(.caption).foregroundStyle(.secondary)
+                Text(permission == .accessibility && center.isAllowedInPart ? "Allowed for a few apps only. It takes all of them." : permission.purpose).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             PermissionButton(permission: permission)

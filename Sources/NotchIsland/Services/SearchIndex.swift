@@ -482,7 +482,9 @@ final class SearchIndex {
     }
 
     private lazy var settings: [Find] = Self.panes.map { title, pane, _ in
-        Find(id: "pane:" + pane, kind: .setting, picture: .symbol("gearshape.fill", .gray), title: title, detail: "System Settings") { SystemSettingsLink.openPane(pane) }
+        Find(id: "pane:" + pane, kind: .setting, picture: .symbol("gearshape.fill", .gray), title: title, detail: "System Settings") {
+            if let list = pane.range(of: "?") { SystemSettingsLink.open(String(pane[list.upperBound...])) } else { SystemSettingsLink.openPane(pane) }
+        }
     } + SettingsPane.allCases.map { page in
         Find(id: "own:" + page.rawValue, kind: .setting, picture: .symbol(page.symbol, page.color), title: page.title, detail: "NotchIsland Settings") { [model] in model.openSettings(at: page) }
     }
@@ -568,7 +570,7 @@ final class SearchIndex {
         ("Internet Accounts", "com.apple.Internet-Accounts-Settings.extension", ["mail accounts"]), ("Keyboard", "com.apple.Keyboard-Settings.extension", ["key repeat", "shortcuts", "input sources", "text replacements"]), ("Mouse", "com.apple.Mouse-Settings.extension", ["scroll direction"]),
         ("Trackpad", "com.apple.Trackpad-Settings.extension", ["gestures", "tap to click"]), ("Printers & Scanners", "com.apple.Print-Scan-Settings.extension", ["printer"]), ("Privacy & Security", "com.apple.settings.PrivacySecurity.extension", ["permissions", "filevault", "firewall"]),
         ("Camera Permission", "com.apple.settings.PrivacySecurity.extension?Privacy_Camera", []), ("Microphone Permission", "com.apple.settings.PrivacySecurity.extension?Privacy_Microphone", []), ("Screen Recording Permission", "com.apple.settings.PrivacySecurity.extension?Privacy_ScreenCapture", []),
-        ("Accessibility Permission", "com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility", []), ("Full Disk Access", "com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles", [])
+        (Permission.accessibility.title + (Permission.accessibility.title == "Accessibility" ? " Permission" : ""), "com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility", ["accessibility permission", "control other apps"]), ("Full Disk Access", "com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles", [])
     ]
 }
 

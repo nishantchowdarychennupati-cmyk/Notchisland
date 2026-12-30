@@ -77,7 +77,7 @@ final class WindowSnapper: ObservableObject {
     private var window: AXUIElement?
     private var startPosition: CGPoint?
 
-    static var hasPermission: Bool { AXIsProcessTrusted() }
+    static var hasPermission: Bool { OtherApps.areAllowed }
 
     /// Mouse went down: remember the front window if the click was in its title bar.
     func mouseDown(at point: NSPoint) {

@@ -78,7 +78,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var keywords: String {
         switch self {
         case .home: return "home start overview summary"
-        case .permissions: return "permissions allow access accessibility screen recording microphone speech camera calendar reminders location automation notifications full disk privacy security grant"
+        case .permissions: return "permissions allow access accessibility screen recording microphone speech camera calendar reminders location automation notifications full disk privacy security grant override protection device control data blue mark indicator"
         case .lock: return "lock screen player full size vinyl record turntable album art background wallpaper lyrics desktop widgets unlock snow holiday morning evening room scene framing"
         case .paper: return "paper texture grain matte glare eyes reading linen parchment vellum canvas e-ink warmth contrast overlay"
         case .desk: return "standby clock flip digital analog world map faces palette backdrop aurora rain night mode lid tilt idle second display theme photos burn-in lock"

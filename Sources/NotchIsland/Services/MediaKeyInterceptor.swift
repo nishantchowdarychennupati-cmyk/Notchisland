@@ -20,7 +20,7 @@ final class MediaKeyInterceptor {
     private var source: CFRunLoopSource?
     private(set) var isRunning = false
 
-    static var hasPermission: Bool { AXIsProcessTrusted() }
+    static var hasPermission: Bool { OtherApps.areAllowed }
 
     @discardableResult
     func start() -> Bool {

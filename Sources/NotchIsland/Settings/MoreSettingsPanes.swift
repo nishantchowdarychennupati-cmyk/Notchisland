@@ -220,7 +220,7 @@ struct IntegrationsPane: View {
             } header: {
                 Text("Notifications")
             } footer: {
-                Note("Banners from Messages, Mail, Calendar and other apps also slide out of the notch; click to open them. macOS has no official way to do this, so NotchIsland reads the banners with Accessibility permission. macOS still shows its own banner too.")
+                Note("Banners from Messages, Mail, Calendar and other apps also slide out of the notch; click to open them. macOS has no official way to do this, so NotchIsland reads the banners, with your permission. macOS still shows its own banner too.")
             }
 
             Section {

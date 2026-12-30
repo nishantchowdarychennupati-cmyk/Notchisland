@@ -21,6 +21,22 @@ if a[1] == "make" {
     }
     let d = D(); NSApplication.shared.delegate = d; NSApp.setActivationPolicy(.accessory); NSApp.run()
 }
+// menubar tree <bundle id>: everything an app shows to Accessibility, menu bars included. (macOS 27 draws the menu bar in com.apple.MenuBarAgent.)
+if a[1] == "tree" {
+    guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: a[2]).first else { print("not running:", a[2]); exit(1) }
+    var seen = 0
+    func show(_ e: AXUIElement, _ depth: Int) {
+        seen += 1; guard seen < 260, depth < 9 else { return }
+        var names: CFArray?, more: CFArray?; AXUIElementCopyActionNames(e, &names); AXUIElementCopyAttributeNames(e, &more)
+        let words = ["AXRole", "AXSubrole", "AXIdentifier", "AXTitle", "AXDescription", "AXHelp", "AXValue"].compactMap { k in (get(e, k) as? String).flatMap { $0.isEmpty ? nil : "\(k.dropFirst(2))=\($0.prefix(60))" } }
+        var pid: pid_t = 0; AXUIElementGetPid(e, &pid)
+        print(String(repeating: "  ", count: depth) + words.joined(separator: " "), "pid", pid, "at", box(e), (names as? [String]) ?? [], ((more as? [String]) ?? []).filter { !["AXRole", "AXSubrole", "AXIdentifier", "AXTitle", "AXDescription", "AXHelp", "AXValue", "AXFrame", "AXPosition", "AXSize", "AXParent", "AXWindow", "AXTopLevelUIElement", "AXEnabled", "AXFocused", "AXRoleDescription", "AXSelected"].contains($0) })
+        for c in (get(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] { show(c, depth + 1) }
+    }
+    let e = AXUIElementCreateApplication(app.processIdentifier); AXUIElementSetMessagingTimeout(e, 1); show(e, 0)
+    for k in ["AXExtrasMenuBar", "AXMenuBar"] { if let bar = get(e, k) { print("--", k); show(bar as! AXUIElement, 1) } else { print("--", k, "none") } }
+    exit(0)
+}
 for app in NSWorkspace.shared.runningApplications {
     let e = AXUIElementCreateApplication(app.processIdentifier); AXUIElementSetMessagingTimeout(e, 1)
     guard let bar = get(e, "AXExtrasMenuBar") else { continue }

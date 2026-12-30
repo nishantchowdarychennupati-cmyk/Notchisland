@@ -53,7 +53,7 @@ Shortcuts: ⌃⌥Space opens the island, ⌃⌥1–9 a module, ⌃⌥K Search, �
 
 Files, notes, clipboard and speech stay on your Mac. The network is used for lyrics (LRCLIB: title and artist), the weather (Open-Meteo: a rough place), scores and flights if you switch them on, exchange rates (frankfurter.dev, only when you ask what money is worth), pull requests with your own GitHub token, the speed test when you run it, and checking this page for updates.
 
-Every permission is optional and asked for when you use what needs it. **Settings → Permissions** shows all of them. What you've allowed stays when the app is updated (since 12.0, which macOS sees as a new app once).
+Every permission is optional and asked for when you use what needs it. **Settings → Permissions** shows all of them, and a small guide beside System Settings shows what to click (since macOS 27.3 some have to be added there by hand). What you've allowed stays when the app is updated (since 12.0, which macOS sees as a new app once).
 
 ## For developers
 

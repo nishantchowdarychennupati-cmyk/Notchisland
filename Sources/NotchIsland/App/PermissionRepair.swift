@@ -32,7 +32,7 @@ enum PermissionRepair {
         // On the same queue as the questions, so clearing up can't undo an answer you've just given.
         PermissionCenter.queue.async {
             var stale: [String] = []
-            if !AXIsProcessTrusted() { stale.append("Accessibility") }
+            if !OtherApps.areAllowed { stale.append("Accessibility") }
             if !CGPreflightScreenCaptureAccess() { stale.append("ScreenCapture") }
             // Music and Spotify are asked for again only if the old answer no longer counts.
             for app in ["com.apple.Music", "com.spotify.client"] where !NSRunningApplication.runningApplications(withBundleIdentifier: app).isEmpty {
@@ -59,9 +59,9 @@ enum PermissionRepair {
         }
     }
 
-    /// Something you've switched on needs Accessibility and doesn't have it.
+    /// Something you've switched on needs the other apps and may not use them.
     static var needsAccessibility: Bool {
         let prefs = Preferences.shared
-        return !AXIsProcessTrusted() && (prefs.replaceSystemHUD || prefs.notificationMirror || prefs.snapEnabled || prefs.clipboardPasteDirectly)
+        return !OtherApps.areAllowed && (prefs.replaceSystemHUD || prefs.notificationMirror || prefs.snapEnabled || prefs.clipboardPasteDirectly)
     }
 }

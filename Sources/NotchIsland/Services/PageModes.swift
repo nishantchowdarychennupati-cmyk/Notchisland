@@ -37,7 +37,7 @@ final class PageModes {
             if state != nil { state = nil; onChange?(nil) }
             return
         }
-        guard AXIsProcessTrusted() else {
+        guard OtherApps.areAllowed else {
             let asking = State(app: app, hasShuffle: true, hasRepeat: true, needsPermission: true)
             if state != asking { state = asking; onChange?(asking) }
             return
@@ -57,7 +57,7 @@ final class PageModes {
 
     /// Presses one, then reads how it is now. `done` says whether the page took it.
     func press(_ button: Button, in app: String, then done: @escaping (Bool) -> Void) {
-        guard AXIsProcessTrusted() else {
+        guard OtherApps.areAllowed else {
             DispatchQueue.main.async { PermissionCenter.shared.ask(.accessibility) }
             return done(true)
         }

@@ -13,9 +13,20 @@ enum Permission: String, CaseIterable, Identifiable {
     case accessibility, screenRecording, calendars, reminders, microphone, speech, systemAudio, camera, automation, location, bluetooth, notifications, fullDisk
     var id: Self { self }
 
+    /// Since macOS 27.3 an app can't put itself on the lists for other apps and for the whole disk: you add it there by hand.
+    /// (For pictures and tests on an earlier one: defaults write local.notchisland.app pretendNewLists -bool YES)
+    static let hasNewLists: Bool = {
+        if #available(macOS 27.3, *) { return true }
+        return UserDefaults.standard.bool(forKey: "pretendNewLists")
+    }()
+
+    /// As macOS calls it, so that it can be found in System Settings.
     var title: String {
         switch self {
-        case .accessibility: return "Accessibility"
+        case .accessibility:
+            if Self.hasNewLists { return "System & App Protection Override" }
+            if #available(macOS 27, *) { return "Device Control and Data Access" }
+            return "Accessibility"
         case .screenRecording: return "Screen Recording"
         case .calendars: return "Calendars"
         case .reminders: return "Reminders"
@@ -86,9 +97,31 @@ enum Permission: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The page where it's allowed, and beside it what to click there.
     func openSettings() {
         if self == .notifications { SystemSettingsLink.openPane("com.apple.Notifications-Settings.extension") } else { SystemSettingsLink.open(anchor) }
+        PermissionGuide.shared.show(self)
     }
+}
+
+/// Whether NotchIsland may use the other apps: their windows and menus, and the keyboard.
+///
+/// Since macOS 27.3 that can be allowed for a few apps only, and the usual question answers "yes" to that as well. What
+/// NotchIsland does with it concerns every app, so there it asks about all of them.
+enum OtherApps {
+    private static let all: CFDictionary? = {
+        func word(_ name: String) -> CFString? {
+            dlsym(UnsafeMutableRawPointer(bitPattern: -2), name)?.load(as: Unmanaged<CFString>.self).takeUnretainedValue()
+        }
+        guard let target = word("kAXTrustedCheckOptionTargetBundleIdentifier"), let everyone = word("kAXTrustedCheckTargetAllApplications") else { return nil }
+        return [target: everyone] as CFDictionary
+    }()
+
+    static var areAllowed: Bool { all.map { AXIsProcessTrustedWithOptions($0) } ?? AXIsProcessTrusted() }
+    /// Allowed for some of them, which is of no use here.
+    static var areAllowedInPart: Bool { all != nil && AXIsProcessTrusted() && !areAllowed }
+    /// There, an app that has once heard "no" goes on hearing it about the keyboard until it starts again.
+    static var needRestart: Bool { all != nil && areAllowed && !CGPreflightPostEventAccess() }
 }
 
 /// The one place that knows what is allowed and asks for it. Every "Allow" button in the app comes here.
@@ -104,6 +137,8 @@ final class PermissionCenter: ObservableObject {
     @Published private(set) var states: [Permission: State] = [:]
     /// Asked for since the app started: the button then says where to go next.
     @Published private(set) var asked: Set<Permission> = []
+    /// Other apps, but not all of them.
+    @Published private(set) var isAllowedInPart = false
     /// Called on the main queue when something has just been allowed or withdrawn.
     let changed = PassthroughSubject<Permission, Never>()
 
@@ -147,7 +182,7 @@ final class PermissionCenter: ObservableObject {
 
     func refresh() {
         var now = states
-        now[.accessibility] = AXIsProcessTrusted() ? .allowed : .notAsked
+        now[.accessibility] = OtherApps.areAllowed ? .allowed : .notAsked
         now[.screenRecording] = CGPreflightScreenCaptureAccess() ? .allowed : .notAsked
         now[.calendars] = Self.state(EKEventStore.authorizationStatus(for: .event))
         now[.reminders] = Self.state(EKEventStore.authorizationStatus(for: .reminder))
@@ -169,6 +204,8 @@ final class PermissionCenter: ObservableObject {
         let focus = NSHomeDirectory() + "/Library/DoNotDisturb/DB/Assertions.json"
         now[.fullDisk] = FileManager.default.isReadableFile(atPath: focus) ? .allowed : .notAsked
         take(now)
+        let inPart = OtherApps.areAllowedInPart
+        if isAllowedInPart != inPart { isAllowedInPart = inPart }
 
         UNUserNotificationCenter.current().getNotificationSettings { [weak self] settings in
             let state: State
@@ -296,14 +333,15 @@ final class PermissionCenter: ObservableObject {
                 let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
                 _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
                 // The question only appears once, and not at all on some versions of macOS. The switch is what counts.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { permission.openSettings() }
+                // (With the new lists nothing appears either, but the + button then offers NotchIsland by itself.)
+                DispatchQueue.main.asyncAfter(deadline: .now() + (Permission.hasNewLists ? 0.2 : 0.7)) { permission.openSettings() }
             }
-            // An entry from an earlier build is switched on but has no effect, and no switching helps. Once per
-            // start, clear it, so that the switch in System Settings belongs to this very app.
-            guard !hasCleared else { return prompt() }
+            // An entry from an earlier build is switched on but has no effect, and no switching helps. Once per start, clear
+            // it, so that the entry in System Settings belongs to this very app. (One for a few apps only can be widened.)
+            guard !hasCleared, !OtherApps.areAllowedInPart else { return prompt() }
             hasCleared = true
             Self.queue.async {
-                if !AXIsProcessTrusted() { PermissionRepair.clear(["Accessibility"]) }
+                if !OtherApps.areAllowed { PermissionRepair.clear(["Accessibility"]) }
                 DispatchQueue.main.async(execute: prompt)
             }
         case .screenRecording:
@@ -358,11 +396,12 @@ final class PermissionCenter: ObservableObject {
         }
     }
 
-    /// Starts the app afresh.
+    /// Starts the app afresh, and back on the page about permissions if that's where you were.
     static func relaunch() {
+        let isOpen = NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) }
         let shell = Process()
         shell.executableURL = URL(fileURLWithPath: "/bin/sh")
-        shell.arguments = ["-c", "sleep 0.8; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        shell.arguments = ["-c", "sleep 0.8; /usr/bin/open \"$0\"" + (isOpen ? "; sleep 1; /usr/bin/open 'notchisland://settings?page=permissions'" : ""), Bundle.main.bundlePath]
         guard (try? shell.run()) != nil else { return }
         NSApp.terminate(nil)
     }

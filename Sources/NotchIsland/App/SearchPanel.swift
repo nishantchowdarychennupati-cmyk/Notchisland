@@ -30,6 +30,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     /// The window: with space for the shadow, and for the open island when Search takes its place.
     private var room = NSSize(width: 820, height: 620)
     private var watchers: [Any] = []
+    private var glance: Timer?
 
     /// What the words are for: anything, or one thing in particular.
     enum Purpose {
@@ -70,6 +71,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         @Published var favourites: [Find] = []
         @Published var suggestions: [Find] = []
         @Published var selected = 0
+        /// The line was chosen with the keys, and not by pointing at it.
+        var isByKeys = false
         @Published var hint: Assistant.Reply?
         /// What the results are for. Nil while they're still being looked for.
         @Published var answered: String?
@@ -187,6 +190,11 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             NSEvent.addGlobalMonitorForEvents(matching: clicks.union(.mouseMoved)) { [weak self] in $0.type == .mouseMoved ? self?.letThrough() : self?.clickedElsewhere() },
             NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseUp]) { [weak self] in self?.letThrough(); return $0 }
         ].compactMap { $0 }
+        // (Not every move is announced: over a window of its own, for one.)
+        let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.letThrough() }
+        t.tolerance = 0.03
+        RunLoop.main.add(t, forMode: .common)
+        glance = t
     }
 
     private func letThrough() {
@@ -305,6 +313,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         panel?.ignoresMouseEvents = true
         watchers.forEach(NSEvent.removeMonitor)
         watchers = []
+        glance?.invalidate()
+        glance = nil
         let leave = DispatchWorkItem { [weak self] in
             guard let self, !state.isShown else { return }
             panel?.orderOut(nil)
@@ -398,6 +408,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         let mouse = NSEvent.mouseLocation
         guard abs(mouse.x - pointer.x) + abs(mouse.y - pointer.y) > 1 else { return }
         pointer = mouse
+        state.isByKeys = false
         if state.selected != i { state.selected = i }
     }
 
@@ -439,6 +450,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         guard !items.isEmpty else { return }
         let next = min(max(state.selected + step, 0), items.count - 1)
         guard next != state.selected else { return }
+        state.isByKeys = true
         state.selected = next
         pointer = NSEvent.mouseLocation
         if let panel { NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [.announcement: "\(items[next].title), \(items[next].verb)", .priority: NSAccessibilityPriorityLevel.high.rawValue]) }
@@ -770,7 +782,8 @@ struct SearchView: View {
                     .animation(Motion.quick, value: state.selected)
                 }
                 .frame(height: state.height)
-                .onChange(of: state.selected) { _, i in if state.finds.indices.contains(i) { withAnimation(.spring(response: 0.26, dampingFraction: 0.92)) { proxy.scrollTo(state.finds[i].id) } } }
+                // (Not for the pointer: a list that moves away from under it is hard to hit.)
+                .onChange(of: state.selected) { _, i in if state.isByKeys, state.finds.indices.contains(i) { withAnimation(.spring(response: 0.26, dampingFraction: 0.92)) { proxy.scrollTo(state.finds[i].id) } } }
                 .onChange(of: state.text) { if let first = state.finds.first { proxy.scrollTo(first.id, anchor: .top) } }
             }
         }

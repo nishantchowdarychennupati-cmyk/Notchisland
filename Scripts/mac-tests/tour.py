@@ -104,6 +104,15 @@ if part=='music':
         p=run('pgrep','-x','Music').split('\n')[0]; r=run('./ui','press',p,'Start Listening|^Continue'); say('music:',r); time.sleep(2)
         if r.startswith('none'): break
     run('open','-a','Music','ci/song.m4a',t=40); time.sleep(5); say(run('osascript','-e','tell application "Music" to play')); say('artworks',run('osascript','-e','tell application "Music" to get count of artworks of current track')); run('osascript','-e','tell application "System Events" to set visible of process "Music" to false')
+if part=='cover':
+    # A click on the cover brings the player forward, with a window even if it had none open. (After part music.)
+    ask=lambda t: run('osascript','-e','tell application "System Events" to '+t)
+    start(expandedWidth=860,contentHeight=150); run('osascript','-e','tell application "Music" to activate'); time.sleep(1.5); mouse('key',13,'m'); time.sleep(1); run('osascript','-e','tell application "TextEdit" to activate'); time.sleep(1.5)
+    say('before the click, in front:',ask('get name of first process whose frontmost is true'),'| windows of Music:',ask('get count of windows of process "Music"'))
+    url('notchisland://open?tab=home'); time.sleep(2); r=next((l.split('\t') for l in ui('list').splitlines() if re.search(r'\tOpen (Music|Apple Music)',l)),None); say('the cover:',r)
+    if r and len(r)>6:
+        x,y=[int(v) for v in r[6].split(' ')[0].split(',')]; w,h=[int(v) for v in r[6].split(' ')[1].split('x')]; mouse('move',x+w/2,y+h/2,.2); time.sleep(.3); shot('cover-before',TOP); mouse('click'); time.sleep(2.5)
+        say('after the click, in front:',ask('get name of first process whose frontmost is true'),'| windows of Music:',ask('get count of windows of process "Music"')); shot('cover-after')
 if part=='tabs':
     Z=[os.path.abspath('ci/z/'+f) for f in sorted(os.listdir('ci/z'))]
     os.makedirs(HOME+'/Library/Application Support/NotchIsland',exist_ok=True)
@@ -332,8 +341,66 @@ if part=='trust':
         quit(); run('rm','-rf',APP); run('cp','-R','/tmp/%s/NotchIsland.app'%n,'/Applications/',t=60); start(); url('notchisland://settings?page=permissions'); time.sleep(2.5); window('trust-'+n); say(n,'entries now',run('sudo','sqlite3',G,"SELECT service,auth_value FROM access WHERE client='local.notchisland.app'").replace('\n',' '))
     say('adapter:',run('/usr/bin/perl',APP+'/Contents/Resources/mediaremote-adapter.pl',APP+'/Contents/Frameworks/MediaRemoteAdapter.framework','get')[:300])
 if part=='menubar':
-    q=subprocess.Popen(['./menubar','make','14']); time.sleep(3); say(run('./menubar','list')); shot('menubar',(0,0,W,120)); say(run('./menubar','press','Icon3',t=20)); time.sleep(.6); shot('menubar-3',(0,0,W,260)); mouse('escape'); time.sleep(.4)
-    say(run('./menubar','press','Icon14',t=20)); time.sleep(.6); shot('menubar-14',(0,0,W,260)); mouse('escape'); q.kill()
+    say(run('sw_vers','-productVersion')); agents=[l for l in run('ps','-axo','pid=,comm=').splitlines() if re.search('MenuBarAgent|ControlCenter$|SystemUIServer$',l)]; say('who draws it:',agents)
+    q=subprocess.Popen(['./menubar','make','14']); time.sleep(3); say(run('./menubar','list')); shot('menubar',(0,0,W,120))
+    for b in ('com.apple.MenuBarAgent','com.apple.controlcenter'): say('== tree of',b); say(run('./menubar','tree',b,t=40))
+    say(run('./menubar','press','Icon3',t=20)); time.sleep(.6); shot('menubar-3',(0,0,W,260)); mouse('escape'); time.sleep(.4)
+    say(run('./menubar','press','Icon14',t=20)); time.sleep(.6); shot('menubar-14',(0,0,W,260)); mouse('escape')
+    # The app's own icon under a real click, and the others from the island: Apps, Menu Bar. (macOS 27 draws the menu bar in a new way.)
+    start(expandedWidth=860,contentHeight=150); time.sleep(3); own=next((l for l in run('./menubar','list').splitlines() if 'local.notchisland.app' in l),''); say('own icon:',own or 'none')
+    m=re.search(r'at\t\(([-\d.]+), ([-\d.]+), ([-\d.]+), ([-\d.]+)\)',own)
+    if m: x,y,w,h=[float(v) for v in m.groups()]; mouse('move',x+w/2,y+h/2,.2); mouse('click'); time.sleep(1); shot('menubar-own',(0,0,W,520)); mouse('escape'); time.sleep(.5)
+    url('notchisland://open?tab=apps'); time.sleep(2); say(ui('press','Menu Bar')); time.sleep(2); shot('menubar-apps',(W//2-480,0,960,300)); say(ui('press','Icon4')); time.sleep(1.6); shot('menubar-apps-open',(0,0,W,300)); mouse('escape'); q.kill()
+if part=='privacy':
+    # What the pages under Privacy & Security are called on this macOS, which links open them, and what the Allow buttons lead to.
+    sh=lambda c,t=60: run('bash','-c',c,t=t)
+    say(sh('sw_vers; csrutil status; ls -d /System/Library/ExtensionKit/Extensions/*rivac* /System/Library/ExtensionKit/Extensions/*ecurit*'))
+    E='/System/Library/ExtensionKit/Extensions/SecurityPrivacyExtension.appex'
+    found=sh("find '%s' -type f -perm +111 | head -5 | while read f; do strings -a \"$f\"; done | grep -oE 'Privacy_[A-Za-z_]+' | sort -u"%E).split(); say('anchors:',' '.join(found))
+    say('words:',sh("find '%s' -type f \\( -perm +111 -o -name '*.loctable' -o -name '*.strings' -o -name '*.plist' \\) | while read f; do strings -a \"$f\" | grep -iE 'Protection Override|Device Control and|kTCCService(Access|System|App|Device|Post|Listen)' | cut -c1-200 | sed \"s|^|$(basename \"$f\"): |\"; done | sort -u | head -60"%E))
+    say('tccutil:',sh("strings -a /usr/bin/tccutil | head -60 | tr '\\n' ' ' | cut -c1-1500")); say('tccd:',sh("strings -a /System/Library/PrivateFrameworks/TCC.framework/Support/tccd | grep -oE 'kTCCService[A-Za-z]+' | sort -u | tr '\\n' ' '"))
+    def look(name,link):
+        run('pkill','-x','System Settings'); time.sleep(1); say('--',name,link,run('open',link)); time.sleep(4); p=run('pgrep','-x','System Settings').split('\n')[0]
+        if not p: return say('   System Settings is not running')
+        rows=[l.split('\t') for l in run('./ui','list',p).splitlines()]; say('   ',len(rows),'things |',' | '.join(dict.fromkeys((r[3] or r[5])[:60] for r in rows if len(r)>5 and (r[3] or r[5])))[:900]); say('    title:',run('osascript','-e','tell application "System Events" to get name of windows of process "System Settings"')); shot('pv-'+name)
+    OLD,NEW='x-apple.systempreferences:com.apple.preference.security?','x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?'
+    for a in ('Privacy_Accessibility','Privacy_AllFiles'): look('old-'+a,OLD+a); look('new-'+a,NEW+a)
+    for a in [x for x in found if re.search('Control|Overrid|Protect|Device|Disk|System',x)][:6]: look('new-'+a,NEW+a)
+    look('plain',NEW[:-1])
+    run('pkill','-x','System Settings'); run('tccutil','reset','Accessibility',D); say('reset:',run('tccutil','reset','Accessibility',D)); start(expandedWidth=860,contentHeight=150)
+    url('notchisland://settings?page=permissions'); time.sleep(3); shot('pv-app-before'); say(ui('press','^Allow')); time.sleep(1.2); shot('pv-app-asks'); time.sleep(4); shot('pv-app-after')
+if part=='allow':
+    # From nothing allowed to allowed, the way a person goes: the app's button, macOS's question, the list, and the guide beside it.
+    G='/Library/Application Support/com.apple.TCC/TCC.db'; U=HOME+G; ME=os.environ.get('USER','runner'); WORD='notchisland'
+    say(run('sw_vers','-productVersion')); say('password set:',subprocess.run(['sudo','dscl','.','-passwd','/Users/'+ME,WORD],capture_output=True,text=True)); say('it counts:',subprocess.run(['dscl','.','-authonly',ME,WORD],capture_output=True,text=True).returncode)
+    def forbid():
+        quit(); run('pkill','-x','System Settings')
+        for d in (G,U): run('sudo','sqlite3',d,"DELETE FROM access WHERE client='local.notchisland.app'")
+        run('sudo','killall','tccd'); time.sleep(1.5)
+    def give(s):
+        say('given behind its back:',s,run('sudo','sqlite3',G,"INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,csreq,flags) VALUES('kTCCService%s','local.notchisland.app',0,2,3,1,NULL,0)"%s)); run('sudo','killall','tccd')
+    settings=lambda: run('pgrep','-x','System Settings').split('\n')[0]
+    def listed():
+        p=settings(); return [l for l in run('./ui','list',p).splitlines() if 'NotchIsland' in l] if p else 'System Settings is not running'
+    title=lambda: run('osascript','-e','tell application "System Events" to get name of windows of process "System Settings"')
+    rows=lambda: [r[0] for r in (l.split('\t') for l in ui('list').splitlines()) if len(r)>3 and re.match('Allow|Open Settings',r[3])]
+    entries=lambda: run('sudo','sqlite3',G,"SELECT service,auth_value,auth_reason,length(csreq) FROM access WHERE client='local.notchisland.app'").replace('\n',' ; ')
+    # The real switch, and the password macOS wants for it. (Changing the database behind an app's back is something macOS doesn't tell the app.)
+    def switch(name):
+        p=settings(); say('the switch:',run('./ui','switch',p,'NotchIsland',t=40) if p else 'System Settings is not running'); time.sleep(2.2); shot(name+'-password'); mouse('type',WORD); time.sleep(.4); mouse('key',36); time.sleep(1.5); shot(name+'-switched')
+        is_=run('./ui','switch',p,'NotchIsland','look',t=40); say('then:',is_)
+        if not re.search(r'is (1|true)',is_):
+            say('by its dialog:',run('osascript','-e','tell application "System Events" to get {name, name of windows} of (every process whose name is "SecurityAgent" or name contains "Authentication" or name is "coreautha")'))
+            say(run('osascript','-e','tell application "System Events" to tell process "SecurityAgent" to set value of text field 2 of window 1 to "%s"'%WORD)); say(run('osascript','-e','tell application "System Events" to tell process "SecurityAgent" to click button 2 of window 1')); time.sleep(1.5); shot(name+'-again'); say('then:',run('./ui','switch',p,'NotchIsland','look',t=40))
+    forbid(); start(expandedWidth=860,contentHeight=150,replaceSystemHUD=True); say('taps before:',mouse('taps',pid()))
+    url('notchisland://settings?page=permissions'); time.sleep(2.5); shot('al-1-before'); say(ui('press','^Allow')); time.sleep(1.1); shot('al-2-asks'); time.sleep(5); shot('al-3-guide'); say('page:',title(),'| in the list:',listed(),'| entries:',entries())
+    switch('al-4'); time.sleep(3); shot('al-6-later'); say('entries:',entries(),'| taps after switching it on:',mouse('taps',pid())); say('buttons:',len(rows()))
+    if 'on' not in mouse('taps',pid()): time.sleep(3); shot('al-7-still'); say('taps a little later:',mouse('taps',pid()))
+    # The new lists of macOS 27.3: other words, and the guide goes along when System Settings is moved.
+    forbid(); start(expandedWidth=860,contentHeight=150,replaceSystemHUD=True,pretendNewLists=True); url('notchisland://settings?page=permissions'); time.sleep(2.5); r=rows(); say(len(r),'buttons to allow'); say(ui('press',r[0]) if r else 'none'); time.sleep(6); shot('al-new-1'); say('page:',title())
+    run('osascript','-e','tell application "System Events" to tell process "System Settings" to set position of window 1 to {60,130}'); time.sleep(2.2); shot('al-new-2-moved'); switch('al-new-3'); time.sleep(3.5); shot('al-new-4-gone')
+    r=rows(); say(ui('press',r[-1]) if r else 'none'); time.sleep(5); shot('al-new-5-disk'); say('page:',title()); run('pkill','-x','System Settings'); time.sleep(10); shot('al-new-6-closed')
+    r=rows(); say(ui('press',r[0]) if r else 'none'); time.sleep(6.5); shot('al-new-7-screen'); say('page:',title()); run('pkill','-x','System Settings'); run('defaults','delete',D,'pretendNewLists')
 if part=='photos':
     every=['home','controls','shelf','convert','clipboard','agenda','timer','notes','capture','system','dashboard','world','mirror','teleprompter','actions','screenTime','bluetooth','translate','code','terminal']
     start(expandedWidth=860,contentHeight=150)
@@ -370,8 +437,16 @@ if part=='search':
     words=lambda: run('osascript','-e','tell application "TextEdit" to get text of document 1')
     run('osascript','-e','tell application "TextEdit" to activate','-e','tell application "TextEdit" to make new document','-e','tell application "TextEdit" to set bounds of window 1 to {%d,%d,%d,%d}'%(W//2-380,330,W//2+380,660),t=40); time.sleep(2.5)
     mouse('type','one '); url('notchisland://search'); time.sleep(1); mouse('move',W/2,500,.2); time.sleep(.2); mouse('click'); time.sleep(.8); mouse('type','two '); time.sleep(.6); say('a click below Search reaches TextEdit:',words()); shot('search-below',BIG)
+    # Another app's window is clicked while Search is open: that app comes forward, not the one you were in.
+    front=lambda: run('osascript','-e','tell application "System Events" to get name of first process whose frontmost is true')
+    run('osascript','-e','tell application "Finder" to make new Finder window to desktop','-e','tell application "Finder" to set bounds of Finder window 1 to {20,500,%d,820}'%(W//2-400)); run('osascript','-e','tell application "TextEdit" to activate'); time.sleep(1.2)
+    url('notchisland://search'); time.sleep(1); mouse('move',W//2-480,790,.2); mouse('click'); time.sleep(1.2); say('a click on Finder while Search is open brings:',front()); shot('search-finder'); run('osascript','-e','tell application "Finder" to close every window')
     # The pointer keeps still, and Search grows under it.
     mouse('move',W/2,281,.2); url('notchisland://search'); time.sleep(1); mouse('type','saf'); time.sleep(1.3); shot('search-under',BIG); mouse('click'); time.sleep(.8); say('the line that came up under the pointer, clicked:',run('pbpaste')[:60]); shot('search-under-after',BIG)
+    # A menu of the app you're in, opened while Search is up: the menu stays open and Search goes.
+    mouse('escape'); mouse('escape'); time.sleep(.6); run('osascript','-e','tell application "TextEdit" to activate'); time.sleep(.8); url('notchisland://search'); time.sleep(1); mouse('move',150,10,.2); mouse('click'); time.sleep(1.2); shot('search-menubar',(0,0,W,520)); mouse('escape'); time.sleep(.5)
+    # Over a window of its own: from that one into the list, and a click there takes the line.
+    url('notchisland://settings?page=home'); time.sleep(2.5); url('notchisland://search'); time.sleep(1); mouse('key',23,'m'); time.sleep(.4); mouse('type','face'); mouse('move',W/2,620,.3); time.sleep(1); mouse('move',W/2,281,.4); time.sleep(.4); shot('search-over-settings',(W//2-560,0,1120,760)); subprocess.run('pbcopy',input='nothing',text=True); mouse('click'); time.sleep(1); say('from Settings into the list, clicked:',run('pbpaste')[:60]); shot('search-over-settings-after',(W//2-560,0,1120,760)); mouse('key',13,'m'); time.sleep(.6)
     mouse('escape'); mouse('escape'); run('osascript','-e','tell application "TextEdit" to quit saving no'); time.sleep(1)
     url('notchisland://search'); time.sleep(1); mouse('type','safari'); time.sleep(.6); mouse('click'); time.sleep(3); idle('After Search'); shot('f-after')
 

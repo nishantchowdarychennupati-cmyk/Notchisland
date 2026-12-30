@@ -16,7 +16,7 @@ struct WhatsNewView: View {
         ("All your apps", "Favourites that swell under the pointer, every app by name, and the menu bar icons your notch hides. Drop a file on an app to open it there."),
         ("Motion without the wobble", "One set of springs for everything, and what opens is ready before you get there."),
         ("Pages, redrawn", "Tall sliders in Controls, a clearer Timer and Dashboard, and titles you can read on any wallpaper."),
-        ("Permissions that stay", "Allow them once more for this version. From now on, updates keep them.")
+        ("Permissions that stay", "Allow them once more, with a guide that shows you where. From now on, updates keep them.")
     ]
 
     var body: some View {
@@ -34,7 +34,7 @@ struct WhatsNewView: View {
                 HStack(spacing: 10) {
                     if askedForAccess {
                         Image(systemName: needsAccess ? "hand.raised.fill" : "checkmark.circle.fill").foregroundStyle(needsAccess ? Color.orange : Color.green).contentTransition(.symbolEffect(.replace))
-                        Text(needsAccess ? "Allow Accessibility once more, and from now on it stays." : "Accessibility is allowed.").font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text(needsAccess ? "Allow \(Permission.accessibility.title) once more, and from now on it stays." : "Allowed.").font(.system(size: 12)).foregroundStyle(.secondary)
                         if needsAccess { Button("Allow…") { PermissionCenter.shared.ask(.accessibility) } }
                     }
                     Spacer(minLength: 0)
@@ -46,7 +46,7 @@ struct WhatsNewView: View {
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .ignoresSafeArea()
-        .onReceive(recheck) { _ in if askedForAccess { needsAccess = !AXIsProcessTrusted() } }
+        .onReceive(recheck) { _ in if askedForAccess { needsAccess = !OtherApps.areAllowed } }
         .task { await play() }
     }
 

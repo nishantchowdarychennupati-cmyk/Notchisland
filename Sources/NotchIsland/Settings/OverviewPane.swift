@@ -92,7 +92,7 @@ struct OverviewPane: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
     let open: (SettingsPane) -> Void
-    @State private var needsAccess = !AXIsProcessTrusted()
+    @State private var needsAccess = !OtherApps.areAllowed
     private let recheck = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -118,7 +118,7 @@ struct OverviewPane: View {
                     HStack(spacing: 14) {
                         SettingsIcon(symbol: "hand.raised.fill", color: .orange, size: 34)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("Allow Accessibility").font(.system(size: 13, weight: .semibold))
+                            Text("One permission is missing").font(.system(size: 13, weight: .semibold))
                             Text("For the volume display, notifications and arranging windows").font(.system(size: 12)).foregroundStyle(.secondary)
                         }
                         Spacer()
@@ -143,7 +143,7 @@ struct OverviewPane: View {
             .padding(.bottom, 26)
         }
         .onReceive(recheck) { _ in
-            let now = !AXIsProcessTrusted()
+            let now = !OtherApps.areAllowed
             if now != needsAccess { withAnimation(.easeOut(duration: 0.25)) { needsAccess = now } }
         }
     }

@@ -43,10 +43,10 @@ final class NotificationMirror {
 
     static let bundleID = "com.apple.notificationcenterui"
 
-    var hasPermission: Bool { AXIsProcessTrusted() }
+    var hasPermission: Bool { OtherApps.areAllowed }
 
     func start() {
-        guard observer == nil, AXIsProcessTrusted(),
+        guard observer == nil, OtherApps.areAllowed,
               let app = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).first
         else { return }
         let pid = app.processIdentifier

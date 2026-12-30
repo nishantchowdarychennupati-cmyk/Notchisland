@@ -52,7 +52,7 @@ final class CleaningMode {
 
     /// Swallows every key. Needs Accessibility permission; without it only the screen goes dark.
     private func lockKeyboard() -> Bool {
-        guard AXIsProcessTrusted() else { return false }
+        guard OtherApps.areAllowed else { return false }
         // Key down, key up, modifier keys and the media keys.
         let mask = [CGEventType.keyDown.rawValue, CGEventType.keyUp.rawValue, CGEventType.flagsChanged.rawValue, 14].reduce(CGEventMask(0)) { $0 | (1 << $1) }
         guard let tap = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
@@ -85,7 +85,7 @@ private struct CleaningView: View {
                 .foregroundStyle(.linearGradient(colors: [.cyan, .blue], startPoint: .top, endPoint: .bottom))
             VStack(spacing: 6) {
                 Text("Ready to Clean").font(.system(size: 28, weight: .bold))
-                Text(keyboardLocked ? "The keyboard is switched off, so wipe away." : "The screen is off. Allow Accessibility in Settings to switch the keyboard off too.")
+                Text(keyboardLocked ? "The keyboard is switched off, so wipe away." : "The screen is off. To switch the keyboard off too, allow it in NotchIsland’s settings, under Permissions.")
                     .font(.system(size: 15)).foregroundStyle(.white.opacity(0.6))
             }
             ZStack {

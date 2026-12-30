@@ -324,7 +324,7 @@ final class Assistant: ObservableObject {
         case .window(let name):
             guard WindowSnapper.hasPermission else {
                 PermissionCenter.shared.ask(.accessibility)
-                return answer(Reply(symbol: "macwindow", color: .cyan, title: "Allow Accessibility to move windows"), for: 6)
+                return answer(Reply(symbol: "macwindow", color: .cyan, title: "Moving windows needs your permission"), for: 6)
             }
             if let layout = SnapLayout(rawValue: name), model.snapper.snapFrontWindow(to: layout) {
                 answer(Reply(symbol: "macwindow", color: .cyan, title: layout.title), for: 2.2)

@@ -43,6 +43,9 @@ case "type":  // letters, whatever the keyboard's layout
 case "click": post(.leftMouseDown, here); usleep(70_000); post(.leftMouseUp, here)
 case "escape": for d in [true, false] { CGEvent(keyboardEventSource: src, virtualKey: 53, keyDown: d)?.post(tap: .cghidEventTap); usleep(30_000) }
 case "paste": for d in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: 9, keyDown: d)!; e.flags = .maskCommand; e.post(tap: .cghidEventTap); usleep(30_000) }; letGo()
+case "taps":  // how many keyboard taps the process n(2) has, and whether they're on
+    var count: UInt32 = 0; CGGetEventTapList(0, nil, &count); var list = [CGEventTapInformation](repeating: CGEventTapInformation(), count: Int(count) + 4); CGGetEventTapList(UInt32(list.count), &list, &count)
+    print(list.prefix(Int(count)).filter { $0.tappingProcess == pid_t(n(2)) }.map { "tap \($0.eventsOfInterest) \($0.enabled ? "on" : "off")" }.joined(separator: ", "), "·")
 case "calm": print("reduce motion", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "reduce transparency", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
 case "down": post(.leftMouseDown, here); usleep(120_000)
 case "dragto": glide(to: CGPoint(x: n(2), y: n(3)), max(n(4), 0.1), .leftMouseDragged)

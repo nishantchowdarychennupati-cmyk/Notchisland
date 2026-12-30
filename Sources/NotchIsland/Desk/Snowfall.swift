@@ -84,7 +84,7 @@ final class Snowfall {
     private func dockFrame(_ top: CGFloat) -> CGRect? {
         if Date().timeIntervalSince(dock.at) < 5 { return dock.frame }
         dock = (nil, Date())
-        guard AXIsProcessTrusted(), let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return nil }
+        guard OtherApps.areAllowed, let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return nil }
         var children: CFTypeRef?, place: CFTypeRef?, extent: CFTypeRef?, origin = CGPoint.zero, size = CGSize.zero
         guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(app.processIdentifier), kAXChildrenAttribute as CFString, &children) == .success, let list = (children as? [AXUIElement])?.first,
               AXUIElementCopyAttributeValue(list, kAXPositionAttribute as CFString, &place) == .success, AXUIElementCopyAttributeValue(list, kAXSizeAttribute as CFString, &extent) == .success,

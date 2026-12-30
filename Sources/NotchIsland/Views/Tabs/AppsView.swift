@@ -74,7 +74,7 @@ struct AppsView: View {
 
     @ViewBuilder private var menuBar: some View {
         if permissions.state(.accessibility) != .allowed {
-            PermissionPrompt(symbol: "menubar.rectangle", title: "Icons the notch hides", message: "macOS leaves out menu bar icons that don’t fit beside the notch. Allow Accessibility and they’re all here.",
+            PermissionPrompt(symbol: "menubar.rectangle", title: "Icons the notch hides", message: "Not every icon in the menu bar fits beside the notch. With your permission they’re all here.",
                              buttonTitle: "Allow Access") { permissions.ask(.accessibility) }
         } else if bar.items.isEmpty {
             EmptyHint(symbol: "menubar.rectangle", text: bar.isRead ? "No other app has an icon in the menu bar" : "Looking…").islandCard()
@@ -98,7 +98,7 @@ struct AppsView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(TileStyle())
-                        .help(item.title.isEmpty ? item.app : "\(item.app): \(item.title)" + (item.isHidden ? " (hidden by the notch)" : ""))
+                        .help(item.title.isEmpty ? item.app : "\(item.app): \(item.title)" + (item.isFolded ? " (behind « in the menu bar)" : item.isHidden ? " (hidden by the notch)" : ""))
                         .accessibilityLabel(item.title.isEmpty ? item.app : "\(item.app), \(item.title)")
                     }
                 }

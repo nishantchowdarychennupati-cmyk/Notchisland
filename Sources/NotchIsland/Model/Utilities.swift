@@ -110,10 +110,10 @@ enum SystemSettingsLink {
         if let url = URL(string: "x-apple.systempreferences:\(identifier)") { NSWorkspace.shared.open(url) }
     }
 
+    /// Opens a list under Privacy & Security.
     static func open(_ anchor: String) {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") {
-            NSWorkspace.shared.open(url)
-        }
+        // (Since macOS 27.3 no link leads to Full Disk Access, only to the page it's on.)
+        openPane(Permission.hasNewLists && anchor == "Privacy_AllFiles" ? "com.apple.settings.PrivacySecurity.extension" : "com.apple.preference.security?\(anchor)")
     }
 }
 
