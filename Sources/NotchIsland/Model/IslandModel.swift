@@ -1814,7 +1814,7 @@ final class IslandModel: ObservableObject {
 
     var topRadius: CGFloat { isFloating ? 0 : (isOpen ? 14 : (card != nil ? 10 : 6)) }
     var bottomRadius: CGFloat {
-        if isOpen { return CGFloat(prefs.cornerRadius) }
+        if isOpen { return isYielding ? SearchPanel.radius : CGFloat(prefs.cornerRadius) }
         if isFloating && card == nil { return showsClosedLine || pull > 0 ? 18 : 40 }
         return card != nil ? 28 : (showsClosedLine ? 16 : 10 + max(pull, 0) * 8)
     }

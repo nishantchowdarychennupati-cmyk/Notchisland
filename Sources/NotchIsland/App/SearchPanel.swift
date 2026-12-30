@@ -26,8 +26,10 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     private var camera = CGSize(width: 200, height: 32)
     private var pointer = NSPoint.zero
 
-    static let width: CGFloat = 640
-    private static let room = NSSize(width: 820, height: 620)
+    static let width: CGFloat = 640, radius: CGFloat = 30
+    /// The window: with space for the shadow, and for the open island when Search takes its place.
+    private var room = NSSize(width: 820, height: 620)
+    private var watchers: [Any] = []
 
     /// What the words are for: anything, or one thing in particular.
     enum Purpose {
@@ -127,19 +129,25 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     // MARK: Coming and going
 
     func show(for purpose: Purpose = .anything, in scope: SearchIndex.Scope = .all) {
-        let isUp = state.isShown
-        state.purpose = purpose
         field.setAccessibilityPlaceholderValue(purpose.prompt)
-        state.scope = scope
         // It's open already: what you've typed stays, and only what it's for changes.
-        guard !isUp else { return look() }
+        guard !state.isShown else {
+            (state.purpose, state.scope) = (purpose, scope)
+            return look()
+        }
         let panel = self.panel ?? makePanel()
-        stand(panel)
+        // (Out of sight, nothing of this may take its time: the outline would still be on its way to where it has to start from.)
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            (state.purpose, state.scope) = (purpose, scope)
+            stand(panel)
+            getReady()
+        }
         let font = NSFont.systemFont(ofSize: 21, weight: .medium), letters = model.prefs.roundedFont ? font.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 21) } ?? font : font
         if field.font != letters { field.font = letters }
         // (It can show what you've copied, so it stays out of recordings when the island does.)
         panel.sharingType = model.prefs.hideFromCapture ? .none : .readOnly
-        getReady()
         model.shortcuts.loadIfNeeded()
         panel.contentView?.layoutSubtreeIfNeeded()
         // Takes the keyboard without bringing the whole app forward, so the window you were in stays as it is.
@@ -158,6 +166,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         if model.prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
         DispatchQueue.main.async { [self] in
             state.isShown = true
+            watchPointer()
             // Its outline goes along with this one, so there's never a gap between the two, however late a window is.
             if state.wasOpen, model.isOpen { model.yieldsTo = state.size }
             lies(over: isLaid)
@@ -167,6 +176,25 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         let work = DispatchWorkItem { [weak self] in if self?.state.isShown == true { self?.showLetters(true) } }
         appear = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+    }
+
+    /// The window is larger than what you see of it. Beside that it's not there for the mouse, and a click puts Search away.
+    private func watchPointer() {
+        letThrough()
+        guard watchers.isEmpty else { return }
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        watchers = [
+            NSEvent.addGlobalMonitorForEvents(matching: clicks.union(.mouseMoved)) { [weak self] in $0.type == .mouseMoved ? self?.letThrough() : self?.hide() },
+            NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseUp]) { [weak self] in self?.letThrough(); return $0 }
+        ].compactMap { $0 }
+    }
+
+    private func letThrough() {
+        // (Not while something is dragged out of it.)
+        guard let panel, state.isShown, NSEvent.pressedMouseButtons == 0 else { return }
+        let mouse = NSEvent.mouseLocation, size = state.size
+        let isBeside = abs(mouse.x - panel.frame.midX) > size.width / 2 + state.flare || mouse.y < panel.frame.maxY - size.height || mouse.y > panel.frame.maxY + 1
+        if panel.ignoresMouseEvents != isBeside { panel.ignoresMouseEvents = isBeside }
     }
 
     private func showLetters(_ isVisible: Bool, over seconds: Double = 0.12) {
@@ -242,9 +270,10 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
             // No camera to grow out of: it floats just below the menu bar.
             (state.rest, state.restRadius, state.flare, state.gap, state.notch) = (CGSize(width: 220, height: bar + 30), 15, 0, bar + 6, 34)
         }
-        panel.setFrame(NSRect(x: screen.frame.midX - Self.room.width / 2, y: screen.frame.maxY - Self.room.height, width: Self.room.width, height: Self.room.height), display: true)
+        room.width = max(820, state.wasOpen ? (state.rest.width / 2 + state.flare + 30).rounded(.up) * 2 : 0)
+        panel.setFrame(NSRect(x: screen.frame.midX - room.width / 2, y: screen.frame.maxY - room.height, width: room.width, height: room.height), display: true)
         let scale = max(screen.backingScaleFactor, 1), gap = ((SearchView.line - 1 - SearchView.letters) / 2 * scale).rounded(.down) / scale
-        let line = NSRect(x: (Self.room.width - Self.width) / 2 + SearchView.inset, y: Self.room.height - state.gap - state.notch - gap - SearchView.letters,
+        let line = NSRect(x: (room.width - Self.width) / 2 + SearchView.inset, y: room.height - state.gap - state.notch - gap - SearchView.letters,
                           width: Self.width - SearchView.inset - 20, height: SearchView.letters)
         if field.frame != line { field.frame = line }
     }
@@ -268,6 +297,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         // Lets go of the keyboard at once, and of the screen when it's back in the notch.
         letGoOfKeys()
         panel?.ignoresMouseEvents = true
+        watchers.forEach(NSEvent.removeMonitor)
+        watchers = []
         let leave = DispatchWorkItem { [weak self] in
             guard let self, !state.isShown else { return }
             panel?.orderOut(nil)
@@ -346,8 +377,12 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         shrink?.cancel()
         if !once, state.purpose == .anything, state.page != .start, state.finds.isEmpty, state.answered != state.text { return }
         let wanted = SearchView.height(of: state)
-        guard wanted < state.height, !once else { if state.height != wanted { state.height = wanted }; return }
-        let work = DispatchWorkItem { [weak self] in self?.state.height = wanted }
+        guard wanted < state.height, !once else {
+            // (The pointer may be over it now without having moved.)
+            if state.height != wanted { state.height = wanted; letThrough() }
+            return
+        }
+        let work = DispatchWorkItem { [weak self] in self?.state.height = wanted; self?.letThrough() }
         shrink = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.16, execute: work)
     }
@@ -506,7 +541,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
     }
 
     private func makePanel() -> KeyPanel {
-        let panel = KeyPanel(contentRect: NSRect(origin: .zero, size: Self.room), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let panel = KeyPanel(contentRect: NSRect(origin: .zero, size: room), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
@@ -516,12 +551,13 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
+        panel.acceptsMouseMovedEvents = true
         panel.onCommand = { [weak self] event in self?.command(event) ?? false }
         let host = IslandHostingView(rootView: SearchView(state: state, search: self, prefs: model.prefs, accent: model.accent))
         host.sizingOptions = []
         // The line you type on lies over all of that and keeps still. Inside it, it would be drawn anew for every picture of
         // the opening, and wait for the screen each time.
-        let root = NSView(frame: NSRect(origin: .zero, size: Self.room))
+        let root = NSView(frame: NSRect(origin: .zero, size: room))
         root.wantsLayer = true
         host.frame = root.bounds
         host.autoresizingMask = [.width, .height]
@@ -571,7 +607,7 @@ struct SearchView: View {
     var body: some View {
         let isOpen = state.isShown, still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let size = isOpen || still ? state.size : state.rest
-        let shape = NotchShape(topRadius: state.flare, bottomRadius: isOpen || still ? 30 : state.restRadius, gap: state.gap)
+        let shape = NotchShape(topRadius: state.flare, bottomRadius: isOpen || still ? SearchPanel.radius : state.restRadius, gap: state.gap)
         let glass = prefs.islandStyle.isGlass && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency && !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         let down = isOpen ? islandSpring : islandCloseSpring, across = isOpen ? islandSpreadSpring : islandCloseSpring
 
