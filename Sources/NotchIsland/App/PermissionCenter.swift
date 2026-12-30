@@ -316,18 +316,28 @@ final class PermissionCenter: ObservableObject {
     private static func automation(asking: Bool) -> State {
         var result = State.unknown
         for app in players where isRunning(app) {
-            let target = NSAppleEventDescriptor(bundleIdentifier: app)
-            guard let address = target.aeDesc else { continue }
-            let answer = AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, asking)
-            if answer == noErr {
-                if result == .unknown { result = .allowed }
-            } else if answer == OSStatus(errAEEventNotPermitted) {
-                result = .denied
-            } else if answer == OSStatus(-1744) {   // errAEEventWouldRequireUserConsent
-                if result != .denied { result = .notAsked }
+            switch player(app, asking: asking) {
+            case .allowed: if result == .unknown { result = .allowed }
+            case .notAsked: if result != .denied { result = .notAsked }
+            case .denied: result = .denied
+            case .unknown: break
             }
         }
         return result
+    }
+
+    /// The same for one of them. If macOS has yet to ask you about it, asking means waiting for your answer.
+    static func player(_ app: String, asking: Bool) -> State {
+        let target = NSAppleEventDescriptor(bundleIdentifier: app)
+        return withExtendedLifetime(target) {
+            guard let address = target.aeDesc else { return .unknown }
+            switch AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, asking) {
+            case noErr: return .allowed
+            case OSStatus(errAEEventNotPermitted): return .denied
+            case -1744: return .notAsked   // errAEEventWouldRequireUserConsent
+            default: return .unknown
+            }
+        }
     }
 
     /// Looks once a second for a while: you're on your way through System Settings.

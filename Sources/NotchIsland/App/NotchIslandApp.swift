@@ -624,6 +624,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             return
         }
         guard [settingsWindow, editorWindow, notesWindow, welcomeWindow, newsWindow].contains(where: { $0 != nil && $0 === closing }) else { return }
+        // Now macOS may ask about the player that's running.
+        if closing === welcomeWindow || closing === newsWindow { model.media.isGuiding = false }
         // Drop the Dock icon once no NotchIsland windows are left open.
         if !isWindowOpen(besides: closing), !EditorWindow.isOpen(besides: nil) { NSApp.setActivationPolicy(.accessory) }
         // Out of sight it would still follow every change, and keep its pictures in memory. The next time it's made anew.

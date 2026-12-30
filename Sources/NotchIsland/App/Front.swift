@@ -13,8 +13,8 @@ enum Front {
     private static var since = Date.distantPast, wasCalled = false
     /// It came, and no app with a Dock icon has come since.
     private static var isHere = false
-    /// NotchIsland has sent you to System Settings, and where you were before that.
-    private static var isAway = false, origin: NSRunningApplication?
+    /// NotchIsland has sent you to System Settings, and where you were before that, the latest first.
+    private static var isAway = false, before: [NSRunningApplication] = []
     private static let settings = "com.apple.systempreferences"
     /// A player that's only started so that macOS can ask about it, and quits again afterwards. Once you go to it yourself it's yours.
     static var guest: String?
@@ -47,10 +47,16 @@ enum Front {
         if app.bundleIdentifier == guest { guest = nil }
         wasCalled = false
         guard app.activationPolicy == .regular else { return }
-        if isHere, NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) && $0.level == .normal }) { enter(.current) }
+        if isHere, isThere(.current) { enter(.current) }
         isHere = false
-        if app.bundleIdentifier == settings { origin = places.first { $0.app != app }?.app }
+        if app.bundleIdentifier == settings { before = places.map(\.app).filter { $0 != app } }
         enter(app)
+    }
+
+    /// There's something of it to go back to.
+    private static func isThere(_ app: NSRunningApplication) -> Bool {
+        guard app != .current else { return NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) && $0.level == .normal } }
+        return !app.isTerminated && !app.isHidden
     }
 
     private static func enter(_ app: NSRunningApplication) {
@@ -63,22 +69,24 @@ enum Front {
     static func leave() { isAway = true }
 
     /// System Settings has closed again. Mostly macOS goes back by itself to where you were, but when you came by way of
-    /// NotchIsland it's now and then Finder's turn, or nobody's.
+    /// NotchIsland it's now and then another app's turn, or nobody's.
     private static func comeBack(_ closed: Date) {
         // (It may only have closed to open again. And if you'd left it before, you're where you want to be.)
         guard NSRunningApplication.runningApplications(withBundleIdentifier: settings).isEmpty else { return }
         isAway = false
-        guard let app = origin, !app.isTerminated, !app.isHidden, isNowhere(but: app),
+        // A click since then has chosen, too.
+        func hasClicked() -> Bool { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown) < Date().timeIntervalSince(closed) }
+        guard let app = before.first(where: isThere), isElsewhere(than: app), !hasClicked(),
               let latest = places.first, latest.app.isTerminated || latest.since > closed.addingTimeInterval(-0.5) else { return }
         if app == .current { NSApp.activate(ignoringOtherApps: true) } else if NSApp.isActive { hand(to: app) } else { app.activate() }
         // (Whoever isn't in front can only ask for that, and macOS doesn't always do it.)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if app != .current, isNowhere(but: app) { bring(app) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if app != .current, isElsewhere(than: app), !hasClicked() { bring(app) } }
     }
 
-    /// Nobody has the keyboard, or only somebody macOS falls back on.
-    private static func isNowhere(but app: NSRunningApplication) -> Bool {
+    /// The keyboard is with another app, or with nobody. (A question from macOS keeps it.)
+    private static func isElsewhere(than app: NSRunningApplication) -> Bool {
         guard let front = NSWorkspace.shared.frontmostApplication else { return true }
-        return front != app && (front == .current || front.isTerminated || front.bundleIdentifier == "com.apple.finder")
+        return front != app && (front == .current || front.isTerminated || front.activationPolicy == .regular)
     }
 
     private static func hand(to app: NSRunningApplication) {

@@ -23,6 +23,15 @@ func CGImageSourceCreateThumbnailAtIndex(_ s: Int, _ i: Int, _ o: [String: Any])
 // Players that behave: scripts change this world.
 var world: [String: (playing: Bool, title: String, pos: Double)] = [:]
 enum Front { static var guest: String? }
+enum WhatsNewView { static var isDue = false }
+/// macOS's permission for a player. Asked about one that's open, it waits for an answer, as you'd take your time.
+final class PermissionCenter { enum State { case allowed, notAsked, denied, unknown }; static let shared = PermissionCenter(); var looks = 0; func refresh() { looks += 1 }
+  static let gate = NSCondition(); static var undecided: Set<String> = [], refused: Set<String> = [], questions = 0
+  static func answer(_ yes: Bool, _ app: String) { gate.lock(); undecided.remove(app); if !yes { refused.insert(app) }; gate.broadcast(); gate.unlock() }
+  static func player(_ app: String, asking: Bool) -> State { gate.lock(); defer { gate.unlock() }
+    guard running.contains(app) else { return .unknown }
+    if asking, undecided.contains(app) { questions += 1; while undecided.contains(app) { gate.wait() } }
+    return undecided.contains(app) ? .notAsked : refused.contains(app) ? .denied : .allowed } }
 /// How many scripts reached a player, and which players one of them has started. (On a Mac any script to a closed one does.)
 var asked = 0, started: [String] = []
 var log: [String] = []
@@ -33,6 +42,7 @@ final class NSAppleScript { static let errorNumber = "n"; let s: String; init?(s
   @discardableResult func executeAndReturnError(_ e: UnsafeMutablePointer<NSDictionary?>) -> Descriptor { lock.lock(); defer { lock.unlock() }
     let app = s.contains("\"Spotify\"") ? "Spotify" : "Music", id = app == "Spotify" ? "com.spotify.client" : "com.apple.Music"
     if !running.contains(id) { if s.hasPrefix("if application \"\(app)\" is running then\n") { return Descriptor(nil) }; started.append(app); running.insert(id) }
+    if PermissionCenter.player(id, asking: true) == .denied { e.pointee = [NSAppleScript.errorNumber: -1743]; return Descriptor(nil) }
     asked += 1
     if s.contains("raw data") { return Descriptor(nil) }
     if s.contains("\npause\n") { world[app]?.playing = false; log.append("\(app) pause"); return Descriptor(nil) }

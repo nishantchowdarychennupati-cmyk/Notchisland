@@ -75,4 +75,21 @@ do { running = ["com.apple.Music"]; world = ["Music": (true, "Tune", 40)]; let k
   // Started only so that macOS can ask about it: nobody speaks to it, until it's yours.
   running = ["com.apple.Music"]; Front.guest = "com.apple.Music"; asked = 0; k.refreshAll(); says("Playing"); spin(0.3); eq(asked, 0, "a guest is left alone"); eq(k.current == nil, true, "and not shown")
   k.start(.music); spin(0.3); eq(Front.guest, nil, "play makes it yours"); eq(k.current?.isPlaying, true, "and it plays") }
+// macOS has yet to ask about Music, and a song is on already: the island shows it with its cover, and the buttons work, while the question waits.
+do { let id = "com.apple.Music", centre = PermissionCenter.shared; typealias C = PermissionCenter
+  running = [id]; world = ["Music": (true, "Waiting", 20)]; C.undecided = [id]; C.questions = 0; asked = 0; WhatsNewView.isDue = true
+  let k = MediaController(prefs: Preferences()), y = SystemNowPlaying.me!
+  func song(_ on: Bool, _ title: String = "Waiting") -> SystemNowPlaying.Info { .init(bundleID: id, appName: "Music", title: title, artist: "Artist", isPlaying: on, duration: 200, position: 20, abilities: [0,1,2,4,5]) }
+  y.tell(song(true)); k.refreshAll(); spin(0.3); eq(C.questions, 0, "no question over the welcome guide"); eq(k.current?.title, "Waiting", "song without permission"); eq(k.thumbnail != nil, true, "and its cover"); eq(k.current?.jumps, false, "with arrows")
+  let looks = centre.looks; k.isGuiding = false; spin(0.3); eq(C.questions, 1, "asked once the guide has closed"); eq(k.current?.source, .system, "still heard through the system")
+  y.tell(song(true, "Next")); spin(0.2); eq(k.current?.title, "Next", "next song"); eq(k.thumbnail != nil, true, "its cover, with the question open")
+  log = []; k.playPause(); spin(0.6); eq(log, ["system pause"], "pause works, with the question open"); eq(k.current?.isPlaying, false, "paused")
+  for _ in 0..<5 { k.refreshAll() }; spin(0.2); eq(C.questions, 1, "asked once, however often it wants to know"); eq(asked, 0, "not spoken to before the answer")
+  world["Music"] = (false, "Next", 21); C.answer(true, id); spin(0.3); eq(asked > 0 && asked <= 3, true, "then once, and for its cover: \(asked)"); eq(k.current?.source, .music, "now from Music itself"); eq(centre.looks > looks, true, "the settings hear of it")
+  // "Don't Allow": it goes on through the system.
+  C.undecided = [id]; asked = 0; C.questions = 0; WhatsNewView.isDue = false; let l = MediaController(prefs: Preferences()), z = SystemNowPlaying.me!; z.tell(song(true)); spin(0.3); eq(C.questions, 1, "asked at once on any other day")
+  C.answer(false, id); spin(0.3); eq(asked, 0, "refused"); eq(l.current?.title, "Waiting", "still there"); eq(l.thumbnail != nil, true, "with its cover"); log = []; l.playPause(); spin(0.6); eq(log, ["system pause"], "and its buttons"); C.refused = []
+  // Play pressed while nothing is known yet: the question first, then it plays.
+  running = [id]; world = ["Music": (false, "Pressed", 0)]; C.undecided = [id]; C.questions = 0; log = []; WhatsNewView.isDue = true; let p = MediaController(prefs: Preferences()); spin(0.1); p.start(.music); spin(0.3); eq(C.questions, 1, "a press asks, guide or not"); eq(log, [], "nothing yet")
+  C.answer(true, id); spin(0.4); eq(log, ["Music play"], "it plays after the answer"); eq(p.current?.isPlaying, true, "and shows it"); WhatsNewView.isDue = false }
 print(bad == 0 ? "ALL \(n) PASS" : "\(bad) of \(n) failed")

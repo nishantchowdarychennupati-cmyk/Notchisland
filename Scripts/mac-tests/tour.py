@@ -435,7 +435,7 @@ if part in ('allow','players','back'):
         def look():
             t=time.time(); was=''
             while time.time()-t<secs:
-                n=run('sh','-c','lsappinfo info -only name "$(lsappinfo front)"').split('=')[-1].strip().strip('"')
+                n=mouse('front').strip()
                 if n!=was: out.append('%.1f %s'%(time.time()-t,n)); was=n
                 time.sleep(.1)
         th=threading.Thread(target=look); th.start(); return lambda: (th.join(),' | '.join(out))[1]
@@ -444,7 +444,11 @@ if part in ('allow','players','back'):
         # Closing System Settings, after NotchIsland had sent you there: the keyboard has to be back where you were. (Mostly macOS sees to
         # that by itself, but not every time.)
         say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); T='/tmp/typed.txt'; open(T,'w').write(''); right=0; there=lambda: (lambda x: bool(x.strip()) and 'error' not in x)(title())
-        forbid(); start(expandedWidth=860,contentHeight=150); run('open','-a','TextEdit',T); time.sleep(3.5)
+        # (The test itself has to be allowed to press that button.)
+        p=subprocess.Popen(['osascript','-e','tell application "System Events" to get name of first process'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(3); answer()
+        try: p.wait(30)
+        except subprocess.TimeoutExpired: p.kill()
+        run('pkill','-x','Music'); forbid(); start(expandedWidth=860,contentHeight=150); run('open','-a','TextEdit',T); time.sleep(3.5)
         def trip(name,press,to,key=None,again=False):
             global right
             say('press:',press()) if again else press(); t=time.time()
@@ -454,9 +458,14 @@ if part in ('allow','players','back'):
             if key:
                 mouse('type',key); time.sleep(.2); mouse('key',1,'m'); time.sleep(.9); has=open(T).read(); ok=ok and has.endswith(key); seen+=' | TextEdit has: %r'%has
             right+=ok; say(name,'| in front:',seen,'' if ok else '→ WRONG',r if 'error' in r else '')
-        def island():
-            url('notchisland://open?tab=apps'); time.sleep(1.7); ui('press','Menu Bar'); time.sleep(.7); r=ui('press','Allow Access'); url('notchisland://close'); return r
-        for n in range(10): run('open','-a','TextEdit'); time.sleep(1); trip('from the island '+'.'*n,island,'TextEdit','%s '%'abcdefghij'[n],n==0)
+            if not ok: shot('back-wrong-%d'%len(name)); [say('   asked by macOS:',[l.split('\t')[3] for l in run('./ui','list',x,t=40).splitlines() if len(l.split('\t'))>3]) for x in run('pgrep','-x','UserNotificationCenter').split()]
+        def island(stays=False):
+            url('notchisland://open?tab=apps'); time.sleep(1.7); ui('press','Menu Bar'); time.sleep(.7); r=ui('press','Allow Access')
+            if not stays: url('notchisland://close')
+            return r
+        # (Numbers: TextEdit turns the first letter into a capital.)
+        for n in range(10): run('open','-a','TextEdit'); time.sleep(1); trip(('from the open island ' if n%2 else 'from the island ')+'.'*n,lambda: island(n%2),'TextEdit','%d '%(11+n),n==0)
+        url('notchisland://close')
         for n in range(3): run('osascript','-e','tell application "Finder" to activate'); time.sleep(1); trip('from Finder '+'.'*n,island,'Finder')
         for n in range(4): run('open','-a','TextEdit'); url('notchisland://settings?page=permissions'); time.sleep(2.2); trip('from its own settings '+'.'*n,lambda: ui('press','^Open Settings'),'NotchIsland')
         shot('back'); say('right',right,'of 17'); run('pkill','-x','TextEdit'); sys.exit()
@@ -531,6 +540,19 @@ if part=='sysplay':
     for i in range(3): time.sleep(1.5); j=playing(); say({k:len(v) if k=='artworkData' and v else v for k,v in j.items() if k!='supportedCommands'},'commands',[c.get('id') for c in j.get('supportedCommands') or [] if c.get('enabled',True)])
     say('may not ask Music:',run('sudo','sqlite3',U,"UPDATE access SET auth_value=0 WHERE client='local.notchisland.app' AND service='kTCCServiceAppleEvents'") or 'done'); run('sudo','killall','tccd'); time.sleep(1); start(expandedWidth=860,contentHeight=150); time.sleep(2); answer('^Don.t Allow'); time.sleep(1)
     url('notchisland://open?tab=home'); time.sleep(2.5); shot('sysplay',TOP); url('notchisland://close'); time.sleep(1.5); shot('sysplay-closed',TOP); run('pkill','-x','Music')
+if part=='late':
+    # A song is on already when NotchIsland starts, and macOS has yet to ask about Music: the island shows it with its cover all the same, its
+    # buttons work, and nothing is asked over the welcome guide or What's New. After part music.
+    asks=lambda: [' / '.join(l.split('\t')[3] for l in run('./ui','list',x,t=40).splitlines() if len(l.split('\t'))>3) for x in run('pgrep','-x','UserNotificationCenter').split()]; is_on=lambda: (lambda j: (j.get('title'),'plays' if j.get('playing') else 'is paused'))(playing())
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); quit(); run('tccutil','reset','AppleEvents',D); play_song(); say('before:',is_on(),'| macOS asks:',asks())
+    start(expandedWidth=860,contentHeight=150); time.sleep(1.5); say('macOS asks:',asks()); shot('late-1-closed',TOP); shot('late-1-all'); url('notchisland://open?tab=home'); time.sleep(2.2); shot('late-2-open',TOP)
+    say(ui('press','^Pause$')); time.sleep(1.4); say('   then:',is_on()); say(ui('press','^Play$')); time.sleep(1.4); say('   then:',is_on(),'| macOS asks:',asks()); answer('^Don.t Allow'); time.sleep(1.5); shot('late-3-refused',TOP); say(ui('press','^Pause$')); time.sleep(1.4); say('   then:',is_on()); url('notchisland://close'); time.sleep(1.2); shot('late-3-closed',TOP)
+    for name,old,steps in (('first',None,('^Continue',)*3+('^Start Using',)),('update','11.3',('^Continue',))):
+        quit(); run('tccutil','reset','AppleEvents',D); play_song(); run('defaults','delete',D); time.sleep(.5)
+        if old: [run('defaults','write',D,k,*(['-bool','YES' if v else 'NO'] if isinstance(v,bool) else ['-string',v])) for k,v in {**BASE,'whatsNewSeen':old}.items()]
+        run('open',APP); time.sleep(6.5); say(name,'start:',is_on(),'| macOS asks over it:',asks()); shot('late-'+name)
+        for s in steps: say(ui('press',s)); time.sleep(1.5)
+        time.sleep(2); say('once it has closed, macOS asks:',asks()); shot('late-%s-asks'%name); answer(); time.sleep(2.5); url('notchisland://open?tab=home'); time.sleep(2.2); shot('late-%s-allowed'%name,TOP); say('   then:',is_on(),'| macOS asks:',asks(),'|',[l.split('\t')[3] for l in ui('list').splitlines() if len(l.split('\t'))>3][:24])
 if part=='hid':
     # What VoiceOver can reach: with the pointer on the icon of a page that isn't showing, that page is prepared, but it isn't there yet.
     for s in ('Calendar','Reminders','BluetoothAlways'): run('tccutil','reset',s,D)

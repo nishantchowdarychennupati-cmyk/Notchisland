@@ -147,6 +147,9 @@ final class MediaController: ObservableObject {
 
     private let prefs: Preferences
     private let queue = DispatchQueue(label: "notchisland.media", qos: .utility)
+    /// What may take its time: macOS's question about a player, and getting a cover ready. What you press must never wait for that.
+    private let questions = DispatchQueue(label: "notchisland.media.questions", qos: .utility)
+    private let pictures = DispatchQueue(label: "notchisland.media.covers", qos: .utility)
     private var states: [NowPlaying.Source: NowPlaying] = [:]
     /// When each player's position was read. Kept per player: with one shared time, a second player
     /// reporting in made the first one's progress jump backwards.
@@ -385,7 +388,7 @@ final class MediaController: ObservableObject {
             return
         }
         if let until = quietUntil[source], Date() < until { return }
-        queue.async { [weak self] in
+        speak(to: source, asks: isGuiding ? .later : .once) { [weak self] in
             guard let self else { return }
             let (value, hasStopped) = self.queryAppleScript(source)
             let time = Date()
@@ -398,6 +401,36 @@ final class MediaController: ObservableObject {
                 }
                 self.heard(source)
                 self.publish()
+            }
+        }
+    }
+
+    /// Not while the welcome guide or What's New is up: one thing at a time. (Until then macOS says what's on.)
+    var isGuiding = WhatsNewView.isDue { didSet { if oldValue, !isGuiding { refreshAll() } } }
+
+    /// Players macOS lets us speak to, and what's to be said once you've answered its question. (Both only in the players' queue.)
+    private var open: Set<NowPlaying.Source> = [], waiting: [NowPlaying.Source: [() -> Void]] = [:]
+    private enum Asks { case always, once, later }
+
+    /// Does this in the players' queue. If macOS has yet to ask you about this one, that comes first, and outside the queue: a script
+    /// would wait there for your answer, and with it everything that comes after it.
+    private func speak(to source: NowPlaying.Source, asks: Asks = .always, _ words: @escaping () -> Void) {
+        queue.async { [weak self] in
+            guard let self, let id = source.bundleID, !self.open.contains(source) else { return words() }
+            switch PermissionCenter.player(id, asking: false) {
+            case .allowed: self.open.insert(source); return words()
+            case .denied, .unknown: return words()
+            case .notAsked: break
+            }
+            // (Somebody who only wants to know what's on doesn't have to wait twice.)
+            let others = self.waiting[source] ?? []
+            guard asks == .always || (asks == .once && others.isEmpty) else { return }
+            self.waiting[source] = others + [words]
+            guard others.isEmpty else { return }
+            self.questions.async {
+                _ = PermissionCenter.player(id, asking: true)
+                self.queue.async { for words in self.waiting.removeValue(forKey: source) ?? [] { words() } }
+                DispatchQueue.main.async { PermissionCenter.shared.refresh() }
             }
         }
     }
@@ -680,15 +713,15 @@ final class MediaController: ObservableObject {
         switch track.source {
         case .system:
             let data = systemArtwork
-            queue.async { deliver(data) }
+            pictures.async { deliver(data) }
         case .spotify, .browser:
             guard let url = URL(string: track.artworkURL), !track.artworkURL.isEmpty else { return deliver(nil) }
             URLSession.shared.dataTask(with: url) { data, _, _ in deliver(data) }.resume()
         case .music:
             let spare = spareCover.flatMap { $0.title == track.title ? $0.data : nil }
-            queue.async {
+            queue.async { [pictures] in
                 let own = Self.say("return raw data of artwork 1 of current track", to: .music).answer?.data
-                deliver(own.flatMap { $0.count > 100 ? $0 : nil } ?? spare)
+                pictures.async { deliver(own.flatMap { $0.count > 100 ? $0 : nil } ?? spare) }
             }
         }
     }
@@ -828,7 +861,9 @@ final class MediaController: ObservableObject {
     func askForPermission() {
         guard let id = Bundle.main.bundleIdentifier else { return }
         trouble = nil
+        isGuiding = false
         queue.async { [weak self] in
+            self?.open = []
             let tool = Process()
             tool.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
             tool.arguments = ["reset", "AppleEvents", id]
@@ -882,7 +917,7 @@ final class MediaController: ObservableObject {
 
     /// One command for Music or Spotify. Never waits long: an app showing a question would hold up everything else.
     private func tell(_ source: NowPlaying.Source, _ command: String, then done: ((Bool) -> Void)? = nil) {
-        queue.async { [weak self] in
+        speak(to: source) { [weak self] in
             let error = Self.say(command, to: source).error
             self?.note(error, from: source)
             done?(error == nil)

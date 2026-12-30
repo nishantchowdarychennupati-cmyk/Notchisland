@@ -31,6 +31,7 @@ func fingers(_ dx: Double, _ dy: Double, _ seconds: Double) {
 func letGo() { let e = CGEvent(keyboardEventSource: src, virtualKey: 55, keyDown: false)!; e.type = .flagsChanged; e.flags = []; e.post(tap: .cghidEventTap); usleep(30_000) }
 switch a[1] {
 case "flags": print("held:", NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue)
+case "front": print(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nobody")
 case "move": glide(to: CGPoint(x: n(2), y: n(3)), max(n(4), 0.02), .mouseMoved)
 case "key":
     var f: CGEventFlags = []
