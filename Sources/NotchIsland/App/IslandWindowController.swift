@@ -958,7 +958,7 @@ final class IslandWindowController {
             waitForExit = true
             if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
             if model.isHovering { model.isHovering = false }
-            if model.trail.isInside { model.trail.isInside = false }
+            model.trail.follow(nil)
             setYield(false)
             updateApproach(mouse: mouse, inside: true)
             return
@@ -1005,11 +1005,7 @@ final class IslandWindowController {
         if model.isHovering != hovering { model.isHovering = hovering }
         // Behind the camera the pointer can't be seen: the black swells where it is.
         let isBehind = hovering && !isDragging && model.hasNotch && prefs.pointerSwell && notchRect().contains(mouse)
-        if isBehind {
-            let x = (mouse.x - panel.frame.midX).rounded()
-            if model.trail.x != x { model.trail.x = x }
-        }
-        if model.trail.isInside != isBehind { model.trail.isInside = isBehind }
+        model.trail.follow(isBehind ? (mouse.x - panel.frame.midX).rounded() : nil)
         if waitForExit && !inside && !notchRect().insetBy(dx: -30, dy: -20).contains(mouse) { waitForExit = false }
 
         spring(at: mouse)

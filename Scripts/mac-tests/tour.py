@@ -540,6 +540,19 @@ if part=='sysplay':
     for i in range(3): time.sleep(1.5); j=playing(); say({k:len(v) if k=='artworkData' and v else v for k,v in j.items() if k!='supportedCommands'},'commands',[c.get('id') for c in j.get('supportedCommands') or [] if c.get('enabled',True)])
     say('may not ask Music:',run('sudo','sqlite3',U,"UPDATE access SET auth_value=0 WHERE client='local.notchisland.app' AND service='kTCCServiceAppleEvents'") or 'done'); run('sudo','killall','tccd'); time.sleep(1); start(expandedWidth=860,contentHeight=150); time.sleep(2); answer('^Don.t Allow'); time.sleep(1)
     url('notchisland://open?tab=home'); time.sleep(2.5); shot('sysplay',TOP); url('notchisland://close'); time.sleep(1.5); shot('sysplay-closed',TOP); run('pkill','-x','Music')
+if part=='swell':
+    # Behind the camera the black swells where the pointer is. Once it has left, whichever way, the edge has to be as it was: no line at a corner.
+    # (As PNG, to be measured afterwards.)
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); pic=lambda n: run('screencapture','-x','-R%d,0,300,60'%(W//2-150),'shots/swell-%s.PNG'%n)
+    start(openMode='click',pretendNotch='185x33',visualizerReactive=False); away(); time.sleep(1.2); pic('0-before')
+    for x in (-90,-70,-45,0,45,70,90): mouse('move',W/2+x*.5,14,.1); mouse('move',W/2+x,14,.15); time.sleep(.7); pic('1-in%+d'%x)
+    for n,(ax,ay,bx,by) in enumerate(((40,14,190,14),(-40,14,-190,14),(80,14,190,14),(-80,14,-190,14),(70,20,110,90),(-70,20,-110,90),(20,20,24,120),(88,14,130,14),(-88,14,-130,14))):
+        mouse('move',W/2+ax,ay,.12); time.sleep(.35); mouse('move',W/2+bx,by,.2); time.sleep(1.1); pic('2-out%d'%n); away(); time.sleep(.8); pic('3-away%d'%n)
+    # Straight through, before it opens, as when you go along the menu bar.
+    start(pretendNotch='185x33',visualizerReactive=False); away(); time.sleep(1)
+    for n in range(8): d=1 if n%2 else -1; mouse('move',W/2-d*200,12,.2); time.sleep(.3); mouse('move',W/2+d*200,12,.1+n*.02); time.sleep(1.2); pic('4-through%d'%n)
+    # And while it goes from side to side: nothing past the corners either.
+    start(openMode='click',pretendNotch='185x33',visualizerReactive=False); away(); mouse('move',W/2,14,.2); film('swell',4,lambda:[mouse('move',W/2+x,14,.22) for x in (88,-88,60,-60,88,-150)],(W//2-150,0,300,60)); run('./frames','shots/swell.mov','shots/film-swell.png','1.2','3.2','30','5','1',t=60); away()
 if part=='late':
     # A song is on already when NotchIsland starts, and macOS has yet to ask about Music: the island shows it with its cover all the same, its
     # buttons work, and nothing is asked over the welcome guide or What's New. After part music.

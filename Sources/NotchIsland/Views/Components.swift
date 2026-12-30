@@ -25,6 +25,9 @@ struct NotchShape: Shape {
         gap > 0.01 ? pill(in: rect) : attached(in: rect)
     }
 
+    /// How long the straight part of the lower edge is, between the round corners of an island this wide.
+    func straightEdge(_ width: CGFloat) -> CGFloat { width - 2 * Self.reach * bottomRadius }
+
     private func attached(in rect: CGRect) -> Path {
         let t = max(0, min(topRadius, rect.width / 4, rect.height / 2))
         let left = rect.minX + t

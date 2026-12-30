@@ -58,7 +58,7 @@ struct IslandView: View {
                 }
             }
 
-            PointerSwell(trail: model.trail, isClosed: !expanded, reach: (size.width - 60) / 2)
+            PointerSwell(trail: model.trail, isClosed: !expanded, edge: shape.straightEdge(size.width))
                 .offset(y: size.height - 1)
                 .allowsHitTesting(false)
 
@@ -494,34 +494,45 @@ private struct VoiceGlow: View {
 private struct PointerSwell: View {
     @ObservedObject var trail: PointerTrail
     let isClosed: Bool
-    /// How far from the middle there's a straight edge to swell.
-    let reach: CGFloat
+    /// The straight part of the lower edge, between the round corners.
+    let edge: CGFloat
 
+    /// It stays on the straight edge: at a corner it's squeezed on that side, and doesn't stick out past it. Its top row lies on the
+    /// black of the island, so that there's no seam. Without depth there's nothing at all: that row alone would be a line.
     private struct Bump: Shape {
+        let x: CGFloat
         var depth: CGFloat
         var animatableData: CGFloat { get { depth } set { depth = newValue } }
         func path(in rect: CGRect) -> Path {
+            guard depth > 0.05, let (x, left, right) = Swelling.place(x, on: rect.width) else { return Path() }
+            let middle = rect.midX + x, top = rect.minY, edge = top + 1, low = edge + depth
             var p = Path()
-            p.move(to: CGPoint(x: rect.minX, y: rect.minY))
-            p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + 1))
-            p.addCurve(to: CGPoint(x: rect.midX, y: rect.minY + 1 + depth), control1: CGPoint(x: rect.minX + rect.width * 0.24, y: rect.minY + 1), control2: CGPoint(x: rect.minX + rect.width * 0.27, y: rect.minY + 1 + depth))
-            p.addCurve(to: CGPoint(x: rect.maxX, y: rect.minY + 1), control1: CGPoint(x: rect.maxX - rect.width * 0.27, y: rect.minY + 1 + depth), control2: CGPoint(x: rect.maxX - rect.width * 0.24, y: rect.minY + 1))
-            p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            p.move(to: CGPoint(x: middle - left, y: top))
+            p.addLine(to: CGPoint(x: middle - left, y: edge))
+            p.addCurve(to: CGPoint(x: middle, y: low), control1: CGPoint(x: middle - left * 0.52, y: edge), control2: CGPoint(x: middle - left * 0.46, y: low))
+            p.addCurve(to: CGPoint(x: middle + right, y: edge), control1: CGPoint(x: middle + right * 0.46, y: low), control2: CGPoint(x: middle + right * 0.52, y: edge))
+            p.addLine(to: CGPoint(x: middle + right, y: top))
             p.closeSubpath()
             return p
         }
     }
 
+    /// Where it is and how deep each move in their own time.
+    private struct Place: View, Animatable {
+        var x: CGFloat
+        let isOn: Bool
+        var animatableData: CGFloat { get { x } set { x = newValue } }
+        var body: some View {
+            Bump(x: x, depth: isOn ? 8 : 0).fill(.black).animation(Motion.move, value: isOn)
+        }
+    }
+
     var body: some View {
-        let isOn = trail.isInside && isClosed && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        Bump(depth: isOn ? 8 : 0)
-            .fill(.black)
-            .frame(width: 84, height: 12)
-            .offset(x: min(max(trail.x, -max(reach, 0)), max(reach, 0)))
+        Place(x: trail.x, isOn: trail.isInside && isClosed && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+            .frame(width: max(edge, 0), height: 12)
             .opacity(isClosed ? 1 : 0)
             // Runs after the pointer a little, like something soft.
-            .animation(.interactiveSpring(response: 0.2, dampingFraction: 0.86), value: trail.x)
-            .animation(Motion.move, value: isOn)
+            .animation(trail.isNew ? nil : .interactiveSpring(response: 0.2, dampingFraction: 0.86), value: trail.x)
     }
 }
 

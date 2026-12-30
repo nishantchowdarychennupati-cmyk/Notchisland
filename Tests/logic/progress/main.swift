@@ -22,4 +22,20 @@ for f in stride(from: 20.0, to: 180, by: 7) { bar.show(f, of: 200, isMoving: fal
 bar.show(100, of: 200, isMoving: true, color: "pink"); clock += 10; bar.bounds.size.width = 600; bar.layout(); check(near(width(), 330), "wider: \(width())"); bar.fill.anim = nil; clock += 10; bar.viewDidMoveToWindow(); check(near(width(), 360), "back in its window")
 // The end, another song, and no length at all
 clock += 200; check(near(width(), 600), "full at the end"); bar.show(200, of: 200, isMoving: true, color: "pink"); check(near(width(), 600), "stays full"); bar.show(0, of: 180, isMoving: true, color: "blue"); check(near(width(), 0) && bar.fill.backgroundColor == "blue", "next song from the start, without sliding back"); bar.show(5, of: 0, isMoving: true, color: "blue"); check(width() == 0, "no length, no bar")
+// The swelling that shows where the pointer is behind the camera: never past the straight part of the edge, and it goes along without a jump.
+var past = false, jump = 0.0, narrow = false
+for edge in stride(from: 32.0, through: 420, by: 7.7) {
+    var before: (Double, Double, Double)?
+    for x in stride(from: -260.0, through: 260, by: 0.5) {
+        guard let p = Swelling.place(CGFloat(x), on: CGFloat(edge)) else { narrow = true; continue }
+        let (m, l, r) = (Double(p.x), Double(p.left), Double(p.right))
+        if m - l < -edge / 2 - 0.001 || m + r > edge / 2 + 0.001 || l < 15.99 || r < 15.99 { past = true }
+        if let b = before { jump = max(jump, abs(m - b.0), abs(l - b.1), abs(r - b.2)) }
+        before = (m, l, r)
+    }
+}
+check(!past && !narrow, "stays between the corners"); check(jump <= 0.501, "without a jump: \(jump)")
+if let p = Swelling.place(0, on: 154.4) { check(p.x == 0 && p.left == 42 && p.right == 42, "even on both sides in the middle") }
+if let p = Swelling.place(90, on: 154.4) { check(near(Double(p.x), 61.2, 0.01) && p.right == 16 && p.left == 42, "squeezed at the corner") }
+check(Swelling.place(0, on: 31) == nil, "nothing where there's no room")
 print("\(ran - bad)/\(ran) passed")

@@ -218,8 +218,18 @@ final class IslandMotion: ObservableObject {
 
 /// Where the pointer is while it's behind the camera, measured from the middle of the notch. Only the swelling there follows it.
 final class PointerTrail: ObservableObject {
-    @Published var x: CGFloat = 0
-    @Published var isInside = false
+    @Published private(set) var x: CGFloat = 0
+    @Published private(set) var isInside = false
+    private var entered = Date.distantPast
+    /// It has only just gone in: it swells right there, and doesn't come over from where it was the last time.
+    var isNew: Bool { Date().timeIntervalSince(entered) < 0.05 }
+
+    /// Nil: it isn't behind the camera.
+    func follow(_ now: CGFloat?) {
+        if now != nil, !isInside { entered = Date() }
+        if let now, now != x { x = now }
+        if isInside != (now != nil) { isInside = now != nil }
+    }
 }
 
 /// How far a swipe is between two tabs. Only the tab bar follows it.
