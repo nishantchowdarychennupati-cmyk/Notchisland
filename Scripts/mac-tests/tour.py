@@ -59,6 +59,16 @@ def strip(name,nth=0,seconds=0.6,count=20,cols=5,scale='0.5',lead=0.05):
     for i in ([nth] if isinstance(nth,int) else nth):
         if i<len(runs): a=runs[i][0][0]-lead; run('./frames','shots/%s.mov'%name,'shots/film-%s-%d.png'%(name,i),str(a),str(a+seconds),str(count),str(cols),scale,t=80)
 part=sys.argv[1]
+# (Without AppleScript: on macOS 27 the test isn't allowed to use it with Music.)
+helper=lambda *a: run('/usr/bin/perl',APP+'/Contents/Resources/mediaremote-adapter.pl',APP+'/Contents/Frameworks/MediaRemoteAdapter.framework',*a)
+def playing():
+    try: j=json.loads(helper('get','--micros')); return j if isinstance(j,dict) else {}
+    except ValueError: return {}
+def music_pid(): return run('pgrep','-x','Music').split('\n')[0]
+def answer(button='^(Allow|OK)$'):
+    for x in run('pgrep','-x','UserNotificationCenter').split():
+        r=run('./ui','press',x,button,t=40)
+        if 'pressed' in r: say('macOS asked:',r); return True
 if part=='motion':
     start(visualizerReactive=False); say(mouse('calm')); url('notchisland://open?tab=controls'); time.sleep(1.5); url('notchisland://close'); time.sleep(1.5); away()
     film('open',5,lambda:(mouse('move',W/2,70,0.05),mouse('move',W/2,5,0.25),time.sleep(1.8),mouse('move',W*0.5,H*0.8,0.2))); spring('open'); run('./frames','shots/open.mov','shots/film-open.png','1.2','2.4','24','4','0.5',t=60)
@@ -443,7 +453,7 @@ if part in ('allow','players'):
             for _ in range(3):
                 x=run('./ui','press',run('pgrep','-x','Music').split('\n')[0],'Start Listening|^Continue'); say('its welcome:',x); time.sleep(2)
                 if x.startswith('none'): break
-            shot('pl-0-welcome'); url('notchisland://settings?page=permissions'); time.sleep(2.5); say('while it is open: the line',first(),'|',len(rows()),'buttons'); run('osascript','-e','tell application "Music" to quit'); time.sleep(4); url('notchisland://settings?page=permissions'); time.sleep(2.5)
+            shot('pl-0-welcome'); url('notchisland://settings?page=permissions'); time.sleep(2.5); say('while it is open: the line',first(),'|',len(rows()),'buttons'); say(run('./ui','menu',music_pid(),'^Quit Music')); time.sleep(4); url('notchisland://settings?page=permissions'); time.sleep(2.5)
             r=rows(); say('after quitting it: Music:',music(),'| last used:',used(),'| the line',first(),'|',len(r),'buttons'); shot('pl-0-used')
         for name,button in (('pl-5-no','^Don.t Allow'),('pl-6-yes','^(Allow|OK)$')):
             r=rows(); f=fronts(14); follow(lambda: ui('press',r[8]),14); say('   in front:',f()); say('Music:',run('pgrep','-l','-x','Music') or 'closed','| on screen:',showing()); [say('   can be pressed there:',[l.split('\t')[3] for l in run('./ui','list',x,t=40).splitlines() if len(l.split('\t'))>3]) for x in run('pgrep','-x','UserNotificationCenter').split()]
@@ -471,23 +481,30 @@ if part in ('allow','players'):
     r=rows(); say(ui('press',r[0]) if r else 'none'); time.sleep(6.5); shot('al-new-7-screen'); say('page:',title()); run('pkill','-x','System Settings'); run('defaults','delete',D,'pretendNewLists')
 if part=='quits':
     # A player you quit has to stay away. (A script sent to it just then would start it again.) The first two times without NotchIsland, to compare. After part music.
-    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); ps=lambda: run('pgrep','-x','Music').split(); back=0; tell=lambda w: run('osascript','-e','tell application "Music" to '+w)
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); ps=lambda: run('pgrep','-x','Music').split(); back=0; answer('^Don.t Allow')
     for n in range(14):
         if n==2: start(expandedWidth=860,contentHeight=150)
         elif n<2: quit()
-        tell('play (first track of library playlist 1)'); time.sleep(3.2+n%3*.7)
-        if n in (5,9): tell('pause'); time.sleep(1)
-        state=tell('get player state as string'); isOpen=n>2 and n%2==0
+        run('open','-g','-a','Music','ci/song.m4a',t=40); time.sleep(4.5+n%3*.7)
+        if n==2: time.sleep(2); answer(); time.sleep(3)
+        if n in (5,9): helper('send','1'); time.sleep(1)
+        j=playing(); state='playing' if j.get('playing') else 'not playing'; isOpen=n>2 and n%2==0
         if isOpen: url('notchisland://open?tab=home'); time.sleep(1.5+n*.83%2.4); shot('quits-%d'%n,TOP)
-        was=ps(); out=[]; last=was; t=time.time(); q=subprocess.Popen(['osascript','-e','tell application "Music" to quit'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+        was=ps(); out=[]; last=was; t=time.time(); q=subprocess.Popen(['./ui','menu',was[0] if was else '0','^Quit Music'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         while time.time()-t<8:
             now=ps()
             if now!=last: out.append('%.1f s: %s'%(time.time()-t,' '.join(now) or 'gone')); last=now
             time.sleep(.06)
-        back+=bool(last); say('quit',n+1,'without NotchIsland' if n<2 else 'island open' if isOpen else 'island closed','|',state,'| was',' '.join(was),'→',' | '.join(out) or 'still there','→ CAME BACK' if last else '→ stays away')
+        back+=bool(last) and bool(out); say('quit',n+1,'without NotchIsland' if n<2 else 'island open' if isOpen else 'island closed','|',state,j.get('title'),'|',q.communicate()[0].strip(),'| was',' '.join(was),'→',' | '.join(out) or 'still there','→ stays away' if not last else '→ CAME BACK' if out else '')
         if isOpen: shot('quits-%d-after'%n,TOP); url('notchisland://close')
         run('pkill','-x','Music'); time.sleep(1.5)
     say('came back',back,'times of 14')
+if part=='sysplay':
+    # What macOS itself says about the song that's playing, and what the island shows of it when it may not ask Music. After part music.
+    U=HOME+'/Library/Application Support/com.apple.TCC/TCC.db'; quit(); answer('^Don.t Allow'); run('open','-g','-a','Music','ci/song.m4a',t=40)
+    for i in range(4): time.sleep(2); j=playing(); say({k:len(v) if k=='artworkData' and v else v for k,v in j.items() if k!='supportedCommands'},'commands',[c.get('id') for c in j.get('supportedCommands') or [] if c.get('enabled',True)])
+    say('may not ask Music:',run('sudo','sqlite3',U,"UPDATE access SET auth_value=0 WHERE client='local.notchisland.app' AND service='kTCCServiceAppleEvents'") or 'done'); run('sudo','killall','tccd'); time.sleep(1); start(expandedWidth=860,contentHeight=150); time.sleep(2); answer('^Don.t Allow'); time.sleep(1)
+    url('notchisland://open?tab=home'); time.sleep(2.5); shot('sysplay',TOP); url('notchisland://close'); time.sleep(1.5); shot('sysplay-closed',TOP); run('pkill','-x','Music')
 if part=='hid':
     # What VoiceOver can reach: with the pointer on the icon of a page that isn't showing, that page is prepared, but it isn't there yet.
     for s in ('Calendar','Reminders','BluetoothAlways'): run('tccutil','reset',s,D)

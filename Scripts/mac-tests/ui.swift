@@ -1,5 +1,6 @@
 // Test only: sees NotchIsland the way VoiceOver does, and presses its buttons.
 // ui list <pid> · ui press <pid> <words or #number> · ui windows <pid> · ui state <pid>
+// ui menu <pid> <words>: chooses an item of its menus.
 // ui switch <pid> <words>: the switch on the same line as these words, as in the lists of System Settings: says how it is, and presses it (not with "look" after it).
 import AppKit
 let a = CommandLine.arguments, pid = pid_t(a[2])!, app = AXUIElementCreateApplication(pid)
@@ -19,6 +20,17 @@ func walk(_ e: AXUIElement, _ depth: Int, _ window: String) {
         items.append(Item(e: e, role: String(role.dropFirst(2)), label: (own.isEmpty ? text(e, 0) : own).joined(separator: " ").prefix(70).description, help: (get(e, kAXHelpAttribute) as? String ?? "").prefix(110).description, value: "\(get(e, "AXValue") ?? "" as AnyObject)".prefix(30).description, on: (get(e, kAXEnabledAttribute) as? Bool) ?? true, box: frame(e), window: window))
     }
     for c in get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { walk(c, depth + 1, window) }
+}
+// An item of the app's menus, as if chosen there. (It needs no permission of its own to control that app.)
+if a[1] == "menu" {
+    func find(_ e: AXUIElement, _ depth: Int) -> AXUIElement? {
+        if get(e, kAXRoleAttribute) as? String == "AXMenuItem", (get(e, kAXTitleAttribute) as? String)?.range(of: a[3], options: .regularExpression) != nil { return e }
+        guard depth < 4 else { return nil }
+        for c in get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { if let hit = find(c, depth + 1) { return hit } }
+        return nil
+    }
+    guard let bar = get(app, kAXMenuBarAttribute), let hit = find(bar as! AXUIElement, 0) else { print("none: \(a[3])"); exit(1) }
+    let title = get(hit, kAXTitleAttribute) as? String ?? ""; print("chose \(title) → \(AXUIElementPerformAction(hit, kAXPressAction as CFString).rawValue)"); exit(0)
 }
 var roots: [(AXUIElement, String)] = []
 func add(_ e: AXUIElement, _ name: String) { if !roots.contains(where: { CFEqual($0.0, e) }) { roots.append((e, name)) } }
