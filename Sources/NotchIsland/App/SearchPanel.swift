@@ -184,7 +184,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         guard watchers.isEmpty else { return }
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         watchers = [
-            NSEvent.addGlobalMonitorForEvents(matching: clicks.union(.mouseMoved)) { [weak self] in $0.type == .mouseMoved ? self?.letThrough() : self?.hide() },
+            NSEvent.addGlobalMonitorForEvents(matching: clicks.union(.mouseMoved)) { [weak self] in $0.type == .mouseMoved ? self?.letThrough() : self?.clickedElsewhere() },
             NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseUp]) { [weak self] in self?.letThrough(); return $0 }
         ].compactMap { $0 }
     }
@@ -193,8 +193,14 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         // (Not while something is dragged out of it.)
         guard let panel, state.isShown, NSEvent.pressedMouseButtons == 0 else { return }
         let mouse = NSEvent.mouseLocation, size = state.size
-        let isBeside = abs(mouse.x - panel.frame.midX) > size.width / 2 + state.flare || mouse.y < panel.frame.maxY - size.height || mouse.y > panel.frame.maxY + 1
+        let isBeside = abs(mouse.x - panel.frame.midX) > size.width / 2 + state.flare || mouse.y < panel.frame.maxY - size.height || mouse.y > panel.frame.maxY - state.gap + 1
         if panel.ignoresMouseEvents != isBeside { panel.ignoresMouseEvents = isBeside }
+    }
+
+    /// As a rule the click gives the keyboard to another window, and that puts Search away. One in the Dock doesn't, for example.
+    /// (Never at once: the app you were in would be brought back while you're clicking on another one.)
+    private func clickedElsewhere() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.hide() }
     }
 
     private func showLetters(_ isVisible: Bool, over seconds: Double = 0.12) {
