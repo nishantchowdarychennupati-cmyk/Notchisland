@@ -154,4 +154,8 @@ enum Front {
         guard let url = app.bundleURL, url.pathExtension == "app" else { app.activate(); return }
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
+
+    /// Opens a file or a link. (`NSWorkspace.open(_:)` waits until the app it belongs to is there, and the island would stand still
+    /// in the middle of closing.)
+    static func open(_ url: URL) { NSWorkspace.shared.open(url, configuration: NSWorkspace.OpenConfiguration()) }
 }

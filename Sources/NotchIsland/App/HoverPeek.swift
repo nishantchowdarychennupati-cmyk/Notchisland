@@ -49,8 +49,20 @@ final class HoverPeek {
 
     private func show(_ url: URL) {
         currentURL = url
+        guard ShelfStore.isFolder(url) else { return show(url, holding: nil) }
+        // (A folder can hold thousands of files, or be on another computer: it's read first, and shown then.)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let all = ShelfStore.contents(of: url)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, currentURL == url else { return }
+                show(url, holding: all)
+            }
+        }
+    }
+
+    private func show(_ url: URL, holding: [URL]?) {
         let panel = self.panel ?? makePanel()
-        let host = NSHostingView(rootView: HoverPeekView(url: url))
+        let host = NSHostingView(rootView: HoverPeekView(url: url, holding: holding))
         let size = host.fittingSize
         host.frame = NSRect(origin: .zero, size: size)
         panel.contentView = host
@@ -88,11 +100,13 @@ final class HoverPeek {
 
 private struct HoverPeekView: View {
     let url: URL
+    /// What's in it, if it's a folder.
+    let holding: [URL]?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if ShelfStore.isFolder(url) {
-                folder
+            if let holding {
+                folder(holding.prefix(12))
             } else {
                 FileThumbnail(url: url, size: 220)
                     .frame(width: 220, height: 220)
@@ -113,9 +127,8 @@ private struct HoverPeekView: View {
         .fixedSize()
     }
 
-    private var folder: some View {
-        let items = ShelfStore.contents(of: url)
-        return VStack(alignment: .leading, spacing: 4) {
+    private func folder(_ items: ArraySlice<URL>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             if items.isEmpty {
                 Text("Empty folder — drop files onto it")
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
@@ -136,9 +149,9 @@ private struct HoverPeekView: View {
     private var details: String {
         let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .localizedTypeDescriptionKey])
         var parts: [String] = []
-        if let type = values?.localizedTypeDescription { parts.append(type) }
-        if ShelfStore.isFolder(url) {
-            parts.append("\(ShelfStore.contents(of: url, limit: 999).count) items")
+        if holding == nil, let type = values?.localizedTypeDescription { parts.append(type) }
+        if let holding {
+            parts.append(holding.count == 1 ? "1 item" : "\(holding.count.formatted()) items")
         } else if let size = values?.fileSize {
             parts.append(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
         }

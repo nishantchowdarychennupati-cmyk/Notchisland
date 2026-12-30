@@ -220,10 +220,10 @@ struct CaptureStrip: View {
                     .frame(width: thumbSize, height: thumbSize)
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                     .contentShape(Rectangle())
-                    .onTapGesture { NSWorkspace.shared.open(item.url) }
+                    .onTapGesture { Front.open(item.url) }
                     .onDrag { FileDrag.provider(for: item.url) }
                     .contextMenu {
-                        Button("Open") { NSWorkspace.shared.open(item.url) }
+                        Button("Open") { Front.open(item.url) }
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
                         Button("Copy") { FileDrag.copy([item.url]) }
                         if FileTools.isImage(item.url) { Button("Pin to the Screen") { PinBoard.shared.pin(item.url) } }
@@ -233,7 +233,7 @@ struct CaptureStrip: View {
                     .help(item.url.lastPathComponent)
                     .transition(.scale.combined(with: .opacity))
                 }
-                Button { NSWorkspace.shared.open(folder) } label: {
+                Button { Front.open(folder) } label: {
                     Image(systemName: "folder.fill")
                         .font(.system(size: 12))
                         .frame(width: thumbSize, height: thumbSize)

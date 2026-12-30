@@ -85,10 +85,10 @@ final class ShelfStore: ObservableObject, @unchecked Sendable {
         objectWillChange.send()
     }
 
-    /// Files inside a folder, for the preview.
-    static func contents(of folder: URL, limit: Int = 12) -> [URL] {
+    /// Files inside a folder, for the preview. (Not on the main queue: there can be a great many.)
+    static func contents(of folder: URL) -> [URL] {
         let list = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
-        return Array(list.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }.prefix(limit))
+        return list.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
 
     /// AirDrops files straight away without keeping them on the shelf (the AirDrop drop zone).

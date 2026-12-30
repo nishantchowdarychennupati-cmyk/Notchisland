@@ -24,13 +24,16 @@ func CGImageSourceCreateThumbnailAtIndex(_ s: Int, _ i: Int, _ o: [String: Any])
 var world: [String: (playing: Bool, title: String, pos: Double)] = [:]
 enum Front { static var guest: String? }
 enum WhatsNewView { static var isDue = false }
-/// macOS's permission for a player. Asked about one that's open, it waits for an answer, as you'd take your time.
+enum PermissionRepair { static func clear(_ services: [String]) {} }
+/// macOS's permission for a player. Asked about one that's open, it waits for an answer, as you'd take your time. And as long as it's
+/// asking, whoever only looks waits as well.
 final class PermissionCenter { enum State { case allowed, notAsked, denied, unknown }; static let shared = PermissionCenter(); var looks = 0; func refresh() { looks += 1 }
-  static let gate = NSCondition(); static var undecided: Set<String> = [], refused: Set<String> = [], questions = 0
-  static func answer(_ yes: Bool, _ app: String) { gate.lock(); undecided.remove(app); if !yes { refused.insert(app) }; gate.broadcast(); gate.unlock() }
+  static let gate = NSCondition(); static var undecided: Set<String> = [], refused: Set<String> = [], isOpen: Set<String> = [], questions = 0
+  static func answer(_ yes: Bool, _ app: String) { gate.lock(); undecided.remove(app); isOpen.remove(app); if !yes { refused.insert(app) }; gate.broadcast(); gate.unlock() }
   static func player(_ app: String, asking: Bool) -> State { gate.lock(); defer { gate.unlock() }
     guard running.contains(app) else { return .unknown }
-    if asking, undecided.contains(app) { questions += 1; while undecided.contains(app) { gate.wait() } }
+    if asking, undecided.contains(app) { questions += 1; isOpen.insert(app) }
+    while isOpen.contains(app) { gate.wait() }
     return undecided.contains(app) ? .notAsked : refused.contains(app) ? .denied : .allowed } }
 /// How many scripts reached a player, and which players one of them has started. (On a Mac any script to a closed one does.)
 var asked = 0, started: [String] = []

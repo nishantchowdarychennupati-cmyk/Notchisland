@@ -41,7 +41,7 @@ enum DropAction: String, CaseIterable, Identifiable {
         case .airdrop:
             shelf.airDrop(urls)
         case .open:
-            urls.forEach { NSWorkspace.shared.open($0) }
+            urls.forEach { Front.open($0) }
         case .zip:
             run { compress(urls) } then: { result in finish([result], shelf: shelf) }
         case .pdf:

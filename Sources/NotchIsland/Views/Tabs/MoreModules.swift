@@ -601,7 +601,7 @@ struct CodeView: View {
     }
 
     private func row(_ pr: CodeHostingService.PullRequest) -> some View {
-        Button { NSWorkspace.shared.open(pr.url) } label: {
+        Button { Front.open(pr.url) } label: {
             HStack(spacing: 5) {
                 Circle().fill(color(pr.checks)).frame(width: 8, height: 8)
                 VStack(alignment: .leading, spacing: 0) {

@@ -457,7 +457,7 @@ struct ClipCard: View {
                 }
             }
             if item.kind == .link, let url = URL(string: item.text) {
-                Button("Open Link") { NSWorkspace.shared.open(url) }
+                Button("Open Link") { Front.open(url) }
             }
             if let onCode { Button("Show QR Code", action: onCode) }
             if item.kind == .image, let url = item.imageURL { Button("Pin to the Screen") { PinBoard.shared.pin(url) } }

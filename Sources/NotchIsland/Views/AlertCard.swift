@@ -390,7 +390,7 @@ struct AlertCardView: View {
             }
         case .event(let title, _):
             if let link = model.calendar.upcoming.first(where: { $0.title == title })?.link {
-                Button { NSWorkspace.shared.open(link); model.dismissPeek() } label: { Label("Join", systemImage: "video.fill") }
+                Button { Front.open(link); model.dismissPeek() } label: { Label("Join", systemImage: "video.fill") }
                     .buttonStyle(PillButtonStyle(tint: .green, prominent: true))
             }
         case .notice(let notice): NoticeButtons(model: model, notice: notice)
@@ -402,7 +402,7 @@ struct AlertCardView: View {
         case .drive(let name):
             if let drive = model.drive(named: name) {
                 HStack(spacing: 6) {
-                    Button("Open") { NSWorkspace.shared.open(drive.url); model.dismissPeek() }
+                    Button("Open") { Front.open(drive.url); model.dismissPeek() }
                         .buttonStyle(PillButtonStyle())
                     cardButton("eject.fill", "Eject") {
                         SystemWatch.eject(drive.url) { worked in

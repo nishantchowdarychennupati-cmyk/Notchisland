@@ -99,7 +99,7 @@ final class AgentMonitor: ObservableObject {
                 return
             }
         }
-        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
+        Front.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
     }
 
     // MARK: Hook setup

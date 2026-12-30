@@ -417,13 +417,16 @@ final class MediaController: ObservableObject {
     private func speak(to source: NowPlaying.Source, asks: Asks = .always, _ words: @escaping () -> Void) {
         queue.async { [weak self] in
             guard let self, let id = source.bundleID, !self.open.contains(source) else { return words() }
-            switch PermissionCenter.player(id, asking: false) {
-            case .allowed: self.open.insert(source); return words()
-            case .denied, .unknown: return words()
-            case .notAsked: break
+            let others = self.waiting[source] ?? []
+            // (Once it's asking, even looking would wait here for your answer.)
+            if others.isEmpty {
+                switch PermissionCenter.player(id, asking: false) {
+                case .allowed: self.open.insert(source); return words()
+                case .denied, .unknown: return words()
+                case .notAsked: break
+                }
             }
             // (Somebody who only wants to know what's on doesn't have to wait twice.)
-            let others = self.waiting[source] ?? []
             guard asks == .always || (asks == .once && others.isEmpty) else { return }
             self.waiting[source] = others + [words]
             guard others.isEmpty else { return }
@@ -859,17 +862,11 @@ final class MediaController: ObservableObject {
 
     /// Asks macOS to ask you again: an old answer, or one from before an update, is cleared first.
     func askForPermission() {
-        guard let id = Bundle.main.bundleIdentifier else { return }
         trouble = nil
         isGuiding = false
         queue.async { [weak self] in
             self?.open = []
-            let tool = Process()
-            tool.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
-            tool.arguments = ["reset", "AppleEvents", id]
-            tool.standardOutput = FileHandle.nullDevice
-            tool.standardError = FileHandle.nullDevice
-            if (try? tool.run()) != nil { tool.waitUntilExit() }
+            PermissionRepair.clear(["AppleEvents"])
             DispatchQueue.main.async { self?.refusals = []; self?.refreshAll() }
         }
     }

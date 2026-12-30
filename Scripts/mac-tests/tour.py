@@ -76,6 +76,11 @@ def answer(button='^(Allow|OK)$'):
     for x in run('pgrep','-x','UserNotificationCenter').split():
         r=run('./ui','press',x,button,t=40)
         if 'pressed' in r: say('macOS asked:',r); return True
+def nothing_allowed():
+    # (tccutil leaves what was written into the list from outside.)
+    quit(); run('pkill','-x','System Settings'); run('pkill','-x','universalAccessAuthWarn')
+    for d in ('/Library/Application Support/com.apple.TCC/TCC.db',HOME+'/Library/Application Support/com.apple.TCC/TCC.db'): run('sudo','sqlite3',d,"DELETE FROM access WHERE client='local.notchisland.app'")
+    run('sudo','killall','tccd'); time.sleep(1.5)
 if part=='motion':
     start(visualizerReactive=False); say(mouse('calm')); url('notchisland://open?tab=controls'); time.sleep(1.5); url('notchisland://close'); time.sleep(1.5); away()
     film('open',5,lambda:(mouse('move',W/2,70,0.05),mouse('move',W/2,5,0.25),time.sleep(1.8),mouse('move',W*0.5,H*0.8,0.2))); spring('open'); run('./frames','shots/open.mov','shots/film-open.png','1.2','2.4','24','4','0.5',t=60)
@@ -628,6 +633,75 @@ if part=='late':
         run('open',APP); time.sleep(6.5); say(name,'start:',is_on(),'| macOS asks over it:',asks()); shot('late-'+name)
         for s in steps: say(ui('press',s)); time.sleep(1.5)
         time.sleep(2); say('once it has closed, macOS asks:',asks()); shot('late-%s-asks'%name); answer(); time.sleep(2.5); url('notchisland://open?tab=home'); time.sleep(2.2); shot('late-%s-allowed'%name,TOP); say('   then:',is_on(),'| macOS asks:',asks(),'|',[l.split('\t')[3] for l in ui('list').splitlines() if len(l.split('\t'))>3][:24])
+if part=='busy':
+    # A song is on and macOS is still asking about Music, while you press the other buttons on the page about permissions: none of them may
+    # wait for that answer. (And where the app's own queues are meanwhile.) After part music.
+    asks=lambda: [' / '.join(l.split('\t')[3] for l in run('./ui','list',x,t=40).splitlines() if len(l.split('\t'))>3) for x in run('pgrep','-x','UserNotificationCenter').split()]
+    def queues():
+        run('sample',pid(),'1','-file','/tmp/queues.txt',t=60); name=None; out={}
+        for l in open('/tmp/queues.txt',errors='replace'):
+            if 'Binary Images' in l: break
+            h=re.search(r'Thread_\w+.*?(notchisland\.[\w.]+)',l)
+            if h: name=h.group(1); out[name]=[]; continue
+            if 'Thread_' in l: name=None; continue
+            f=re.search(r'(\d+)\s+(\S.*?)\s+\(in ',l)
+            if name and f and re.search('AEDetermine|waitUntilExit|TCCAccess|refresh|clear|askAbout|speak|queryApple',f.group(2)): out[name].append(f.group(1)+' '+f.group(2)[:70])
+        return {k:' > '.join(v[:6]) for k,v in out.items() if v} or 'none of its own waits'
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); nothing_allowed(); play_song(); start(expandedWidth=860,contentHeight=150); time.sleep(1.5); say('macOS asks:',asks()); url('notchisland://settings?page=permissions'); time.sleep(2.5); say('queues before:',queues())
+    t=time.time(); r=run('tccutil','reset','Accessibility','com.example.none',t=20); say('tccutil by itself: %.1f s'%(time.time()-t),r)
+    def buttons(): return [l.split('\t') for l in ui('list').splitlines() if len(l.split('\t'))>3 and re.match('Allow|Open Settings',l.split('\t')[3])]
+    say(len(buttons()),'buttons to allow'); w=subprocess.Popen(['./mouse','appear','9'],stdout=subprocess.PIPE,text=True); say(ui('press',buttons()[0][0])); time.sleep(2.5); say('queues, 2.5 s after the click:',queues()); shot('busy-1'); say('windows:',w.communicate()[0].strip().replace('\n',' | ')); shot('busy-2'); say(len(buttons()),'buttons to allow')
+    say('macOS asks:',asks()); answer('^Don.t Allow'); time.sleep(4); shot('busy-3'); say('once Music has been answered, macOS asks:',asks(),'| on screen:',mouse('appear',.1).replace('\n',' | ')); say('queues after:',queues()); run('pkill','-x','System Settings'); run('pkill','-x','universalAccessAuthWarn')
+if part=='folder':
+    # A folder with very many files on the shelf: the pointer rests on it, and the app goes on answering while it's read. Then a folder that's
+    # watched: what appears in it comes onto the shelf.
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); B='/tmp/Many files'; run('rm','-rf',B,'/tmp/watched'); os.makedirs(B); os.makedirs('/tmp/watched')
+    for i in range(30000): open('%s/picture %05d.txt'%(B,i),'w').close()
+    start(expandedWidth=860,contentHeight=150,hoverPeek=True,shelfWatchFolder='/tmp/watched'); say('service:',mouse('service','Add to NotchIsland Shelf',B)); url('notchisland://open?tab=shelf'); time.sleep(2)
+    r=next((l.split('\t') for l in ui('list').splitlines() if 'Many files' in l),None); say('on the shelf:',r)
+    if r:
+        x,y=[int(v) for v in r[6].split(' ')[0].split(',')]; w,h=[int(v) for v in r[6].split(' ')[1].split('x')]; b=subprocess.Popen(['./beat',pid(),'4'],stdout=subprocess.PIPE,text=True); mouse('move',x+w/2,y+h/2,.2); time.sleep(3); shot('folder-peek'); say(b.communicate()[0].strip()[-240:])
+    for n in ('one.txt','two.txt'): open('/tmp/watched/'+n,'w').write('x'); time.sleep(.3)
+    time.sleep(2.2); shot('folder-watched',TOP); say('from the watched folder:',[l.split('\t')[3] for l in ui('list').splitlines() if re.search('one.txt|two.txt',l)]); url('notchisland://close'); run('rm','-rf',B)
+if part=='opens':
+    # A file from the shelf, a folder, a page and a file from Search, the licences from the settings, with the app they belong to closed: each comes
+    # to the front, and NotchIsland isn't held up while that app starts.
+    front=lambda: mouse('front').strip(); F=HOME+'/Desktop/Opened from the island.txt'; open(F,'w').write('Hello'); run('mdimport',F)
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); start(expandedWidth=860,contentHeight=150); time.sleep(3); mouse('service','Add to NotchIsland Shelf',F)
+    def opens(name,app,act,sec=9):
+        run('pkill','-x','TextEdit'); run('pkill','-x','Safari'); time.sleep(1.2); q=subprocess.Popen(['./beat',pid(),str(sec)],stdout=subprocess.PIPE,text=True); time.sleep(.5); act(); t=time.time(); came=None
+        while time.time()-t<sec-2:
+            if front()==app: came=time.time()-t; break
+            time.sleep(.05)
+        say(name,'→',app,'in front after %.1f s'%came if came is not None else 'NOT in front, but '+front(),'|',q.communicate()[0].strip()); shot('opens-'+name)
+    def shelf(): say(ui('press','Opened from the island'))
+    def search(words):
+        def act(): mouse('type',words); time.sleep(1.4); shot('opens-found-'+words[:4]); mouse('key',36)
+        return act
+    url('notchisland://open?tab=shelf'); time.sleep(1.5); opens('shelf','TextEdit',shelf); url('notchisland://close'); time.sleep(1)
+    for name,app,words in (('folder','Finder','downloads'),('page','Safari','apple.com'),('file','TextEdit','opened from')): run('open','-a','System Settings') if name=='folder' else None; time.sleep(3 if name=='folder' else 0); url('notchisland://search'); time.sleep(1.2); opens(name,app,search(words)); mouse('escape'); mouse('escape')
+    run('pkill','-x','System Settings'); url('notchisland://settings?page=about'); time.sleep(2.5); opens('licences','TextEdit',lambda:say(ui('press','^Licences'))); run('pkill','-x','TextEdit'); run('pkill','-x','Safari')
+if part=='each':
+    # Every other button on the page about permissions, one after another, with macOS's question left open for a while: the app goes on
+    # answering all the while, and the button is there again afterwards.
+    asks=lambda: [' / '.join(l.split('\t')[3] for l in run('./ui','list',x,t=40).splitlines() if len(l.split('\t'))>3) for x in run('pgrep','-x','UserNotificationCenter|CoreLocationAgent|universalAccessAuthWarn|NotificationCenter').split()]
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); nothing_allowed(); start(expandedWidth=860,contentHeight=150); url('notchisland://settings?page=permissions'); time.sleep(2.5)
+    def buttons(): return [l.split('\t') for l in ui('list').splitlines() if len(l.split('\t'))>3 and re.match('Allow|Open Settings',l.split('\t')[3])]
+    n=len(buttons()); say(n,'buttons to allow:',[b[3] for b in buttons()])
+    for i in range(2,n):
+        b=buttons()
+        if i>=len(b): break
+        # (Watched from before the click on. And for those that open System Settings: where the main thread is meanwhile.)
+        w=subprocess.Popen(['./mouse','appear','4'],stdout=subprocess.PIPE,text=True); q=subprocess.Popen(['./beat',pid(),'5'],stdout=subprocess.PIPE,text=True)
+        s=subprocess.Popen(['sample',pid(),'3','5','-mayDie','-file','shots/sample-each-%d.txt'%i],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) if i in (9,12) else None; time.sleep(.9 if s else .5); r=ui('press',b[i][0]); beat=q.communicate()[0].strip()
+        if s: s.wait(90)
+        new=[x for x in w.communicate()[0].strip().split('\n') if x[:1]=='+' and float(x[1:].split()[0])>.1]
+        say(i,r,'| new on screen:',new,'|',beat); shot('each-%d'%i); run('pkill','-x','System Settings')
+        for a in range(3):
+            if not answer('^(Don.t Allow|Deny|Cancel|OK)$'): break
+            time.sleep(.6)
+        time.sleep(.8)
+    say(len(buttons()),'buttons left:',[b[3] for b in buttons()]); shot('each-end')
 if part=='hid':
     # What VoiceOver can reach: with the pointer on the icon of a page that isn't showing, that page is prepared, but it isn't there yet.
     for s in ('Calendar','Reminders','BluetoothAlways'): run('tccutil','reset',s,D)

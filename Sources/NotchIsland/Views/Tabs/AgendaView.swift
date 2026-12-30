@@ -303,7 +303,7 @@ struct EventRow: View {
                         if let link = event.link,
                            event.start.timeIntervalSince(context.date) < 30 * 60, event.end > context.date {
                             Button {
-                                NSWorkspace.shared.open(link)
+                                Front.open(link)
                             } label: {
                                 Label("Join", systemImage: "video.fill")
                                     .font(.system(size: 10, weight: .bold))

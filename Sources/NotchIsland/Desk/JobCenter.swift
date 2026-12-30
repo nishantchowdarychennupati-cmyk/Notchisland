@@ -293,13 +293,20 @@ final class JobCenter: ObservableObject {
     func open(_ job: DeskJob) {
         if job.id.hasPrefix("agent-") { return agents.openTerminal() }
         if job.id == "xcode" { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dt.Xcode").first.map(Front.bring); return }
-        if job.id.hasPrefix("down-") { NSWorkspace.shared.open(FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]); return }
-        if let tty = job.tty, NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Terminal").first != nil {
+        if job.id.hasPrefix("down-") { Front.open(FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]); return }
+        guard let tty = job.tty, NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Terminal").first != nil else { return Self.bringHost(of: job) }
+        // (Never on the main queue: the first time macOS asks whether NotchIsland may speak to Terminal, and the script waits for your answer.)
+        DispatchQueue.global(qos: .userInitiated).async {
             let device = (tty.hasPrefix("/dev/") ? tty : "/dev/" + tty).filter { $0.isLetter || $0.isNumber || $0 == "/" }
             let script = "with timeout of 3 seconds\ntell application \"Terminal\"\nrepeat with w in windows\nrepeat with t in tabs of w\nif tty of t is \"\(device)\" then\nset selected of t to true\nset index of w to 1\nactivate\nreturn true\nend if\nend repeat\nend repeat\nreturn false\nend tell\nend timeout"
             var error: NSDictionary?
             if NSAppleScript(source: script)?.executeAndReturnError(&error).booleanValue == true { return }
+            DispatchQueue.main.async { Self.bringHost(of: job) }
         }
+    }
+
+    /// The app a job was started from, whatever lies in between.
+    private static func bringHost(of job: DeskJob) {
         var pid = job.pid ?? 0, steps = 0
         while pid > 1, steps < 12 {
             if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular { Front.bring(app); return }

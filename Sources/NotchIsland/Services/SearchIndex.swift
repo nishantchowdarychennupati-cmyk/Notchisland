@@ -234,10 +234,10 @@ final class SearchIndex {
     func suggestions(_ count: Int) -> [Find] {
         var list: [Find] = []
         if let next = model.nextEvent, let link = next.link, next.start.timeIntervalSinceNow < 900 {
-            list.append(Find(id: "event:" + next.id, kind: .event, picture: .symbol("video.fill", .green), title: "Join \(next.title)", detail: EventRow.timeText(for: next, now: Date()), verb: "Join") { NSWorkspace.shared.open(link) })
+            list.append(Find(id: "event:" + next.id, kind: .event, picture: .symbol("video.fill", .green), title: "Join \(next.title)", detail: EventRow.timeText(for: next, now: Date()), verb: "Join") { Front.open(link) })
         }
         if let last = model.clipboard.items.first(where: { !$0.pinned }), last.kind == .link, Date().timeIntervalSince(last.date) < 600, let url = URL(string: last.text.trimmingCharacters(in: .whitespacesAndNewlines)), let host = url.host {
-            list.append(Find(id: "clip:open", kind: .clip, picture: .symbol("link", .cyan), title: "Open the link you copied", detail: host.replacingOccurrences(of: "www.", with: "")) { NSWorkspace.shared.open(url) })
+            list.append(Find(id: "clip:open", kind: .clip, picture: .symbol("link", .cyan), title: "Open the link you copied", detail: host.replacingOccurrences(of: "www.", with: "")) { Front.open(url) })
         }
         // (Not what asks first: nobody restarts twice in a row.)
         for id in memory.recent(12, without: ["app:", "emoji:"]) where list.count < count {
@@ -280,7 +280,7 @@ final class SearchIndex {
         // Opened lately: up to a tenth better.
         let fresh = used.map { max(0, 1 - Date().timeIntervalSince($0) / (30 * 86400)) } ?? 0
         return Find(id: "file:" + path, kind: .file, picture: .file(type), title: url.lastPathComponent, detail: folder == "~" ? "Home" : folder, score: match * Find.Kind.file.weight + 0.1 * fresh + (isOwn(path) ? 0.08 : -0.03 * Double(min(max(path.split(separator: "/").count - 5, 0), 6))),
-                    file: url, other: .init(verb: "Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }) { NSWorkspace.shared.open(url) }
+                    file: url, other: .init(verb: "Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }) { Front.open(url) }
     }
 
     /// Where people keep what they made themselves, rather than what some tool has put on the disk.
@@ -382,7 +382,7 @@ final class SearchIndex {
             }
         }
         if let site = Self.site(typed) {
-            list.append(Find(id: "answer:site", kind: .action, picture: .symbol("safari.fill", .blue), title: "Open \(site.host?.replacingOccurrences(of: "www.", with: "") ?? typed)", detail: "In your browser", score: 4) { NSWorkspace.shared.open(site) })
+            list.append(Find(id: "answer:site", kind: .action, picture: .symbol("safari.fill", .blue), title: "Open \(site.host?.replacingOccurrences(of: "www.", with: "") ?? typed)", detail: "In your browser", score: 4) { Front.open(site) })
         }
         if let word = Self.word(asked: typed), let meaning = Self.definition(of: word) {
             answer("word", "character.book.closed.fill", .brown, meaning, word, copy: meaning)
@@ -408,7 +408,7 @@ final class SearchIndex {
         }
         if list.isEmpty, best < 0.7, typed.count > 3, !typed.contains(" "), typed.allSatisfy(\.isLetter), let meaning = Self.definition(of: typed) {
             list.append(Find(id: "answer:word", kind: .answer, picture: .symbol("character.book.closed.fill", .brown), title: typed.capitalized, detail: meaning, verb: "Look Up", score: 0.28) {
-                if let url = URL(string: "dict://" + (typed.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? typed)) { NSWorkspace.shared.open(url) }
+                if let url = URL(string: "dict://" + (typed.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? typed)) { Front.open(url) }
             })
         }
         let isQuestion = VoiceIntent.isQuestion(typed)
@@ -476,7 +476,7 @@ final class SearchIndex {
         model.calendar.week.map { event in
             Find(id: "event:" + event.id, kind: .event, picture: .symbol(event.link == nil ? "calendar" : "video.fill", event.link == nil ? .red : .green), title: event.title,
                  detail: event.start.formatted(.dateTime.weekday(.wide).hour().minute()), verb: event.link == nil ? "Open" : "Join") {
-                if let link = event.link { NSWorkspace.shared.open(link) } else { Self.launch(URL(fileURLWithPath: "/System/Applications/Calendar.app")) }
+                if let link = event.link { Front.open(link) } else { Self.launch(URL(fileURLWithPath: "/System/Applications/Calendar.app")) }
             }
         }
     }
@@ -497,7 +497,7 @@ final class SearchIndex {
         /// Once the notch has closed again.
         func after(_ go: @escaping () -> Void) -> () -> Void { { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: go) } }
         func folder(_ id: String, _ title: String, _ symbol: String, _ path: String) -> Find {
-            Find(id: "do:" + id, kind: .command, picture: .symbol(symbol, .cyan), title: title, detail: "Folder") { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
+            Find(id: "do:" + id, kind: .command, picture: .symbol(symbol, .cyan), title: title, detail: "Folder") { Front.open(URL(fileURLWithPath: path)) }
         }
         let home = NSHomeDirectory()
         return [

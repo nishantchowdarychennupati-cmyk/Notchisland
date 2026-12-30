@@ -183,7 +183,7 @@ struct DashboardWidgetView: View {
         case .apps:
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2), spacing: 6) {
                 ForEach(prefs.pinnedApps.prefix(4), id: \.self) { path in
-                    Button { NSWorkspace.shared.open(URL(fileURLWithPath: path)) } label: {
+                    Button { Front.open(URL(fileURLWithPath: path)) } label: {
                         AppIcon(path: path).frame(width: 40, height: 40)
                     }
                     .buttonStyle(PressableStyle())

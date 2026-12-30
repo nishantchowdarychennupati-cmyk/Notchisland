@@ -156,10 +156,12 @@ final class PermissionCenter: ObservableObject {
     private var hasLooked = false
     private var hasCleared = false
     private var cancellables = Set<AnyCancellable>()
-    /// `tccutil` and looking things up, one after another.
+    /// `tccutil`, one after another.
     static let queue = DispatchQueue(label: "notchisland.permissions", qos: .userInitiated)
-    /// The question about a player waits for your answer, and nothing else has to wait with it.
-    private static let answers = DispatchQueue(label: "notchisland.permissions.players", qos: .userInitiated)
+    /// Everything about Music and Spotify. While macOS is asking about one of them, even looking waits for your answer, and nothing
+    /// else has to wait with it.
+    static let answers = DispatchQueue(label: "notchisland.permissions.players", qos: .userInitiated)
+    private var isLooking = false, looksAgain = false
 
     private init() {
         // Back from System Settings.
@@ -224,13 +226,22 @@ final class PermissionCenter: ObservableObject {
             }
             DispatchQueue.main.async { self?.take([.notifications: state]) }
         }
-        // (While macOS is asking about them, the answer comes by itself.)
+        lookAtPlayers()
+    }
+
+    /// (One look at a time, and one more if it was wanted meanwhile: while macOS is asking, it only comes back with your answer.)
+    private func lookAtPlayers() {
         guard !waiting.contains(.automation) else { return }
-        Self.queue.async { [weak self] in
+        guard !isLooking else { looksAgain = true; return }
+        isLooking = true
+        Self.answers.async { [weak self] in
             let state = Self.automation(asking: false), isEarly = state == .unknown && Self.lastPlayer == nil
             DispatchQueue.main.async {
-                self?.take([.automation: state])
-                if self?.hasNoPlayer != isEarly { self?.hasNoPlayer = isEarly }
+                guard let self else { return }
+                self.isLooking = false
+                self.take([.automation: state])
+                if self.hasNoPlayer != isEarly { self.hasNoPlayer = isEarly }
+                if self.looksAgain { self.looksAgain = false; self.lookAtPlayers() }
             }
         }
     }

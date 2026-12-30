@@ -121,7 +121,7 @@ final class ScreenCaptureService: NSObject, ObservableObject {
         }
         if destination == "both" { Self.copyImage(at: url, includeFile: true) {} }
         onCaptured?(url, false)
-        if prefs.captureOpenAfter { NSWorkspace.shared.open(url) }
+        if prefs.captureOpenAfter { Front.open(url) }
     }
 
     /// Puts the image on the clipboard (and the file too, so Finder and chat apps can paste it as a file).
@@ -357,7 +357,7 @@ final class ScreenCaptureService: NSObject, ObservableObject {
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
             if FileManager.default.fileExists(atPath: url.path) && size > 0 {
                 self.onCaptured?(url, true)
-                if self.prefs.captureOpenAfter { NSWorkspace.shared.open(url) }
+                if self.prefs.captureOpenAfter { Front.open(url) }
             } else if error != nil {
                 self.onMessage?("exclamationmark.triangle.fill", "Recording failed")
             }

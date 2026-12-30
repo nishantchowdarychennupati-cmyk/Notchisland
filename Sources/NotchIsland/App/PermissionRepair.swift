@@ -35,14 +35,13 @@ enum PermissionRepair {
             var stale: [String] = []
             if !OtherApps.areAllowed { stale.append("Accessibility") }
             if !CGPreflightScreenCaptureAccess() { stale.append("ScreenCapture") }
-            // Music and Spotify are asked for again only if the old answer no longer counts.
-            for app in ["com.apple.Music", "com.spotify.client"] where !NSRunningApplication.runningApplications(withBundleIdentifier: app).isEmpty {
-                let target = NSAppleEventDescriptor(bundleIdentifier: app)
-                guard let address = target.aeDesc, AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, false) == OSStatus(errAEEventNotPermitted) else { continue }
-                stale.append("AppleEvents")
-                break
-            }
             clear(stale)
+        }
+        // Music and Spotify are asked for again only if the old answer no longer counts.
+        PermissionCenter.answers.async {
+            if ["com.apple.Music", "com.spotify.client"].contains(where: { app in
+                !NSRunningApplication.runningApplications(withBundleIdentifier: app).isEmpty && PermissionCenter.player(app, asking: false) == .denied
+            }) { clear(["AppleEvents"]) }
         }
     }
 
@@ -55,8 +54,10 @@ enum PermissionRepair {
             tool.arguments = ["reset", service, id]
             tool.standardOutput = FileHandle.nullDevice
             tool.standardError = FileHandle.nullDevice
-            guard (try? tool.run()) != nil else { continue }
-            tool.waitUntilExit()
+            let done = DispatchSemaphore(value: 0)
+            tool.terminationHandler = { _ in done.signal() }
+            // (It takes a moment. Should it ever take longer, no button has to wait for it.)
+            if (try? tool.run()) != nil, done.wait(timeout: .now() + 3) == .timedOut { tool.terminate() }
         }
     }
 

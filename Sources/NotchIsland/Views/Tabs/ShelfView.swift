@@ -196,10 +196,10 @@ private struct RecentFileView: View {
         }
         .contentShape(Rectangle())
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hovering = h } }
-        .onTapGesture(count: 2) { NSWorkspace.shared.open(url) }
+        .onTapGesture(count: 2) { Front.open(url) }
         .onDrag { FileDrag.provider(for: url) }
         .contextMenu {
-            Button("Open") { NSWorkspace.shared.open(url) }
+            Button("Open") { Front.open(url) }
             Button("Add to Shelf", action: onAdd)
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             Button("Copy") { FileDrag.copy([url]) }
@@ -264,7 +264,7 @@ struct ShelfItemView: View {
             HoverPeek.shared.hovering(h ? url : nil)
         }
         .parallaxTilt(9)
-        .onTapGesture(count: 2) { NSWorkspace.shared.open(url) }
+        .onTapGesture(count: 2) { Front.open(url) }
         .onDrag {
             HoverPeek.shared.hide()
             return FileDrag.provider(for: url)
@@ -283,7 +283,7 @@ struct ShelfItemView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(url.lastPathComponent)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { NSWorkspace.shared.open(url) }
+        .accessibilityAction { Front.open(url) }
         .accessibilityAction(named: "Remove from the Shelf") { onRemove() }
     }
 }

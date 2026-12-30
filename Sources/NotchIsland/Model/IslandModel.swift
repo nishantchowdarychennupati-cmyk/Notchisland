@@ -627,7 +627,7 @@ final class IslandModel: ObservableObject {
         screenCapture.onCode = { [weak self] code in
             self?.notify(Notice(id: "code", symbol: "qrcode", color: .cyan, title: code.title, detail: code.detail,
                                 choices: code.link == nil ? [] : [.init(title: "Open", isMain: true)]), for: code.link == nil ? 5 : 12) { pressed in
-                if pressed == 0, let link = code.link { NSWorkspace.shared.open(link) }
+                if pressed == 0, let link = code.link { Front.open(link) }
             }
         }
         screenCapture.onMessage = { [weak self] symbol, text in
@@ -1533,12 +1533,12 @@ final class IslandModel: ObservableObject {
         case .downloaded:
             if let lastDownload { NSWorkspace.shared.activateFileViewerSelecting([lastDownload]) }
         case .captured:
-            if let lastCapture { NSWorkspace.shared.open(lastCapture.url) }
+            if let lastCapture { Front.open(lastCapture.url) }
         case .track: open(tab: .home)
         case .event: open(tab: .agenda)
         case .timerDone, .pomodoro: open(tab: .timer)
         case .charging, .lowBattery, .device, .accessoryLow: open(tab: .system)
-        case .drive(let name): if let drive = drive(named: name) { NSWorkspace.shared.open(drive.url) }
+        case .drive(let name): if let drive = drive(named: name) { Front.open(drive.url) }
         case .rain: open(tab: .world)
         case .morning: open(tab: .agenda)
         case .takeBreak: break

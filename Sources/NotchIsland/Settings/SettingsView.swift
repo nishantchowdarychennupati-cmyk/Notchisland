@@ -938,7 +938,7 @@ struct MirrorPane: View {
                 }
                 Button("Show") {
                     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-                    NSWorkspace.shared.open(url)
+                    Front.open(url)
                 }
             }
         }
@@ -1555,7 +1555,7 @@ struct AboutPane: View {
                         Text("Version \(updater.currentVersion)").foregroundStyle(.secondary)
                         HStack(spacing: 14) {
                             if let page = URL(string: "https://github.com/" + Updater.repository), !Updater.repository.isEmpty { Link("Releases", destination: page) }
-                            Button("Licences") { if let file = Bundle.main.url(forResource: "Licences", withExtension: "txt") { NSWorkspace.shared.open(file) } }.buttonStyle(.link)
+                            Button("Licences") { if let file = Bundle.main.url(forResource: "Licences", withExtension: "txt") { Front.open(file) } }.buttonStyle(.link)
                         }
                         .font(.callout)
                     }

@@ -191,7 +191,7 @@ private struct TokenField: View {
                 } else {
                     SecureField("", text: $token, prompt: Text("github_pat_…")).labelsHidden().frame(width: 200)
                     Button("Save") { Keychain.setToken(token); token = ""; hasToken = Keychain.token != nil }.disabled(token.isEmpty)
-                    Button("Create One…") { if let url = URL(string: "https://github.com/settings/personal-access-tokens/new") { NSWorkspace.shared.open(url) } }
+                    Button("Create One…") { if let url = URL(string: "https://github.com/settings/personal-access-tokens/new") { Front.open(url) } }
                 }
             }
         }
@@ -341,6 +341,6 @@ struct CapturePane: View {
 
     private func reveal(_ folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        NSWorkspace.shared.open(folder)
+        Front.open(folder)
     }
 }

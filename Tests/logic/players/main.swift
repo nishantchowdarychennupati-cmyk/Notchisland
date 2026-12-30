@@ -92,4 +92,9 @@ do { let id = "com.apple.Music", centre = PermissionCenter.shared; typealias C =
   // Play pressed while nothing is known yet: the question first, then it plays.
   running = [id]; world = ["Music": (false, "Pressed", 0)]; C.undecided = [id]; C.questions = 0; log = []; WhatsNewView.isDue = true; let p = MediaController(prefs: Preferences()); spin(0.1); p.start(.music); spin(0.3); eq(C.questions, 1, "a press asks, guide or not"); eq(log, [], "nothing yet")
   C.answer(true, id); spin(0.4); eq(log, ["Music play"], "it plays after the answer"); eq(p.current?.isPlaying, true, "and shows it"); WhatsNewView.isDue = false }
+// While macOS is asking about one player, the other goes on answering.
+do { let id = "com.apple.Music", other = "com.spotify.client"; typealias C = PermissionCenter
+  running = [id, other]; world = ["Music": (false, "Asked about", 0), "Spotify": (false, "Free", 0)]; C.undecided = [id]; C.questions = 0; log = []; let k = MediaController(prefs: Preferences()); spin(0.1); k.start(.music); spin(0.3); eq(C.questions, 1, "the question is open")
+  k.refreshAll(); spin(0.2); k.start(.spotify); spin(0.4); eq(log, ["Spotify play"], "Spotify plays, with the question about Music open"); eq(k.current?.source, .spotify, "and is shown")
+  C.answer(true, id); spin(0.4); eq(log.contains("Music play"), true, "and Music, once you've answered") }
 print(bad == 0 ? "ALL \(n) PASS" : "\(bad) of \(n) failed")

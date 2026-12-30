@@ -352,7 +352,7 @@ final class Assistant: ObservableObject {
             }
             if let next = model.nextEvent {
                 answer(Reply(symbol: "calendar", color: .red, title: next.title, text: EventRow.timeText(for: next, now: Date()), action: next.link == nil ? nil : "Join"), for: 7) {
-                    if let link = next.link { NSWorkspace.shared.open(link) }
+                    if let link = next.link { Front.open(link) }
                 }
             } else {
                 answer(Reply(symbol: "calendar", color: .red, title: "Nothing else coming up"))
@@ -431,7 +431,7 @@ final class Assistant: ObservableObject {
                 NSWorkspace.shared.openApplication(at: app.url, configuration: .init())
                 self.answer(Reply(symbol: "arrow.up.forward.app.fill", color: .blue, title: "Opening \(app.name)"), for: 2)
             } else if let site = SpokenName.site(name) {
-                NSWorkspace.shared.open(site.url)
+                Front.open(site.url)
                 self.answer(Reply(symbol: "safari.fill", color: .blue, title: "Opening \(site.name)"), for: 2)
             } else {
                 self.answer(Reply(symbol: "questionmark.app", color: .orange, title: "I couldn’t find “\(name)”", action: "Search the Web"), for: 7) { Self.search(name) }
@@ -581,7 +581,7 @@ final class Assistant: ObservableObject {
     static func search(_ words: String) {
         var link = URLComponents(string: "https://www.google.com/search")
         link?.queryItems = [URLQueryItem(name: "q", value: words)]
-        if let url = link?.url { NSWorkspace.shared.open(url) }
+        if let url = link?.url { Front.open(url) }
     }
 
     /// Summarises, rewrites, corrects or answers a piece of text and puts the result on the clipboard.

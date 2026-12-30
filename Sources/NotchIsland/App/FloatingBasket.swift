@@ -498,7 +498,7 @@ private struct BasketView: View {
         .contentShape(Rectangle())
         .onHover { HoverPeek.shared.hovering($0 ? url : nil) }
         .parallaxTilt(9)
-        .onTapGesture(count: 2) { NSWorkspace.shared.open(url) }
+        .onTapGesture(count: 2) { Front.open(url) }
         .onDrag {
             HoverPeek.shared.hide()
             return FileDrag.provider(for: url)

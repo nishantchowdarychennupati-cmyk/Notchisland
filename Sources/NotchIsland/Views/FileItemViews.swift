@@ -163,7 +163,7 @@ struct FileActionsMenu: View {
     var removeTitle = "Remove from Shelf"
 
     var body: some View {
-        Button("Open") { NSWorkspace.shared.open(url) }
+        Button("Open") { Front.open(url) }
         Button("Quick Look") { FileTools.quickLook([url]) }
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
         Divider()

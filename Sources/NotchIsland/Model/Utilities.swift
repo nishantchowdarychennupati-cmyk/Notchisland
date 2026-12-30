@@ -109,7 +109,7 @@ enum SystemSettingsLink {
     static func openPane(_ identifier: String) {
         guard let url = URL(string: "x-apple.systempreferences:\(identifier)") else { return }
         Front.leave()
-        NSWorkspace.shared.open(url)
+        Front.open(url)
     }
 
     /// Opens a list under Privacy & Security.
