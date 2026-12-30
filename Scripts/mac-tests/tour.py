@@ -222,7 +222,7 @@ if part in ('clicks','oldclicks'):
     if go('Close and empty'): mouse('click'); time.sleep(1.2); say('after a click on x:',len(wins())); shot('basket-closed')
 if part=='swap':
     # as an update goes: the old one is running with music on and its own settings, then the new one takes its place
-    if not os.path.exists('/tmp/old/NotchIsland.app'): run('mkdir','-p','/tmp/old'); say('old:',run('hdiutil','attach','-nobrowse','-mountpoint','/tmp/old','ci/NotchIsland.dmg')[-60:])
+    if not os.path.exists('/tmp/old/NotchIsland.app'): run('mkdir','-p','/tmp/old'); say('old:',run('hdiutil','attach','-nobrowse','-mountpoint','/tmp/old','ci/old.dmg')[-60:])
     version=lambda: run('defaults','read',APP+'/Contents/Info','CFBundleShortVersionString')
     run('open','-a','Music','ci/song.m4a'); time.sleep(4); run('osascript','-e','tell application "Music" to play')
     quit(); run('defaults','delete',D); run('rm','-rf',APP); run('cp','-R','/tmp/old/NotchIsland.app','/Applications/'); start(whatsNewSeen=version()); url('notchisland://open?tab=home'); time.sleep(5); url('notchisland://close'); shot('swap-old'); say('old one',version(),'keeps',len(run('defaults','read',D).splitlines()),'lines of settings')
@@ -564,7 +564,7 @@ if part=='swell':
             mouse('move',W/2+ax,ay,.12); time.sleep(.35); mouse('move',W/2+bx,by,.2); time.sleep(1.1); pic('2-out%d'%n); away(); time.sleep(.8); pic('3-away%d'%n)
         # Straight through, as when you go along the menu bar: it doesn't open. (Each time from afar, or an island that had opened would stay so.)
         start(openMode='hover',**d); away(); time.sleep(1); isopen=lambda: any('All modules' in r for r in ui('list').splitlines()); count=0
-        for n in range(8): e=1 if n%2 else -1; away(); mouse('move',W/2-e*560,12,.15); time.sleep(.25); mouse('move',W/2+e*560,12,.28+n*.09); time.sleep(.5); pic('4-through%d'%n); o=isopen(); count+=o; time.sleep(1 if o else 0)
+        for n in range(8): e=1 if n%2 else -1; away(); mouse('move',W/2-e*560,12,.15); time.sleep(.25); mouse('move',W/2+e*560,12,.28+n*.09); time.sleep(.5); o=isopen(); count+=o; time.sleep(.7); pic('4-through%d'%n); time.sleep(1 if o else 0)
         say('opened',count,'times of 8 while passing by'); away(); time.sleep(1.2); seen=[]
         for x,y,s in ((-300,300,.3),(40,500,.4),(-420,10,.35),(60,70,.2)): away(); time.sleep(.9); mouse('move',W/2+x,y,.1); time.sleep(.2); mouse('move',W/2+x*.05,11,s); time.sleep(.55); seen.append(isopen())
         say('opened when you go to it:',seen); away(); time.sleep(1)
@@ -663,6 +663,19 @@ if part=='folder':
         x,y=[int(v) for v in r[6].split(' ')[0].split(',')]; w,h=[int(v) for v in r[6].split(' ')[1].split('x')]; b=subprocess.Popen(['./beat',pid(),'4'],stdout=subprocess.PIPE,text=True); mouse('move',x+w/2,y+h/2,.2); time.sleep(3); shot('folder-peek'); say(b.communicate()[0].strip()[-240:])
     for n in ('one.txt','two.txt'): open('/tmp/watched/'+n,'w').write('x'); time.sleep(.3)
     time.sleep(2.2); shot('folder-watched',TOP); say('from the watched folder:',[l.split('\t')[3] for l in ui('list').splitlines() if re.search('one.txt|two.txt',l)]); url('notchisland://close'); run('rm','-rf',B)
+if part=='spot':
+    # When does Spotlight know a new file, and how does it want to be asked? And the same words in Search.
+    say(run('sw_vers','-productVersion'),'|',run('mdutil','-sa').replace('\n',' ')); say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); DESK=HOME+'/Desktop/'
+    names=('Opened from the island.txt','quarterly report.txt','Offer for M\u00fcller.txt','my_big-plan v2.txt','HolidayPlan.txt')
+    for n in names: open(DESK+n,'w').write('Hello')
+    run('mdimport',*[DESK+n for n in names]); t=time.time(); D2='kMDItemDisplayName == "%s"'; N='kMDItemFSName == "%s"'; both=lambda a: ' && '.join(a)
+    asks=dict(opened=D2%'opened*'+'cdw',from_=D2%'from*'+'cdw',opened_from=both([D2%'opened*'+'cdw',D2%'from*'+'cdw']),opened_from_by_name=both([N%'opened*'+'cdw',N%'from*'+'cdw']),anywhere=both([D2%'*opened*'+'cd',D2%'*from*'+'cd']),report=D2%'report*'+'cdw',quarterly_rep=both([D2%'quarterly*'+'cdw',D2%'rep*'+'cdw']),muller=D2%'muller*'+'cdw',big=D2%'big*'+'cdw',plan=D2%'plan*'+'cdw')
+    for wait in (0,10,30,60,100):
+        while time.time()-t<wait: time.sleep(.5)
+        say('after %d s'%wait,{k:[os.path.basename(x) for x in run('mdfind','-onlyin',HOME,q).split('\n') if x.startswith(DESK)] for k,q in asks.items()})
+    start(expandedWidth=860,contentHeight=150); time.sleep(4)
+    for words in ('report','opened','opened from','quarterly rep','from the island','muller','big plan','holiday','island'):
+        url('notchisland://search'); time.sleep(1.2); mouse('type',words); time.sleep(2.2); shot('spot-'+words.replace(' ','-'),(W//2-430,0,860,420)); say(words,'→',[x for x in (l.split('\t')[3] for l in ui('list').splitlines() if len(l.split('\t'))>3) if x][:8]); mouse('escape'); mouse('escape'); time.sleep(.6)
 if part=='opens':
     # A file from the shelf, a folder, a page and a file from Search, the licences from the settings, with the app they belong to closed: each comes
     # to the front, and NotchIsland isn't held up while that app starts.
@@ -676,10 +689,15 @@ if part=='opens':
         say(name,'→',app,'in front after %.1f s'%came if came is not None else 'NOT in front, but '+front(),'|',q.communicate()[0].strip()); shot('opens-'+name)
     def shelf(): say(ui('press','Opened from the island'))
     def search(words):
-        def act(): mouse('type',words); time.sleep(1.4); shot('opens-found-'+words[:4]); mouse('key',36)
+        def act(): url('notchisland://search'); time.sleep(1.2); mouse('type',words); time.sleep(1.8); shot('opens-found-'+words[:4]); mouse('key',36)
         return act
     url('notchisland://open?tab=shelf'); time.sleep(1.5); opens('shelf','TextEdit',shelf); url('notchisland://close'); time.sleep(1)
-    for name,app,words in (('folder','Finder','downloads'),('page','Safari','apple.com'),('file','TextEdit','opened from')): run('open','-a','System Settings') if name=='folder' else None; time.sleep(3 if name=='folder' else 0); url('notchisland://search'); time.sleep(1.2); opens(name,app,search(words)); mouse('escape'); mouse('escape')
+    # (Spotlight has to know the file first.)
+    def known(): return run('mdfind','kMDItemDisplayName == "opened*"cdw && kMDItemDisplayName == "from*"cdw')
+    t=time.time()
+    while time.time()-t<40 and 'island' not in known(): time.sleep(1)
+    say('Spotlight knows the file after %.0f s:'%(time.time()-t),known() or 'no','|',run('mdutil','-s','/').replace('\n',' '))
+    for name,app,words in (('folder','Finder','downloads'),('page','Safari','apple.com'),('file','TextEdit','opened from')): run('open','-a','System Settings') if name=='folder' else None; time.sleep(3 if name=='folder' else 0); opens(name,app,search(words),14); mouse('escape'); mouse('escape')
     run('pkill','-x','System Settings'); url('notchisland://settings?page=about'); time.sleep(2.5); opens('licences','TextEdit',lambda:say(ui('press','^Licences'))); run('pkill','-x','TextEdit'); run('pkill','-x','Safari')
 if part=='each':
     # Every other button on the page about permissions, one after another, with macOS's question left open for a while: the app goes on
@@ -985,7 +1003,7 @@ if part=='gate':
     import uuid
     quit(); say('Gatekeeper:',run('spctl','--status')); say(run('sudo','spctl','--global-enable')); say('now:',run('spctl','--status'))
     run('osascript','-e','tell application "Finder" to close every window')
-    for name,dmg in (('new','ci/Trial.dmg'),('old','ci/NotchIsland.dmg')):
+    for name,dmg in (('new','ci/Trial.dmg'),('old','ci/old.dmg')):
         for v in ('/Volumes/NotchIsland','/Volumes/NotchIsland 1'): run('hdiutil','detach','-force',v)
         run('rm','-rf',APP,'/tmp/g-'+name); run('mkdir','-p','/tmp/g-'+name); file='/tmp/g-%s/NotchIsland.dmg'%name; run('cp',dmg,file)
         run('xattr','-w','com.apple.quarantine','0083;%x;Safari;%s'%(int(time.time()),str(uuid.uuid4()).upper()),file)
