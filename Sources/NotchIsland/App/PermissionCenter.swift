@@ -139,6 +139,8 @@ final class PermissionCenter: ObservableObject {
     @Published private(set) var asked: Set<Permission> = []
     /// Other apps, but not all of them.
     @Published private(set) var isAllowedInPart = false
+    /// macOS is about to ask, or has asked, and there's no answer yet.
+    @Published private(set) var waiting: Permission?
     /// Called on the main queue when something has just been allowed or withdrawn.
     let changed = PassthroughSubject<Permission, Never>()
 
@@ -162,6 +164,8 @@ final class PermissionCenter: ObservableObject {
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.refresh() }
             .store(in: &cancellables)
+        // (While neither player is open macOS doesn't say, so its last answer counts.)
+        if UserDefaults.standard.bool(forKey: "playersAllowed") { states[.automation] = .allowed }
         refresh()
     }
 
@@ -224,13 +228,17 @@ final class PermissionCenter: ObservableObject {
 
     private func take(_ new: [Permission: State]) {
         var next = states
-        for (key, value) in new { next[key] = value }
+        // (What can't be told just now stays as it was.)
+        for (key, value) in new where value != .unknown || next[key] == nil { next[key] = value }
         guard next != states else { hasLooked = true; return }
         let before = states
         states = next
+        if let players = next[.automation], players != before[.automation] { UserDefaults.standard.set(players == .allowed, forKey: "playersAllowed") }
         let first = !hasLooked
         hasLooked = true
         guard !first else { return }
+        // macOS's question has been answered: back to the app you were in, unless a window is open here.
+        if asked.contains(where: { before[$0] == .notAsked && next[$0] != .notAsked }) { Front.giveBack() }
         for permission in Permission.allCases {
             // (Learning how things are for the first time isn't a change.)
             guard let was = before[permission], was != .unknown, (was == .allowed) != (next[permission] == .allowed) else { continue }
@@ -370,19 +378,43 @@ final class PermissionCenter: ObservableObject {
             guard state(.bluetooth) == .notAsked, !again else { return permission.openSettings() }
             radio = CBCentralManager(delegate: nil, queue: nil, options: [CBCentralManagerOptionShowPowerAlertKey: false])
         case .automation:
-            Self.queue.async { [weak self] in
+            guard waiting != permission else { return }
+            waiting = permission
+            Self.withPlayer { [weak self] guest in
                 // An old "no", or an answer given to an earlier build, is cleared so that macOS asks again.
                 if Self.automation(asking: false) == .denied { PermissionRepair.clear(["AppleEvents"]) }
-                let state = Self.automation(asking: true)
+                let begun = Date(), state = Self.automation(asking: true), wasQuick = Date().timeIntervalSince(begun) < 0.5
                 DispatchQueue.main.async {
+                    if let guest, !guest.isActive { guest.terminate() }
+                    self?.waiting = nil
                     self?.take([.automation: state])
-                    if state != .allowed { permission.openSettings() }
+                    // (A "no" that took a moment was yours.)
+                    if state != .allowed, wasQuick { permission.openSettings() } else { Front.giveBack() }
                 }
             }
         case .fullDisk:
             // Trying is what puts the app on the list.
             _ = try? Data(contentsOf: URL(fileURLWithPath: NSHomeDirectory() + "/Library/DoNotDisturb/DB/Assertions.json"))
             permission.openSettings()
+        }
+    }
+
+    /// macOS only asks about a player that's running. With neither open, one is started out of sight, to be quit again afterwards.
+    /// (Without that the button led to a list NotchIsland wasn't on.)
+    private static func withPlayer(_ work: @escaping (NSRunningApplication?) -> Void) {
+        let players = ["com.spotify.client", "com.apple.Music"]
+        guard players.allSatisfy({ NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }),
+              let url = players.lazy.compactMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }).first else { return queue.async { work(nil) } }
+        let how = NSWorkspace.OpenConfiguration()
+        how.activates = false
+        how.hides = true
+        how.addsToRecentItems = false
+        NSWorkspace.shared.openApplication(at: url, configuration: how) { app, _ in
+            queue.async {
+                let begun = Date()
+                while app != nil, automation(asking: false) == .unknown, Date().timeIntervalSince(begun) < 15 { Thread.sleep(forTimeInterval: 0.2) }
+                work(app)
+            }
         }
     }
 

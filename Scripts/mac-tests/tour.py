@@ -369,7 +369,7 @@ if part=='privacy':
     look('plain',NEW[:-1])
     run('pkill','-x','System Settings'); run('tccutil','reset','Accessibility',D); say('reset:',run('tccutil','reset','Accessibility',D)); start(expandedWidth=860,contentHeight=150)
     url('notchisland://settings?page=permissions'); time.sleep(3); shot('pv-app-before'); say(ui('press','^Allow')); time.sleep(1.2); shot('pv-app-asks'); time.sleep(4); shot('pv-app-after')
-if part=='allow':
+if part in ('allow','players'):
     # From nothing allowed to allowed, the way a person goes: the app's button, macOS's question, the list, and the guide beside it.
     G='/Library/Application Support/com.apple.TCC/TCC.db'; U=HOME+G; ME=os.environ.get('USER','runner'); WORD='notchisland'
     say(run('sw_vers','-productVersion')); say('someone to ask:',run('sudo','sysadminctl','-addUser','tester','-fullName','Tester','-password',WORD,'-admin')[-160:]); say('counts:',subprocess.run(['dscl','.','-authonly','tester',WORD],capture_output=True,text=True).returncode==0)
@@ -411,6 +411,18 @@ if part=='allow':
         if not re.search(r'is (1|true)',is_):
             say('by its dialog:',run('osascript','-e','tell application "System Events" to get {name, name of windows} of (every process whose name is "SecurityAgent" or name contains "Authentication" or name is "coreautha")'))
             say(run('osascript','-e','tell application "System Events" to tell process "SecurityAgent" to set value of text field 2 of window 1 to "%s"'%WORD)); say(run('osascript','-e','tell application "System Events" to tell process "SecurityAgent" to click button 2 of window 1')); time.sleep(1.5); shot(name+'-again'); say('then:',run('./ui','switch',p,'NotchIsland','look',t=40))
+    front=lambda: run('osascript','-e','tell application "System Events" to get name of first process whose frontmost is true')
+    if part=='players':
+        # "Deny" to a question that came from the island: the guide goes with it, and what you type next reaches the app you were in.
+        forbid(); start(expandedWidth=860,contentHeight=150); open('/tmp/typed.txt','w').write(''); run('open','-a','TextEdit','/tmp/typed.txt'); time.sleep(3.5); mouse('type','one '); time.sleep(.4)
+        url('notchisland://open?tab=apps'); time.sleep(2); say(ui('press','Menu Bar')); time.sleep(1.2); shot('pl-1'); follow(lambda: ui('press','Allow Access'),12 if run('sw_vers','-productVersion').startswith('27') else 3); question('pl-2-asks','^Deny'); time.sleep(1); shot('pl-3-denied'); time.sleep(1.5); say('windows left:',mouse('appear',.1).replace('\n',' | ')); say('in front:',front())
+        mouse('type','two '); mouse('key',1,'m'); time.sleep(1.2); say('TextEdit has:',repr(open('/tmp/typed.txt').read())); shot('pl-4'); run('pkill','-x','TextEdit')
+        # Music and Spotify with neither open: one is started out of sight, so that macOS can ask, and is quit again afterwards.
+        run('pkill','-x','Music'); forbid(); start(expandedWidth=860,contentHeight=150); url('notchisland://settings?page=permissions'); time.sleep(2.5); r=rows(); say(len(r),'buttons to allow'); mine=lambda: run('sudo','sqlite3',U,"SELECT service,auth_value,indirect_object_identifier FROM access WHERE client='local.notchisland.app'").replace('\n',' ; ') or 'none'
+        for name,button in (('pl-5-no','^Don.t Allow'),('pl-6-yes','^(Allow|OK)$')):
+            r=rows(); follow(lambda: ui('press',r[8]),14); say('Music:',run('pgrep','-l','-x','Music') or 'closed'); [say('   can be pressed there:',[l.split('\t')[3] for l in run('./ui','list',x,t=40).splitlines() if len(l.split('\t'))>3]) for x in run('pgrep','-x','UserNotificationCenter').split()]
+            question(name,button); time.sleep(3); shot(name+'-after'); say('Music:',run('pgrep','-l','-x','Music') or 'closed','| System Settings:',settings() or 'closed','| entries:',mine(),'| buttons to allow:',len(rows()))
+        quit(); start(expandedWidth=860,contentHeight=150); url('notchisland://settings?page=permissions'); time.sleep(2.5); shot('pl-7-again'); say('after a new start, Music closed: buttons to allow:',len(rows())); sys.exit()
     forbid(); start(expandedWidth=860,contentHeight=150,replaceSystemHUD=True); say('taps before:',mouse('taps',pid()))
     url('notchisland://settings?page=permissions'); time.sleep(2.5); shot('al-1-before'); follow(lambda: ui('press','^Allow'),12 if run('sw_vers','-productVersion').startswith('27') else 3.4); question('al-2-asks'); time.sleep(4.5); shot('al-3-guide'); say('page:',title(),'| in the list:',run('./ui','switch',settings(),'NotchIsland','look',t=40),'| entries:',entries())
     switch('al-4'); time.sleep(3); shot('al-6-later'); say('entries:',entries(),'| taps after switching it on:',mouse('taps',pid())); say('buttons:',len(rows()))

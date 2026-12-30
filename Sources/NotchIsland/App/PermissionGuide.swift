@@ -65,6 +65,8 @@ final class PermissionGuide {
         timer?.invalidate()
         timer = nil
         answer = nil
+        // (After a "no". From System Settings nothing has to be given back: the keyboard is there.)
+        Front.giveBack()
         guard let panel, panel.isVisible else { return }
         NSAnimationContext.runAnimationGroup({
             $0.duration = 0.18
@@ -92,7 +94,7 @@ final class PermissionGuide {
         }
     }
 
-    /// Beside the question as long as that's there, and then over to System Settings, if that's where you went.
+    /// Beside the question as long as that's there. Then it goes with it, and comes back beside System Settings if you went there.
     private func follow(_ question: Int) {
         if let frame = Self.questions().first(where: { $0.number == question })?.frame {
             withoutQuestion = 0
@@ -100,17 +102,15 @@ final class PermissionGuide {
             return stand(beside: frame)
         }
         withoutQuestion += 1
-        if let settings = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").first,
-           settings.isActive || (settings.launchDate ?? .distantPast) > begun, Self.windows(of: settings.processIdentifier) != nil {
-            self.question = nil
-            NSAnimationContext.runAnimationGroup({ $0.duration = 0.16; panel?.animator().alphaValue = 0 }, completionHandler: { [weak self] in
-                guard let self, self.timer != nil, !self.state.isDone else { return }
-                self.show(self.state.permission)
-            })
-        } else if withoutQuestion > 20 {
-            // You've said no. (System Settings takes a few seconds to open.)
-            hide()
+        if withoutQuestion == 1 { NSAnimationContext.runAnimationGroup { $0.duration = 0.16; panel?.animator().alphaValue = 0 } }
+        guard let settings = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").first,
+              settings.isActive || (settings.launchDate ?? .distantPast) > begun else {
+            // You've said no.
+            if withoutQuestion > 5 { hide() }
+            return
         }
+        // (It can take a few seconds from its start to its window.)
+        if Self.windows(of: settings.processIdentifier) == nil { if withoutQuestion > 50 { hide() } } else if withoutQuestion > 1 { show(state.permission) }
     }
 
     /// Beside System Settings, and along with it when you move that. (Once it has come to rest: running after it would be restless.)
@@ -119,8 +119,6 @@ final class PermissionGuide {
         PermissionCenter.shared.watch()
         if state.permission == .accessibility, OtherApps.areAllowedInPart != wasInPart, !OtherApps.areAllowed { return show(.accessibility) }
         if let question { return follow(question) }
-        // (On its way over from there.)
-        guard !state.isAtQuestion else { return }
         guard let settings = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").first else {
             // Closed again. (It takes a moment to open.)
             if Date().timeIntervalSince(begun) > 8 { hide() }

@@ -29,6 +29,7 @@ enum PermissionRepair {
         let mine = identity
         guard UserDefaults.standard.string(forKey: "permissionsBuild") != mine else { return }
         UserDefaults.standard.set(mine, forKey: "permissionsBuild")
+        UserDefaults.standard.removeObject(forKey: "playersAllowed")
         // On the same queue as the questions, so clearing up can't undo an answer you've just given.
         PermissionCenter.queue.async {
             var stale: [String] = []
