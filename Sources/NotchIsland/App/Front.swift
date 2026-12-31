@@ -66,44 +66,72 @@ enum Front {
     }
 
     /// One of its own windows comes forward, with a Dock icon and its own menus at the top, as with any other app.
-    static func show(_ window: NSWindow?) {
+    static func show(_ window: NSWindow?, then: @escaping () -> Void = {}) {
+        let isSmall = window?.isMiniaturized == true
+        func bring() {
+            coming -= 1
+            window?.makeKeyAndOrderFront(nil)
+            // (If macOS hasn't made it the active app, that only takes it as far as behind the window you were in.)
+            if !isSmall { window?.orderFrontRegardless() }
+            then()
+        }
+        coming += 1
         NSApp.setActivationPolicy(.regular)
+        if lacksMenus { return fetchMenus(then: bring) }
+        activate(then: bring)
+        // (A link may only just be making it the active one.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            if coming == 0, lacksMenus, window?.isVisible == true { fetchMenus { window?.orderFrontRegardless() } }
+        }
+    }
+    /// Windows that are on their way.
+    private static var coming = 0
+
+    /// First the active app, then the window: the other way round it comes up grey, and only then takes on its colours.
+    private static func activate(then done: @escaping () -> Void) {
         NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
-        takeMenus(looks: 2)
+        // (macOS may say no.)
+        if NSApp.isActive { done() } else { once(NSApplication.didBecomeActiveNotification, within: 0.25, done) }
     }
 
-    /// When NotchIsland was the active app before it had a Dock icon (after a link, or with Search open), macOS leaves the menus of
-    /// the app before it up there until it has been away once. So for a blink it's the Dock's turn: that has no windows and no menus.
-    private static func takeMenus(looks: Int) {
-        guard looks > 0, visit == nil, NSApp.activationPolicy() == .regular else { return }
-        guard NSApp.isActive, NSWorkspace.shared.menuBarOwningApplication != .current,
-              let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else {
-            // (It may only be about to become the active one.)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { takeMenus(looks: looks - 1) }
-            return
-        }
-        func back() {
-            guard let visit else { return }
-            NotificationCenter.default.removeObserver(visit)
-            self.visit = nil
-            NSApp.activate(ignoringOtherApps: true)
+    /// When NotchIsland was the active app before it had a Dock icon (after a link, for example), macOS leaves the menus of the app
+    /// before it up there until it has been away once.
+    private static var lacksMenus: Bool {
+        NSApp.isActive && NSApp.activationPolicy() == .regular && NSWorkspace.shared.menuBarOwningApplication != .current
+    }
+
+    /// So for a blink it's the Dock's turn: that has no windows and no menus. (A window of its own comes after that. Already
+    /// there, it would slip behind the others for that blink.)
+    private static func fetchMenus(then done: @escaping () -> Void) {
+        guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return done() }
+        once(NSApplication.didResignActiveNotification, within: 0.3) {
+            activate(then: done)
             // (It can only ask for that. If the Dock has kept the keys, once more.)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 if NSWorkspace.shared.frontmostApplication == dock { NSRunningApplication.current.activate(options: .activateAllWindows) }
             }
         }
-        visit = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in back() }
         hand(to: dock)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: back)
     }
-    private static var visit: NSObjectProtocol?
+
+    /// As soon as that happens, or after this time at the latest.
+    private static func once(_ name: Notification.Name, within seconds: Double, _ done: @escaping () -> Void) {
+        var observer: NSObjectProtocol?
+        func go() {
+            guard let seen = observer else { return }
+            NotificationCenter.default.removeObserver(seen)
+            observer = nil
+            done()
+        }
+        observer = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in go() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: go)
+    }
 
     /// One of its own windows has closed. Once none is left it does without a Dock icon again, and without menus. (A moment later:
     /// ⌘W lights "Window" up in the menu bar, and if the menus went just then, macOS would bring them back that way the next time.)
     static func rest() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            if !EditorWindow.isAnyOpen { NSApp.setActivationPolicy(.accessory) }
+            if coming == 0, !EditorWindow.isAnyOpen { NSApp.setActivationPolicy(.accessory) }
         }
     }
 
@@ -185,7 +213,7 @@ enum Front {
             // (Modules in windows of their own float over everything: they only keep it here if you were in one of them. Search
             // and the desk display have no title bar, but take the keys for as long as they're up.)
             let isOpen = NSApp.windows.contains { $0.isVisible && ($0.styleMask.contains(.titled) ? !wasCalled || $0.level == .normal : $0.isKeyWindow) }
-            guard NSApp.isActive || NSWorkspace.shared.frontmostApplication == .current, NSApp.modalWindow == nil, !isOpen,
+            guard NSApp.isActive || NSWorkspace.shared.frontmostApplication == .current, NSApp.modalWindow == nil, !isOpen, coming == 0,
                   let app = places.first(where: { $0.app != .current && !$0.app.isTerminated && !$0.app.isHidden })?.app else { return }
             hand(to: app)
         }

@@ -347,9 +347,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             settingsWindow = window
         }
         // Show a Dock icon while settings are open so the window behaves like a normal app.
-        Front.show(settingsWindow)
-        // Opens on the settings themselves, not with the cursor in the search field.
-        DispatchQueue.main.async { [weak self] in self?.settingsWindow?.makeFirstResponder(nil) }
+        Front.show(settingsWindow) { [weak self] in
+            // Opens on the settings themselves, not with the cursor in the search field.
+            DispatchQueue.main.async { self?.settingsWindow?.makeFirstResponder(nil) }
+        }
     }
 
     @objc func openAbout() { model.openSettings(at: .about) }

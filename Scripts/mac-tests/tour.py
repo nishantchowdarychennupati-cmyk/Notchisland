@@ -664,11 +664,42 @@ if part=='folder':
     for n in ('one.txt','two.txt'): open('/tmp/watched/'+n,'w').write('x'); time.sleep(.3)
     time.sleep(2.2); shot('folder-watched',TOP); say('from the watched folder:',[l.split('\t')[3] for l in ui('list').splitlines() if re.search('one.txt|two.txt',l)]); url('notchisland://close'); run('rm','-rf',B)
 if part=='blink':
-    # A window opened from Search, by the gear and by a link, frame by frame: does it look away for a moment while the Dock steps in?
-    T='/tmp/typed.txt'; open(T,'w').write(''); say(run('sw_vers','-productVersion')); start(expandedWidth=860,contentHeight=150,showMenuBarIcon=True)
-    run('open','-a','TextEdit',T); time.sleep(1.5); url('notchisland://settings'); time.sleep(2.5); mouse('key',13,'m'); time.sleep(1.5)
-    for name,first,do in (('search',lambda: url('notchisland://search'),lambda: mouse('key',43,'m')),('link',lambda: None,lambda: url('notchisland://settings')),('icon',lambda: None,lambda: run('open','-a',APP))):
-        run('open','-a','TextEdit',T); time.sleep(1); first(); time.sleep(1.4); film('blink-'+name,4,do,(0,0,1300,420)); strip('blink-'+name,'most',1,40,5,'0.4'); time.sleep(.5); mouse('key',13,'m'); time.sleep(1.5)
+    # A window opened from Search, by the gear, by a link and by its icon: is it in front at once, or behind the app before it for a moment?
+    # And does the island close evenly meanwhile?
+    T='/tmp/typed.txt'; open(T,'w').write(''); say(run('sw_vers','-productVersion')); say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); start(expandedWidth=860,contentHeight=150,showMenuBarIcon=True)
+    def text(): run('open','-a','TextEdit',T); time.sleep(1)
+    def look(name,do,secs=2.8):
+        w=subprocess.Popen(['./mouse','order',str(secs)],stdout=subprocess.PIPE,text=True); time.sleep(.4); do(); out=w.communicate()[0].strip().split('\n'); names=[l.split(' ',1)[1] for l in out if ' ' in l]
+        # (Out of the Dock, macOS shows its own animation: the window may be off the list for a moment.)
+        good=names[-1].startswith('NotchIsland') if name.startswith('from the Dock') else names[-1].startswith('NotchIsland') and not any(n.startswith('TextEdit') for n in names[next(i for i,n in enumerate(names) if 'NotchIsland' in n):]) if any('NotchIsland' in n for n in names) else False
+        tally.append(good); say(name,'|',' → '.join(out),'' if good else '→ WRONG','| the cursor is in:',run('osascript','-e','tell application "System Events" to tell process "NotchIsland" to get role of (value of attribute "AXFocusedUIElement")')[-40:])
+    tally=[]
+    def search(): url('notchisland://search'); time.sleep(1.4)
+    def shut(): mouse('key',13,'m'); time.sleep(1.5)
+    def island(): url('notchisland://open?tab=controls'); time.sleep(1.6); gear(True)
+    spot=[]
+    def gear(find=False):
+        if find or not spot:
+            for l in ui('list').splitlines():
+                f=l.split('\t')
+                if len(f)>6 and 'NotchIsland Settings' in f[3]+f[4]: x,y=[int(v) for v in f[6].split(' ')[0].split(',')]; w,h=[int(v) for v in f[6].split(' ')[1].split('x')]; spot[:]=[x+w/2,y+h/2]
+        if spot and find: mouse('move',*spot,.15)
+        if spot and not find: mouse('click')
+    link=lambda: url('notchisland://settings'); keys=lambda: mouse('key',43,'m'); icon=lambda: run('open','-a',APP)
+    text(); link(); time.sleep(2.5); shut()
+    for name,first,do in (('from search',search,keys),('by the gear',island,gear),('by link',lambda: None,link),('by its icon',lambda: None,icon))*2: text(); first(); look(name,do); shut()
+    # Put into the Dock, then asked for again.
+    text(); link(); time.sleep(2); mouse('key',46,'m'); time.sleep(2); text(); look('from the Dock, by link',link,3.4); shot('blink-from-the-dock'); shut()
+    say('right',sum(tally),'of',len(tally))
+    for name,first,do in (('search',search,keys),('gear',island,gear),('link',lambda: None,link),('search2',search,keys),('gear2',island,gear)):
+        text(); first(); film('blink-'+name,4,do,(W//2-650,0,1300,420)); run('./frames','shots/blink-%s.mov'%name,'shots/film-blink-%s.png'%name,'0.3','2.3','60','6','0.3',t=80)
+        rows=[l.split() for l in run('./frames','shots/blink-%s.mov'%name,'measure',t=60).splitlines()]; rows=[(float(r[0]),int(r[2])) for r in rows if len(r)==3 and r[0].replace('.','',1).isdigit()]
+        wide=max((w for t,w in rows),default=0); rest=rows[-1][1] if rows else 0
+        moving=[(t,w) for t,w in rows if rest+3<w<wide-3]; gaps=[b[0]-a[0] for a,b in zip(moving,moving[1:])]
+        if wide>rest+100 and moving:
+            last=max(t for t,w in rows if w>=wide-3 and t<=moving[0][0]+.001 or t==rows[0][0]); say(name,'closes: %d → %d in %.2f s, %d pictures, longest gap %.0f ms, the first one after %.0f ms:'%(wide,rest,moving[-1][0]-moving[0][0],len(moving),max(gaps or [0])*1000,(moving[0][0]-last)*1000),[w for t,w in moving][:24])
+        elif wide>rest+100: say(name,'closes in one jump:',wide,'→',rest)
+        shut()
     run('pkill','-x','TextEdit'); sys.exit()
 if part=='menus':
     # Its menus, one by one: what's in them, and does it do that?

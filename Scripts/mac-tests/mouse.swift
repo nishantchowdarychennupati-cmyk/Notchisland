@@ -39,6 +39,14 @@ case "bar":  // whose menus are up there, and who has the keyboard, each time on
         let now = "\(NSWorkspace.shared.menuBarOwningApplication?.localizedName ?? "nobody")/\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nobody")"
         if now != was { print(String(format: "%.2f", Date().timeIntervalSince(begun)), now); fflush(stdout); was = now }
     }
+case "order":  // for n(2) seconds: the windows in front, the first three, each time that changes
+    let begun = Date(); var was = ""
+    while Date().timeIntervalSince(begun) < n(2) {
+        let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let now = all.filter { ($0[kCGWindowLayer as String] as? Int) == 0 && (($0[kCGWindowBounds as String] as? [String: Double])?["Height"] ?? 0) > 100 }.prefix(3).map { $0[kCGWindowOwnerName as String] as? String ?? "?" }.joined(separator: ", ")
+        if now != was { print(String(format: "%.3f", Date().timeIntervalSince(begun)), now); fflush(stdout); was = now }
+        usleep(8_000)
+    }
 case "move": glide(to: CGPoint(x: n(2), y: n(3)), max(n(4), 0.02), .mouseMoved)
 case "key":
     var f: CGEventFlags = []

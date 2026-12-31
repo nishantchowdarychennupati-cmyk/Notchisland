@@ -11,7 +11,7 @@ You are taking over a finished, working codebase. Read this before changing anyt
 NotchIsland is a Dynamic-Island-style app for Macs with a notch (built around a 15" MacBook Air; other Macs and displays get a virtual notch). It sits over the notch, opens with spring animations, shows live activities (music, timers, calls, downloads, conversions, Claude Code…) and holds 21 modules. Files dragged to the notch meet a ring of formats and come out as something else. Search (⌃⌥K) grows out of the notch and finds apps, files, settings, sums and more. It also has a full-screen "desk display", a lock-screen player, paper over the screen, and a browser extension for web players.
 
 - Swift 5 mode, SwiftUI plus AppKit, macOS 14 or later, Apple silicon and Intel. No Xcode project: Swift Package Manager, `build.sh`, one package (SkyLightWindow), Google's WebP encoder in C (`ThirdParty/libwebp`, target `CWebP`), and a small Objective-C helper (`ThirdParty/mediaremote-adapter`).
-- 209 Swift files, about 57,200 lines. Bundle id `local.notchisland.app`. Menu-bar app without a Dock icon.
+- 209 Swift files, about 57,300 lines. Bundle id `local.notchisland.app`. Menu-bar app without a Dock icon.
 
 The owner's standing wishes, in order: **no glitches; very smooth animations; every button and every permission works; nothing cluttered, a premium look; more useful features; a DMG they can download.** Nothing may run on the owner's own Mac: "run everything somewhere else". Section 6 shows how.
 
@@ -87,7 +87,7 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 17. **An animation that belongs to a transition or to a block** (`AnyTransition.animation(_:)`, `.animation(_:) { … }`) counts for everything inside, in every frame. Never put a modifier with an `animatableData` of its own around `scaleEffect`, `opacity` or `blur` in there: they are animated a second time and arrive a second late. Give each effect its end value and let it go its own way, with a `GeometryEffect` or a `Shape` where a curve is needed (see `DropletSplit`, `PageMotion`, `CardReveal`).
 18. **While macOS is asking you something, whoever only looks waits too.** `AEDeterminePermissionToAutomateTarget` waits for the answer about Music even with `askUser: false` and even if another app has asked, a script to an app macOS has yet to ask about does so as well, and the first look into the Desktop, Documents or Downloads. So: about the players only in `PermissionCenter.answers`, folders and scripts never on the main thread, and nothing a button needs in the same queue.
 19. **Files and links open with `Front.open(_:)`.** `NSWorkspace.open(_:)` waits until the other app has started, just while the island is closing.
-20. **Windows of its own come forward with `Front.show(_:)`, and whatever floats calls `stays()`.** When the app was active before it had a Dock icon (after a link, from Search, opened again), macOS leaves the menus of the app before it at the top. `show` lets the Dock step in for a blink; of eight ways tried on macOS 15, 26 and 27 it was the only one that worked. `stays()` keeps a panel on screen when the app is hidden: without it ⌘H in the settings takes the island away. When a window closes, `Front.rest()` gives the Dock icon and the menus up only 0.4 s later: ⌘W lights “Window” up, and if the menus went in the middle of that, macOS 15 and 26 brought them back still lit.
+20. **Windows of its own come forward with `Front.show(_:)`, and whatever floats calls `stays()`.** When the app was active before it had a Dock icon (after a link, from Search, opened again), macOS leaves the menus of the app before it at the top. `show` lets the Dock step in for a blink, and only then brings the window (already there, it would slip behind the others for that blink); of eight ways tried on macOS 15, 26 and 27 it was the only one that worked. `stays()` keeps a panel on screen when the app is hidden: without it ⌘H in the settings takes the island away. When a window closes, `Front.rest()` gives the Dock icon and the menus up only 0.4 s later: ⌘W lights “Window” up, and if the menus went in the middle of that, macOS 15 and 26 brought them back still lit. From the island or Search, a window is only built once they have closed (`IslandModel.afterClosing`): building one takes the main thread for a moment, and the closing would stand still and then jump.
 
 **Style.** Comments are short, in plain British English, and say *why*. A new setting is one `@Published var x: T = d { didSet { save(x, "x") } }` plus one line in `load()`; personal data also goes into `personalKeys`. A missing SF Symbol draws nothing, so use `Symbol.first("new.name", "old.name")` when unsure. A button that is only a picture gets `.hint("What it does")`, which also names it for VoiceOver. An empty module says what belongs there and offers the button that gets you there (`EmptyHint`). Shortcuts are registered in `registerHotKeys()`. A new module is a case in `IslandTab` and in `ModuleContent`. When the version changes, change `Info.plist`, `WhatsNewView.version`, `RELEASE_NOTES.md` and the User-Agent in `LyricsService`.
 
@@ -176,12 +176,12 @@ The source also comes as text files, one for each part:
 
 | File | What's in it | Lines |
 |---|---|---|
-| `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 9,900 |
+| `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 9,932 |
 | `02-island-views.txt` | How the island, its alerts, the ring and the welcome look and move | 6,916 |
 | `03-modules.txt` | The 21 modules | 6,302 |
 | `04-model.txt` | Timers, words and sums, notes, the ring's state, conversions as the island sees them | 2,928 |
-| `05-services.txt` | Music, calendar, clipboard, capture, sound, system, everything that talks to macOS or the internet | 12,232 |
+| `05-services.txt` | Music, calendar, clipboard, capture, sound, system, everything that talks to macOS or the internet | 12,238 |
 | `06-converter.txt` | Formats, pictures, PDFs, documents, films, MP3, speech, archives, fonts | 8,178 |
 | `07-settings.txt` | The settings window | 3,883 |
 | `08-desk.txt` | Desk display, widgets, record rooms, paper, breaks, jobs | 6,894 |
-| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 1,880 |
+| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 1,911 |

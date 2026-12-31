@@ -7,7 +7,7 @@ final class PhotoEditor: ObservableObject {
     private static var open: [URL: NSWindow] = [:]
 
     static func open(_ url: URL) {
-        if let window = open[url] { NSApp.activate(ignoringOtherApps: true); return window.makeKeyAndOrderFront(nil) }
+        if let window = open[url] { return Front.show(window) }
         let editor = PhotoEditor(url), window = EditorWindow(contentRect: NSRect(x: 0, y: 0, width: 1020, height: 680), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = url.lastPathComponent
         window.titlebarAppearsTransparent = true

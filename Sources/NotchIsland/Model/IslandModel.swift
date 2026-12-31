@@ -1234,16 +1234,22 @@ final class IslandModel: ObservableObject {
         dismissPeek()
     }
 
-    /// Opens a module in its own window (right-click a tab, or the notch).
-    func openModuleWindow(_ tab: IslandTab) {
+    /// A window of its own comes once the island is back in the notch, or Search. Building one takes a moment, and in the middle of
+    /// closing you'd see that moment.
+    private func afterClosing(_ open: @escaping () -> Void) {
+        let isClosing = isOpen || isCovered
         close()
-        if tab == .mirror { openCameraWindowHandler?() } else { openModuleWindowHandler?(tab) }
+        guard isClosing else { return open() }
+        MainLoop.perform(after: 0.34 / max(prefs.animationSpeed, 0.7), open)
     }
 
-    func openNotes() {
-        close()
-        openNotesHandler?()
+    /// Opens a module in its own window (right-click a tab, or the notch).
+    func openModuleWindow(_ tab: IslandTab) {
+        if tab == .mirror { return openCameraWindow() }
+        afterClosing { [weak self] in self?.openModuleWindowHandler?(tab) }
     }
+
+    func openNotes() { afterClosing { [weak self] in self?.openNotesHandler?() } }
 
     /// Selects a tab, remembering the direction for the transition.
     func select(_ newTab: IslandTab) {
@@ -1281,21 +1287,18 @@ final class IslandModel: ObservableObject {
         openSettings()
     }
 
-    func openSettings() {
-        close()
-        openSettingsHandler?()
-    }
+    func openSettings() { afterClosing { [weak self] in self?.openSettingsHandler?() } }
 
     /// Opens the large floating camera window.
     func openCameraWindow() {
-        close()
-        openCameraWindowHandler?()
+        // (So that the camera doesn't go off and on again in between.)
+        camera.setDemand("window", true)
+        afterClosing { [weak self] in self?.openCameraWindowHandler?() }
     }
 
     func openTeleprompterEditor() {
         teleprompter.pause()
-        close()
-        openTeleprompterEditorHandler?()
+        afterClosing { [weak self] in self?.openTeleprompterEditorHandler?() }
     }
 
     /// Shows the current script in the island and starts reading (used by the editor window).

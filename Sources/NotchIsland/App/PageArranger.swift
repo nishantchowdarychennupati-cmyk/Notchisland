@@ -7,7 +7,7 @@ final class PageArranger: ObservableObject {
     private static var open: [URL: NSWindow] = [:]
 
     static func open(_ url: URL) {
-        if let window = open[url] { NSApp.activate(ignoringOtherApps: true); return window.makeKeyAndOrderFront(nil) }
+        if let window = open[url] { return Front.show(window) }
         guard let arranger = PageArranger(url) else { return Ask.sorry("The PDF can’t be opened", ConvertTrouble("It’s damaged, or it needs a password.")) }
         let window = EditorWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = url.lastPathComponent
