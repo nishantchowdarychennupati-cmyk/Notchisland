@@ -29,9 +29,9 @@
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>NotchIsland uses your approximate location to show the local weather.</string>
     <key>NSDownloadsFolderUsageDescription</key>
-    <string>NotchIsland shows download progress for files arriving in Downloads, and your recent files on the shelf.</string>
+    <string>NotchIsland shows how far your downloads are and your recent files on the shelf, and finds out where its own updates come from.</string>
     <key>NSDesktopFolderUsageDescription</key>
-    <string>The shelf can show your recent files, including those on the Desktop.</string>
+    <string>NotchIsland opens your last screenshot from there, to draw on, and can show recent files on the shelf.</string>
     <key>NSDocumentsFolderUsageDescription</key>
     <string>The shelf can show your recent files, including those in Documents.</string>
     <key>NSRemovableVolumesUsageDescription</key>

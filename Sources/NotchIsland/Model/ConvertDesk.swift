@@ -43,13 +43,13 @@ extension IslandModel {
         pickFormat(for: [file])
     }
 
-    /// The newest picture in the folder for screenshots, ready to be drawn on.
+    /// The newest screenshot, ready to be drawn on.
     func markUpLast() {
         let folder = prefs.photoFolderURL
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let last = CaptureStore.list(folder).first { FileKind($0.url) == .photo }
+            let last = CaptureStore.lastScreenshot(folder)
             DispatchQueue.main.async {
-                if let last { PhotoEditor.open(last.url, .marks) } else { self?.showPeek(.info(symbol: "camera.viewfinder", text: "There’s no screenshot yet"), for: 2.5) }
+                if let last { PhotoEditor.open(last, .marks) } else { self?.showPeek(.info(symbol: "camera.viewfinder", text: "There’s no screenshot yet"), for: 2.5) }
             }
         }
     }

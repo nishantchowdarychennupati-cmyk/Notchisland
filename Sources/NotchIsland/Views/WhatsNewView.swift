@@ -21,7 +21,7 @@ struct WhatsNewView: View {
     @State private var isUpdating = false
 
     private let items: [(title: String, text: String)] = [
-        ("Draw on screenshots", "Arrows, text, numbered steps, and a tool that hides what nobody should see. Click the card that comes after a screenshot."),
+        ("Draw on screenshots", "Arrows, text, numbered steps, and a tool that hides what nobody should see. Take one with ⌃⌥S, then click its card."),
         ("Apps come and go in one click", "Open a disk image, and the notch installs what’s on it. Right-click an app in Apps to remove it with all it leaves behind."),
         ("Hold ⌘Q to quit", "So that a slip of the finger never closes anything. A ring in the notch shows how long is left."),
         ("It updates itself", "New versions from where you got this one: it asks, and one click installs them. Settings and permissions stay.")

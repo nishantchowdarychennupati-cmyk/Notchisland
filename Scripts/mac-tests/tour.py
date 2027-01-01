@@ -1847,6 +1847,9 @@ if part=='markup':
     away(); url('notchisland://open?tab=capture'); time.sleep(2); say(ui('press','The whole screen')); time.sleep(2.2); shot('markup-50-card',TOP); say('card',[r[3:5] for r in things() if len(r)>4][:12]); time.sleep(.2); say(ui('press','^Mark up$')); time.sleep(2.5); shot('markup-51-opened'); say('editor',titled()); closeit('shot')
     url('notchisland://search'); time.sleep(1.2); mouse('type','annotate'); time.sleep(1.2); shot('markup-52-search'); mouse('key',36); time.sleep(3); say('from Search',titled()); closeit('search')
     url('notchisland://markup'); time.sleep(2.5); say('the last one',titled()); closeit('last')
+    # One that macOS took itself, with its own keys. It lies on the Desktop, once the little picture in the corner has gone.
+    desk=HOME+'/Desktop'; had=set(os.listdir(desk)); mouse('key',20,'ms'); say('macOS saved one after',until(lambda:set(os.listdir(desk))-had-{'.DS_Store'},14)); time.sleep(1); new=[f for f in set(os.listdir(desk))-had if not f.startswith('.')]; say(new,[run('xattr',desk+'/'+f).split('\n') for f in new])
+    url('notchisland://markup'); time.sleep(3); say('the last one now',titled()); window('markup-54-of-macos'); closeit('mac')
     start(captureOpenAfter=True,shotDestination='file',expandedWidth=600,contentHeight=112); url('notchisland://open?tab=capture'); time.sleep(2); say(ui('press','The whole screen')); time.sleep(3); shot('markup-53-right-after'); say('by itself',titled())
 if part=='tree':
     EDGE='/Applications/Microsoft Edge.app'; B='<title>%s</title><body>%s'

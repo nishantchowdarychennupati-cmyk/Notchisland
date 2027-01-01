@@ -17,7 +17,7 @@ final class CaptureStore: ObservableObject {
     private static let videoTypes: Set<String> = ["mov", "mp4", "m4v"]
 
     /// What's been taken, newest first.
-    static func list(_ folders: URL...) -> [CaptureItem] {
+    static func list(_ folders: [URL]) -> [CaptureItem] {
         Set(folders).flatMap { folder in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey], options: .skipsHiddenFiles)) ?? [] }.compactMap { url in
             let ext = url.pathExtension.lowercased()
             guard photoTypes.contains(ext) || videoTypes.contains(ext) else { return nil }
@@ -26,9 +26,22 @@ final class CaptureStore: ObservableObject {
         .sorted { $0.date > $1.date }
     }
 
+    /// The newest screenshot, whoever took it: this app, or macOS with its own keys (⇧⌘3, ⇧⌘4, ⇧⌘5). `own`: where this one keeps them.
+    /// (Not on the main queue: macOS may first want to know from you whether the Desktop can be read.)
+    static func lastScreenshot(_ own: URL) -> URL? {
+        let chosen = CFPreferencesCopyAppValue("location" as CFString, "com.apple.screencapture" as CFString) as? String
+        let apples = chosen.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) } ?? FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
+        return list([own, apples].compactMap { $0 }).first { FileKind($0.url) == .photo && isScreenshot($0.url) }?.url
+    }
+
+    /// (The camera's photos lie in the same folder, and anything at all on the Desktop. macOS marks what it has taken, in every language.)
+    private static func isScreenshot(_ file: URL) -> Bool {
+        file.lastPathComponent.hasPrefix("Screenshot") || getxattr(file.path, "com.apple.metadata:kMDItemIsScreenCapture", nil, 0, 0, 0) > 0
+    }
+
     func reload(photoFolder: URL, videoFolder: URL) {
         DispatchQueue.global(qos: .utility).async {
-            let recent = Array(Self.list(photoFolder, videoFolder).prefix(12))
+            let recent = Array(Self.list([photoFolder, videoFolder]).prefix(12))
             DispatchQueue.main.async {
                 self.items = recent
                 recent.forEach { self.makeThumbnail($0.url) }
