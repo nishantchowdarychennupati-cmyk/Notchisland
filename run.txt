@@ -1,0 +1,14 @@
+== readusual
+running True
+pages at 820 140
+running True
+pages at 960 180
+running True
+pages at 1160 230
+== readodd
+running True
+pages at 1300 100
+running True
+pages at 460 400
+running True
+pages at 1300 400
