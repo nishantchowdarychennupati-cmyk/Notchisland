@@ -11,7 +11,7 @@ You are taking over a finished, working codebase. Read this before changing anyt
 NotchIsland is a Dynamic-Island-style app for Macs with a notch (built around a 15" MacBook Air; other Macs and displays get a virtual notch). It sits over the notch, opens with spring animations, shows live activities (music, timers, calls, downloads, conversions, Claude Code…) and holds 21 modules. Files dragged to the notch meet a ring of formats and come out as something else. Search (⌃⌥K) grows out of the notch and finds apps, files, settings, sums and more. It also has a full-screen "desk display", a lock-screen player, paper over the screen, and a browser extension for web players.
 
 - Swift 5 mode, SwiftUI plus AppKit, macOS 14 or later, Apple silicon and Intel. No Xcode project: Swift Package Manager, `build.sh`, one package (SkyLightWindow), Google's WebP encoder in C (`ThirdParty/libwebp`, target `CWebP`), and a small Objective-C helper (`ThirdParty/mediaremote-adapter`).
-- 212 Swift files, about 57,900 lines. Bundle id `local.notchisland.app`. Menu-bar app without a Dock icon.
+- 212 Swift files, about 58,000 lines. Bundle id `local.notchisland.app`. Menu-bar app without a Dock icon.
 
 The owner's standing wishes, in order: **no glitches; very smooth animations; every button and every permission works; nothing cluttered, a premium look; more useful features; a DMG they can download.** Nothing may run on the owner's own Mac: "run everything somewhere else". Section 6 shows how.
 
@@ -179,7 +179,7 @@ The source also comes as text files, one for each part:
 
 | File | What's in it | Lines |
 |---|---|---|
-| `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 10,062 |
+| `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 10,076 |
 | `02-island-views.txt` | How the island, its alerts, the ring and the welcome look and move | 7,115 |
 | `03-modules.txt` | The 21 modules | 6,550 |
 | `04-model.txt` | Timers, words and sums, notes, the ring's state, conversions as the island sees them | 3,034 |
@@ -187,4 +187,4 @@ The source also comes as text files, one for each part:
 | `06-converter.txt` | Formats, pictures, PDFs, documents, films, MP3, speech, archives, fonts | 8,178 |
 | `07-settings.txt` | The settings window | 3,877 |
 | `08-desk.txt` | Desk display, widgets, record rooms, paper, breaks, jobs | 6,894 |
-| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 2,137 |
+| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 2,139 |

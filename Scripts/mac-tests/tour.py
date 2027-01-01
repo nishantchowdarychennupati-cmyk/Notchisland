@@ -1218,6 +1218,8 @@ if part=='glide':
     if steps: say('while it glides: %d frames in 7.5 s, longest gaps %s ms'%(len(steps),[round(x*1000) for x in steps[-5:]]))
     url('notchisland://close'); time.sleep(1); url('notchisland://open?tab=home'); time.sleep(3); idle('a long title, gliding',8); shot('glide-long',(W//2-340,0,680,170)); url('notchisland://close'); time.sleep(.8)
     song('song.m4a'); url('notchisland://open?tab=home'); time.sleep(3); idle('a short title, still',8); shot('glide-short',(W//2-340,0,680,170)); url('notchisland://close')
+    # And on a big island, where everything is drawn bigger: as sharp as the line below it?
+    full(1160,230); away(); song('long.m4a'); url('notchisland://open?tab=home'); time.sleep(1.8); shot('glide-big-still',(W//2-600,0,1200,300)); time.sleep(4); shot('glide-big-moving',(W//2-600,0,1200,300)); url('notchisland://close')
 if part=='rowfilm':
     # Two fingers along the row of tabs, to its end and back; then a slow one, one tab at a time. (More tabs than fit at 600.) Films that start where something moves.
     say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion'))
@@ -1290,7 +1292,7 @@ if part=='turnlog':
         at('%dx%d open'%(w,h)); url('notchisland://open?tab=notes'); time.sleep(1.5); a=todo(areas()); x,y=a[0]+a[2]/2,a[1]+a[3]/2; up=lambda: (todo(areas()) or [0]*9)[8]
         mouse('move',x,y,.15); time.sleep(.6); at('at the top: %.1f'%up())
         box=(int(a[0])-12,int(a[1])-34,int(a[2])+24,int(min(a[3],120))+44)
-        film('rubber-%d'%w,5,lambda:[mouse('fingers',0,90,.4),time.sleep(.9),mouse('fingers',0,160,.5),time.sleep(.9)],box); run('./frames','shots/rubber-%d.mov'%w,'shots/film-rubber-%d.png'%w,'0.8','3.2','60','10','1',t=80)
+        film('rubber-%d'%w,5,lambda:[mouse('fingers',0,90,.4),time.sleep(.9),mouse('fingers',0,160,.5),time.sleep(.9)],box); run('./frames','shots/rubber-%d.mov'%w,'shots/film-rubber-%d.png'%w,'0.6','4.2','120','12','1',t=90)
         for n in range(3):
             at('fingers down'); mouse('fingers',0,-60,.4); time.sleep(.7); at('   %.1f'%up()); at('fingers back'); mouse('fingers',0,240,.4); time.sleep(1); at('   %.1f'%up())
         at('fingers to the end'); mouse('fingers',0,-1500,.6); time.sleep(1); at('   %.1f'%up()); at('wheel back'); mouse('wheel',5,40); time.sleep(.6); at('   %.1f'%up())

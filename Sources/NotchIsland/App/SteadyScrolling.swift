@@ -85,9 +85,12 @@ final class SteadyScrolling {
         // Rounding goes in small steps, and it's put right before they add up. Anything bigger is somebody scrolling.
         if place.isByHand || (time > place.moving ? away > 1.3 : step > 2.5 || away > 4) {
             let end = NSPoint(x: min(max(now.x, ends.minX), ends.maxX), y: min(max(now.y, ends.minY), ends.maxY))
-            place.hanging = place.isByHand && !isHeld && step < 0.01 && way(from: end) > 0.6 ? place.hanging + 1 : 0
-            // Let go of, and it doesn't move any more: pixel by pixel, one in each picture, the rest of the way.
-            if place.hanging > 3 { put(NSPoint(x: now.x + max(-1 / across, min(1 / across, end.x - now.x)), y: now.y + max(-1 / down, min(1 / down, end.y - now.y)))) }
+            place.hanging = place.isByHand && !isHeld && way(from: end) > 0.6 && (step < 0.01 || place.hanging > 3) ? place.hanging + 1 : 0
+            // Let go of, and it doesn't move any more. (AppKit may still take it back by a pixel or two: then once more, unseen.)
+            if place.hanging > 3 {
+                put(end)
+                if place.hanging == 4 { Self.glide(clip, from: now) }
+            }
             place.scrolled = clip.bounds.origin
         } else if time <= place.moving, away > 0.55 {
             // (Every time, but only so often in one picture: the two can never take turns for ever.)
@@ -98,6 +101,17 @@ final class SteadyScrolling {
             }
         }
         place.last = clip.bounds.origin
+    }
+
+    /// It's where it belongs already; what you see comes after it. (Step by step, AppKit took every other one back.)
+    private static func glide(_ clip: NSClipView, from old: NSPoint) {
+        let new = clip.bounds.origin
+        for (key, way) in [("position.x", new.x - old.x), ("position.y", new.y - old.y)] where abs(way) > 0.01 {
+            let rest = CABasicAnimation(keyPath: key)
+            (rest.isAdditive, rest.fromValue, rest.toValue, rest.duration) = (true, way, 0, 0.22)
+            rest.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            clip.documentView?.layer?.add(rest, forKey: "home, " + key)
+        }
     }
 
     /// As far as it can be scrolled.
