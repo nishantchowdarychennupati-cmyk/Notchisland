@@ -128,8 +128,7 @@ struct NowPlayingView: View {
                 TrackHeading(lyrics: model.lyrics, showLyrics: prefs.showLyrics) {
                     VStack(alignment: .leading, spacing: 2) {
                     GlidingText(track.title, size: 17, weight: .bold)
-                    TimelineView(.everyMinute) { _ in GlidingText(track.byline(at: media.position(at: Date())), size: 14, weight: .medium) }
-                        .foregroundStyle(.white.opacity(0.6))
+                    TimelineView(.everyMinute) { _ in GlidingText(track.byline(at: media.position(at: Date())), size: 14, weight: .medium, color: .white.opacity(0.6)) }
                   }
                   .id(track.title + track.artist)
                   .transition(.song(media.skipDirection))

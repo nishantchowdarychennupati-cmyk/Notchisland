@@ -1238,6 +1238,46 @@ if part=='scrolls':
             url('notchisland://open?tab=notes'); time.sleep(1.2); say('%dx%d opened\n'%(w,h)+run('./ui','scrolls',pid()))
             url('notchisland://open?tab=system'); time.sleep(.8); url('notchisland://open?tab=notes'); time.sleep(1); say('%dx%d came back\n'%(w,h)+run('./ui','scrolls',pid())); url('notchisland://close'); time.sleep(1.2)
     os.remove(sup+'/notes.json')
+if part=='turns':
+    # The wheel, two fingers and a smooth mouse over a list: it goes as far as it's asked to, stays there, and comes back to its top. At rest, and while
+    # the island is still opening, which is when a list is held where it was. Then the lists that go sideways, and Search with the arrow keys.
+    sup=HOME+'/Library/Application Support/NotchIsland'; os.makedirs(sup,exist_ok=True); say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion'))
+    def areas(): return [[float(x) for x in re.findall(r'-?\d+\.\d+',l)] for l in run('./ui','scrolls',pid()).splitlines() if l.startswith('area')]
+    def todo(a): return max((x for x in a if x[2]<W and x[3]>20),key=lambda x:x[0],default=None)
+    for (w,h) in ((600,112),(820,140),(1160,230)):
+        quit(); json.dump(dict(scratchpad='\n'.join('Line %d of the scratchpad'%i for i in range(1,40)),todos=[dict(id='%08X-0000-0000-0000-000000000001'%i,text='Thing %d'%(i+1),done=False,created=788000000-i) for i in range(40)]),open(sup+'/notes.json','w')); full(w,h); away()
+        url('notchisland://open?tab=notes'); time.sleep(1.5); a=todo(areas())
+        if not a: say('%dx%d no list'%(w,h),run('./ui','scrolls',pid())); continue
+        x,y=a[0]+a[2]/2,a[1]+a[3]/2; up=lambda: (todo(areas()) or [0]*9)[8]
+        mouse('move',x,y,.15); time.sleep(.6)
+        ways=(('wheel',('wheel',-1,3),('wheel',1,12)),('fingers',('fingers',0,-60,.5),('fingers',0,300,.5)),('smooth',('smooth',-1,40),('smooth',3,60)))
+        for name,down,back in ways:
+            mouse(*down); time.sleep(.9); one=up(); time.sleep(.9); two=up(); mouse(*back); time.sleep(1); say('%dx%d %-8s at rest: %.1f then %.1f, back at %.1f'%(w,h,name,one,two,up()))
+        for name,down,back in ways:
+            for wait in (.12,.3):
+                url('notchisland://close'); time.sleep(1.3); url('notchisland://open?tab=notes'); time.sleep(wait); mouse(*down); time.sleep(.9); one=up(); time.sleep(.9); two=up()
+                url('notchisland://close'); time.sleep(1.3); url('notchisland://open?tab=notes'); time.sleep(1.5); again=up(); mouse(*back); time.sleep(1)
+                say('%dx%d %-8s %.2f s after opening: %.1f then %.1f, opened again %.1f, back at %.1f'%(w,h,name,wait,one,two,again,up()))
+        shot('turns-%dx%d'%(w,h),(W//2-680,0,1360,420))
+    os.remove(sup+'/notes.json')
+    # Sideways: the clipboard.
+    full(600,112); away()
+    for n in range(14): subprocess.run('pbcopy',input='Copied text number %d, long enough to fill its card'%(n+1),text=True); time.sleep(1)
+    url('notchisland://open?tab=clipboard'); time.sleep(1.5); side=lambda: [(round(a[4]-a[0],1),round(a[2])) for a in areas()]; say('clipboard',side())
+    a=max(areas(),key=lambda a:a[2],default=None)
+    if a:
+        mouse('move',a[0]+a[2]/2,a[1]+a[3]/2,.15); time.sleep(.5)
+        for what in (('fingers',-200,0,.5),('fingers',-200,0,.5),('fingers',900,0,.6),('wheel',-1,3),('wheel',1,9)): mouse(*what); time.sleep(1); say('  ',what,side()); shot('turns-clip-%s%d'%(what[0],what[1]),(W//2-400,0,800,240))
+    url('notchisland://close'); away()
+    # Search, with the arrow keys down and up again: the chosen row is always whole.
+    url('notchisland://search'); time.sleep(1.5); mouse('type','e'); time.sleep(2.5)
+    for n in range(14):
+        mouse('key',125); time.sleep(.25)
+        if n in (5,9,13): time.sleep(.5); shot('turns-search-down%d'%n,(W//2-420,0,840,560))
+    for n in range(14):
+        mouse('key',126); time.sleep(.25)
+        if n in (5,9,13): time.sleep(.5); shot('turns-search-up%d'%n,(W//2-420,0,840,560))
+    mouse('key',53); time.sleep(1)
 if part=='lists':
     # Does every list start at its top? The first row against the title above it, at each size, when the page comes up, when you come back to it and when the island opens again.
     sup=HOME+'/Library/Application Support/NotchIsland'; os.makedirs(sup,exist_ok=True); BOX=(W//2-680,0,1360,500)
