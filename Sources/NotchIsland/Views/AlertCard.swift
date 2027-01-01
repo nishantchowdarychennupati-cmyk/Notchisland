@@ -45,6 +45,7 @@ extension Peek {
         case .takeBreak: return ("eye.fill", "Rest your eyes for 20 seconds", .green)
         case .morning: return ("sun.horizon.fill", "Good morning", .orange)
         case .rain(let minutes): return ("cloud.rain.fill", "Rain in about \(minutes) min", .cyan)
+        case .quitting(let hint): return ("power", hint.phase == .quitting ? "Quitting \(hint.name)" : "Hold ⌘Q to quit \(hint.name)", .white)
         case .notice(let notice): return (notice.symbol, notice.isCode && !notice.detail.isEmpty ? "\(notice.title) \(notice.detail)" : notice.title, notice.color)
         }
     }
@@ -71,10 +72,14 @@ struct IslandToast: View {
         } else {
             let summary = peek.summary
             HStack(spacing: 8) {
-                Image(systemName: summary.symbol)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(summary.color)
-                    .contentTransition(.symbolEffect(.replace))
+                if case .quitting(let hint) = peek {
+                    QuitBadge(hint: hint, side: 22)
+                } else {
+                    Image(systemName: summary.symbol)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(summary.color)
+                        .contentTransition(.symbolEffect(.replace))
+                }
                 if case .notice(let notice) = peek, notice.isCode {
                     // All of it, before anything can be allowed.
                     VStack(alignment: .leading, spacing: 1) {
@@ -551,6 +556,95 @@ private struct BatteryPill: View {
                 }
         }
         .onAppear { withAnimation(.easeOut(duration: 0.7).delay(0.15)) { shown = true } }
+    }
+}
+
+/// The app that ⌘Q is meant for, in a ring that fills while the keys are held and runs back when they're let go. Once it's
+/// full the icon is drawn into the notch.
+struct QuitBadge: View {
+    let hint: QuitHint
+    var side: CGFloat = 24
+
+    var body: some View {
+        AppIcon(path: hint.app?.path)
+            .frame(width: side - 7, height: side - 7)
+            .scaleEffect(hint.phase == .quitting ? 0.3 : 1)
+            .blur(radius: hint.phase == .quitting ? 3 : 0)
+            .opacity(hint.phase == .quitting ? 0 : 1)
+            .animation(Motion.move, value: hint.phase)
+            .frame(width: side, height: side)
+            .overlay { HoldRing(isFilling: hint.phase != .released, seconds: hint.seconds) }
+            .accessibilityElement()
+            .accessibilityLabel(hint.phase == .quitting ? "Quitting \(hint.name)" : "Hold Command Q to quit \(hint.name)")
+    }
+}
+
+/// Fills in the given time and runs back when it's no longer to. The window server draws it.
+private struct HoldRing: NSViewRepresentable {
+    let isFilling: Bool
+    let seconds: Double
+
+    func makeNSView(context: Context) -> RingView { RingView() }
+    func updateNSView(_ view: RingView, context: Context) { view.show(isFilling, seconds) }
+
+    final class RingView: NSView {
+        private let track = CAShapeLayer(), ring = CAShapeLayer()
+        private var isFilling = false
+
+        init() {
+            super.init(frame: .zero)
+            wantsLayer = true
+            for (layer, color) in [(track, NSColor.white.withAlphaComponent(0.18)), (ring, .white)] {
+                layer.fillColor = nil
+                layer.strokeColor = color.cgColor
+                layer.lineWidth = 2.5
+                layer.lineCap = .round
+                self.layer?.addSublayer(layer)
+            }
+            ring.strokeEnd = 0
+            ring.opacity = 0   // (A round cap would show as a dot at nothing.)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
+
+        override func layout() {
+            super.layout()
+            let radius = min(bounds.width, bounds.height) / 2 - 1.25
+            guard radius > 0 else { return }
+            let path = CGMutablePath()
+            path.addArc(center: CGPoint(x: bounds.midX, y: bounds.midY), radius: radius, startAngle: .pi / 2, endAngle: -1.5 * .pi, clockwise: true)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            track.path = path
+            ring.path = path
+            CATransaction.commit()
+        }
+
+        func show(_ fill: Bool, _ seconds: Double) {
+            guard fill != isFilling else { return }
+            isFilling = fill
+            let now = ring.presentation()?.strokeEnd ?? ring.strokeEnd, to: CGFloat = fill ? 1 : 0
+            let run = CABasicAnimation(keyPath: "strokeEnd")
+            run.fromValue = now
+            run.toValue = to
+            // Filling keeps time with the keys; running back is only a farewell.
+            run.duration = fill ? max(seconds * Double(1 - now), 0.01) : 0.3
+            run.timingFunction = CAMediaTimingFunction(name: fill ? .linear : .easeOut)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            ring.strokeEnd = to
+            ring.opacity = fill ? 1 : 0
+            ring.add(run, forKey: "run")
+            if !fill {
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = 1
+                fade.toValue = 0
+                fade.duration = 0.3
+                fade.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                ring.add(fade, forKey: "fade")
+            } else { ring.removeAnimation(forKey: "fade") }
+            CATransaction.commit()
+        }
     }
 }
 

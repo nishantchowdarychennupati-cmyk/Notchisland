@@ -55,6 +55,7 @@ extension IslandModel {
         case "edit": return PhotoEditor.open(first)
         case "pdf.arrange": return PageArranger.open(first)
         case "summary": return summarise(first)
+        case "uninstall": return uninstall(first)
         default: break
         }
         var options = Work.Options(quality: prefs.convertQuality, longSide: prefs.convertLongSide > 0 ? prefs.convertLongSide : nil)
@@ -69,6 +70,13 @@ extension IslandModel {
         let isNew = recipe.id == "zip.lock"
         options.password = { again in MainLoop.ask { Ask.password(isNew: isNew, for: first.lastPathComponent, again: again) } }
         Converter.shared.make(recipe, of: files, options: options)
+    }
+
+    /// The Apps page, with this app and everything that belongs to it. Nothing goes before you've seen it and said so.
+    func uninstall(_ app: URL) {
+        if let objection = apps.remover.start(app) { return showPeek(.info(symbol: "hand.raised.fill", text: objection), for: 2.8) }
+        open(tab: .apps)
+        keyboardHold = true
     }
 
     func wireConverter() {

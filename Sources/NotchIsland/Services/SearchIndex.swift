@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 struct Find: Identifiable {
     enum Kind: String {
         case answer = "", action = "Action", app = "App", module = "Module", setting = "Settings", command = "Command", file = "File", clip = "Clipboard", emoji = "Emoji",
-             shortcut = "Shortcut", event = "Calendar", ask = "Ask", web = "Web"
+             shortcut = "Shortcut", event = "Calendar", ask = "Ask", web = "Web", window = "Window", tab = "Tab", menu = "Menu"
 
         /// How much a good name counts, so that "notes" is the app before it's a file called Notes.
         var weight: Double {
@@ -16,8 +16,10 @@ struct Find: Identifiable {
             case .module: return 0.92
             case .command: return 0.9
             case .setting: return 0.84
-            case .event: return 0.82
-            case .shortcut: return 0.8
+            case .event, .window: return 0.82
+            case .shortcut, .tab: return 0.8
+            // (A menu has a word for nearly everything.)
+            case .menu: return 0.74
             case .file: return 0.72
             case .clip: return 0.58
             case .emoji: return 0.52
@@ -57,6 +59,8 @@ struct Find: Identifiable {
     var detail = ""
     /// What Return does.
     var verb = "Open"
+    /// The shortcut it has in its own app.
+    var keys = ""
     var score = 0.0
     /// Can be dragged out of the list.
     var file: URL?
@@ -68,10 +72,10 @@ struct Find: Identifiable {
 /// Everything Search can find, and the order it comes in.
 final class SearchIndex {
     enum Scope: Int, CaseIterable, Identifiable {
-        case all, apps, files, clipboard, emoji
+        case all, apps, files, clipboard, emoji, commands
         var id: Self { self }
-        var title: String { ["All", "Apps", "Files", "Clipboard", "Emoji"][rawValue] }
-        var symbol: String { ["magnifyingglass", "square.grid.3x3.fill", "folder.fill", "doc.on.clipboard.fill", "face.smiling.inverse"][rawValue] }
+        var title: String { ["All", "Apps", "Files", "Clipboard", "Emoji", "Commands"][rawValue] }
+        var symbol: String { ["magnifyingglass", "square.grid.3x3.fill", "folder.fill", "doc.on.clipboard.fill", "face.smiling.inverse", "command"][rawValue] }
     }
 
     private unowned let model: IslandModel
@@ -80,6 +84,8 @@ final class SearchIndex {
     private let fileQueue = DispatchQueue(label: "notchisland.search.files", qos: .userInitiated)
     private var run = 0
     private var lastFiles: [Find] = []
+    /// What the other apps can do and have open.
+    let reach = AppReach()
     private(set) var memory: SearchMemory
 
     init(model: IslandModel) {
@@ -89,7 +95,7 @@ final class SearchIndex {
 
     func chose(_ find: Find, for typed: String) {
         // (Answers and questions are different every time.)
-        guard !model.prefs.incognito, ![.answer, .action, .ask, .web, .clip, .event].contains(find.kind) else { return }
+        guard !model.prefs.incognito, ![.answer, .action, .ask, .web, .clip, .event, .window, .tab].contains(find.kind) else { return }
         memory.chose(find.id, for: typed)
         if let data = try? JSONEncoder().encode(memory) { UserDefaults.standard.set(data, forKey: "searchMemory") }
     }
@@ -131,6 +137,9 @@ final class SearchIndex {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.activationPolicy == .regular ? $0.bundleURL?.path : nil })
         var fixed: [Find] = []
         if scope == .all, !typed.isEmpty, isName { fixed = commands + modules + settings + shortcuts + events }
+        let reached = scope == .commands ? reach.commands : scope == .all && !typed.isEmpty && isName ? reach.places + reach.commands : []
+        // (What the other apps can do is being read: that may still be to come.)
+        let isReady = scope != .commands || reach.isRead
         let home = Locale.current.currency?.identifier ?? "USD", tongue = model.prefs.translateTarget
         AppCatalogue.shared.all { [weak self] apps in
             guard let self, mine == self.run else { return }
@@ -153,10 +162,18 @@ final class SearchIndex {
                         found.append(item)
                     }
                 }
+                for item in reached {
+                    let match = q.isEmpty ? 0.5 : max(QuickMatch.score(folded: q, in: item.names[0]), QuickMatch.score(folded: q, in: item.names[1]) * 0.86)
+                    guard match > 0.45 else { continue }
+                    var find = item.find
+                    find.score = match * find.kind.weight
+                    found.append(find)
+                }
                 if scope == .clipboard || scope == .all && isName { found += self.clips(clips, snippets, q, all: scope == .clipboard, pastes: pastes) }
                 if scope == .emoji || scope == .all && q.count > 2 && isName { found += self.emoji(q, all: scope == .emoji, memory) }
                 // What you usually mean goes first.
-                for i in found.indices { found[i].score += memory.boost(found[i].id, typed: typed) }
+                // (With nothing typed, commands stay in the order of the menus.)
+                if scope != .commands || !q.isEmpty { for i in found.indices { found[i].score += memory.boost(found[i].id, typed: typed) } }
                 if scope == .all, !typed.isEmpty { found += self.answers(typed, home: home, tongue: tongue, beside: found) }
                 let ready = found
                 DispatchQueue.main.async {
@@ -165,7 +182,7 @@ final class SearchIndex {
                     let kept = scope == .all || scope == .files ? self.lastFiles.filter { !q.isEmpty && QuickMatch.fold($0.title).contains(q) } : []
                     // (Whoever goes to Files wants files, whatever the setting for everything else says.)
                     let looksOn = isName && (scope == .files || scope == .all && q.count > 1 && self.model.prefs.searchFiles)
-                    deliver(Self.ordered(ready + kept, scope), !looksOn)
+                    deliver(scope == .commands && !(OtherApps.areAllowed && self.model.prefs.searchApps) ? [self.permission] : Self.ordered(ready + kept, scope), !looksOn && isReady)
                     guard looksOn else { return }
                     self.fileQueue.asyncAfter(deadline: .now() + 0.09) {
                         guard DispatchQueue.main.sync(execute: { mine == self.run }) else { return }
@@ -178,6 +195,16 @@ final class SearchIndex {
                     }
                 }
             }
+        }
+    }
+
+    /// Without it there's nothing to list.
+    private var permission: Find {
+        let isAllowed = OtherApps.areAllowed
+        return Find(id: "reach:allow", kind: .action, picture: .symbol(isAllowed ? "switch.2" : "hand.raised.fill", .orange), title: isAllowed ? "Turn It On" : "Allow Accessibility",
+                    detail: "to see what \(reach.front?.localizedName ?? "the app in front") can do", verb: isAllowed ? "Turn On" : "Allow") { [model] in
+            model.prefs.searchApps = true
+            if isAllowed { model.search.show(in: .commands) } else { PermissionCenter.shared.ask(.accessibility) }
         }
     }
 
@@ -240,7 +267,7 @@ final class SearchIndex {
             list.append(Find(id: "clip:open", kind: .clip, picture: .symbol("link", .cyan), title: "Open the link you copied", detail: host.replacingOccurrences(of: "www.", with: "")) { Front.open(url) })
         }
         // (Not what asks first: nobody restarts twice in a row.)
-        for id in memory.recent(12, without: ["app:", "emoji:"]) where list.count < count {
+        for id in memory.recent(12, without: ["app:", "emoji:", "menu:"]) where list.count < count {
             if let find = resolve(id), !find.detail.hasSuffix("asks first") { list.append(find) }
         }
         return Array(list.prefix(count))

@@ -33,6 +33,8 @@ enum Peek: Equatable {
     case takeBreak
     case morning
     case rain(minutes: Int)
+    /// ⌘Q is being held, or was let go too soon.
+    case quitting(QuitHint)
     /// An alert with its own words and buttons.
     case notice(Notice)
 
@@ -67,6 +69,7 @@ enum Peek: Equatable {
         case .takeBreak: return "break"
         case .morning: return "morning"
         case .rain: return "rain"
+        case .quitting: return "quitting"
         case .notice(let notice): return "notice-" + notice.id
         }
     }
@@ -101,6 +104,7 @@ enum Peek: Equatable {
         case .focus: return 92
         case .network: return 104
         case .desktop: return 88
+        case .quitting: return 94
         default: return 78
         }
     }
@@ -438,6 +442,7 @@ final class IslandModel: ObservableObject {
     let audioTap = AudioTap()
     let notifier = Notifier()
     let mediaKeys = MediaKeyInterceptor()
+    let quitKey = HoldToQuit()
     let terminal = QuickTerminal()
     let switches = SystemSwitches()
     let watch = SystemWatch()
@@ -592,6 +597,19 @@ final class IslandModel: ObservableObject {
         }
         mediaKeys.handler = { [weak self] key, fine in
             self?.handleMediaKey(key, fine: fine) ?? false
+        }
+        apps.onUninstall = { [weak self] in self?.uninstall($0) }
+        apps.remover.onDone = { [weak self] app, size in
+            guard let self else { return }
+            self.apps.forget(app.url)
+            // (With the page in front of you, you've seen it.)
+            guard !self.isOpen || self.tab != .apps else { return }
+            self.notify(Notice(id: "uninstalled", symbol: "trash.fill", color: .red, title: "\(app.name) is gone", detail: "\(UninstallView.size(size)) in the Trash"), for: 4)
+        }
+        quitKey.show = { [weak self] hint, seconds in
+            guard let self else { return }
+            if hint.phase == .quitting, self.prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
+            self.showPeek(.quitting(hint), for: seconds)
         }
         betterDisplay = BetterDisplayLink { [weak self] isVolume, level, isMuted in
             guard let self, isVolume ? self.prefs.hudVolume : self.prefs.hudBrightness else { return }
@@ -789,6 +807,7 @@ final class IslandModel: ObservableObject {
             // A tap on the keyboard whose permission is gone holds up every key.
             if !OtherApps.areAllowed {
                 mediaKeys.stop()
+                quitKey.stop()
                 notifications.stop()
             }
             updateBackgroundServices()
@@ -1006,6 +1025,9 @@ final class IslandModel: ObservableObject {
         mediaKeys.wantsVolume = prefs.hudVolume
         mediaKeys.wantsBrightness = prefs.hudBrightness && brightness.isAvailable
         if prefs.replaceSystemHUD && (prefs.hudVolume || prefs.hudBrightness) { mediaKeys.start() } else { mediaKeys.stop() }
+        quitKey.seconds = prefs.quitHoldTime
+        quitKey.atOnce = Set(prefs.quitAtOnce)
+        if prefs.holdToQuit { quitKey.start() } else { quitKey.stop() }
         if prefs.browserMedia || prefs.aiCodingEnabled || prefs.agentAnswers || AgentTool.anyAdded || NotchCommand.isInstalled { browser.start() } else { browser.stop() }
         // Incognito pauses anything that records what you do.
         if prefs.screenTimeEnabled && !prefs.incognito { screenTime.start() } else { screenTime.stop() }

@@ -64,6 +64,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         @Published var isShown = false
         @Published var purpose = Purpose.anything
         @Published var scope = SearchIndex.Scope.all
+        /// The app you were in: what Commands is about.
+        @Published var front: (name: String, path: String) = ("", "")
         @Published var text = ""
         /// Nothing at all in the line, not even a space.
         @Published var isBlank = true
@@ -83,6 +85,8 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         /// It took the place of the open island, so it's glass from the start and not black.
         var wasOpen = false
         var rest = CGSize(width: 200, height: 32), restRadius: CGFloat = 10, flare: CGFloat = 6, gap: CGFloat = 0, notch: CGFloat = 32
+
+        var prompt: String { purpose == .anything && scope == .commands ? front.name.isEmpty ? "Do something" : "Do something in \(front.name)" : purpose.prompt }
 
         enum Page { case start, list, apps, emoji, one }
         var page: Page {
@@ -114,6 +118,10 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         field.delegate = self
         field.setAccessibilityLabel("Search")
         Rates.shared.onChange = { [weak self] in if self?.state.isShown == true { self?.look() } }
+        index.reach.onRead = { [weak self] in
+            guard let self, state.isShown, state.purpose == .anything, state.scope == .commands || state.scope == .all && !state.text.isEmpty else { return }
+            look()
+        }
     }
 
     /// Everything it needs, and the window itself, while there's nothing else to do: so the first time is as quick as the rest.
@@ -152,6 +160,10 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         // (It can show what you've copied, so it stays out of recordings when the island does.)
         panel.sharingType = model.prefs.hideFromCapture ? .none : .readOnly
         model.shortcuts.loadIfNeeded()
+        if purpose == .anything {
+            index.reach.start()
+            state.front = (index.reach.front?.localizedName ?? "", index.reach.front?.bundleURL?.path ?? "")
+        }
         panel.contentView?.layoutSubtreeIfNeeded()
         // Takes the keyboard without bringing the whole app forward, so the window you were in stays as it is.
         panel.takesKeys = true
@@ -303,6 +315,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         state.isShown = false
         takesNext = false
         index.stop()
+        index.reach.stop()
         uncover?.cancel()
         showLetters(false, over: 0.07)
         let show = DispatchWorkItem { [model] in if model.isCovered { model.isCovered = false } }
@@ -509,7 +522,7 @@ final class SearchPanel: NSObject, NSTextFieldDelegate {
         return true
     }
 
-    /// ⌘1–5 what to search, ⌘↩ the other thing to do, ⌘C copies, ⌘Y Quick Look, ⌘, settings.
+    /// ⌘1–6 what to search, ⌘↩ the other thing to do, ⌘C copies, ⌘Y Quick Look, ⌘, settings.
     fileprivate func command(_ event: NSEvent) -> Bool {
         guard event.modifierFlags.intersection([.command, .control, .option]) == .command else { return false }
         if event.keyCode == 36 || event.keyCode == 76 { take(other: true); return true }
@@ -674,7 +687,7 @@ struct SearchView: View {
             HStack(spacing: 13) {
                 lead.frame(width: 28, height: 28)
                 // (Starts just beside the line you type at, so that it doesn't stand in the first letter.)
-                Text(state.purpose.prompt).font(.system(size: 21, weight: .medium)).foregroundStyle(.white.opacity(0.38)).lineLimit(1)
+                Text(state.prompt).font(.system(size: 21, weight: .medium)).foregroundStyle(.white.opacity(0.38)).lineLimit(1)
                     .padding(.leading, 4)
                     .frame(maxWidth: .infinity, minHeight: Self.letters, maxHeight: Self.letters, alignment: .topLeading)
                     .opacity(state.isBlank ? 1 : 0)
@@ -726,7 +739,9 @@ struct SearchView: View {
     @ViewBuilder private var lead: some View {
         let item = state.items.indices.contains(state.selected) && !state.text.isEmpty && state.page == .list ? state.items[state.selected] : nil
         ZStack {
-            if let item, case .app = item.picture {
+            if state.scope == .commands, state.purpose == .anything, !state.front.path.isEmpty {
+                AppIcon(path: state.front.path).frame(width: 28, height: 28).transition(.scale(scale: 0.7).combined(with: .opacity))
+            } else if let item, case .app = item.picture {
                 FindPicture(picture: item.picture, size: 28).id(item.id).transition(.scale(scale: 0.7).combined(with: .opacity))
             } else {
                 Image(systemName: state.hint?.symbol ?? state.scope.symbol)
@@ -736,6 +751,7 @@ struct SearchView: View {
             }
         }
         .animation(.spring(response: 0.26, dampingFraction: 0.8), value: item?.id)
+        .animation(.spring(response: 0.26, dampingFraction: 0.8), value: state.scope)
     }
 
     @ViewBuilder private var results: some View {
@@ -794,7 +810,7 @@ struct SearchView: View {
     }
 
     private func line(_ find: Find, _ i: Int) -> some View {
-        FindLine(find: find, isChosen: i == state.selected, mark: mark)
+        FindLine(find: find, isChosen: i == state.selected, showsKind: state.scope == .all, mark: mark)
             .frame(height: find.kind == .answer ? 60 : Self.row)
             .contentShape(Rectangle())
             .onTapGesture { search.take(i) }
@@ -846,6 +862,8 @@ private struct ReturnMark: View {
 private struct FindLine: View {
     let find: Find
     let isChosen: Bool
+    /// Not where all of them are the same.
+    let showsKind: Bool
     let mark: Namespace.ID
 
     var body: some View {
@@ -867,7 +885,8 @@ private struct FindLine: View {
                 }
             }
             Spacer(minLength: 8)
-            if isChosen { ReturnMark(verb: find.verb).transition(.opacity) } else if !find.kind.rawValue.isEmpty, find.detail != find.kind.rawValue {
+            if !find.keys.isEmpty { Text(find.keys).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(isChosen ? 0.75 : 0.5)).fixedSize() }
+            if isChosen { ReturnMark(verb: find.verb).transition(.opacity) } else if showsKind, find.keys.isEmpty, !find.kind.rawValue.isEmpty, find.detail != find.kind.rawValue {
                 Text(find.kind.rawValue).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.38)).fixedSize().transition(.opacity)
             }
         }

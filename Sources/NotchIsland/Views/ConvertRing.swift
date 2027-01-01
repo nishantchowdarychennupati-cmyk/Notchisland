@@ -14,6 +14,7 @@ extension FileKind {
         case .subtitles: return Color(red: 0.2, green: 0.74, blue: 0.8)
         case .archive: return Color(red: 0.86, green: 0.62, blue: 0.28)
         case .font: return Color(red: 0.45, green: 0.47, blue: 1)
+        case .app: return Color(red: 1, green: 0.42, blue: 0.4)
         case .other: return Color(red: 0.36, green: 0.62, blue: 1)
         }
     }

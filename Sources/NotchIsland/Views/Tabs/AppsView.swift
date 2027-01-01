@@ -7,28 +7,42 @@ struct AppsView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
     @ObservedObject private var shelf: AppShelf
+    @ObservedObject private var remover: Uninstaller
     @ObservedObject private var bar: MenuBarReader
     @ObservedObject private var permissions = PermissionCenter.shared
     @Environment(\.isRehearsal) private var isRehearsal
 
-    enum Page: String { case favourites, all, menuBar }
+    enum Page: String { case favourites, all, open, menuBar }
 
     init(model: IslandModel, prefs: Preferences) {
         self.model = model
         self.prefs = prefs
         shelf = model.apps
+        remover = model.apps.remover
         bar = model.apps.bar
     }
 
     var body: some View {
+        ZStack {
+            if let target = remover.target { UninstallView(remover: remover, target: target).transition(.blurReplace) } else { pages.transition(.blurReplace) }
+        }
+        .onAppear {
+            guard !isRehearsal else { return }
+            remover.expire()
+            shelf.refresh()
+        }
+    }
+
+    private var pages: some View {
         HStack(alignment: .top, spacing: 14) {
             SideMenu(entries: [.init(item: Page.favourites, name: "Favourites", symbol: "star.fill"), .init(item: .all, name: "All Apps", symbol: "square.grid.3x3.fill"),
-                               .init(item: .menuBar, name: "Menu Bar", symbol: "menubar.rectangle")], selection: $shelf.page)
+                               .init(item: .open, name: "Open", symbol: "macwindow.on.rectangle"), .init(item: .menuBar, name: "Menu Bar", symbol: "menubar.rectangle")], selection: $shelf.page)
                 .staggerIn(0)
             Group {
                 switch shelf.page {
                 case .favourites: favourites
                 case .all: everything
+                case .open: OpenAppsPage(shelf: shelf) { app in shelf.activate(app); leave() }
                 case .menuBar: menuBar
                 }
             }
@@ -36,7 +50,6 @@ struct AppsView: View {
             .transition(.opacity)
             .staggerIn(1)
         }
-        .onAppear { if !isRehearsal { shelf.refresh() } }
     }
 
     private var favourites: some View {
@@ -141,7 +154,23 @@ final class AppShelf: ObservableObject {
     @Published private(set) var launched: (path: String, count: Int) = ("", 0)
     /// The app you're dragging.
     @Published var carried: String?
+    var onUninstall: ((URL) -> Void)?
     let bar = MenuBarReader()
+    let remover = Uninstaller()
+
+    /// An app that's open.
+    struct Open: Identifiable, Equatable {
+        let pid: pid_t
+        let name: String
+        let path: String
+        let isHidden: Bool
+        /// Finder is always there.
+        let canQuit: Bool
+        var id: pid_t { pid }
+    }
+    @Published private(set) var open: [Open] = []
+    /// Asked to quit, and not gone yet.
+    @Published private(set) var leaving = Set<pid_t>()
     private let prefs: Preferences
     private var observers: [NSObjectProtocol] = []
 
@@ -149,7 +178,7 @@ final class AppShelf: ObservableObject {
         self.prefs = prefs
         page = UserDefaults.standard.string(forKey: "appsPage").flatMap { AppsView.Page(rawValue: $0) } ?? .favourites
         let centre = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification, NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification] {
             observers.append(centre.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in if self?.isVisible == true { self?.lookRunning() } })
         }
     }
@@ -168,8 +197,40 @@ final class AppShelf: ObservableObject {
     }
 
     private func lookRunning() {
-        let now = Set(NSWorkspace.shared.runningApplications.compactMap { $0.activationPolicy == .regular ? $0.bundleURL?.path : nil })
+        let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isTerminated }, now = Set(apps.compactMap { $0.bundleURL?.path })
         if running != now { running = now }
+        let list = apps.filter { $0 != .current }.compactMap { app in
+            app.bundleURL.map { Open(pid: app.processIdentifier, name: app.localizedName ?? $0.deletingPathExtension().lastPathComponent, path: $0.path, isHidden: app.isHidden, canQuit: app.bundleIdentifier != "com.apple.finder") }
+        }
+        if open != list { open = list }
+        leaving.formIntersection(list.map(\.pid))
+    }
+
+    func activate(_ app: Open) {
+        guard let one = NSRunningApplication(processIdentifier: app.pid) else { return }
+        // (Opening it again brings a window back as well, if it has none: as a click in the Dock does.)
+        if one.isHidden { one.unhide() }
+        SearchIndex.launch(URL(fileURLWithPath: app.path))
+    }
+
+    func quit(_ app: Open, byForce: Bool = false) {
+        guard let one = NSRunningApplication(processIdentifier: app.pid) else { return }
+        leaving.insert(app.pid)
+        if byForce { one.forceTerminate() } else { one.terminate() }
+        // (Still there: it has a question for you, or didn't want to.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self else { return }
+            leaving.remove(app.pid)
+            lookRunning()
+        }
+    }
+
+    func hideAll() { NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0 != .current }.forEach { $0.hide() } }
+
+    /// It's gone: so it's no favourite any more, and no longer in the lists.
+    func forget(_ url: URL) {
+        if prefs.pinnedApps.contains(url.path) { prefs.pinnedApps.removeAll { $0 == url.path } }
+        refresh()
     }
 
     /// Yours, or what's in the Dock until you've chosen.
@@ -298,6 +359,7 @@ private struct AppCell: View, Equatable {
             Button("Open", action: action)
             Button(shelf.isFavourite(app) ? "Remove from Favourites" : "Add to Favourites") { shelf.setFavourite(app, !shelf.isFavourite(app)) }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
+            if !app.path.hasPrefix("/System/") { Button("Uninstall…") { shelf.onUninstall?(app.url) } }
             if isRunning {
                 Divider()
                 Button("Hide") { NSWorkspace.shared.runningApplications.filter { $0.bundleURL?.path == app.path }.forEach { $0.hide() } }

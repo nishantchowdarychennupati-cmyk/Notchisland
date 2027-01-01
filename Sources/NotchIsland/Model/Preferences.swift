@@ -449,6 +449,9 @@ final class Preferences: ObservableObject {
     @Published var hoverPeek: Bool = true { didSet { save(hoverPeek, "hoverPeek") } }
     /// Apps that make the island fade away while they're in front.
     @Published var autoHideApps: [String] = [] { didSet { save(autoHideApps, "autoHideApps") } }
+    @Published var holdToQuit: Bool = false { didSet { save(holdToQuit, "holdToQuit") } }
+    @Published var quitHoldTime: Double = 0.8 { didSet { save(quitHoldTime, "quitHoldTime") } }
+    @Published var quitAtOnce: [String] = [] { didSet { save(quitAtOnce, "quitAtOnce") } }
     /// Mask the physical notch with a black bar across the menu bar.
     @Published var hideNotch: Bool = false { didSet { save(hideNotch, "hideNotch") } }
     /// Global shortcuts: ⌃⌥V clipboard, ⌃⌥B baskets, ⌃⌥F shelf.
@@ -549,6 +552,7 @@ final class Preferences: ObservableObject {
     @Published var searchKey: SearchKey = .controlOptionK { didSet { save(searchKey.rawValue, "searchKey") } }
     /// Search looks for files, too (by asking Spotlight).
     @Published var searchFiles: Bool = true { didSet { save(searchFiles, "searchFiles") } }
+    @Published var searchApps: Bool = true { didSet { save(searchApps, "searchApps") } }
     @Published var codeHostingEnabled: Bool = false { didSet { save(codeHostingEnabled, "codeHostingEnabled") } }
     @Published var dropActions: [String] = ["shelf", "airdrop", "zip", "jpeg"] { didSet { save(dropActions, "dropActions") } }
     /// The ring of formats while files are dragged to the notch.
@@ -952,6 +956,9 @@ final class Preferences: ObservableObject {
         shelfPinned = v("shelfPinned", [String]())
         hoverPeek = v("hoverPeek", true)
         autoHideApps = v("autoHideApps", [String]())
+        holdToQuit = v("holdToQuit", false)
+        quitHoldTime = v("quitHoldTime", 0.8)
+        quitAtOnce = v("quitAtOnce", [String]())
         hideNotch = v("hideNotch", false)
         droppyHotKeys = v("droppyHotKeys", true)
         basketAutoCollapse = v("basketAutoCollapse", true)
@@ -988,6 +995,7 @@ final class Preferences: ObservableObject {
         // (Until 12.0 it was only on or off.)
         searchKey = e("searchKey", v("typeKey", true) ? SearchKey.controlOptionK : .none)
         searchFiles = v("searchFiles", true)
+        searchApps = v("searchApps", true)
         codeHostingEnabled = v("codeHostingEnabled", false)
         dropActions = v("dropActions", ["shelf", "airdrop", "zip", "jpeg"])
         dropRing = v("dropRing", true)

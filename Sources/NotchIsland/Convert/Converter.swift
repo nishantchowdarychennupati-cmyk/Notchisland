@@ -292,7 +292,7 @@ enum Cook {
             func ending(_ font: FontFile) -> String { id == "desktop.font" ? font.ending : id }
             if fonts.count == 1 { return file.pathExtension.lowercased() == ending(fonts[0]) ? [file] : try make(nil, ending(fonts[0])) { try write(fonts[0]).write(to: $0) } }
             return try folder("fonts") { place in for (i, font) in fonts.enumerated() { try write(font).write(to: DropAction.unique(place.appendingPathComponent((font.name ?? "Font \(i + 1)").replacingOccurrences(of: "/", with: "-")).appendingPathExtension(ending(font)))) } }
-        case .other: throw ConvertTrouble("It can only be packed")
+        case .app, .other: throw ConvertTrouble("It can only be packed")
         }
     }
 

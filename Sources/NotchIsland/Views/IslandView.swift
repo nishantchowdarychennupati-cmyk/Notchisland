@@ -837,6 +837,8 @@ struct CompactView: View {
             Image(systemName: on ? (name == "Ethernet" ? "cable.connector" : "wifi") : "wifi.slash")
                 .foregroundStyle(on ? Color.green : Color.orange)
                 .symbolEffect(.bounce, value: bounce ? model.peek : nil)
+        case .quitting(let hint):
+            QuitBadge(hint: hint)
         case .desktop(let index, _):
             Image(systemName: "\(min(index, 50)).square.fill").font(.system(size: 14)).contentTransition(.symbolEffect(.replace))
         default:
@@ -1001,6 +1003,9 @@ struct CompactView: View {
             Text("Unlocked").foregroundStyle(.white.opacity(0.9))
         case .network(let on, let name):
             Text(on ? name : "Offline").lineLimit(1).foregroundStyle(on ? Color.white : Color.orange)
+        case .quitting(let hint):
+            Text(hint.phase == .quitting ? "Quitting" : "Hold to quit").lineLimit(1).font(.system(size: 11, weight: .semibold)).contentTransition(.opacity)
+                .animation(Motion.quick, value: hint.phase)
         case .desktop(let index, let count):
             DesktopDots(index: index, count: count)
         case .accessoryLow(_, _, let level):

@@ -2,7 +2,7 @@ import Foundation
 
 /// What a file is, as far as converting goes. Told from its name alone, so it can be asked while you're dragging.
 enum FileKind: String, CaseIterable, Identifiable, Codable {
-    case photo, pdf, document, slides, data, video, audio, subtitles, archive, font, other
+    case photo, pdf, document, slides, data, video, audio, subtitles, archive, font, app, other
     var id: Self { self }
 
     var title: String {
@@ -17,6 +17,7 @@ enum FileKind: String, CaseIterable, Identifiable, Codable {
         case .subtitles: return "Subtitles"
         case .archive: return "Archives"
         case .font: return "Fonts"
+        case .app: return "Apps"
         case .other: return "Anything Else"
         }
     }
@@ -33,6 +34,7 @@ enum FileKind: String, CaseIterable, Identifiable, Codable {
         case .subtitles: return "captions.bubble"
         case .archive: return "doc.zipper"
         case .font: return "textformat"
+        case .app: return "app.badge"
         case .other: return "folder"
         }
     }
@@ -51,6 +53,7 @@ enum FileKind: String, CaseIterable, Identifiable, Codable {
         case .subtitles: one = "subtitle file"
         case .archive: one = "archive"
         case .font: one = "font"
+        case .app: one = "app"
         case .other: one = "file"
         }
         return n == 1 ? "1 \(one)" : "\(n) \(one)s"
@@ -58,6 +61,7 @@ enum FileKind: String, CaseIterable, Identifiable, Codable {
 
     private static let endings: [FileKind: String] = [
         .photo: "jpg jpeg jpe jfif png apng heic heif heics avif webp jxl tif tiff bmp gif ico icns svg tga exr hdr qoi ppm pgm pbm pnm pam psd psb jp2 j2k jpf jpx dds dng cr2 cr3 crw nef nrw arw srf sr2 raf orf rw2 pef srw erf dcr mos 3fr iiq rwl",
+        .app: "app",
         .pdf: "pdf",
         .document: "docx docm dotx doc dot rtf rtfd odt html htm xhtml webarchive md markdown txt text log epub fb2 wordml",
         .slides: "pptx pptm ppsx potx ppt pps pot",
@@ -239,6 +243,7 @@ struct Recipe: Identifiable, Hashable {
         // Packing
         format("zip", "ZIP", "", "doc.zipper", everything, "Opens everywhere"),
         tool("zip.lock", "ZIP", "password", "lock.doc", everything, "Locked with AES-256"),
+        tool("uninstall", "Uninstall", "", "trash", [.app], .one, "Takes it off this Mac, with all it has left behind. You see what goes first."),
         format("7z", "7Z", "smallest", "archivebox", everything, "The smallest"),
         format("tar.gz", "TAR.GZ", "", "archivebox", everything, "For servers and Linux"),
         format("tar.xz", "TAR.XZ", "", "archivebox", everything, "For Linux, smaller"),
@@ -294,6 +299,7 @@ struct Ring: Identifiable, Equatable {
         .subtitles: "srt vtt ass lrc txt md docx sbv ttml",
         .archive: "unpack zip 7z tar.gz tar.xz cbz",
         .font: "woff2 woff desktop.font eot zip",
+        .app: "uninstall zip zip.lock 7z",
         .other: "zip zip.lock 7z tar.gz tar.xz >pack.more"
     ]
 

@@ -53,6 +53,12 @@ enum Front {
         enter(app)
     }
 
+    /// The app you're in, or while NotchIsland itself is in front, the one before it.
+    static var app: NSRunningApplication? {
+        if let front = NSWorkspace.shared.frontmostApplication, front != .current, front.activationPolicy == .regular { return front }
+        return places.map(\.app).first { $0 != .current && isThere($0) }
+    }
+
     /// There's something of it to go back to.
     private static func isThere(_ app: NSRunningApplication) -> Bool {
         guard app != .current else { return NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) && $0.level == .normal } }

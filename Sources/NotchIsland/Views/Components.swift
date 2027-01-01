@@ -907,7 +907,7 @@ struct WideButtonStyle: ButtonStyle {
                 .font(.system(size: 13, weight: .semibold))
                 .monospacedDigit()
                 .opacity(isEnabled ? 1 : 0.4)
-                .foregroundStyle(prominent ? Color.black.opacity(0.85) : .white)
+                .foregroundStyle(prominent && tint != .red ? Color.black.opacity(0.85) : .white)
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(prominent ? tint : Color.white.opacity(!isEnabled ? 0.05 : hovering ? 0.17 : 0.1)).brightness(prominent && hovering ? 0.06 : 0))

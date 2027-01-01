@@ -85,7 +85,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .studio: return "widgets board glass cards countdown moon weather batteries note quote"
         case .breaks: return "eye 20-20-20 stretch posture blink slouch office hours streak rest strict"
         case .jobs: return "claude code codex gemini cursor antigravity builds xcode terminal command chime render docker agents hooks"
-        case .general: return "login menu bar hover click delay haptics display full screen standby reset backup export import settings pill floating every display"
+        case .general: return "login menu bar hover click delay haptics display full screen standby reset backup export import settings pill floating every display quit hold command q accidentally"
         case .appearance: return "theme style glass black color accent width corner shadow font visualizer preset export import"
         case .animation: return "speed fast slow spring bouncy glow rainbow wobble stretch rubber band transition indicator breathing"
         case .gestures: return "mouse wheel drag middle click side buttons keyboard shortcut hotkey swipe trackpad scroll mute"
@@ -102,7 +102,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .mirror: return "camera photo video record filter shape"
         case .capture: return "screenshot screen recording record capture ocr text colour color picker pin qr code barcode"
         case .clipboard: return "history snippets paste"
-        case .actions: return "shortcuts dictation voice assistant commands apple intelligence siri ask focus type typing launcher calculator speed test"
+        case .actions: return "shortcuts dictation voice assistant commands apple intelligence siri ask focus type typing launcher calculator speed test menu commands windows tabs cheat sheet"
         case .integrations: return "notifications focus do not disturb browser extension microphone mute downloads screenshot screen recording"
         case .performance: return "battery power low power stats"
         case .about: return "version update check token github"
@@ -397,6 +397,23 @@ struct GeneralPane: View {
                 Text("Autofade")
             } footer: {
                 Note("The island fades away while one of these apps is in front (Keynote, games, video editors…) and comes back when you switch away.")
+            }
+
+            Section {
+                Toggle("Hold ⌘Q to quit an app", isOn: $prefs.holdToQuit)
+                if prefs.holdToQuit {
+                    PermissionNote(permission: .accessibility)
+                    Picker("Hold it for", selection: $prefs.quitHoldTime) {
+                        Text("Half a second").tag(0.5)
+                        Text("A moment").tag(0.8)
+                        Text("A second and a half").tag(1.5)
+                    }
+                    AppPickerList(apps: $prefs.quitAtOnce)
+                }
+            } header: {
+                Text("Quitting")
+            } footer: {
+                Note("⌘Q sits right beside ⌘W. With this on, a short press only shows a ring at the notch; the app quits once the ring is full. Apps in the list quit at once, as ever. So does ⌘Q in virtual machines and remote desktops, which need it themselves.")
             }
 
             Section("Interaction") {
@@ -1368,11 +1385,13 @@ struct ActionsPane: View {
                 }
                 ShortcutNote(combo: prefs.searchKey.combo)
                 Toggle("Find files, too", isOn: $prefs.searchFiles)
+                Toggle("Find open windows, browser tabs and menu commands, too", isOn: $prefs.searchApps)
+                if prefs.searchApps { PermissionNote(permission: .accessibility) }
                 LabeledContent("What it has learned") { Button("Forget It All") { search.index.forgetAll() } }
             } header: {
                 Text("Search")
             } footer: {
-                Note("Finds apps, files, settings, emoji and what you’ve copied, and does things: “tea 4 min timer”, “lunch with Sam tomorrow 1pm”, “18% of 250”, “100 usd in eur”, “define ennui”. ⌘1 to ⌘5 choose where to look, ⌘↩ shows a file in Finder. It learns what you mean by what you choose; that stays on this Mac.")
+                Note("Finds apps, files, settings, emoji and what you’ve copied, and does things: “tea 4 min timer”, “lunch with Sam tomorrow 1pm”, “18% of 250”, “100 usd in eur”, “define ennui”. ⌘1 to ⌘6 choose where to look; the last lists every command of the app you’re in, with its shortcut. ⌘↩ shows a file in Finder. It learns what you mean by what you choose; that stays on this Mac.")
             }
 
             Section {

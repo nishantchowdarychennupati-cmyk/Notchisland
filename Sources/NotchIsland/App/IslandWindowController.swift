@@ -116,6 +116,11 @@ final class IslandWindowController {
         host.autoresizingMask = [.width, .height]
         panel.contentView = host
 
+        // (Hidden for this app, or not over full screen: then ⌘Q quits as ever, as nothing could say why it doesn't.)
+        model.quitKey.canBeSeen = { [weak self] in
+            guard let self else { return false }
+            return prefs.islandEnabled && !appHidden && panel.isVisible && panel.isOnActiveSpace
+        }
         applyCollectionBehavior()
         reposition()
         prefs.$pillWidth.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.reposition() }.store(in: &cancellables)
