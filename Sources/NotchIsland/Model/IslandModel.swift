@@ -249,6 +249,8 @@ final class TabSwipe: ObservableObject {
 /// page's dimming follow it. If the model announced it, the whole island would be redrawn for every icon you pass.
 final class TabCursor: ObservableObject {
     @Published var tab: IslandTab = .home
+    /// The next one, once your fingers are more than half way to it: its icon is lit then, and the name goes with the light.
+    @Published var near: IslandTab?
     /// You're running along the row, and the page hasn't followed yet.
     @Published var isPassing = false
 }
@@ -267,7 +269,14 @@ final class IslandModel: ObservableObject {
     var isPressed: Bool { get { motion.isPressed } set { motion.isPressed = newValue } }
     /// -1...1 while a continuous swipe is between tabs; drives the sliding tab indicator.
     let tabSwipe = TabSwipe()
-    var swipeProgress: Double { get { tabSwipe.progress } set { tabSwipe.progress = newValue } }
+    var swipeProgress: Double {
+        get { tabSwipe.progress }
+        set {
+            tabSwipe.progress = newValue
+            let near = abs(newValue) < 0.5 ? nil : neighbour(newValue > 0 ? 1 : -1)
+            if cursor.near != near { cursor.near = near }
+        }
+    }
     /// Kept open until you unpin it.
     @Published var isPinned = false
     /// Activities you've put away until they end (right-click → Hide).
@@ -1266,25 +1275,20 @@ final class IslandModel: ObservableObject {
         }
     }
 
-    /// Is there another tab on that side? (The row ends, unless it goes round.)
-    func hasTab(by offset: Int) -> Bool {
+    /// The tab on that side. (The row ends, unless it goes round.)
+    func neighbour(_ offset: Int) -> IslandTab? {
         let tabs = rowTabs
-        guard tabs.count > 1, let index = tabs.firstIndex(of: tab) else { return false }
-        return prefs.wrapTabs || tabs.indices.contains(index + offset)
+        guard tabs.count > 1, let index = tabs.firstIndex(of: tab) else { return nil }
+        let next = index + offset
+        if prefs.wrapTabs { return tabs[(next % tabs.count + tabs.count) % tabs.count] }
+        return tabs.indices.contains(next) ? tabs[next] : nil
     }
 
     /// Moves to the next/previous enabled tab (used by trackpad swipes). Returns false at the ends.
     @discardableResult
     func switchTab(by offset: Int) -> Bool {
-        let tabs = rowTabs
-        guard tabs.count > 1, let index = tabs.firstIndex(of: tab) else { return false }
-        var next = index + offset
-        if prefs.wrapTabs {
-            next = (next % tabs.count + tabs.count) % tabs.count
-        } else if next < 0 || next >= tabs.count {
-            return false
-        }
-        select(tabs[next])
+        guard let next = neighbour(offset) else { return false }
+        select(next)
         return true
     }
 

@@ -272,12 +272,13 @@ private struct HeaderTitle: View {
 
     var body: some View {
         // (Running along the row, the name goes with the marker, not with the pointer.)
-        let tab = cursor.isPassing ? cursor.tab : hover.tab ?? cursor.tab
+        let here = cursor.near ?? cursor.tab
+        let tab = cursor.isPassing || isGuest && cursor.near != nil ? here : hover.tab ?? here
         let title = model.assistant.isBusy && hover.tab == nil ? "Voice" : model.showsAllModules && hover.tab == nil ? (isShort ? "Modules" : "All Modules") : isShort ? tab.shortTitle : tab.title
         ZStack(alignment: .leading) {
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white.opacity(tab == model.tab ? 0.92 : 0.6))
+                .foregroundStyle(.white.opacity(tab == here ? 0.92 : 0.6))
                 .lineLimit(1)
                 .minimumScaleFactor(HeaderPlan.smallest)
                 .id(title)
@@ -287,6 +288,7 @@ private struct HeaderTitle: View {
         .animation(cursor.isPassing ? nil : .spring(response: 0.28, dampingFraction: 0.9), value: title)
         // You've gone somewhere: that's the name to show, until the pointer moves to another icon.
         .onChange(of: cursor.tab) { if hover.tab != nil, !isGuest { hover.tab = nil } }
+        .onChange(of: cursor.near) { if hover.tab != nil, !isGuest { hover.tab = nil } }
         .accessibilityAddTraits(.isHeader)
     }
 }

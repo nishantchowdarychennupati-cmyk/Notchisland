@@ -1211,7 +1211,7 @@ if part=='glide':
         run('open','-g','-a','Music','ci/'+f,t=40); time.sleep(3)
         if not playing().get('playing'): say('   from its menu:',run('./ui','menu',music_pid(),'^Play$')); time.sleep(2)
         say('plays:',playing().get('title'))
-    quit(); full(600,112); away(); song('long.m4a')
+    quit(); full(600,112); away(); song('song.m4a'); song('long.m4a')
     film('glide',24,lambda:url('notchisland://open?tab=home'),LINES); run('./frames','shots/glide.mov','shots/film-glide.png','1','23','45','3','1',t=80)
     rows=[l.split() for l in run('./frames','shots/glide.mov','changes',t=80).splitlines()]; rows=[(float(r[0]),float(r[1])) for r in rows if len(r)==2 and r[0].replace('.','',1).isdigit()]
     steps=[b[0]-a[0] for a,b in zip(rows,rows[1:]) if 4.5<a[0]<12]; steps.sort()

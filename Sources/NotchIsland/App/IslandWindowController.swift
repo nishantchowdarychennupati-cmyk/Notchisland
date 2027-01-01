@@ -724,7 +724,7 @@ final class IslandWindowController {
                 }
                 let pulled = Double(max(-1, min(1, -scrollX / step))) * Double(flip)
                 // (Beyond the ends it only gives a little, like everything elastic.)
-                let progress = model.hasTab(by: pulled < 0 ? -1 : 1) ? pulled : pulled * 0.2
+                let progress = model.neighbour(pulled < 0 ? -1 : 1) != nil ? pulled : pulled * 0.2
                 if abs(progress - model.swipeProgress) > 0.04 { model.swipeProgress = progress }
                 return true
             }
