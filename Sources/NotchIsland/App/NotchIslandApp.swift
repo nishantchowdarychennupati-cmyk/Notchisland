@@ -170,6 +170,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             // Only opens the ring: nothing is ever made of a file because a link says so.
             let file = URL(fileURLWithPath: items.first { $0.name.lowercased() == "file" }?.value ?? "")
             if FileManager.default.fileExists(atPath: file.path), file.path != "/" { model.pickFormat(for: [file]) } else { model.open(tab: .convert) }
+        case "markup":
+            // (The same: it opens the editor and nothing more. Without a file, with the last screenshot.)
+            let file = URL(fileURLWithPath: items.first { $0.name.lowercased() == "file" }?.value ?? "")
+            if FileKind(file) == .photo, FileManager.default.fileExists(atPath: file.path) { PhotoEditor.open(file, .marks) } else { model.markUpLast() }
         case "search":
             // (Only shows what there is: nothing is ever opened because a link says so.)
             model.search.show(in: SearchIndex.Scope.allCases.first { $0.title.lowercased() == value("in").lowercased() } ?? .all)

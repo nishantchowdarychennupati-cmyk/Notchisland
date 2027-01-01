@@ -2,34 +2,54 @@ import AppKit
 import CoreImage
 import SwiftUI
 
-/// A small darkroom: adjust, crop, turn and resize a photo, then save it as a new one beside the original.
+/// A small darkroom: adjust, crop, turn and resize a photo or draw on it, then save it as a new one beside the original.
 final class PhotoEditor: ObservableObject {
-    private static var open: [URL: NSWindow] = [:]
+    enum Side: String, CaseIterable { case tone = "Adjust", crop = "Crop", size = "Size", marks = "Mark Up" }
+    private static var open: [URL: (window: NSWindow, editor: PhotoEditor)] = [:]
 
-    static func open(_ url: URL) {
-        if let window = open[url] { return Front.show(window) }
-        let editor = PhotoEditor(url), window = EditorWindow(contentRect: NSRect(x: 0, y: 0, width: 1020, height: 680), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-        window.title = url.lastPathComponent
+    /// A picture from the clipboard has no place of its own yet. What becomes of it goes to Downloads.
+    static func markUp(copied url: URL) { open(url, .marks, place: DropAction.clipboardPlace) }
+
+    /// `place`: where it would be if it were an ordinary file. Otherwise that's where it is.
+    static func open(_ url: URL, _ side: Side = .tone, place: URL? = nil) {
+        if let known = open[url] { known.editor.side = side; return Front.show(known.window) }
+        let editor = PhotoEditor(url, place: place ?? url), window = EditorWindow(contentRect: NSRect(x: 0, y: 0, width: 1020, height: 680), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.title = editor.place.lastPathComponent
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = false
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = NSColor(white: 0.09, alpha: 1)
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 820, height: 540)
+        window.minSize = NSSize(width: 820, height: 600)
+        editor.side = side
         window.contentView = NSHostingView(rootView: PhotoEditorView(editor: editor))
         window.onClose = { [weak editor] in editor?.mayClose() ?? true }
         window.onEnd = { open[url] = nil }
-        open[url] = window
+        window.onKey = { [weak editor, weak window] event in
+            guard let editor, let window else { return false }
+            let isWriting = window.firstResponder is NSText
+            if !isWriting, editor.side == .marks, editor.marking.key(event) { return true }
+            // ⎋ leaves what you're in: a text, then the picture.
+            guard event.keyCode == 53, editor.marking.typing == nil else { return false }
+            if isWriting { window.makeFirstResponder(nil) } else { window.performClose(nil) }
+            return true
+        }
+        open[url] = (window, editor)
         window.present()
     }
 
     let url: URL
+    private let place: URL
+    @Published var side = Side.tone { didSet { if side != oldValue { marking.rest() } } }
+    private(set) lazy var marking = Marking(self)
     /// What's on screen: the photo, small enough to change sixty times a second.
     @Published private(set) var picture: CGImage?
+    /// What had been done to it when that was drawn. (Turning takes a moment: what's drawn on it turns when the picture does.)
+    private var drawn = PhotoEdits()
     @Published private(set) var looks: [String: CGImage] = [:]
     @Published private(set) var isBroken = false
-    @Published var edits = PhotoEdits() { didSet { if edits != oldValue { draw() } } }
+    @Published var edits = PhotoEdits() { didSet { if !edits.looksLike(oldValue) { draw() } } }
     @Published var isComparing = false { didSet { if isComparing != oldValue { draw() } } }
     @Published private(set) var saved: URL?
     @Published private(set) var isSaving = false
@@ -39,13 +59,14 @@ final class PhotoEditor: ObservableObject {
     private var small: CGImage?
     private var kept = PhotoEdits()
     private var lastSaved = PhotoEdits()
+    private var lastCopied = PhotoEdits()
     private let queue = DispatchQueue(label: "notchisland.editor", qos: .userInteractive)
     private var wanted = 0
     /// Colours as they're stored, without any conversion: that's what the sliders are made for.
     private static let paints = PaintBox([.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
 
-    init(_ url: URL) {
-        self.url = url
+    init(_ url: URL, place: URL) {
+        (self.url, self.place) = (url, place)
         queue.async { [weak self] in
             let full = PictureTools.size(of: url), image = try? PictureTools.load(url, longSide: 1800)
             // (In sRGB, like the one that's saved.)
@@ -82,6 +103,17 @@ final class PhotoEditor: ObservableObject {
         return made.copy(colorSpace: PictureTools.sRGB) ?? made
     }
 
+    /// The edits that go with the picture on the screen.
+    var shown: PhotoEdits { edits.isTurned(like: drawn) ? edits : drawn }
+
+    /// Its pixels, for what depends on them: hidden places, and the marker.
+    var pixels: PixelSource? {
+        guard let picture else { return nil }
+        if source?.of !== picture { source = PixelSource(picture).map { (picture, $0) } }
+        return source?.pixels
+    }
+    private var source: (of: CGImage, pixels: PixelSource)?
+
     private func draw() {
         guard let small else { return }
         wanted += 1
@@ -89,7 +121,7 @@ final class PhotoEditor: ObservableObject {
         queue.async { [weak self] in
             // Only the newest is worth drawing while a slider moves.
             guard let self, DispatchQueue.main.sync(execute: { self.wanted == this }), let image = Self.render(small, edits, tone: !compares) else { return }
-            DispatchQueue.main.async { if this >= self.wanted - 1 { self.picture = image } }
+            DispatchQueue.main.async { if this >= self.wanted - 1 { (self.drawn, self.picture) = (edits, image) } }
         }
     }
 
@@ -113,18 +145,19 @@ final class PhotoEditor: ObservableObject {
     }
 
     func change(_ work: (inout PhotoEdits) -> Void) { var new = edits; work(&new); edits = new; commit() }
-    func undo() { guard let last = past.popLast() else { return }; future.append(kept); (edits, kept) = (last, last) }
-    func redo() { guard let next = future.popLast() else { return }; past.append(kept); (edits, kept) = (next, next) }
+    func undo() { marking.rest(); guard let last = past.popLast() else { return }; future.append(kept); (edits, kept) = (last, last) }
+    func redo() { marking.rest(); guard let next = future.popLast() else { return }; past.append(kept); (edits, kept) = (next, next) }
     var isChanged: Bool { edits != lastSaved }
 
     // MARK: Saving
 
     func save(then: (() -> Void)? = nil) {
+        marking.finishTyping()
         guard !isSaving, edits != PhotoEdits() else { return }
         isSaving = true
-        let edits = edits, url = url
+        let edits = edits, url = url, place = place
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let made = Result { try Self.write(url, edits) }
+            let made = Result { try Self.write(url, edits, to: place) }
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isSaving = false
@@ -136,32 +169,78 @@ final class PhotoEditor: ObservableObject {
         }
     }
 
-    /// The whole photo, at its full size, in its own format where that can be written.
-    static func write(_ url: URL, _ edits: PhotoEdits) throws -> URL {
-        let raw = try PictureTools.load(url)
-        guard let plain = PictureTools.draw(width: raw.width, height: raw.height, alpha: PictureTools.hasAlpha(raw), { $0.draw(raw, in: $1) }), var image = render(plain, edits) else { throw ConvertTrouble("The photo is too big") }
+    /// On the clipboard, as it is now: for a chat or a mail there's no need for another file.
+    func copy() {
+        marking.finishTyping()
+        guard !isCopying else { return }
+        isCopying = true
+        // (Only a big one takes long enough to say so.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in if self?.isCopying == true { self?.copyWord = "Copying…" } }
+        let edits = edits, url = url
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            // (How big it's meant to be goes along, where it was taken doesn't.)
+            let about = PictureTools.details(of: url).filter { [kCGImagePropertyDPIWidth, kCGImagePropertyDPIHeight].contains($0.key) }
+            let made = Result { try PictureTools.data(Self.picture(url, edits), as: "png", quality: 1, details: about) }, tiff = (try? made.get()).flatMap { NSBitmapImageRep(data: $0)?.tiffRepresentation }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isCopying = false
+                self.copyWord = "Copy"
+                guard case .success(let png) = made else { if case .failure(let error) = made { Ask.sorry("The picture couldn’t be copied", error) }; return }
+                let item = NSPasteboardItem()
+                item.setData(png, forType: .png)
+                if let tiff { item.setData(tiff, forType: .tiff) }
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.writeObjects([item])
+                self.lastCopied = edits
+                withAnimation(Motion.quick) { self.copyWord = "Copied" }
+                self.copied?.cancel()
+                let over = DispatchWorkItem { [weak self] in if self?.isCopying == false { withAnimation(Motion.quick) { self?.copyWord = "Copy" } } }
+                self.copied = over
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: over)
+            }
+        }
+    }
+    @Published private(set) var copyWord = "Copy"
+    private var isCopying = false
+    private var copied: DispatchWorkItem?
+
+    /// The whole photo, at its full size, with everything that's been done to it.
+    static func picture(_ url: URL, _ edits: PhotoEdits) throws -> CGImage {
+        let raw = try PictureTools.load(url), isSeeThrough = PictureTools.hasAlpha(raw)
+        guard let plain = PictureTools.draw(width: raw.width, height: raw.height, alpha: isSeeThrough, { $0.draw(raw, in: $1) }), var image = render(plain, edits) else { throw ConvertTrouble("The photo is too big") }
+        if !edits.marks.isEmpty {
+            let bare = image
+            guard let marked = PictureTools.draw(width: bare.width, height: bare.height, alpha: isSeeThrough, { $0.draw(bare, in: $1); MarkPainter.paint(edits.marks, on: bare, in: $0, $1) }) else { throw ConvertTrouble("The photo is too big") }
+            image = marked
+        }
         if let crop = edits.crop {
             let p = PhotoEdits.pixels(crop, image.width, image.height)
             image = image.cropping(to: CGRect(x: p.x, y: p.y, width: p.width, height: p.height)) ?? image
         }
-        if edits.scale < 1 { image = PictureTools.scaled(image, by: max(edits.scale, 0.01)) }
+        return edits.scale < 1 ? PictureTools.scaled(image, by: max(edits.scale, 0.01)) : image
+    }
+
+    /// In its own format, where that can be written.
+    static func write(_ url: URL, _ edits: PhotoEdits, to home: URL) throws -> URL {
+        let image = try picture(url, edits)
         let own = ["jpeg": "jpg", "heif": "heic", "tif": "tiff"][url.pathExtension.lowercased()] ?? url.pathExtension.lowercased(), keeps = ["jpg", "png", "heic", "webp", "tiff", "avif"].contains(own) && PictureTools.canWrite(own)
-        let ending = keeps ? own : PictureTools.isSeeThrough(image) ? "png" : "jpg", place = Work().place(for: url, name: url.deletingPathExtension().lastPathComponent + " (edited)", ending: ending)
+        let ending = keeps ? own : PictureTools.isSeeThrough(image) ? "png" : "jpg", place = Work().place(for: home, name: home.deletingPathExtension().lastPathComponent + (home == url ? " (edited)" : ""), ending: ending)
         return try Cook.finished(place) { try PictureTools.data(image, as: ending, quality: 0.94, details: PictureTools.details(of: url)).write(to: $0) }
     }
 
     fileprivate func mayClose() -> Bool {
-        guard isChanged, edits != PhotoEdits() else { return true }
+        marking.finishTyping()
+        guard isChanged, edits != lastCopied, edits != PhotoEdits() else { return true }
         let alert = NSAlert()
         alert.messageText = "Save your changes?"
-        alert.informativeText = "They go into a new photo beside “\(url.lastPathComponent)”. The original stays as it is."
+        alert.informativeText = place == url ? "They go into a new photo beside “\(url.lastPathComponent)”. The original stays as it is." : "It becomes a new picture in Downloads. What’s in the clipboard history stays as it is."
         alert.addButton(withTitle: "Save")
         alert.addButton(withTitle: "Don’t Save")
         alert.addButton(withTitle: "Cancel")
         switch alert.runModal() {
         case .alertFirstButtonReturn:
             do {
-                NSWorkspace.shared.activateFileViewerSelecting([try Self.write(url, edits)])
+                NSWorkspace.shared.activateFileViewerSelecting([try Self.write(url, edits, to: place)])
                 return true
             } catch { Ask.sorry("The photo couldn’t be saved", error); return false }
         case .alertSecondButtonReturn: return true
@@ -174,6 +253,12 @@ final class PhotoEditor: ObservableObject {
 final class EditorWindow: NSWindow, NSWindowDelegate {
     var onClose: () -> Bool = { true }
     var onEnd: () -> Void = {}
+    /// Sees every key first. True: that was for it.
+    var onKey: (NSEvent) -> Bool = { _ in false }
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, onKey(event) { return }
+        super.sendEvent(event)
+    }
     override init(contentRect: NSRect, styleMask: NSWindow.StyleMask, backing: NSWindow.BackingStoreType, defer flag: Bool) {
         super.init(contentRect: contentRect, styleMask: styleMask, backing: backing, defer: flag)
         delegate = self
@@ -197,15 +282,17 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
 
 private struct PhotoEditorView: View {
     @ObservedObject var editor: PhotoEditor
-    private enum Side: String, CaseIterable { case tone = "Adjust", crop = "Crop", size = "Size" }
-    @State private var side = Side.tone
+    @ObservedObject var marking: Marking
     @State private var ratio: Double?
     @State private var shape = "Free"
+    private var side: PhotoEditor.Side { editor.side }
+
+    init(editor: PhotoEditor) { (self.editor, marking) = (editor, editor.marking) }
 
     var body: some View {
         HStack(spacing: 0) {
             canvas
-            panel.frame(width: 268)
+            panel.frame(width: 280)
         }
         .foregroundStyle(.white)
         .background(Color(white: 0.09).ignoresSafeArea())
@@ -218,18 +305,25 @@ private struct PhotoEditorView: View {
             GeometryReader { geo in
                 ZStack {
                     if let picture = editor.picture {
-                        let whole = CGSize(width: picture.width, height: picture.height), isCropping = side == .crop, crop = isCropping ? PhotoEdits.whole : editor.edits.crop ?? PhotoEdits.whole
+                        let whole = CGSize(width: picture.width, height: picture.height), isCropping = side == .crop, edits = editor.shown, crop = isCropping ? PhotoEdits.whole : edits.crop ?? PhotoEdits.whole
                         // While cropping you see all of it; otherwise only what's kept.
                         let shown = CGSize(width: whole.width * crop.width, height: whole.height * crop.height), room = CGSize(width: max(geo.size.width - 64, 10), height: max(geo.size.height - 48, 10)), fit = min(room.width / shown.width, room.height / shown.height) * (side == .size ? max(CGFloat(editor.edits.scale).squareRoot(), 0.3) : 1)
                         let box = CGSize(width: shown.width * fit, height: shown.height * fit)
-                        Image(decorative: picture, scale: 1).resizable().interpolation(.high)
-                            .frame(width: whole.width * fit, height: whole.height * fit)
+                        let stage = Marking.Stage(frame: CGSize(width: whole.width * fit, height: whole.height * fit), kept: crop, pixels: PhotoEdits.turned(editor.size, edits.turns))
+                        ZStack(alignment: .topLeading) {
+                            Image(decorative: picture, scale: 1).resizable().interpolation(.high).frame(width: stage.frame.width, height: stage.frame.height)
+                            if !edits.marks.isEmpty || side == .marks {
+                                MarkLayer(hand: marking.hand, marks: edits.marks, typing: marking.typing?.mark.id, stage: stage, picture: picture, pixels: editor.pixels).opacity(editor.isComparing ? 0 : 1)
+                            }
+                        }
+                            .compositingGroup()
                             .offset(x: -crop.minX * whole.width * fit, y: -crop.minY * whole.height * fit)
                             .frame(width: box.width, height: box.height, alignment: .topLeading)
                             .background(Checkers())
                             .clipShape(RoundedRectangle(cornerRadius: isCropping ? 0 : 6, style: .continuous))
                             .shadow(color: .black.opacity(0.5), radius: 24, y: 10)
                             .overlay { if isCropping { CropFrame(editor: editor, ratio: ratio.map { $0 * Double(whole.height / whole.width) }) } }
+                            .overlay { if side == .marks { MarkPointer(marking: marking, hand: marking.hand, stage: stage).opacity(editor.isComparing ? 0 : 1) } }
                             .animation(.spring(response: 0.36, dampingFraction: 0.86), value: side)
                             .animation(.spring(response: 0.36, dampingFraction: 0.86), value: editor.edits.scale)
                     } else if editor.isBroken { Label("This photo can’t be read", systemImage: "exclamationmark.triangle.fill").font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.7)) } else { ProgressView().controlSize(.large) }
@@ -237,16 +331,16 @@ private struct PhotoEditorView: View {
                 .frame(width: geo.size.width, height: geo.size.height)
             }
             HStack(spacing: 6) {
-                Button { editor.undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(editor.past.isEmpty).keyboardShortcut("z", modifiers: .command).hint("Undo (⌘Z)")
-                Button { editor.redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(editor.future.isEmpty).keyboardShortcut("z", modifiers: [.command, .shift]).hint("Redo (⇧⌘Z)")
+                Button { editor.undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(editor.past.isEmpty).keyboardShortcut(marking.typing != nil ? nil : KeyboardShortcut("z", modifiers: .command)).hint("Undo (⌘Z)")
+                Button { editor.redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(editor.future.isEmpty).keyboardShortcut(marking.typing != nil ? nil : KeyboardShortcut("z", modifiers: [.command, .shift])).hint("Redo (⇧⌘Z)")
                 Spacer()
                 let size = editor.edits.size(of: editor.size)
                 Text("\(Int(size.width)) × \(Int(size.height))").font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.55)).contentTransition(.numericText())
                 Spacer()
                 Image(systemName: editor.isComparing ? "circle.lefthalf.filled" : "circle.righthalf.filled").font(.system(size: 14, weight: .semibold)).frame(width: 30, height: 30).contentShape(Rectangle())
                     .onLongPressGesture(minimumDuration: 60, perform: {}, onPressingChanged: { editor.isComparing = $0 })
-                    .opacity(editor.edits.tone.isPlain ? 0.35 : 1)
-                    .help("Hold to see it without the adjustments")
+                    .opacity(editor.edits.tone.isPlain && editor.edits.marks.isEmpty ? 0.35 : 1)
+                    .help("Hold to see it as it was")
             }
             .buttonStyle(IconButtonStyle(size: 30))
             .padding(.horizontal, 20)
@@ -261,9 +355,9 @@ private struct PhotoEditorView: View {
     private var panel: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 2) {
-                ForEach(Side.allCases, id: \.self) { item in
-                    Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { side = item } } label: {
-                        Text(item.rawValue).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(side == item ? .black : .white.opacity(0.75)).frame(maxWidth: .infinity).frame(height: 28)
+                ForEach(PhotoEditor.Side.allCases, id: \.self) { item in
+                    Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { editor.side = item } } label: {
+                        Text(item.rawValue).font(.system(size: 12, weight: .semibold)).lineLimit(1).fixedSize().foregroundStyle(side == item ? .black : .white.opacity(0.75)).frame(maxWidth: .infinity).frame(height: 28)
                             .background(Capsule().fill(.white.opacity(side == item ? 0.95 : 0))).contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -276,6 +370,7 @@ private struct PhotoEditorView: View {
                 case .tone: tone
                 case .crop: crop
                 case .size: sizes
+                case .marks: MarkTools(marking: marking)
                 }
             }
             .transition(.opacity)
@@ -284,7 +379,8 @@ private struct PhotoEditorView: View {
                 Button { NSWorkspace.shared.activateFileViewerSelecting([saved]) } label: { Label("Saved. Show in Finder", systemImage: "checkmark.circle.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(.green) }.buttonStyle(.plain).transition(.opacity)
             }
             HStack(spacing: 10) {
-                Button("Close") { NSApp.keyWindow?.performClose(nil) }.buttonStyle(EditorButton(isMain: false)).keyboardShortcut(.cancelAction)
+                Button { editor.copy() } label: { Label(editor.copyWord, systemImage: editor.copyWord == "Copied" ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace)) }
+                    .buttonStyle(EditorButton(isMain: false)).keyboardShortcut(marking.typing != nil || side == .size ? nil : KeyboardShortcut("c", modifiers: .command)).help("Copies the picture as it is now (⌘C)")
                 Button(editor.isSaving ? "Saving…" : "Save a Copy") { editor.save() }.buttonStyle(EditorButton(isMain: true)).keyboardShortcut("s", modifiers: .command).disabled(!editor.isChanged || editor.edits == PhotoEdits() || editor.isSaving)
             }
         }

@@ -559,6 +559,7 @@ final class SearchIndex {
             make("incognito", "Incognito", "eyeglasses", .purple, "Pauses the clipboard and tracking") { model.prefs.incognito.toggle() },
             make("shot", "Screenshot of an Area", "camera.viewfinder", .cyan, "", after { model.screenCapture.screenshot(.selection) }),
             make("shotwindow", "Screenshot of a Window", "macwindow", .cyan, "", after { model.screenCapture.screenshot(.window) }),
+            make("markup", "Mark Up the Last Screenshot", "pencil.tip.crop.circle", .cyan, "", after { model.markUpLast() }),
             make("record", "Record the Screen", "record.circle", .red, "Again to stop", after { model.screenCapture.toggleRecording() }),
             make("ocr", "Copy Text from the Screen", "text.viewfinder", .cyan, "Reads QR codes, too", after { model.screenCapture.copyTextFromScreen() }),
             make("colour", "Pick a Colour", "eyedropper.halffull", .cyan, "", after { model.screenCapture.pickColor() }),
@@ -584,7 +585,7 @@ final class SearchIndex {
     /// What else people type for these.
     private static let extraWords: [String: [String]] = {
         var words: [String: [String]] = [
-            "do:lock": ["lock mac"], "do:displayoff": ["screen off", "display off"], "do:sleep": ["suspend"], "do:restart": ["reboot"], "do:shutdown": ["power off", "turn off mac"], "do:logout": ["sign out"],
+            "do:lock": ["lock mac"], "do:markup": ["annotate", "draw on a picture", "arrow", "redact", "blur", "pixelate"], "do:displayoff": ["screen off", "display off"], "do:sleep": ["suspend"], "do:restart": ["reboot"], "do:shutdown": ["power off", "turn off mac"], "do:logout": ["sign out"],
             "do:wifi": ["wifi", "wireless"], "do:night": ["warm screen", "blue light"], "do:dark": ["light mode", "appearance", "theme"], "do:awake": ["caffeine", "caffeinate", "no sleep", "amphetamine"], "do:mic": ["mute", "microphone"], "do:shot": ["screenshot", "capture area", "screen grab"],
             "do:shotwindow": ["screenshot window"], "do:record": ["screen recording", "record video"], "do:ocr": ["ocr", "read text", "qr code", "scan text"], "do:colour": ["color picker", "colour picker", "eyedropper", "pick color"],
             "do:focus": ["pomodoro", "concentrate"], "do:dictate": ["voice", "talk", "assistant"], "do:clean": ["clean keyboard", "wipe screen"], "do:trash": ["bin", "delete trash"], "do:speed": ["speed test", "internet speed", "wifi speed"],

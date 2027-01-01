@@ -153,7 +153,7 @@ struct Recipe: Identifiable, Hashable {
         format("ppm", "PPM", "", "photo", [.photo], "The simplest picture format there is"),
         format("svg", "SVG", "embedded", "photo", [.photo], "The picture inside an SVG, for programs that only take those"),
         // Done to pictures
-        tool("edit", "Edit", "", "slider.horizontal.3", [.photo], .one, "Adjust, crop, turn and resize it"),
+        tool("edit", "Edit", "", "slider.horizontal.3", [.photo], .one, "Adjust, crop, resize or draw on it"),
         tool("cutout", "Cut Out", "", "person.and.background.dotted", [.photo], "Lifts the subject off its background"),
         tool("bigger.2", "Bigger", "2×", "arrow.up.left.and.arrow.down.right", [.photo], "Twice as wide and high, with clean edges"),
         tool("bigger.4", "Bigger", "4×", "arrow.up.left.and.arrow.down.right", [.photo], "Four times as wide and high"),

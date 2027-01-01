@@ -38,11 +38,20 @@ extension IslandModel {
         guard let image = NSImage(pasteboard: board)?.cgImage(forProposedRect: nil, context: nil, hints: nil), let data = try? PictureTools.data(image, as: "png", quality: 1) else {
             return showPeek(.info(symbol: "doc.on.clipboard", text: "No picture or file is copied"), for: 2)
         }
-        let form = DateFormatter()
-        form.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-        let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? ShelfStore.inbox, file = DropAction.unique(folder.appendingPathComponent("Clipboard \(form.string(from: Date())).png"))
+        let file = DropAction.clipboardPlace
         do { try data.write(to: file) } catch { return showPeek(.info(symbol: "exclamationmark.triangle.fill", text: "The picture can’t be saved"), for: 2.5) }
         pickFormat(for: [file])
+    }
+
+    /// The newest picture in the folder for screenshots, ready to be drawn on.
+    func markUpLast() {
+        let folder = prefs.photoFolderURL
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let last = CaptureStore.list(folder).first { FileKind($0.url) == .photo }
+            DispatchQueue.main.async {
+                if let last { PhotoEditor.open(last.url, .marks) } else { self?.showPeek(.info(symbol: "camera.viewfinder", text: "There’s no screenshot yet"), for: 2.5) }
+            }
+        }
     }
 
     // MARK: Doing it

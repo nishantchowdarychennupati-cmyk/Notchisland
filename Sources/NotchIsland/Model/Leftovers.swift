@@ -21,6 +21,16 @@ struct Leftovers {
         let path: String
         let kind: Kind
         var id: String { path }
+        var word: String { Leftovers.word(for: path) }
+    }
+
+    /// What it is, in a word. (What it's called says little: most of it has the name of the app.)
+    static func word(for path: String) -> String {
+        let words = ["Preferences": "Settings", "SyncedPreferences": "Settings", "Saved Application State": "Open windows", "Application Support": "Data", "Containers": "Its own folder", "WebKit": "Web data",
+                     "Group Containers": "Shared folder", "Caches": "Cache", "HTTPStorages": "Web cache", "Cookies": "Cookies", "Logs": "Logs", "DiagnosticReports": "Crash report", "LaunchAgents": "Helper", "Application Scripts": "Scripts"]
+        // (The innermost folder that says anything.)
+        let folders = path.components(separatedBy: "/Library/").last?.split(separator: "/").dropLast().map(String.init) ?? []
+        return folders.reversed().lazy.compactMap { words[$0] }.first ?? "Files"
     }
 
     /// com.maker.App

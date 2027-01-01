@@ -15,8 +15,8 @@ final class Uninstaller: ObservableObject {
     struct Part: Identifiable, Equatable {
         let url: URL
         let kind: Leftovers.Kind
-        /// "com.maker.App" or "Google/Chrome".
-        let name: String
+        /// "Settings", "Cache"…
+        var word: String { Leftovers.word(for: url.path) }
         /// Nil while it's being counted, and where macOS lets nobody look.
         var size: Int?
         var isChosen = true
@@ -29,6 +29,8 @@ final class Uninstaller: ObservableObject {
         case closing
         /// It wouldn't: most likely it has a question for you.
         case stillOpen
+        /// macOS wants to know from you whether Finder may be used.
+        case asking
         case removing
         case done
         /// The app itself is still there.
@@ -50,7 +52,7 @@ final class Uninstaller: ObservableObject {
     private var touched = Date.distantPast
 
     var total: Int { (appSize ?? 0) + parts.reduce(0) { $0 + ($1.isChosen ? $1.size ?? 0 : 0) } }
-    var isBusy: Bool { [.closing, .removing].contains(stage) && target != nil }
+    var isBusy: Bool { [.closing, .asking, .removing].contains(stage) && target != nil }
 
     // MARK: Which apps
 
@@ -110,10 +112,7 @@ final class Uninstaller: ObservableObject {
         let list: (String) -> [String] = { (try? FileManager.default.contentsOfDirectory(atPath: $0)) ?? [] }
         var found: [Part] = []
         for library in [NSHomeDirectory() + "/Library", "/Library"] {
-            for item in left.find(in: library, list: list) {
-                let end = item.path.dropFirst(library.count + 1).split(separator: "/").dropFirst().joined(separator: "/")
-                found.append(Part(url: URL(fileURLWithPath: item.path), kind: item.kind, name: end.hasPrefix("ByHost/") || end.hasPrefix("DiagnosticReports/") ? (end as NSString).lastPathComponent : end))
-            }
+            found += left.find(in: library, list: list).map { Part(url: URL(fileURLWithPath: $0.path), kind: $0.kind) }
         }
         let parts = found
         DispatchQueue.main.async { [weak self] in
@@ -202,7 +201,10 @@ final class Uninstaller: ObservableObject {
         queue.async { [weak self] in
             // What runs in the background by itself would be back in no time.
             for agent in chosen where agent.url.path.contains("/LaunchAgents/") { _ = DropAction.tool("/bin/launchctl", ["bootout", "gui/\(getuid())", agent.url.path]) }
-            let left = Trash.move([target.url] + chosen.map(\.url)).map(\.path)
+            let say: (Stage) -> Void = { stage in DispatchQueue.main.async { withAnimation(islandSpring) { self?.stage = stage } } }
+            let isAllowed = Trash.isAllowed { say(.asking) }
+            say(.removing)
+            let left = Trash.move([target.url] + chosen.map(\.url), byFinder: isAllowed).map(\.path)
             DispatchQueue.main.async {
                 guard let self else { return }
                 let kept = chosen.filter { left.contains($0.url.path) }, isGone = !left.contains(target.url.path)

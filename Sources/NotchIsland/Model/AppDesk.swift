@@ -39,8 +39,8 @@ extension IslandModel {
     }
 
     private func offerUpdate(to version: String, trouble: String? = nil) {
-        let card = trouble.map { Notice(id: "update", symbol: "exclamationmark.triangle.fill", color: .orange, title: "NotchIsland is still the old one", detail: $0, choices: [.init(title: "Later"), .init(title: "Try Again", isMain: true)]) }
-            ?? Notice(id: "update", symbol: "arrow.down.app.fill", color: .blue, title: "NotchIsland \(version) is here", detail: "Takes a few seconds, and everything stays as you set it", choices: [.init(title: "Later"), .init(title: "Update", isMain: true)], app: Bundle.main.bundleURL)
+        let card = trouble.map { Notice(id: "update", symbol: "exclamationmark.triangle.fill", color: .orange, title: "Not updated yet", detail: $0, choices: [.init(title: "Later"), .init(title: "Try Again", isMain: true)]) }
+            ?? Notice(id: "update", symbol: "arrow.down.app.fill", color: .blue, title: "NotchIsland \(version) is here", detail: "Takes a few seconds. Everything stays as you set it.", choices: [.init(title: "Later"), .init(title: "Update", isMain: true)], app: Bundle.main.bundleURL)
         notify(card, for: 20) { [weak self] index in
             guard index == 1, let self else { return }
             self.notify(Notice(id: "update", symbol: "arrow.down.app.fill", color: .blue, title: "Updating NotchIsland…", detail: "It starts again by itself", app: Bundle.main.bundleURL, progress: self.updater.progress), for: 900)
@@ -65,7 +65,7 @@ extension IslandModel {
     }
 
     private func ask(about offer: Installer.Offer) {
-        var card = Notice(id: "install", symbol: "arrow.down.app.fill", color: .blue, title: "Install \(offer.name)?", detail: offer.version.name.isEmpty ? "Puts it in Applications" : "Version \(offer.version.name), into Applications",
+        var card = Notice(id: "install", symbol: "arrow.down.app.fill", color: .blue, title: "Install \(offer.name)?", detail: offer.version.name.isEmpty ? "Puts it in Applications" : "Version \(offer.version.name)",
                           choices: [.init(title: "Not Now"), .init(title: "Install", isMain: true)], app: offer.app)
         let old = offer.oldVersion?.name ?? ""
         switch offer.verdict {
@@ -100,6 +100,7 @@ extension IslandModel {
         let progress = Installer.Progress(), isUpdate = offer.old != nil
         let card = Notice(id: "install", symbol: "arrow.down.app.fill", color: .blue, title: "\(isUpdate ? "Updating" : "Installing") \(offer.name)…", detail: "Into Applications", app: offer.app, progress: progress)
         notify(card, for: 900)
+        let say: (String) -> Void = { [weak self] words in DispatchQueue.main.async { var now = card; now.detail = words; self?.notify(now, for: 900) } }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var wasOpen = false
             let result = Result { () throws -> URL in
@@ -107,9 +108,9 @@ extension IslandModel {
                     // Everything's ready; only now does the old one have to go.
                     wasOpen = DispatchQueue.main.sync { !Uninstaller.running(in: old).isEmpty }
                     guard wasOpen else { return true }
-                    DispatchQueue.main.async { var closing = card; closing.detail = "Closing the old one first…"; self?.notify(closing, for: 900) }
+                    say("Closing the old one first…")
                     return Installer.close(old)
-                }
+                } onQuestion: { say("macOS has a question for you") }
             }
             DispatchQueue.main.async { self?.installed(offer, result, wasOpen: wasOpen) }
         }
@@ -118,6 +119,9 @@ extension IslandModel {
     private func installed(_ offer: Installer.Offer, _ result: Result<URL, Error>, wasOpen: Bool) {
         switch result {
         case .failure(let error):
+            if case .noFinder? = error as? Installer.Trouble {
+                return notify(Notice(id: "install", symbol: "hand.raised.fill", color: .orange, title: "\(offer.name) isn’t installed", detail: error.localizedDescription, choices: [.init(title: "Allow…", isMain: true)]), for: 20) { if $0 == 0 { Permission.automation.openSettings() } }
+            }
             let again = (error as? Installer.Trouble)?.canTryAgain == true
             notify(Notice(id: "install", symbol: "exclamationmark.triangle.fill", color: .orange, title: "\(offer.name) isn’t installed", detail: error.localizedDescription, choices: again ? [.init(title: "Try Again", isMain: true)] : []), for: again ? 20 : 8) { [weak self] index in
                 if index == 0 { self?.install(offer) }
@@ -131,12 +135,12 @@ extension IslandModel {
             let rest = offer.image ?? (offer.volume == nil ? offer.app : nil)
             var choices = [Notice.Choice(title: wasOpen ? "Done" : "Open", isMain: true)]
             if rest != nil { choices.insert(.init(title: offer.image == nil ? "Trash Original" : "Trash Image"), at: 0) }
-            notify(Notice(id: "install", symbol: "checkmark", color: .green, title: offer.old == nil ? "\(offer.name) is installed" : "\(offer.name) is up to date", detail: offer.version.name.isEmpty ? "In Applications" : "Version \(offer.version.name), in Applications", choices: choices, app: place), for: 12) { [weak self] index in
+            notify(Notice(id: "install", symbol: "checkmark", color: .green, title: offer.old == nil ? "\(offer.name) is installed" : "\(offer.name) is up to date", detail: offer.version.name.isEmpty ? "In Applications" : "Version \(offer.version.name)", choices: choices, app: place), for: 12) { [weak self] index in
                 guard let index else { return }
                 if index == choices.count - 1 { if !wasOpen { SearchIndex.launch(place) }; return }
                 guard let rest else { return }
                 NSWorkspace.shared.recycle([rest]) { _, error in
-                    DispatchQueue.main.async { self?.showPeek(.info(symbol: error == nil ? "trash.fill" : "exclamationmark.triangle.fill", text: error == nil ? "\(rest.lastPathComponent) is in the Trash" : "It couldn’t be moved to the Trash"), for: 2.4) }
+                    DispatchQueue.main.async { self?.showPeek(.info(symbol: error == nil ? "trash.fill" : "exclamationmark.triangle.fill", text: error == nil ? "In the Trash" : "It couldn’t be moved to the Trash"), for: 2.4) }
                 }
             }
         }

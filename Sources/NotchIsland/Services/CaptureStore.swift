@@ -16,21 +16,19 @@ final class CaptureStore: ObservableObject {
     private static let photoTypes: Set<String> = ["jpg", "jpeg", "heic", "png", "tiff", "pdf"]
     private static let videoTypes: Set<String> = ["mov", "mp4", "m4v"]
 
+    /// What's been taken, newest first.
+    static func list(_ folders: URL...) -> [CaptureItem] {
+        Set(folders).flatMap { folder in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey], options: .skipsHiddenFiles)) ?? [] }.compactMap { url in
+            let ext = url.pathExtension.lowercased()
+            guard photoTypes.contains(ext) || videoTypes.contains(ext) else { return nil }
+            return CaptureItem(url: url, isVideo: videoTypes.contains(ext), date: (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast)
+        }
+        .sorted { $0.date > $1.date }
+    }
+
     func reload(photoFolder: URL, videoFolder: URL) {
         DispatchQueue.global(qos: .utility).async {
-            let fm = FileManager.default
-            var found: [CaptureItem] = []
-            for folder in Set([photoFolder, videoFolder]) {
-                let files = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey],
-                                                         options: [.skipsHiddenFiles])) ?? []
-                for url in files {
-                    let ext = url.pathExtension.lowercased()
-                    guard Self.photoTypes.contains(ext) || Self.videoTypes.contains(ext) else { continue }
-                    let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-                    found.append(CaptureItem(url: url, isVideo: Self.videoTypes.contains(ext), date: date))
-                }
-            }
-            let recent = Array(found.sorted { $0.date > $1.date }.prefix(12))
+            let recent = Array(Self.list(photoFolder, videoFolder).prefix(12))
             DispatchQueue.main.async {
                 self.items = recent
                 recent.forEach { self.makeThumbnail($0.url) }

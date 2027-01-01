@@ -3,11 +3,20 @@ import AppKit
 /// Moves things to the Trash by way of Finder. That one may do what other apps may not (take an app away, or what's in
 /// another app's own folder), asks for your password where it's needed, and can put everything back.
 enum Trash {
-    /// Hands back what's still where it was. (Not on the main queue: it can take a while, and macOS may ask you first.)
-    static func move(_ urls: [URL]) -> [URL] {
+    /// Whether Finder may be used for it. The first time macOS asks you: then it's told so, and this waits for your answer.
+    /// (Not on the main queue.)
+    static func isAllowed(onQuestion: () -> Void = {}) -> Bool {
+        let known = PermissionCenter.player("com.apple.finder", asking: false)
+        guard known == .notAsked || known == .unknown else { return known == .allowed }
+        if known == .notAsked { onQuestion() }
+        return PermissionCenter.player("com.apple.finder", asking: true) == .allowed
+    }
+
+    /// Hands back what's still where it was. (Not on the main queue: it can take a while.)
+    static func move(_ urls: [URL], byFinder isAllowed: Bool) -> [URL] {
         let there = urls.filter(isThere)
         guard !there.isEmpty else { return [] }
-        if PermissionCenter.player("com.apple.finder", asking: true) == .allowed {
+        if isAllowed {
             let list = NSAppleEventDescriptor.list()
             for (i, url) in there.enumerated() { list.insert(NSAppleEventDescriptor(fileURL: url), at: i + 1) }
             // "delete", as in its dictionary: for Finder that means the Trash.

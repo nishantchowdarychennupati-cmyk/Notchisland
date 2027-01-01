@@ -23,6 +23,7 @@ P
               ;;
     search)   cp $S/Model/{SearchThinking,QuickThinking}.swift $2/;;
     apps)     cp $S/Model/{HeldKey,MenuKeys,Leftovers,InstallRules}.swift $2/;;
+    marks)    for f in Marks PhotoEdits; do sed 's/^import CoreGraphics$//' $S/Convert/$f.swift > $2/$f.swift; done;;
     claude)   for f in AgentMonitor AgentQuestions; do plain $S/Services/$f.swift > $2/$f.swift; done;;
     convert)  for f in Tree TreeYAML TreeTOML DataTable Spreadsheet MiniZip Subtitles Prose ProseMarkdown ProseHTML ProseWord ProseBook ProsePages OfficePage Stretches MP3Encoder MP3Tables; do
                 sed 's/^import Foundation$/import Foundation\n#if canImport(FoundationXML)\nimport FoundationXML\n#endif/' $S/Convert/$f.swift > $2/$f.swift; done
@@ -41,4 +42,4 @@ one() {
   "$SWIFTC" -swift-version 5 -suppress-warnings $d/*.swift -o $d/run > $log 2>&1 || { grep 'error:' $log | head -5; echo "✗ $1: doesn't compile"; return 1; }
   HOME=$d/home CFFIXED_USER_HOME=$d/home $d/run $d/home > $log 2>&1; local code=$?
   if [ $code = 0 ] && ! grep -q '✗\|failed' $log; then echo "✓ $1: $(tail -1 $log)"; else tail -8 $log; echo "✗ $1"; return 1; fi; }
-P=(); for s in "${@:-words players typing claude progress convert search apps}"; do for n in $s; do one $n & P+=($!); done; done; bad=0; for p in "${P[@]}"; do wait $p || bad=1; done; exit $bad
+P=(); for s in "${@:-words players typing claude progress convert search apps marks}"; do for n in $s; do one $n & P+=($!); done; done; bad=0; for p in "${P[@]}"; do wait $p || bad=1; done; exit $bad

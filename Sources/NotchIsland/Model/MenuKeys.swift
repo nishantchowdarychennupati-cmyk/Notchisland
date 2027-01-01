@@ -30,3 +30,19 @@ enum MenuKeys {
     private static let codes: [Int: String] = [36: "↩", 48: "⇥", 49: "Space", 51: "⌫", 53: "⎋", 76: "⌤", 96: "F5", 97: "F6", 98: "F7", 99: "F3", 100: "F8", 101: "F9", 103: "F11", 109: "F10", 111: "F12", 115: "↖", 116: "⇞",
                                                117: "⌦", 118: "F4", 119: "↘", 120: "F2", 121: "⇟", 122: "F1", 123: "←", 124: "→", 125: "↓", 126: "↑"]
 }
+
+/// What a page or a document is called, without what its app adds to that.
+enum PlaceName {
+    /// - Parameter isTab: Chrome and its relatives say how much memory a tab takes, in whatever language: "Trains - Memory usage - 15.4 MB".
+    static func clean(_ title: String, app: String, isTab: Bool = false) -> String {
+        var title = title
+        if isTab, let tail = title.range(of: #" - [^-]{3,40} - [0-9][0-9.,]*\s?\p{L}{1,3}$"#, options: .regularExpression), tail.lowerBound > title.startIndex { title = String(title[..<tail.lowerBound]) }
+        // "Chess - Microsoft Edge" and "Chess — Mozilla Firefox" are both just chess: which app it is stands beside it.
+        guard !isTab, app.count > 1, title.hasSuffix(app) else { return title }
+        for dash in [" - ", " — ", " – "] {
+            guard let cut = title.range(of: dash, options: .backwards), cut.lowerBound > title.startIndex, title[cut.upperBound...].count <= app.count + 10 else { continue }
+            return String(title[..<cut.lowerBound])
+        }
+        return title
+    }
+}

@@ -116,7 +116,7 @@ final class LyricsService: ObservableObject {
         components?.queryItems = items
         guard let url = components?.url else { return finish(.notFound) }
         var request = URLRequest(url: url, timeoutInterval: 8)
-        request.setValue("NotchIsland/12.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("NotchIsland/" + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "12"), forHTTPHeaderField: "User-Agent")
 
         let task = URLSession.shared.dataTask(with: request) { data, response, error in
             if (error as? URLError)?.code == .cancelled { return }

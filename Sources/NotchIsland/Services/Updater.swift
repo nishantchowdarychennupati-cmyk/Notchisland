@@ -158,7 +158,7 @@ final class Updater: ObservableObject {
             throw Installer.Trouble.other("That isn’t signed by whoever made this one, so it stays out")
         }
         guard InstallRules.verdict(offer.version, over: Self.own) == .update else { throw Installer.Trouble.other("The download isn’t newer than this one") }
-        return try Installer.install(offer, tell: { [weak self] in self?.progress.tell(0.8 + $0 * 0.2) }, close: { _ in true })
+        return try Installer.install(offer, tell: { [weak self] in self?.progress.tell(0.8 + $0 * 0.2) }, close: { _ in true }, onQuestion: {})
     }
 }
 

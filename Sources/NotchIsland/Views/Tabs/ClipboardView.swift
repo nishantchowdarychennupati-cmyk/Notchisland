@@ -460,7 +460,10 @@ struct ClipCard: View {
                 Button("Open Link") { Front.open(url) }
             }
             if let onCode { Button("Show QR Code", action: onCode) }
-            if item.kind == .image, let url = item.imageURL { Button("Pin to the Screen") { PinBoard.shared.pin(url) } }
+            if item.kind == .image, let url = item.imageURL {
+                Button("Mark Up…") { PhotoEditor.markUp(copied: url) }
+                Button("Pin to the Screen") { PinBoard.shared.pin(url) }
+            }
             if item.kind == .file || item.kind == .image {
                 Button("Show in Finder") {
                     let url = item.kind == .image ? item.imageURL : URL(fileURLWithPath: item.text)

@@ -103,4 +103,20 @@ for odd in [#"{"version":"13","file":"https://evil.example/a.dmg"}"#, #"{"versio
     check(latest(odd) == nil, "nothing to go by: \(odd)")
 }
 
+// What's left of an app is told in plain words, not in paths.
+for (path, word) in [("/Users/me/Library/Preferences/com.maker.App.plist", "Settings"), ("/Users/me/Library/Application Support/App", "Data"), ("/Users/me/Library/Caches/com.maker.App", "Cache"),
+                     ("/Users/me/Library/Saved Application State/com.maker.App.savedState", "Open windows"), ("/Users/me/Library/Logs/DiagnosticReports/App-2027.ips", "Crash report"), ("/Library/LaunchAgents/com.maker.App.plist", "Helper"),
+                     ("/Users/me/Library/Containers/com.maker.App", "Its own folder"), ("/Users/me/Library/Something New/com.maker.App", "Files"), ("/Users/me/App", "Files")] {
+    check(Leftovers.word(for: path) == word, "\(path) is “\(word)”, not “\(Leftovers.word(for: path))”")
+}
+
+// What a page is called, without what its browser adds.
+for (title, app, isTab, wanted) in [("Trains - Memory usage - 15.4 MB", "Google Chrome", true, "Trains"), ("Trains – Speichernutzung - 154 MB", "Google Chrome", true, "Trains – Speichernutzung - 154 MB"), ("Züge - Arbeitsspeichernutzung - 1,2\u{202F}GB", "Google Chrome", true, "Züge"),
+                                    ("Trains - Lines and times", "Google Chrome", true, "Trains - Lines and times"), ("Trains - Line 15 - Today", "Google Chrome", true, "Trains - Line 15 - Today"), ("Memory usage - 15.4 MB", "Google Chrome", true, "Memory usage - 15.4 MB"),
+                                    ("Chess - Microsoft Edge", "Microsoft Edge", false, "Chess"), ("Chess — Mozilla Firefox", "Firefox", false, "Chess"), ("A - B - Google Chrome", "Google Chrome", false, "A - B"), ("Microsoft Edge", "Microsoft Edge", false, "Microsoft Edge"),
+                                    (" - Microsoft Edge", "Microsoft Edge", false, " - Microsoft Edge"), ("How to play - everything I know about Chess", "Chess", false, "How to play - everything I know about Chess"), ("main.swift — NotchIsland", "Xcode", false, "main.swift — NotchIsland"), ("Notes", "Notes", false, "Notes"), ("", "", false, "")] {
+    let got = PlaceName.clean(title, app: app, isTab: isTab)
+    check(got == wanted, "“\(title)” in \(app) is “\(wanted)”, not “\(got)”")
+}
+
 print(bad == 0 ? "\(ran) checks" : "\(bad) of \(ran) failed"); exit(bad == 0 ? 0 : 1)

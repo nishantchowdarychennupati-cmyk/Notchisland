@@ -180,7 +180,10 @@ struct FileActionsMenu: View {
         Divider()
         if let model {
             Button("Convert…") { model.pickFormat(for: [url]) }
-            if FileKind(url) == .photo { Button("Edit Photo…") { PhotoEditor.open(url) } }
+            if FileKind(url) == .photo {
+                Button("Edit Photo…") { PhotoEditor.open(url) }
+                Button("Mark Up…") { PhotoEditor.open(url, .marks) }
+            }
             if FileKind(url) == .pdf { Button("Arrange Pages…") { PageArranger.open(url) } }
         }
         if FileTools.isVideo(url) {

@@ -59,7 +59,7 @@ struct UninstallView: View {
 
     private var title: String {
         switch stage {
-        case .looking, .ready, .closing, .removing: return target.name
+        case .looking, .ready, .closing, .asking, .removing: return target.name
         case .stillOpen: return "\(target.name) is open"
         case .done: return "\(target.name) is gone"
         case .refused: return "\(target.name) is still here"
@@ -71,6 +71,7 @@ struct UninstallView: View {
         case .looking, .ready: return [target.version.isEmpty ? nil : "Version \(target.version)", remover.appSize.map(Self.size)].compactMap { $0 }.joined(separator: " · ")
         case .closing: return "Closing it first…"
         case .stillOpen: return "It wouldn’t quit. It may have a question for you."
+        case .asking: return "macOS has a question for you first"
         case .removing: return "On its way to the Trash…"
         case .done: return "\(Self.size(remover.freed)) in the Trash, in case you want it back"
         case .refused: return "Allow NotchIsland to use Finder, and try again"
@@ -87,7 +88,7 @@ struct UninstallView: View {
             case .stillOpen:
                 Button("Force Quit") { remover.remove(byForce: true) }.buttonStyle(WideButtonStyle(prominent: false)).help("What isn’t saved in it is lost")
                 Button("Try Again") { remover.remove() }.buttonStyle(WideButtonStyle())
-            case .closing, .removing:
+            case .closing, .asking, .removing:
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity)
             case .done:
                 Button("Open Trash") { NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/.Trash")) }.buttonStyle(WideButtonStyle(prominent: false))
@@ -123,10 +124,12 @@ struct UninstallView: View {
                     EmptyHint(symbol: "checkmark.circle", text: "It has left nothing in your Library")
                 } else {
                     GeometryReader { geo in
-                        let rows = max(Int((geo.size.height + 4) / 30), 1)
-                        SideScroller(spacing: 0, page: 236) {
+                        let rows = max(Int((geo.size.height + 4) / 30), 1), columns = CGFloat((remover.parts.count + rows - 1) / rows)
+                        // As wide as there's room for, if all of them fit.
+                        let fair = (geo.size.width - 6 * (columns - 1)) / columns, width = fair >= 156 ? min(fair, 230) : 166
+                        SideScroller(spacing: 0, page: width + 6) {
                             LazyHGrid(rows: Array(repeating: GridItem(.fixed(26), spacing: 4), count: rows), spacing: 6) {
-                                ForEach(remover.parts) { part in PartRow(part: part) { remover.toggle(part) } }
+                                ForEach(remover.parts) { part in PartRow(part: part, width: width) { remover.toggle(part) } }
                             }
                             .frame(height: geo.size.height, alignment: .top)
                         }
@@ -142,6 +145,7 @@ struct UninstallView: View {
 
 private struct PartRow: View {
     let part: Uninstaller.Part
+    let width: CGFloat
     let action: () -> Void
 
     var body: some View {
@@ -149,21 +153,20 @@ private struct PartRow: View {
             HStack(spacing: 7) {
                 Image(systemName: part.isChosen ? "checkmark.circle.fill" : "circle").font(.system(size: 13, weight: .semibold)).foregroundStyle(part.isChosen ? Color.red : .white.opacity(0.4))
                     .contentTransition(.symbolEffect(.replace))
-                Image(systemName: part.kind.symbol).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.white.opacity(0.55)).frame(width: 15)
-                Text(part.name).font(.system(size: 11.5, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                Text(part.word).font(.system(size: 11.5, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 4)
                 if let size = part.size { Text(UninstallView.size(size)).font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.5)).lineLimit(1).fixedSize().transition(.opacity) }
             }
             .padding(.horizontal, 8)
-            .frame(width: 230, height: 26)
+            .frame(width: width, height: 26)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.07)))
             .opacity(part.isChosen ? 1 : 0.55)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .help("\(part.kind.rawValue): \((part.url.path as NSString).abbreviatingWithTildeInPath)")
+        .help((part.url.path as NSString).abbreviatingWithTildeInPath)
         .contextMenu { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([part.url]) } }
-        .accessibilityLabel("\(part.kind.rawValue), \(part.name)")
+        .accessibilityLabel("\(part.word), \(part.url.lastPathComponent)")
         .accessibilityAddTraits(part.isChosen ? .isSelected : [])
     }
 }
@@ -266,6 +269,7 @@ private struct OpenAppCell: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
+        .accessibilityLabel(app.name + ", open")
         .overlay(alignment: .top) {
             if isHovering, app.canQuit, !isLeaving {
                 Button { onQuit(NSEvent.modifierFlags.contains(.option)) } label: {
@@ -294,6 +298,5 @@ private struct OpenAppCell: View {
                 Button("Force Quit") { onQuit(true) }
             }
         }
-        .accessibilityLabel(app.name + ", open")
     }
 }

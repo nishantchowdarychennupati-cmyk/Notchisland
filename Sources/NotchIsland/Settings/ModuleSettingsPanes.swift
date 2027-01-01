@@ -305,7 +305,7 @@ struct CapturePane: View {
 
             Section("After capturing") {
                 Toggle("Add to the File Shelf", isOn: $prefs.captureToShelf)
-                Toggle("Open it (e.g. in Preview to mark it up)", isOn: $prefs.captureOpenAfter)
+                Toggle("Open it: screenshots to draw on, recordings to watch", isOn: $prefs.captureOpenAfter)
                 LabeledContent("Screenshots") {
                     Button("Show in Finder") { reveal(prefs.photoFolderURL) }
                 }

@@ -1452,7 +1452,7 @@ struct ActionsPane: View {
             Section {
                 ForEach([("notchisland://timer?minutes=10&name=Tea", "Start a timer"), ("notchisland://focus", "Start a focus session"),
                          ("notchisland://open?tab=agenda", "Open a tab"), ("notchisland://show?text=Hello", "Show a message"),
-                         ("notchisland://playpause", "Play or pause")], id: \.0) { link, what in
+                         ("notchisland://playpause", "Play or pause"), ("notchisland://markup", "Mark up the last screenshot")], id: \.0) { link, what in
                     LabeledContent(what) {
                         HStack {
                             Text(link).font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)

@@ -77,7 +77,7 @@ struct CaptureView: View {
             .toggle("Window Shadow", $prefs.shotShadow),
             .toggle("Shutter Sound", $prefs.shotSound),
             .toggle("Add to File Shelf", $prefs.captureToShelf),
-            .toggle("Open After Capturing", $prefs.captureOpenAfter),
+            .toggle("Mark Up Right After", $prefs.captureOpenAfter),
             .divider,
             .item("macOS Screenshot Toolbar") { afterClosing { capture.openScreenshotToolbar() } },
         ] } label: { Image(systemName: "ellipsis") }

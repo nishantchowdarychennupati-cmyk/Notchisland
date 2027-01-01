@@ -82,6 +82,14 @@ enum DropAction: String, CaseIterable, Identifiable {
         return FileManager.default.isWritableFile(atPath: parent.path) ? parent : ShelfStore.inbox
     }
 
+    /// Where a picture from the clipboard would be if it were a file, and what it would be called.
+    static var clipboardPlace: URL {
+        let form = DateFormatter()
+        form.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
+        let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? ShelfStore.inbox
+        return unique(folder.appendingPathComponent("Clipboard \(form.string(from: Date())).png"))
+    }
+
     static func unique(_ url: URL) -> URL {
         var candidate = url
         var n = 2

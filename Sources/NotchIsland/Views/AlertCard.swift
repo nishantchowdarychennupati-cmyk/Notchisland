@@ -46,7 +46,7 @@ extension Peek {
         case .morning: return ("sun.horizon.fill", "Good morning", .orange)
         case .rain(let minutes): return ("cloud.rain.fill", "Rain in about \(minutes) min", .cyan)
         case .quitting(let hint): return ("power", hint.phase == .quitting ? "Quitting \(hint.name)" : "Hold ⌘Q to quit \(hint.name)", .white)
-        case .notice(let notice): return (notice.symbol, notice.isCode && !notice.detail.isEmpty ? "\(notice.title) \(notice.detail)" : notice.title, notice.color)
+        case .notice(let notice): return (notice.symbol, notice.isCode && !notice.detail.isEmpty ? "\(notice.title) \(notice.detail)" : notice.short, notice.color)
         }
     }
 }
@@ -176,11 +176,12 @@ struct AlertCardView: View {
                 Text(title)
                     .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
+                    .minimumScaleFactor(notice?.app == nil ? 1 : 0.85)
                 if !detail.isEmpty {
                     Text(detail)
                         .font(.system(size: 12, weight: .medium, design: notice?.isCode == true ? .monospaced : nil))
                         .foregroundStyle(.white.opacity(notice?.isCode == true ? 0.9 : 0.65))
-                        .lineLimit(notice?.isCode == true ? 3 : (isNotification || peek == .morning ? 2 : 1))
+                        .lineLimit(notice?.isCode == true ? 3 : (isNotification || notice != nil || peek == .morning ? 2 : 1))
                         .minimumScaleFactor(notice?.isCode == true ? 0.8 : 1)
                         .monospacedDigit()
                         .contentTransition(.numericText())
@@ -435,6 +436,12 @@ struct AlertCardView: View {
         case .captured(let video):
             if let url = model.lastCapture?.url {
                 HStack(spacing: 2) {
+                    if FileKind(url) == .photo {
+                        cardButton("pencil.tip.crop.circle", "Mark up") {
+                            PhotoEditor.open(url, .marks)
+                            model.dismissPeek()
+                        }
+                    }
                     cardButton("doc.on.doc", "Copy") {
                         if video { FileDrag.copy([url]) } else { ScreenCaptureService.copyImage(at: url, includeFile: true) {} }
                         model.dismissPeek()

@@ -31,11 +31,12 @@ enum Installer {
     }
 
     enum Trouble: LocalizedError {
-        case noRoom, notAllowed, oldStays, stillOpen, other(String)
+        case noRoom, notAllowed, noFinder, oldStays, stillOpen, other(String)
         var errorDescription: String? {
             switch self {
             case .noRoom: return "There isn’t enough space for it"
             case .notAllowed: return "Only an administrator can put it there"
+            case .noFinder: return "NotchIsland needs Finder to move the old version"
             case .oldStays: return "The old version couldn’t be moved to the Trash"
             case .stillOpen: return "The old version wouldn’t quit"
             case .other(let words): return words
@@ -89,7 +90,8 @@ enum Installer {
 
     /// Hands back where it is now. The old one goes to the Trash, and not before the new one has been copied completely.
     /// - Parameter close: quits the old one, and says whether it has.
-    static func install(_ offer: Offer, tell: @escaping (Double) -> Void, close: (URL) -> Bool) throws -> URL {
+    /// - Parameter onQuestion: macOS asks you something first.
+    static func install(_ offer: Offer, tell: @escaping (Double) -> Void, close: (URL) -> Bool, onQuestion: () -> Void) throws -> URL {
         let files = FileManager.default
         var folder = offer.old?.deletingLastPathComponent() ?? URL(fileURLWithPath: homes[0])
         if !files.isWritableFile(atPath: folder.path) {
@@ -110,7 +112,10 @@ enum Installer {
             if !offer.isOwn { guard close(old) else { throw Trouble.stillOpen } }
             // (What belongs to this app it may take away itself.)
             if offer.isOwn { try? files.trashItem(at: old, resultingItemURL: nil) }
-            guard !files.fileExists(atPath: old.path) || Trash.move([old]).isEmpty else { throw Trouble.oldStays }
+            if files.fileExists(atPath: old.path) {
+                let isAllowed = Trash.isAllowed(onQuestion: onQuestion)
+                guard Trash.move([old], byFinder: isAllowed).isEmpty else { throw isAllowed ? Trouble.oldStays : .noFinder }
+            }
         }
         do { try files.moveItem(at: fresh, to: place) } catch { throw Trouble.other(error.localizedDescription) }
         return place
@@ -139,7 +144,8 @@ enum Installer {
     static func startAgain(at app: URL) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", "while kill -0 \"$0\" 2>/dev/null; do sleep 0.1; done; exec open \"$1\"", String(getpid()), app.path]
+        // (Right after it has gone, macOS may still take it for running and refuse. A moment later it doesn't.)
+        process.arguments = ["-c", "while kill -0 \"$0\" 2>/dev/null; do sleep 0.1; done; for i in 1 2 3 4 5 6 7 8 9 10; do open \"$1\" && exit; sleep 0.5; done", String(getpid()), app.path]
         guard (try? process.run()) != nil else { return }
         NSApp.terminate(nil)
     }

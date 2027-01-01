@@ -121,7 +121,7 @@ final class ScreenCaptureService: NSObject, ObservableObject {
         }
         if destination == "both" { Self.copyImage(at: url, includeFile: true) {} }
         onCaptured?(url, false)
-        if prefs.captureOpenAfter { Front.open(url) }
+        if prefs.captureOpenAfter { if FileKind(url) == .photo { PhotoEditor.open(url, .marks) } else { Front.open(url) } }
     }
 
     /// Puts the image on the clipboard (and the file too, so Finder and chat apps can paste it as a file).

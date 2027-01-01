@@ -22,8 +22,14 @@ struct PhotoEdits: Equatable {
     /// 0 < scale ≤ 1 of the cropped size.
     var scale = 1.0
     var tone = Tone()
+    /// What's drawn on it. Goes with the picture when that's turned or mirrored; words stay upright.
+    var marks: [Mark] = []
 
     static let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+    func isTurned(like other: PhotoEdits) -> Bool { (turns, flipsAcross, flipsDown) == (other.turns, other.flipsAcross, other.flipsDown) }
+    /// The photo itself looks the same: only the part that's kept, its size or what's drawn on it may be different.
+    func looksLike(_ other: PhotoEdits) -> Bool { isTurned(like: other) && tone == other.tone }
 
     // MARK: Looks
 
@@ -50,11 +56,13 @@ struct PhotoEdits: Equatable {
         turns = (turns + (right ? 1 : 3)) % 4
         (flipsAcross, flipsDown) = (flipsDown, flipsAcross)
         crop = crop.map { c in right ? CGRect(x: 1 - c.minY - c.height, y: c.minX, width: c.height, height: c.width) : CGRect(x: c.minY, y: 1 - c.minX - c.width, width: c.height, height: c.width) }
+        marks = marks.map { $0.after(right ? .right : .left) }
     }
 
     mutating func flip(across: Bool) {
         if across { flipsAcross.toggle() } else { flipsDown.toggle() }
         crop = crop.map { c in across ? CGRect(x: 1 - c.minX - c.width, y: c.minY, width: c.width, height: c.height) : CGRect(x: c.minX, y: 1 - c.minY - c.height, width: c.width, height: c.height) }
+        marks = marks.map { $0.after(across ? .across : .down) }
     }
 
     // MARK: Cropping

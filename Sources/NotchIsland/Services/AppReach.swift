@@ -9,6 +9,8 @@ final class AppReach {
         let find: Find
         /// What it can be found by, ready to compare.
         let names: [String]
+        /// A window's name, exactly as its app has it.
+        var whole = ""
     }
 
     /// The commands of the app in front, in the order of its menus.
@@ -43,7 +45,7 @@ final class AppReach {
                 places += windows(of: app, mine)
             }
             hand(over: mine) { $0.places = places }
-            let names = Set(places.filter { $0.find.kind == .window }.map { $0.find.title })
+            let names = Set(places.filter { $0.find.kind == .window }.map(\.whole))
             let commands = app.map { self.menus(of: $0, without: names, mine) } ?? []
             hand(over: mine) {
                 $0.commands = commands
@@ -138,23 +140,25 @@ final class AppReach {
         for (i, window) in windows.enumerated() {
             guard isLatest(mine) else { return [] }
             let about = Self.values(window, [kAXTitleAttribute, kAXSubroleAttribute, kAXMinimizedAttribute])
-            guard let title = about[0] as? String, !title.isEmpty, about[1] as? String != kAXSystemFloatingWindowSubrole else { continue }
+            guard let whole = about[0] as? String, !whole.isEmpty, about[1] as? String != kAXSystemFloatingWindowSubrole else { continue }
             if let id = app.bundleIdentifier, Self.browsers.contains(id) {
                 for (n, tab) in Self.tabs(in: window).prefix(300).enumerated() {
-                    let find = Find(id: "tab:\(pid):\(i):\(n):\(tab.title)", kind: .tab, picture: .app(icon), title: tab.title, detail: name, verb: "Switch") { [weak self] in
+                    let title = PlaceName.clean(tab.title, app: name, isTab: true)
+                    let find = Find(id: "tab:\(pid):\(i):\(n):\(title)", kind: .tab, picture: .app(icon), title: title, detail: name, verb: "Switch") { [weak self] in
                         self?.go(to: window, of: app, press: tab.element)
                     }
-                    found.append(Item(find: find, names: [QuickMatch.fold(tab.title), QuickMatch.fold("\(name) \(tab.title)")]))
+                    found.append(Item(find: find, names: [QuickMatch.fold(title), QuickMatch.fold("\(name) \(title)")]))
                     tabs += 1
                 }
                 if tabs > 0 { continue }
             }
             // (An app's only window, called the same as the app, is the app.)
-            guard title != name || windows.count > 1 else { continue }
+            guard whole != name || windows.count > 1 else { continue }
+            let title = PlaceName.clean(whole, app: name)
             let find = Find(id: "window:\(pid):\(i):\(title)", kind: .window, picture: .app(icon), title: title, detail: name + (about[2] as? Bool == true ? ", in the Dock" : ""), verb: "Switch") { [weak self] in
                 self?.go(to: window, of: app, press: nil)
             }
-            found.append(Item(find: find, names: [QuickMatch.fold(title), QuickMatch.fold("\(name) \(title)")]))
+            found.append(Item(find: find, names: [QuickMatch.fold(title), QuickMatch.fold("\(name) \(title)")], whole: whole))
         }
         return found
     }

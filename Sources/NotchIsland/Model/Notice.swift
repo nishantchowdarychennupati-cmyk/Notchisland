@@ -26,4 +26,7 @@ struct Notice: Equatable, Identifiable {
     /// The app it's about: its icon takes the place of the symbol. And how far it's been installed, as a ring round it.
     var app: URL?
     var progress: Installer.Progress?
+
+    /// In one line, while the island is open. If something went wrong, that's why.
+    var short: String { symbol.hasPrefix("exclamationmark") && !detail.isEmpty ? detail : title }
 }
