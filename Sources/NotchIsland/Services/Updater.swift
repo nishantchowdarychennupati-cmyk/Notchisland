@@ -4,8 +4,8 @@ import Security
 
 /// Looks for a newer NotchIsland and puts it in this one's place.
 ///
-/// Where to look is yours to say (Settings → General → About): nothing is built in, so copies that are passed on don't
-/// carry it. Beside the download there's a small file, `latest.json`, that says which version that is; without one it
+/// Where to look is written on the disk image it came on, as long as that's in Downloads, or yours to say (Settings →
+/// General → About): nothing is built in, so copies that are passed on don't carry it. Beside the download there's a small file, `latest.json`, that says which version that is; without one it
 /// looks at the releases. A private repository only answers with a token (Settings → Code & AI, kept in your Keychain).
 final class Updater: ObservableObject {
     /// "owner/repository" on GitHub.
@@ -28,6 +28,38 @@ final class Updater: ObservableObject {
     let progress = Installer.Progress()
     /// A newer one turned up by itself, while you weren't looking for it.
     var onFound: ((_ version: String) -> Void)?
+
+    /// Whether new versions come by themselves. Switching it on needs to know where from: false if nothing says so.
+    var isOn: Bool { Preferences.shared.autoCheckUpdates && !Self.repository.isEmpty }
+    func turnOn(_ on: Bool, then: @escaping (Bool) -> Void) {
+        Preferences.shared.autoCheckUpdates = on
+        guard on else { return then(true) }
+        Task { @MainActor in
+            await Self.findSource()
+            then(!Self.repository.isEmpty)
+        }
+    }
+
+    /// Browsers write on everything they download where it's from. (Not on the main thread: macOS may first want to
+    /// know whether Downloads can be read.)
+    @MainActor private static func findSource() async {
+        guard repository.isEmpty else { return }
+        let source: String? = await withCheckedContinuation { answer in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+                let inside = folder.flatMap { try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: [.addedToDirectoryDateKey]) } ?? []
+                func added(_ file: URL) -> Date { (try? file.resourceValues(forKeys: [.addedToDirectoryDateKey]))?.addedToDirectoryDate ?? .distantPast }
+                let images = inside.filter { $0.pathExtension.lowercased() == "dmg" && $0.lastPathComponent.hasPrefix("NotchIsland") }.sorted { added($0) > added($1) }
+                answer.resume(returning: images.lazy.compactMap { image in
+                    let name = "com.apple.metadata:kMDItemWhereFroms", size = getxattr(image.path, name, nil, 0, 0, 0)
+                    guard size > 0 else { return nil }
+                    var bytes = [UInt8](repeating: 0, count: size)
+                    return getxattr(image.path, name, &bytes, size, 0, 0) == size ? UpdateRules.source(writtenOn: Data(bytes)) : nil
+                }.first)
+            }
+        }
+        if let source, repository.isEmpty { repository = source }
+    }
 
     private struct Found {
         let version: InstallRules.Version
@@ -63,14 +95,12 @@ final class Updater: ObservableObject {
     // MARK: Looking
 
     func check(userInitiated: Bool) {
-        guard !status.isBusy else { return }
-        let source = Self.repository
-        guard !source.isEmpty else {
-            if userInitiated { status = .failed("Paste your download link below first") }
-            return
-        }
+        guard !status.isBusy, userInitiated || !Self.repository.isEmpty else { return }
         status = .checking
         Task { @MainActor in
+            await Self.findSource()
+            let source = Self.repository
+            guard !source.isEmpty else { return status = .failed("Paste your download link below first") }
             do {
                 let new = try await Self.newest(from: source)
                 latestNotes = new.notes

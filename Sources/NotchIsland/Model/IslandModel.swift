@@ -1563,7 +1563,8 @@ final class IslandModel: ObservableObject {
         case .downloaded:
             if let lastDownload { NSWorkspace.shared.activateFileViewerSelecting([lastDownload]) }
         case .captured:
-            if let lastCapture { Front.open(lastCapture.url) }
+            // (A screenshot can be drawn on at once, as with macOS's own little picture in the corner.)
+            if let lastCapture { if lastCapture.isScreen, FileKind(lastCapture.url) == .photo { PhotoEditor.open(lastCapture.url, .marks) } else { Front.open(lastCapture.url) } }
         case .track: open(tab: .home)
         case .event: open(tab: .agenda)
         case .timerDone, .pomodoro: open(tab: .timer)

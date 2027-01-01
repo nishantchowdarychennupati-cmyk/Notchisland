@@ -392,7 +392,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc func openWhatsNew() {
         if newsWindow == nil {
-            let view = WhatsNewView { [weak self] in self?.newsWindow?.close() }
+            let view = WhatsNewView(updater: model.updater, onNoSource: { [weak self] in self?.model.openSettings(at: .about) }) { [weak self] in self?.newsWindow?.close() }
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "What’s New"
             window.styleMask = [.titled, .closable, .fullSizeContentView]

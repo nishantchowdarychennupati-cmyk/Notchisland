@@ -1626,7 +1626,7 @@ struct AboutPane: View {
                 Fold(title: "Update source") {
                     TextField("Download link", text: $updateSource, prompt: Text("github.com/…")).onSubmit(saveSource)
                     Button("Save", action: saveSource).disabled(updateSource == Updater.repository)
-                    Text(isWrong ? "That isn’t a link to GitHub." : "The link you downloaded NotchIsland from. From then on it finds newer versions by itself. Empty, it doesn’t look. (A private repository needs a token: see Code & AI.)")
+                    Text(isWrong ? "That isn’t a link to GitHub." : "The link you downloaded NotchIsland from. Check Now finds it by itself while the disk image is still in Downloads. Empty, NotchIsland doesn’t look for updates. (A private repository needs a token: see Code & AI.)")
                         .font(.callout).foregroundStyle(isWrong ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                 }
             }
@@ -1638,6 +1638,8 @@ struct AboutPane: View {
             }
             .foregroundStyle(.secondary)
         }
+        // (It may just have found out where to look.)
+        .onReceive(updater.$status.dropFirst()) { _ in if updateSource.isEmpty { updateSource = Updater.repository } }
     }
 
     /// What's new, without the installation steps that come first on the download page.

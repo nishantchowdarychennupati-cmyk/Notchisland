@@ -143,8 +143,8 @@ struct ClipboardView: View {
     }
 
     private var filterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 5) {
+        SideScroller(spacing: 5, hasArrows: false) {
+            Group {
                 chip(.all)
                 if store.items.contains(where: { $0.isFlagged || $0.pinned }) { chip(.favourites, symbol: "star.fill") }
                 ForEach(ClipItem.Kind.allCases, id: \.self) { kind in

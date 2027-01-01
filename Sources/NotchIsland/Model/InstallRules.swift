@@ -67,6 +67,15 @@ enum UpdateRules {
         return isFine(parts[0], "-") && isFine(name, "-_.") && name != "." && name != ".." ? parts[0] + "/" + name : nil
     }
 
+    /// The same from what a browser has written on a download: where it was, and the page with the link to it. Only GitHub counts.
+    static func source(writtenOn download: Data) -> String? {
+        let links = (try? PropertyListSerialization.propertyList(from: download, format: nil)) as? [String] ?? []
+        return links.lazy.filter { link in
+            let host = URL(string: link)?.host?.lowercased() ?? ""
+            return ["github.com", "www.github.com", "raw.githubusercontent.com"].contains(host)
+        }.compactMap { source(from: $0) }.first
+    }
+
     /// What `latest.json` says.
     struct Latest: Equatable {
         let version: InstallRules.Version

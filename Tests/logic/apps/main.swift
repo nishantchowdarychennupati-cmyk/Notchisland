@@ -95,6 +95,14 @@ for (pasted, wanted) in [("owner/app", "owner/app"), (" https://github.com/Owner
                          ("https://example.com/owner/app", nil), ("example.com/app", nil), ("owner", nil), ("", nil), ("owner/", nil), ("/app", nil), ("owner/..", nil), ("owner/a b", nil), ("https://github.com/owner", nil), ("../etc/passwd", nil), ("owner/äpp", nil)] as [(String, String?)] {
     check(UpdateRules.source(from: pasted) == wanted, "“\(pasted)” is from \(wanted ?? "nowhere"), not \(UpdateRules.source(from: pasted) ?? "nowhere")")
 }
+// What browsers write on a download: where it was, and the page with the link.
+for (links, wanted) in [(["https://raw.githubusercontent.com/owner/app/download/NotchIsland-12.1.dmg", "https://github.com/owner/app"], "owner/app"), (["https://github.com/owner/app/raw/download/NotchIsland-12.1.dmg"], "owner/app"),
+                        (["https://release-assets.githubusercontent.com/github-production/1?x=y", "https://github.com/owner/app/releases"], "owner/app"), (["https://example.com/a/b.dmg", "https://github.com/owner/app"], "owner/app"),
+                        (["https://example.com/owner/app/x.dmg"], nil), (["https://github.com.evil.example/owner/app"], nil), (["owner/app"], nil), (["", "https://github.com/"], nil), ([], nil)] as [([String], String?)] {
+    let got = UpdateRules.source(writtenOn: try! PropertyListSerialization.data(fromPropertyList: links, format: .binary, options: 0))
+    check(got == wanted, "\(links) is from \(wanted ?? "nowhere"), not \(got ?? "nowhere")")
+}
+check(UpdateRules.source(writtenOn: Data("nonsense".utf8)) == nil && UpdateRules.source(writtenOn: Data()) == nil, "no links, no source")
 func latest(_ words: String) -> UpdateRules.Latest? { .init(Data(words.utf8)) }
 let note = latest(#"{"version":"12.2","build":"76","file":"NotchIsland-12.2.dmg","sha256":"AB","notes":"Smoother","more":[1]}"#)
 check(note?.version == v("12.2", "76") && note?.file == "NotchIsland-12.2.dmg" && note?.sum == "AB" && note?.notes == "Smoother", "everything it says")

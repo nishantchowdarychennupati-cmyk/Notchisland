@@ -13,7 +13,7 @@ Or build it yourself: `bash Install.command` on a Mac, or `Scripts/linux-build/`
 
 ## Search from the notch
 
-Press **⌃⌥K** and type. Apps, files, settings, emoji and what you've copied; sums, units, money (“100 usd in eur”) and words (“define ennui”); timers, events and reminders in your own words. Return does it, ⌘↩ shows a file in Finder. It learns what you mean by what you choose, and that stays on your Mac. Rather ⌥Space or ⇧⌘Space? **Settings → Voice & Shortcuts**.
+Press **⌃⌥K** and type. Apps, files, settings, emoji and what you've copied; sums, units, money (“100 usd in eur”) and words (“define ennui”); timers, events and reminders in your own words. Return does it, ⌘↩ shows a file in Finder. It also reaches into the other apps: every command in the menus of the one in front, windows by name, and the tabs of your browser. It learns what you mean by what you choose, and that stays on your Mac. Rather ⌥Space or ⇧⌘Space? **Settings → Voice & Shortcuts**.
 
 ## Drop a file on the notch, pick what it becomes
 
@@ -29,7 +29,7 @@ Drag files to the notch and a ring of formats opens around it. Let go on one, an
 | **Archives** (ZIP, RAR, 7Z, TAR…) | unpacked, or packed another way, with a password if you like |
 | **Subtitles and fonts** | SRT, VTT, ASS, LRC, TTML; TTF, OTF, WOFF, WOFF2, EOT |
 
-Photos open in an editor (light, colour, looks, crop, size) and PDFs in a page arranger. Change the ring for every kind of file in **Settings → Files & Convert**. For scripts: `NotchIsland.app/Contents/MacOS/NotchIsland convert webp photo.jpg`.
+Photos open in an editor (light, colour, looks, crop, size, and drawing on them) and PDFs in a page arranger. Change the ring for every kind of file in **Settings → Files & Convert**. For scripts: `NotchIsland.app/Contents/MacOS/NotchIsland convert webp photo.jpg`.
 
 MKV, WebM, AVI, FLV, OGG, Opus and WMA need [ffmpeg](https://ffmpeg.org) (free). AVIF, translation and summaries need macOS 26.
 
@@ -39,10 +39,10 @@ MKV, WebM, AVI, FLV, OGG, Opus and WMA need [ffmpeg](https://ffmpeg.org) (free).
 
 - **Music:** any player and most websites, with covers, synced lyrics, shuffle, a volume for each app, and two players side by side. Also on the lock screen.
 - **Live activities:** timers, downloads, recordings, calls, the next event, live scores and conversions beside the notch; volume and brightness too.
-- **Apps:** favourites that swell under the pointer, every app by name, and the menu bar icons your notch hides. Drop a file on an app to open it there.
+- **Apps:** favourites that swell under the pointer, every app by name, what's open right now, and the menu bar icons your notch hides. Drop a file on an app to open it there. Right-click one to uninstall it with everything it leaves behind. A disk image is installed with one click, and with ⌘Q you can choose to hold instead of tap.
 - **Files:** a shelf for things you carry from one app to another, floating baskets, AirDrop.
 - **Clipboard:** a history with search and tags, text in another form, several things pasted in order.
-- **Capture:** screenshots, recordings, text and QR codes from the screen, a colour picker, and parts of the screen that stay on top.
+- **Capture:** screenshots to draw on (arrows, text, numbered steps, and hiding what's private), recordings, text and QR codes from the screen, a colour picker, and parts of the screen that stay on top.
 - **Speak:** hold the notch and say "timer for ten minutes" or "remind me to call mum at six".
 - **More modules:** agenda, notes and to-dos, timer and focus sessions, controls, system with battery health, dashboard, weather and world clocks, camera, teleprompter, Siri Shortcuts, Bluetooth, translation, screen time, Claude Code and pull requests, a terminal. The row shows the ones you keep; ⋯ shows all of them.
 - **The whole screen:** a desk display with 40 looks and 50 widgets, record rooms for the lock screen and desktop, paper over the screen, and breaks for your eyes.

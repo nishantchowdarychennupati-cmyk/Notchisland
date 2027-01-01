@@ -199,8 +199,8 @@ struct CaptureStrip: View {
     var thumbSize: CGFloat = 34
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 5) {
+        SideScroller(spacing: 5, hasArrows: thumbSize > 36) {
+            Group {
                 ForEach(store.items) { item in
                     ZStack(alignment: .bottomTrailing) {
                         if let image = store.thumbnails[item.url] {
@@ -244,7 +244,7 @@ struct CaptureStrip: View {
                 .hint("Open the captures folder")
                 if store.items.isEmpty, thumbSize > 36 { Text("What you take lands here").font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.5)) }
             }
-            .animation(islandSpring, value: store.items)
         }
+        .animation(islandSpring, value: store.items)
     }
 }

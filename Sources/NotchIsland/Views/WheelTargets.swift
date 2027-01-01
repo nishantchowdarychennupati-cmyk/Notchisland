@@ -77,19 +77,21 @@ private struct WheelTargetModifier: ViewModifier {
     }
 }
 
-/// A row that scrolls sideways, with arrows at its ends for people without a trackpad. They only show while
-/// the pointer is on the row and there is something further along.
+/// A row that scrolls sideways. Where it goes on, it fades out instead of being cut off, and for people without a trackpad
+/// there's an arrow while the pointer is on it.
 struct SideScroller<Content: View>: View {
     var spacing: CGFloat = 8
     /// How far one click of an arrow goes.
     var page: CGFloat = 320
     /// So many that only those in view are drawn.
     var isLong = false
+    /// (Too much for a row that's hardly higher than they are.)
+    var hasArrows = true
     @ViewBuilder let content: () -> Content
 
-    @State private var offset: CGFloat = 0
-    @State private var contentWidth: CGFloat = 0
-    @State private var viewWidth: CGFloat = 0
+    /// Whether there's more that way. Only that, and not how far it has scrolled: the row would be made anew with every step.
+    @State private var hasLeft = false
+    @State private var hasRight = false
     @State private var hovering = false
     @State private var scroller = SideScrollProxy()
 
@@ -97,18 +99,32 @@ struct SideScroller<Content: View>: View {
         ScrollView(.horizontal, showsIndicators: false) {
             Group { if isLong { LazyHStack(spacing: spacing, content: content) } else { HStack(spacing: spacing, content: content) } }
                 .background(SideScrollReader(proxy: scroller) { x, width, visible in
-                    if abs(x - offset) > 0.5 { offset = x }
-                    if abs(width - contentWidth) > 0.5 { contentWidth = width }
-                    if abs(visible - viewWidth) > 0.5 { viewWidth = visible }
+                    let left = x > 4, right = x < width - visible - 4
+                    if left != hasLeft { hasLeft = left }
+                    if right != hasRight { hasRight = right }
                 })
         }
+        .mask {
+            HStack(spacing: 0) {
+                end(.leading, goesOn: hasLeft)
+                Color.black
+                end(.trailing, goesOn: hasRight)
+            }
+        }
         .overlay(alignment: .leading) {
-            arrow("chevron.left", "Further left", shown: offset > 4) { scroller.scroll(by: -page) }.padding(.leading, 4)
+            if hasArrows { arrow("chevron.left", "Further left", shown: hasLeft) { scroller.scroll(by: -page) }.padding(.leading, 4) }
         }
         .overlay(alignment: .trailing) {
-            arrow("chevron.right", "Further right", shown: offset < contentWidth - viewWidth - 4) { scroller.scroll(by: page) }.padding(.trailing, 4)
+            if hasArrows { arrow("chevron.right", "Further right", shown: hasRight) { scroller.scroll(by: page) }.padding(.trailing, 4) }
         }
-        .onHover { hovering = $0 }
+        .onHover { if hasArrows { hovering = $0 } }
+    }
+
+    private func end(_ side: UnitPoint, goesOn: Bool) -> some View {
+        LinearGradient(colors: [.clear, .black], startPoint: side, endPoint: side == .leading ? .trailing : .leading)
+            .overlay(Color.black.opacity(goesOn ? 0 : 1))
+            .frame(width: 20)
+            .animation(Motion.quick, value: goesOn)
     }
 
     private func arrow(_ symbol: String, _ name: String, shown: Bool, action: @escaping () -> Void) -> some View {

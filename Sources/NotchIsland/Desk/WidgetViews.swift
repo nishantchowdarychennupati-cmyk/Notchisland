@@ -90,6 +90,14 @@ struct WidgetBox: View {
 
 private struct Shrink: ViewModifier { func body(content: Content) -> some View { content.lineLimit(1).minimumScaleFactor(0.3) } }
 
+private extension Date {
+    /// Just the number: "15", or "3" where the clock has twelve hours. (macOS makes that "03".)
+    var hourNumber: String {
+        let words = formatted(.dateTime.hour(.defaultDigits(amPM: .omitted))), isShort = [.oneToTwelve, .zeroToEleven].contains(Locale.current.hourCycle)
+        return isShort && words.count == 2 && words.hasPrefix("0") ? String(words.dropFirst()) : words
+    }
+}
+
 struct WidgetBody: View {
     let c: DeskContext
     let kind: WidgetKind
@@ -414,7 +422,7 @@ struct WidgetBody: View {
                             Curve(points: points).stroke(p.accent, style: StrokeStyle(lineWidth: 4 * k, lineCap: .round))
                             ForEach(Array(list.enumerated()), id: \.offset) { i, h in Text(weather.formatted(h.temperature)).font(p.f(p.big ? 22 : 16)).foregroundStyle(p.ink).position(x: points[i].x, y: points[i].y - 15 * k) }
                         }
-                        HStack(spacing: 0) { ForEach(list) { h in VStack(spacing: 3 * k) { icon(h.code, h.isDay, p.big ? 22 : 15).frame(height: 18 * k); Text(h.date.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)))).font(p.f(12.5, .medium)).foregroundStyle(p.dim) }.frame(maxWidth: .infinity) } }
+                        HStack(spacing: 0) { ForEach(list) { h in VStack(spacing: 3 * k) { icon(h.code, h.isDay, p.big ? 22 : 15).frame(height: 18 * k); Text(h.date.hourNumber).font(p.f(12.5, .medium)).foregroundStyle(p.dim) }.frame(maxWidth: .infinity) } }
                     }
                 case .nextDays: days(p.big ? 7 : 3)
                 default:
@@ -422,7 +430,7 @@ struct WidgetBody: View {
                     VStack(alignment: .leading, spacing: 6 * k) {
                         p.head("wind", "Wind")
                         HStack(spacing: 12 * k) { Image(systemName: "location.north.fill").font(.system(size: (p.big ? 50 : 28) * k)).foregroundStyle(p.accent).rotationEffect(.degrees(from + 180)); p.value("\(Int(w.wind.rounded()))", p.big ? 90 : 46); p.small(unit) }
-                        if p.wide { HStack(alignment: .bottom, spacing: 6 * k) { ForEach(weather.hours.prefix(8)) { h in VStack(spacing: 3 * k) { Capsule().fill(p.accent.opacity(0.8)).frame(width: 9 * k, height: max(CGFloat(h.wind) * (p.big ? 3 : 0.9) * k, 4 * k)); Text(h.date.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)))).font(p.f(12, .medium)).foregroundStyle(p.dim) }.frame(maxWidth: .infinity) } } }
+                        if p.wide { HStack(alignment: .bottom, spacing: 6 * k) { ForEach(weather.hours.prefix(8)) { h in VStack(spacing: 3 * k) { Capsule().fill(p.accent.opacity(0.8)).frame(width: 9 * k, height: max(CGFloat(h.wind) * (p.big ? 3 : 0.9) * k, 4 * k)); Text(h.date.hourNumber).font(p.f(12, .medium)).foregroundStyle(p.dim) }.frame(maxWidth: .infinity) } } }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 }

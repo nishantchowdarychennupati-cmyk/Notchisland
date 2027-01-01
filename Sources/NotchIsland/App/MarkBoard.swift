@@ -33,6 +33,8 @@ final class Marking: ObservableObject {
     @Published private(set) var chosen: UUID?
     @Published private(set) var typing: Typing?
     private var stage = Stage()
+    /// How closely the marker looks whether it's on something dark.
+    private static let look = 24.0
 
     init(_ editor: PhotoEditor) {
         self.editor = editor
@@ -58,6 +60,8 @@ final class Marking: ObservableObject {
         rest()
         tool = kind
         remember()
+        // (Both look at the colours on the picture. Reading them takes a moment, and not in the middle of a stroke.)
+        if kind == .marker || kind == .hide { _ = editor.pixels?.tiles(side: Self.look) }
     }
 
     func use(_ new: Mark.Ink) { ink = new; remember(); change { $0.ink = new } }
@@ -130,7 +134,7 @@ final class Marking: ObservableObject {
                     guard hypot(p.x - last.x, p.y - last.y) >= 1.5 else { return }
                     mark.points.append(stage.fraction(p))
                 }
-                if tool == .marker { mark.isOnDark = editor.pixels?.tiles(side: 24)?.squares.isDark(under: mark.points) ?? false }
+                if tool == .marker { mark.isOnDark = editor.pixels?.tiles(side: Self.look)?.squares.isDark(under: mark.points) ?? false }
             } else { mark.points = [mark.points[0], stage.inside(isStraight ? Mark.straight(tool, from: start, to: p) : p)] }
             hand.mark = mark
         case .nothing, nil: break
@@ -607,6 +611,14 @@ extension Mark.Kind {
         case .hide: return "Drag over what nobody should see. It isn’t only covered: what was there is gone from the picture you save or copy."
         }
     }
+    /// Once one of them has been taken hold of.
+    var chosenHelp: String {
+        switch self {
+        case .words: return "Drag it somewhere else, or double-click it to write something else."
+        case .pen, .marker, .step: return "Drag it somewhere else, or change its colour and size."
+        default: return "Drag it somewhere else, or pull a round handle to change its shape."
+        }
+    }
 }
 
 /// The tools beside the picture. Nothing in here comes and goes: what doesn't apply is only dimmed.
@@ -663,7 +675,7 @@ struct MarkTools: View {
             }
             .dimmed(!canBeFilled)
             Button { marking.remove() } label: { Label("Delete", systemImage: "trash") }.buttonStyle(EditorButton(isMain: false)).hint("Delete (⌫)").dimmed(marking.chosen == nil)
-            Text(marking.kind.help).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.55)).fixedSize(horizontal: false, vertical: true).lineSpacing(1.5)
+            Text(marking.chosenMark?.kind.chosenHelp ?? marking.tool.help).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.55)).fixedSize(horizontal: false, vertical: true).lineSpacing(1.5)
         }
     }
 }

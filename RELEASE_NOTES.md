@@ -1,9 +1,20 @@
 Download **NotchIsland.dmg** below, open it and drag NotchIsland into Applications.
-Already installed? Drag the new one over it. (Settings → Overview says which build you have: “Version 12.0 (74)”.) Or let it update itself: Settings → General → About, with the name of this repository under Update source.
+Already installed? Drag the new one over it. (Settings → Overview says which build you have: “Version 12.1 (75)”.) From 12.1 on it updates itself: Settings → General → About → Check Now. It knows this page from the disk image in your Downloads; if that’s gone, paste the page’s address under Update source.
 
 First launch: the app isn't notarized, so macOS stops it. Click **Done** (not “Move to Trash”), then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
-## Build 74
+## New in 12.1
+
+- **Draw on screenshots and photos.** Click the card that comes after a screenshot, or choose Mark Up… for a picture on the shelf, in the clipboard history or among your recent captures. There are arrows, boxes, ovals, text, a pen, a marker, numbered steps, and Hide: it turns what's under it into coarse squares, in the saved picture too, so nobody gets it back out. Everything can be moved and changed afterwards. Letters pick the tools (A, B, O, T, P, M, S, H), ⇧ keeps things straight, ⌘C copies the result and ⌘S saves it beside the original.
+- **Search reaches into every app.** Type any command from the menus of the app in front (“export as PDF”, “upper case”), the name of a window, or of a tab in Safari, Chrome, Edge and their relatives, and ↩ takes you there. Commands, at the top of Search, lists everything the app in front can do, with its shortcuts. It's only read while Search is open, and stays on your Mac.
+- **Apps come and go in one click.** Open a disk image, and the notch offers to install what's on it: into Applications it goes, the old version into the Trash, and the image is put away. To remove an app, right-click it in Apps, drop it on the notch, or type “uninstall …”: you see everything it would leave behind (settings, caches, helpers), untick what should stay, and the rest goes to the Trash with it. Apple's own apps are left alone.
+- **Open apps** in Apps: switch to one, hide or quit it, or all of them at once.
+- **Hold ⌘Q to quit,** so that a slip of the finger never closes anything. A ring in the notch shows how long is left, and a tap tells you to hold. Off until you switch it on: Settings → General → Quitting. Apps you name there still quit at once.
+- **NotchIsland updates itself.** It looks for new versions where you downloaded this one (your browser has written that on the disk image), asks, fetches it, makes sure that it's complete and by the same maker, and starts again. Nothing has to be dragged or allowed anew.
+- **Calmer to look at:** dark words on bright buttons, one kind of remove button in Settings, lists that end cleanly, a Search list that fades where there's more below, and a tick when the ring is done.
+- **Fixed:** the hours on the weather widget said “03” where the clock has twelve hours.
+
+## 12.0, build 74
 
 - **Nothing is squeezed, wrapped or cut off, at any size.** What's beside the notch is measured first, and only what fits is shown. Before, the weather, the battery and a few tabs could push each other into two lines on a small island, “Play” broke in the middle next to Spotify and Music, and the first tab was cut off at its left. Every page was read word by word at nine sizes, from 460 × 100 to 1300 × 400.
 - **Timer, stopwatch and focus sessions, redrawn.** The ring, the buttons and the card stay where they are, whether something runs or not. A running timer has +1 and +5 minutes and says when it rings; a focus session shows its rounds and what comes next; the stopwatch has its laps, the fastest in green and the slowest in red. Start one by voice or from Search, and the page shows it.

@@ -169,21 +169,19 @@ struct TerminalView: View {
     }
 
     private var favourites: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(prefs.terminalFavorites, id: \.self) { command in
-                    Button { terminal.run(command) } label: {
-                        Text(command)
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
-                            .lineLimit(1)
-                            .padding(.horizontal, 9).padding(.vertical, 5)
-                            .background(Capsule().fill(.white.opacity(0.1)))
-                    }
-                    .buttonStyle(PressableStyle())
-                    .disabled(terminal.isRunning)
-                    .contextMenu {
-                        Button("Remove") { prefs.terminalFavorites.removeAll { $0 == command } }
-                    }
+        SideScroller(spacing: 6, hasArrows: false) {
+            ForEach(prefs.terminalFavorites, id: \.self) { command in
+                Button { terminal.run(command) } label: {
+                    Text(command)
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .lineLimit(1)
+                        .padding(.horizontal, 9).padding(.vertical, 5)
+                        .background(Capsule().fill(.white.opacity(0.1)))
+                }
+                .buttonStyle(PressableStyle())
+                .disabled(terminal.isRunning)
+                .contextMenu {
+                    Button("Remove") { prefs.terminalFavorites.removeAll { $0 == command } }
                 }
             }
         }

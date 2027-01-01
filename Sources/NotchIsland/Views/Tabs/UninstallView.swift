@@ -73,7 +73,7 @@ struct UninstallView: View {
         case .stillOpen: return "It wouldn’t quit. It may have a question for you."
         case .asking: return "macOS has a question for you first"
         case .removing: return "On its way to the Trash…"
-        case .done: return "\(Self.size(remover.freed)) in the Trash, in case you want it back"
+        case .done: return "\(Self.size(remover.freed)) in the Trash"
         case .refused: return "Allow NotchIsland to use Finder, and try again"
         }
     }
@@ -126,14 +126,17 @@ struct UninstallView: View {
                     GeometryReader { geo in
                         let rows = max(Int((geo.size.height + 4) / 30), 1), columns = CGFloat((remover.parts.count + rows - 1) / rows)
                         // As wide as there's room for, if all of them fit.
-                        let fair = (geo.size.width - 6 * (columns - 1)) / columns, width = fair >= 156 ? min(fair, 230) : 166
+                        let fair = (geo.size.width - 24 - 6 * (columns - 1)) / columns, width = fair >= 156 ? min(fair, 230) : 166
                         SideScroller(spacing: 0, page: width + 6) {
                             LazyHGrid(rows: Array(repeating: GridItem(.fixed(26), spacing: 4), count: rows), spacing: 6) {
                                 ForEach(remover.parts) { part in PartRow(part: part, width: width) { remover.toggle(part) } }
                             }
                             .frame(height: geo.size.height, alignment: .top)
+                            .padding(.horizontal, 12)
                         }
                     }
+                    // (It runs to the edges of the card, not only to where its title begins.)
+                    .padding(.horizontal, -12)
                 }
             }
             .transition(.opacity)
