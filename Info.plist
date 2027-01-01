@@ -15,7 +15,7 @@
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSAppleEventsUsageDescription</key>
-    <string>NotchIsland shows the current track from Music and Spotify and lets you control playback from the notch.</string>
+    <string>NotchIsland shows the current track from Music and Spotify and lets you control playback from the notch. With Finder it moves apps you uninstall to the Trash.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
     <string>NotchIsland shows your next calendar event in the notch.</string>
     <key>NSCalendarsUsageDescription</key>

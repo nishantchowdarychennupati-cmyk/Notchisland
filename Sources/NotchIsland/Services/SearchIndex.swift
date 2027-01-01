@@ -174,7 +174,7 @@ final class SearchIndex {
                 // What you usually mean goes first.
                 // (With nothing typed, commands stay in the order of the menus.)
                 if scope != .commands || !q.isEmpty { for i in found.indices { found[i].score += memory.boost(found[i].id, typed: typed) } }
-                if scope == .all, !typed.isEmpty { found += self.answers(typed, home: home, tongue: tongue, beside: found) }
+                if scope == .all, !typed.isEmpty { found += self.answers(typed, home: home, tongue: tongue, beside: found) + self.deeds(typed, apps, running) }
                 let ready = found
                 DispatchQueue.main.async {
                     guard mine == self.run else { return }
@@ -194,6 +194,21 @@ final class SearchIndex {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// "quit safari", "uninstall zoom"
+    private func deeds(_ typed: String, _ apps: [AppCatalogue.App], _ running: Set<String>) -> [Find] {
+        let words = typed.split(separator: " ", maxSplits: 1).map(String.init)
+        guard words.count == 2, let verb = ["quit": "Quit", "uninstall": "Uninstall"][words[0].lowercased()] else { return [] }
+        let q = QuickMatch.fold(words[1]), isQuit = verb == "Quit", model = self.model
+        return apps.compactMap { app -> Find? in
+            guard isQuit ? running.contains(app.url.path) : !app.url.path.hasPrefix("/System/") else { return nil }
+            let match = max(QuickMatch.score(folded: q, in: app.folded), app.fileName.map { QuickMatch.score(folded: q, in: $0) } ?? 0)
+            guard match > 0.45 else { return nil }
+            return Find(id: verb.lowercased() + ":" + app.url.path, kind: .action, picture: .app(app.url.path), title: "\(verb) \(app.shown)", detail: isQuit ? "" : "and everything it has left behind", verb: isQuit ? verb : "Look", score: 1 + match) {
+                if isQuit { Self.quit(app.url) } else { model.uninstall(app.url) }
             }
         }
     }

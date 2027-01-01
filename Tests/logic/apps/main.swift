@@ -76,4 +76,16 @@ check(left(Leftovers(bundleID: "com.office.Word", names: ["Word"], groups: ["ABC
 foo = Leftovers(bundleID: "com.maker.FooBar", names: ["FooBar"]); check(left(foo).isSuperset(of: ["Application Support/foobar", "Logs/DiagnosticReports/FooBar-2026-12-24-101500.ips"]) && !left(foo).contains("Preferences/com.maker.Foo.plist"), "its own reports")
 for (a, b, wanted) in [("1.10", "1.9", true), ("2.0", "2.0", false), ("2.0.1", "2.0", true), ("12.1", "12.10", false), ("3", "20", false)] { check(Leftovers.isNewer(a, than: b) == wanted, "\(a) is \(wanted ? "" : "not ")newer than \(b)") }
 
+// Installing from a disk image.
+func v(_ name: String, _ build: String = "") -> InstallRules.Version { .init(name: name, build: build) }
+for (fresh, old, wanted) in [(v("2.1"), nil, InstallRules.Verdict.new), (v("2.1"), v("2.0"), .update), (v("2.1", "75"), v("2.1", "74"), .update), (v("2.1", "75"), v("2.1", "75"), .same), (v("2.0", "99"), v("2.1", "1"), .older), (v("2.1", "9"), v("2.1", "10"), .older), (v("2.10"), v("2.9"), .update), (v(""), v(""), .same)] as [(InstallRules.Version, InstallRules.Version?, InstallRules.Verdict)] {
+    check(InstallRules.verdict(fresh, over: old) == wanted, "\(fresh) over \(String(describing: old)) is \(wanted)")
+}
+for (name, wanted) in [("Install macOS Tahoe", true), ("Foo Installer", true), ("Adobe-Setup", true), ("Foo", false), ("Installous", false), ("Uninstaller", true), ("AppCleaner", false)] { check(InstallRules.installsItself(name) == wanted, "\(name)") }
+let answer = try! PropertyListSerialization.data(fromPropertyList: ["images": [["image-path": "/Users/me/Downloads/Foo 2.dmg", "system-entities": [["dev-entry": "/dev/disk4"], ["dev-entry": "/dev/disk4s1", "mount-point": "/Volumes/Foo 2"]]], ["image-path": "/a.dmg", "system-entities": [[:] as [String: String]]]]] as [String: Any], format: .xml, options: 0)
+check(InstallRules.image(mountedAt: "/Volumes/Foo 2", in: answer) == "/Users/me/Downloads/Foo 2.dmg", "the image of a volume")
+check(InstallRules.image(mountedAt: "/Volumes/Foo", in: answer) == nil && InstallRules.image(mountedAt: "/Volumes/Foo", in: Data("nonsense".utf8)) == nil, "a stick isn't one")
+for (image, wanted) in [("0083;5f3e1a2b;Safari;ABC-1", "0183;5f3e1a2b;Safari;ABC-1"), ("01c3;5f3e1a2b;Safari;ABC-1", "0183;5f3e1a2b;Safari;ABC-1"), ("0181;;;", "0181;;;"), ("odd", "odd")] { check(InstallRules.mark(from: image) == wanted, "\(image) → \(InstallRules.mark(from: image))") }
+check(InstallRules.mark(at: Date(timeIntervalSince1970: 255)) == "0181;ff;NotchIsland;", "a mark of its own")
+
 print(bad == 0 ? "\(ran) checks" : "\(bad) of \(ran) failed"); exit(bad == 0 ? 0 : 1)

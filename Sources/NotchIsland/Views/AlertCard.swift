@@ -74,6 +74,8 @@ struct IslandToast: View {
             HStack(spacing: 8) {
                 if case .quitting(let hint) = peek {
                     QuitBadge(hint: hint, side: 22)
+                } else if case .notice(let notice) = peek, let app = notice.app {
+                    AppBadge(app: app, progress: notice.progress, side: 22)
                 } else {
                     Image(systemName: summary.symbol)
                         .font(.system(size: 13, weight: .semibold))
@@ -324,6 +326,8 @@ struct AlertCardView: View {
                     .overlay(alignment: .topTrailing) { if notice.files.count > 1 { Text("\(notice.files.count)").font(.system(size: 11, weight: .bold)).monospacedDigit().padding(.horizontal, 5).padding(.vertical, 1.5).background(Capsule().fill(notice.color)).offset(x: 6, y: -4) } }
                     .overlay(DragAllHandle(urls: notice.files))
                     .help("Drag it anywhere")
+            } else if let app = notice.app {
+                AppBadge(app: app, progress: notice.progress, isDone: notice.symbol == "checkmark")
             } else { badge(notice.symbol, notice.color) }
         case .morning:
             if let now = model.weather.current {
@@ -490,6 +494,41 @@ struct AlertCardView: View {
 }
 
 /// A tinted icon that springs into place as the card opens.
+/// An app's icon on a card. While it's being installed it's a little smaller, with a ring round it that fills up.
+struct AppBadge: View {
+    let app: URL
+    var progress: Installer.Progress?
+    var isDone = false
+    var side: CGFloat = 46
+    @State private var hasLanded = false
+
+    var body: some View {
+        AppIcon(path: app.path)
+            .frame(width: side, height: side)
+            .scaleEffect(progress != nil ? 0.66 : isDone && !hasLanded ? 0.66 : 1)
+            .overlay { if let progress { ProgressRing(progress: progress, width: side / 15).transition(.opacity) } }
+            .animation(.spring(response: 0.42, dampingFraction: 0.68), value: progress == nil)
+            .animation(.spring(response: 0.42, dampingFraction: 0.68), value: hasLanded)
+            .onAppear { hasLanded = true }
+            .accessibilityHidden(true)
+    }
+
+    private struct ProgressRing: View {
+        @ObservedObject var progress: Installer.Progress
+        let width: CGFloat
+
+        var body: some View {
+            ZStack {
+                Circle().stroke(.white.opacity(0.18), lineWidth: width)
+                Circle().trim(from: 0, to: progress.part).stroke(Color.blue, style: StrokeStyle(lineWidth: width, lineCap: .round)).rotationEffect(.degrees(-90))
+                    .opacity(progress.part > 0 ? 1 : 0)
+            }
+            .padding(width / 2)
+            .animation(.easeOut(duration: 0.25), value: progress.part)
+        }
+    }
+}
+
 private struct CardBadge: View {
     let symbol: String
     let color: Color

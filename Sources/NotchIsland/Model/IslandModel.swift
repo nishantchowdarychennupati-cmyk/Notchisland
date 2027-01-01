@@ -598,14 +598,7 @@ final class IslandModel: ObservableObject {
         mediaKeys.handler = { [weak self] key, fine in
             self?.handleMediaKey(key, fine: fine) ?? false
         }
-        apps.onUninstall = { [weak self] in self?.uninstall($0) }
-        apps.remover.onDone = { [weak self] app, size in
-            guard let self else { return }
-            self.apps.forget(app.url)
-            // (With the page in front of you, you've seen it.)
-            guard !self.isOpen || self.tab != .apps else { return }
-            self.notify(Notice(id: "uninstalled", symbol: "trash.fill", color: .red, title: "\(app.name) is gone", detail: "\(UninstallView.size(size)) in the Trash"), for: 4)
-        }
+        wireApps()
         quitKey.show = { [weak self] hint, seconds in
             guard let self else { return }
             if hint.phase == .quitting, self.prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
@@ -799,6 +792,7 @@ final class IslandModel: ObservableObject {
     /// Drives connected lately. Each card looks up its own, so Eject never means another one.
     private(set) var drives: [SystemWatch.Drive] = []
     func drive(named name: String) -> SystemWatch.Drive? { drives.last { $0.name == name } }
+    func remember(_ drive: SystemWatch.Drive) { drives = Array((drives + [drive]).suffix(6)) }
 
     /// Something was just allowed in System Settings, or withdrawn: what waits for it starts now, without a relaunch.
     private func permissionChanged(_ permission: Permission) {
@@ -869,11 +863,7 @@ final class IslandModel: ObservableObject {
         watch.onNetworkChange = { [weak self] online, name in
             self?.showPeek(.network(on: online, name: name), for: online ? 2 : 3.5)
         }
-        watch.onDrive = { [weak self] drive in
-            guard let self, self.prefs.driveAlerts else { return }
-            self.drives = Array((self.drives + [drive]).suffix(6))
-            self.showPeek(.drive(name: drive.name), for: 6)
-        }
+        watch.onDrive = { [weak self] in self?.connected($0) }
         watch.onBreakDue = { [weak self] in
             guard let self, !self.mic.isInUse else { return }
             self.showPeek(.takeBreak, for: 22)

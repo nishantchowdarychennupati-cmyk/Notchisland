@@ -23,4 +23,7 @@ struct Notice: Equatable, Identifiable {
     var isCautious = false
     /// What was made: shown instead of the icon, to be dragged straight out of the notch.
     var files: [URL] = []
+    /// The app it's about: its icon takes the place of the symbol. And how far it's been installed, as a ring round it.
+    var app: URL?
+    var progress: Installer.Progress?
 }

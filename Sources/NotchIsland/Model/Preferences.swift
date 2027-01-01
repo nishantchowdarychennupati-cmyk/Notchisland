@@ -290,6 +290,8 @@ final class Preferences: ObservableObject {
     @Published var accessoryAlerts: Bool = true { didSet { save(accessoryAlerts, "accessoryAlerts") } }
     @Published var networkAlerts: Bool = true { didSet { save(networkAlerts, "networkAlerts") } }
     @Published var driveAlerts: Bool = true { didSet { save(driveAlerts, "driveAlerts") } }
+    /// Open a disk image with an app on it, and the notch offers to install it.
+    @Published var installOffers: Bool = true { didSet { save(installOffers, "installOffers") } }
     @Published var desktopAlerts: Bool = true { didSet { save(desktopAlerts, "desktopAlerts") } }
     @Published var rainAlerts: Bool = true { didSet { save(rainAlerts, "rainAlerts") } }
     @Published var morningBrief: Bool = true { didSet { save(morningBrief, "morningBrief") } }
@@ -799,6 +801,7 @@ final class Preferences: ObservableObject {
         accessoryAlerts = v("accessoryAlerts", true)
         networkAlerts = v("networkAlerts", true)
         driveAlerts = v("driveAlerts", true)
+        installOffers = v("installOffers", true)
         desktopAlerts = v("desktopAlerts", true)
         rainAlerts = v("rainAlerts", true)
         morningBrief = v("morningBrief", true)

@@ -215,7 +215,7 @@ final class Uninstaller: ObservableObject {
         }
     }
 
-    private static func running(in app: URL) -> [NSRunningApplication] {
+    static func running(in app: URL) -> [NSRunningApplication] {
         let path = app.resolvingSymlinksInPath().path
         return NSWorkspace.shared.runningApplications.filter { one in
             guard let own = one.bundleURL?.resolvingSymlinksInPath().path, !one.isTerminated else { return false }

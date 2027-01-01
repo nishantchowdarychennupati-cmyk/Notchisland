@@ -839,6 +839,8 @@ struct CompactView: View {
                 .symbolEffect(.bounce, value: bounce ? model.peek : nil)
         case .quitting(let hint):
             QuitBadge(hint: hint)
+        case .notice(let notice) where notice.app != nil:
+            if let app = notice.app { AppBadge(app: app, progress: notice.progress, side: 22) }
         case .desktop(let index, _):
             Image(systemName: "\(min(index, 50)).square.fill").font(.system(size: 14)).contentTransition(.symbolEffect(.replace))
         default:

@@ -1123,6 +1123,8 @@ struct ActivitiesPane: View {
                 Toggle("Mouse, keyboard or trackpad battery is low", isOn: $prefs.accessoryAlerts)
                 Toggle("Internet connection lost or back", isOn: $prefs.networkAlerts)
                 Toggle("A drive or memory card is connected", isOn: $prefs.driveAlerts)
+                Toggle("A disk image has an app to install", isOn: $prefs.installOffers)
+                    .help("Open one, and the notch offers to put the app in Applications: it replaces an older version, ejects the image and can throw that away.")
                 Toggle("Which desktop you’ve switched to", isOn: $prefs.desktopAlerts)
                 Toggle("Rain in the next 45 minutes", isOn: $prefs.rainAlerts)
                 Toggle("Good morning: weather and today’s first event", isOn: $prefs.morningBrief)

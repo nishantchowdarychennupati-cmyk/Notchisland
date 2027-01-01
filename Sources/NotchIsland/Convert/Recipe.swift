@@ -243,6 +243,7 @@ struct Recipe: Identifiable, Hashable {
         // Packing
         format("zip", "ZIP", "", "doc.zipper", everything, "Opens everywhere"),
         tool("zip.lock", "ZIP", "password", "lock.doc", everything, "Locked with AES-256"),
+        tool("install", "Install", "", "arrow.down.app", [.app], .one, "Puts it in Applications, in place of an older version"),
         tool("uninstall", "Uninstall", "", "trash", [.app], .one, "Takes it off this Mac, with all it has left behind. You see what goes first."),
         format("7z", "7Z", "smallest", "archivebox", everything, "The smallest"),
         format("tar.gz", "TAR.GZ", "", "archivebox", everything, "For servers and Linux"),
@@ -299,7 +300,7 @@ struct Ring: Identifiable, Equatable {
         .subtitles: "srt vtt ass lrc txt md docx sbv ttml",
         .archive: "unpack zip 7z tar.gz tar.xz cbz",
         .font: "woff2 woff desktop.font eot zip",
-        .app: "uninstall zip zip.lock 7z",
+        .app: "install uninstall zip zip.lock 7z",
         .other: "zip zip.lock 7z tar.gz tar.xz >pack.more"
     ]
 

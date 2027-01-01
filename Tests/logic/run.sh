@@ -22,7 +22,7 @@ open(out,'w').write('import Foundation\nenum Questions {\n'+part(q,'    private 
 P
               ;;
     search)   cp $S/Model/{SearchThinking,QuickThinking}.swift $2/;;
-    apps)     cp $S/Model/{HeldKey,MenuKeys,Leftovers}.swift $2/;;
+    apps)     cp $S/Model/{HeldKey,MenuKeys,Leftovers,InstallRules}.swift $2/;;
     claude)   for f in AgentMonitor AgentQuestions; do plain $S/Services/$f.swift > $2/$f.swift; done;;
     convert)  for f in Tree TreeYAML TreeTOML DataTable Spreadsheet MiniZip Subtitles Prose ProseMarkdown ProseHTML ProseWord ProseBook ProsePages OfficePage Stretches MP3Encoder MP3Tables; do
                 sed 's/^import Foundation$/import Foundation\n#if canImport(FoundationXML)\nimport FoundationXML\n#endif/' $S/Convert/$f.swift > $2/$f.swift; done
