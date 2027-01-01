@@ -12,6 +12,9 @@ First launch: the app isn't notarized, so macOS stops it. Click **Done** (not �
 - **Hold ⌘Q to quit,** so that a slip of the finger never closes anything. A ring in the notch shows how long is left, and a tap tells you to hold. Off until you switch it on: Settings → General → Quitting. Apps you name there still quit at once.
 - **NotchIsland updates itself.** It looks for new versions where you downloaded this one (your browser has written that on the disk image), asks, fetches it, makes sure that it's complete and by the same maker, and starts again. Nothing has to be dragged or allowed anew.
 - **Calmer to look at:** dark words on bright buttons, one kind of remove button in Settings, lists that end cleanly, a Search list that fades where there's more below, and a tick when the ring is done.
+- **Copied pictures fill their card,** and you can tell at a glance which one it is. Before, they sat tiny in the middle, and on a small island a tall one reached over the edge. Pages with pictures have them at once when they open again.
+- **Names of apps in full.** In Apps, favourites move apart as far as there's room, and the list of all of them shows whole columns at every size.
+- **Sharper small pictures:** app icons and covers beside the notch keep their fine lines, whatever the display.
 - **Fixed:** the hours on the weather widget said “03” where the clock has twelve hours.
 
 ## 12.0, build 74
