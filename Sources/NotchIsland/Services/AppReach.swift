@@ -136,21 +136,21 @@ final class AppReach {
     private func windows(of app: NSRunningApplication, _ mine: Int) -> [Item] {
         let element = Self.element(app), name = app.localizedName ?? "", icon = app.bundleURL?.path ?? "", pid = app.processIdentifier
         let windows = (Self.value(element, kAXWindowsAttribute) as? [AXUIElement] ?? []).prefix(40)
-        var found: [Item] = [], tabs = 0
+        var found: [Item] = []
         for (i, window) in windows.enumerated() {
             guard isLatest(mine) else { return [] }
             let about = Self.values(window, [kAXTitleAttribute, kAXSubroleAttribute, kAXMinimizedAttribute])
             guard let whole = about[0] as? String, !whole.isEmpty, about[1] as? String != kAXSystemFloatingWindowSubrole else { continue }
             if let id = app.bundleIdentifier, Self.browsers.contains(id) {
-                for (n, tab) in Self.tabs(in: window).prefix(300).enumerated() {
+                let tabs = Self.tabs(in: window).prefix(300)
+                for (n, tab) in tabs.enumerated() {
                     let title = PlaceName.clean(tab.title, app: name, isTab: true)
                     let find = Find(id: "tab:\(pid):\(i):\(n):\(title)", kind: .tab, picture: .app(icon), title: title, detail: name, verb: "Switch") { [weak self] in
                         self?.go(to: window, of: app, press: tab.element)
                     }
                     found.append(Item(find: find, names: [QuickMatch.fold(title), QuickMatch.fold("\(name) \(title)")]))
-                    tabs += 1
                 }
-                if tabs > 0 { continue }
+                if !tabs.isEmpty { continue }
             }
             // (An app's only window, called the same as the app, is the app.)
             guard whole != name || windows.count > 1 else { continue }
