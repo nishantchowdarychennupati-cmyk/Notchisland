@@ -83,6 +83,9 @@ def nothing_allowed():
     quit(); run('pkill','-x','System Settings'); run('pkill','-x','universalAccessAuthWarn')
     for d in ('/Library/Application Support/com.apple.TCC/TCC.db',HOME+'/Library/Application Support/com.apple.TCC/TCC.db'): run('sudo','sqlite3',d,"DELETE FROM access WHERE client='local.notchisland.app'")
     run('sudo','killall','tccd'); time.sleep(1.5)
+# Every part is about the build on the disk image. (The one before it may have put another in its place, as `update` does.)
+FRESH='/Volumes/NotchIsland/NotchIsland.app'; number=lambda app: run('defaults','read',app+'/Contents/Info.plist','CFBundleVersion')
+if os.path.exists(FRESH) and number(APP)!=number(FRESH): quit(); run('rm','-rf',APP); run('ditto',FRESH,APP); say('back to build',number(APP))
 if part=='motion':
     start(visualizerReactive=False); say(mouse('calm')); url('notchisland://open?tab=controls'); time.sleep(1.5); url('notchisland://close'); time.sleep(1.5); away()
     film('open',5,lambda:(mouse('move',W/2,70,0.05),mouse('move',W/2,5,0.25),time.sleep(1.8),mouse('move',W*0.5,H*0.8,0.2))); spring('open'); run('./frames','shots/open.mov','shots/film-open.png','1.2','2.4','24','4','0.5',t=60)
