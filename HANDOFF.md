@@ -197,7 +197,7 @@ The source also comes as text files, one for each part:
 |---|---|---|
 | `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 11,290 |
 | `02-island-views.txt` | How the island, its alerts, the ring and the welcome look and move | 7,344 |
-| `03-modules.txt` | The 21 modules | 6,943 |
+| `03-modules.txt` | The 21 modules | 6,944 |
 | `04-model.txt` | Timers, words and sums, notes, the ring's state, conversions as the island sees them | 3,564 |
 | `05-services.txt` | Music, calendar, clipboard, capture, sound, system, everything that talks to macOS or the internet | 13,211 |
 | `06-converter.txt` | Formats, pictures, PDFs, documents, films, MP3, speech, archives, fonts | 8,456 |

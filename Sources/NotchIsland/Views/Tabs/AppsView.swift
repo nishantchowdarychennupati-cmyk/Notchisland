@@ -82,13 +82,14 @@ struct AppsView: View {
         .overlay { if shelf.all.isEmpty { ProgressView().controlSize(.small) } }
     }
 
-    /// Down, then right, two lines at a time: it moves sideways like everything else in here. In as many whole columns as fit,
-    /// so no app is cut off at the end of the first page, whatever the island's size.
+    /// Down, then right: it moves sideways like everything else in here. In as many whole columns as fit, so no app is cut off
+    /// at the end of the first page, and in two lines, or more where the island is high enough.
     private func grid<Cells: View>(@ViewBuilder _ cells: @escaping (_ column: CGFloat) -> Cells) -> some View {
         GeometryReader { geo in
             let room = max(geo.size.width - 12, 60)
+            let lines = min(max(Int((geo.size.height - 4) / 68), 2), 4)
             SideScroller(spacing: 0) {
-                LazyHGrid(rows: Array(repeating: GridItem(.fixed(64), spacing: 4), count: 2), spacing: 0) {
+                LazyHGrid(rows: Array(repeating: GridItem(.fixed(64), spacing: 4), count: lines), spacing: 0) {
                     cells(room / max((room / 92).rounded(), 1))
                 }
                 .padding(.horizontal, 6)
