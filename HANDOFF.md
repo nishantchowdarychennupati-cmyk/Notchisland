@@ -1,6 +1,6 @@
 # NotchIsland: briefing for the next AI (or developer)
 
-**How to use this, for the owner:** paste this whole file into the other AI first. Then give it the source: the branch `release12` of the repository on GitHub (Code → Download ZIP), or, if it can't open a zip, the files for the part you want changed (section 9 says which). Then say what you want, for example: *"Here is how 12.0 behaves on my Mac: … Fix that first."* If it is going to build the app, it also needs the **signing key** (section 6), which isn't on GitHub.
+**How to use this, for the owner:** paste this whole file into the other AI first. Then give it the source: the branch `release12` of the repository on GitHub (Code → Download ZIP), or, if it can't open a zip, the files for the part you want changed (section 9 says which). Then say what you want, for example: *"Here is how 12.1 behaves on my Mac: … Fix that first."* If it is going to build the app, it also needs the **signing key** (section 6), which isn't on GitHub.
 
 ---
 
@@ -11,15 +11,15 @@ You are taking over a finished, working codebase. Read this before changing anyt
 NotchIsland is a Dynamic-Island-style app for Macs with a notch (built around a 15" MacBook Air; other Macs and displays get a virtual notch). It sits over the notch, opens with spring animations, shows live activities (music, timers, calls, downloads, conversions, Claude Code…) and holds 21 modules. Files dragged to the notch meet a ring of formats and come out as something else. Search (⌃⌥K) grows out of the notch and finds apps, files, settings, sums and more. It also has a full-screen "desk display", a lock-screen player, paper over the screen, and a browser extension for web players.
 
 - Swift 5 mode, SwiftUI plus AppKit, macOS 14 or later, Apple silicon and Intel. No Xcode project: Swift Package Manager, `build.sh`, one package (SkyLightWindow), Google's WebP encoder in C (`ThirdParty/libwebp`, target `CWebP`), and a small Objective-C helper (`ThirdParty/mediaremote-adapter`).
-- 212 Swift files, about 58,000 lines. Bundle id `local.notchisland.app`. Menu-bar app without a Dock icon.
+- 226 Swift files, about 61,600 lines. Bundle id `local.notchisland.app`. Menu-bar app without a Dock icon.
 
 The owner's standing wishes, in order: **no glitches; very smooth animations; every button and every permission works; nothing cluttered, a premium look; more useful features; a DMG they can download.** Nothing may run on the owner's own Mac: "run everything somewhere else". Section 6 shows how.
 
 ## 2. Where things stand
 
-- Version **12.0 (build 71)**, branch **`release12`** of the owner's GitHub repository, which is public. `main` is still at 10.2.
+- Version **12.1 (build 75)**, branch **`release12`** of the owner's GitHub repository, which is public. `main` is still at 10.2.
 - **Do not push to `main` or push a tag unless the owner wants a public release.** The workflow there publishes one, and the app's own updater offers it to everyone who has it installed.
-- 12.0 (build 74) is finished and delivered as a DMG (branch `download`). It was built on Linux (`Scripts/linux-build`) and signed with the project's own certificate. **Tried on GitHub's Macs (macOS 15 and 26, part of it on 27.0.1).** With builds 73 and 74: every word of all 21 modules at nine sizes from 460 × 100 to 1300 × 400, empty and in use, with a build that marks each text that's cut short or wraps; the header beside the notch at ten widths, with and without the battery's percentage; the timer, a focus session and the stopwatch in every state; whether each list starts at its top after opening, again and again, with the pointer somewhere else and already over it, and springs all the way back when it's pulled past its end (it does both since `App/SteadyScrolling.swift`); a title that's too long, gliding; two fingers on the row of tabs; the welcome guide's buttons; how long every page takes to open; and that NotchIsland draws nothing along the lower edge of the menu bar: every row of pixels there is the same with and without it, light and dark, whether the bar is always there or hides by itself (`tour.py barauto`). A photo of the owner's Mac shows a thin dark line there. It's probably macOS's own, but those Macs can't tell: their menu bar is a plain, opaque strip. With builds 61 to 72: the closed island's outline with the pointer in, out and passing by; the bubbles, cards and Search filmed at 60 frames a second and measured frame by frame; Search with keys and mouse; lists as long as they get; menus and questions left open for 25 seconds; the island opened 60 times in a row (3 MB more memory); files carried over the row; choosing part of the screen; the update over 11.3; the menu bar's icons opened from the island; quitting Music in every way (it never came back); who has the keyboard after questions and System Settings; the whole way to a permission with macOS's real switch and an administrator's password, after a "no", and for Music with Music closed; every other permission's button; files, folders and links opened from the island; whose menus are at the top after every way a window opens, and what stays on screen after ⌘H and “Hide Others”. No crash. **Not tried, because those Macs are virtual:** a real notch, camera, speakers, microphone, trackpad, Bluetooth, battery, the lock screen, live dictation, Spotify, and how smooth it is on a real graphics chip. **macOS 27.2 and 27.3** can't be tried there either: how the menu bar and the new permission list work in them comes from Apple's release notes and from what other developers found. On GitHub, the branches `look*`, `probe*`, `zoo*`, `seven*`, `press*`, `clicks` and `intel` only hold test material and can be deleted; `download` holds the DMG.
+- 12.1 (build 75) is finished and delivered as a DMG (branch `download`, with `latest.json` beside it). It was built on Linux (`Scripts/linux-build`) and signed with the project's own certificate. **Tried on GitHub's Macs (macOS 15 and 26, most of it on 27.0.1 as well), with the real pointer and keys.** New in this version: drawing on pictures (every tool, taking hold of things again, undo, copy, save, turned, cropped and shrunk pictures, see-through ones; the saved file was compared with the screen, and hidden places with the original); commands, windows and tabs of TextEdit, Safari, Chrome and Edge in Search; uninstalling apps with planted leftovers and with files of other apps beside them that have to stay; disk images with a new, a newer, the same and an older app, one that's running, and this app itself; the update through `latest.json`, and that a wrong sum and a foreign signature are refused; ⌘Q tapped, held and in apps that are left alone; rows that fade at their ends. Every page, every settings page and the header's names were looked at on a Retina display, too. Since build 73 every word of all 21 modules has been read at nine sizes from 460 × 100 to 1300 × 400, with a build that marks each text that's cut short or wraps, and lists start at their top and spring back exactly (`App/SteadyScrolling.swift`). **The thin dark line along the lower edge of the menu bar** in a photo of the owner's Mac couldn't be brought about: with and without NotchIsland the lower edge is the same, pixel for pixel, on macOS 15.8 and 26.7 with a Retina display and a see-through menu bar, in every state (`tour.py barauto`, `shadowline`), and NotchIsland draws nothing across the screen. Not tried for it: desktop widgets, other menu bar apps, macOS 27.2 and later. With builds 61 to 72: the closed island's outline with the pointer in, out and passing by; the bubbles, cards and Search filmed at 60 frames a second and measured frame by frame; lists as long as they get; menus and questions left open for 25 seconds; the island opened 60 times in a row (3 MB more memory); files carried over the row; quitting Music in every way (it never came back); who has the keyboard after questions and System Settings; the whole way to a permission with macOS's real switch and an administrator's password, after a "no", and for Music with Music closed; whose menus are at the top after every way a window opens, and what stays on screen after ⌘H and “Hide Others”. No crash. **Not tried, because those Macs are virtual:** a real notch, camera, speakers, microphone, trackpad, Bluetooth, battery, the lock screen, live dictation, Spotify, and how smooth it is on a real graphics chip. **macOS 27.2 and 27.3** can't be tried there either: how the menu bar and the new permission list work in them comes from Apple's release notes and from what other developers found. On GitHub, the branches `look*`, `probe*`, `zoo*`, `seven*`, `press*`, `clicks` and `intel` only hold test material and can be deleted; `download` holds the DMG.
 
 ## 3. How it's put together
 
@@ -34,6 +34,11 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 | Search | `App/SearchPanel.swift` (window, keys, looks), `Services/SearchIndex.swift` (what it finds, and in which order), `Model/SearchThinking.swift` (what it has learned, money, emoji) |
 | Apps and hidden menu bar icons | `Views/Tabs/AppsView.swift` (with `AppShelf`), `Services/MenuBarReader.swift`. Since macOS 27 one program (`MenuBarAgent`) draws all the icons, and since 27.2 the apps no longer say which are theirs, so `DrawnBar` in there reads its window |
 | Permissions: state, questions, and the guide | `App/PermissionCenter.swift` (`ask`, `lead`; `withPlayer` starts Music or Spotify out of sight, because macOS only asks about a player that's running), `App/PermissionGuide.swift` (stands beside macOS's question, then beside System Settings), `App/PermissionRepair.swift` (entries of earlier builds), `Settings/PermissionsPane.swift` |
+| Commands, windows and tabs of other apps in Search | `Services/AppReach.swift` (reads them through Accessibility while Search is open), `Model/MenuKeys.swift` (how shortcuts and names are written) |
+| Uninstalling, and what an app leaves behind | `Model/Leftovers.swift` (which files are its own; no macOS in it, so it's tested on Linux), `Services/Uninstaller.swift`, `Services/Trash.swift`, `Views/Tabs/UninstallView.swift` (with the page of open apps) |
+| Installing from a disk image, and the app's own updates | `Model/InstallRules.swift` (which app, which version, whose), `Services/Installer.swift`, `Services/Updater.swift`, `Model/AppDesk.swift` (what the cards say) |
+| Hold ⌘Q | `Model/HeldKey.swift`, `Services/HoldToQuit.swift`, `QuitBadge` in the views |
+| Drawing on pictures | `Convert/Marks.swift` (what's drawn, and what a press takes hold of), `App/MarkPainter.swift` (draws it, the same way on the screen and in the file), `App/MarkBoard.swift` (pointer, keys, text, tools), all inside `App/PhotoEditor.swift` |
 | How big everything is | `Model/IslandSize.swift` |
 | The ring | `Model/RingModel.swift` (what's on offer), `Views/ConvertRing.swift` (how it looks), `DropZones` in `ShelfView.swift` (dragging), `Views/Tabs/ConvertView.swift` (clicking) |
 | The converter | `Convert/*`; section 4 |
@@ -52,6 +57,7 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 **Live activities** are `CompactContent`; `activities` sorts them, `bubbles` shows the second one.
 **Music.** `MediaController` merges Music and Spotify (AppleScript), the browser extension, and everything else through MediaRemote (`SystemNowPlaying`, via `/usr/bin/perl` and the helper, because Apple closed the direct way). macOS reports only one player at a time; `players`, `other`, `show(_:)`, `playOnly(_:)` and `pauseAll()` handle several.
 **Permissions.** Always go through `PermissionCenter.shared.ask(.accessibility)` and the like, never straight to Apple's functions, and never ask before the person uses what needs it. macOS ties permissions to the app's signature. Since 12.0 every build is signed with the same certificate, made for this app (section 6), so what the owner has allowed stays. A build signed any other way loses all of it. `PermissionRepair` clears entries left by older builds.
+**Updates.** `Updater` reads `latest.json` beside the DMG, on the branch in `updateBranch` (`download`), or GitHub's latest release: `{"version","build","file","sha256","notes"}`. It only takes a version whose sum is right and whose signature meets this app's own requirement. Where to look (`updateRepository`) isn't built in, so that copies which are passed on don't carry the address: `findSource` reads it from the mark browsers leave on the disk image in Downloads (`kMDItemWhereFroms`), or you type it in Settings → General → About → Update source. Without it, nobody is asked. So: **put a new `latest.json` beside every new DMG**, with its sum.
 **Claude Code.** `AgentMonitor` gets hook events over a local server (`BrowserBridge`, 127.0.0.1:52741). `AgentQuestions` holds a permission question open until the owner answers.
 
 ## 4. The converter
@@ -96,11 +102,14 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 - **On a Mac with Xcode 26 or later:** `./build.sh` makes `build/NotchIsland.app` and `build/NotchIsland.dmg`.
 - **On Linux, without a Mac** (how everything since 10.4 was made): `Scripts/linux-build/setup.sh` once, then `Scripts/linux-build/build.sh`. After every edit `check.sh arm64` (10 to 20 seconds), and `sil.sh File.swift` for mistakes the first one can't see. `trial.sh out.dmg` builds one for trying things out in about two minutes. `slow.sh` lists long expressions: Apple's own compiler is older than the one here and gives up on them, so keep sums of texts and numbers short, or give the parts a type. Apple's licence only allows its SDK on Apple computers; that's the owner's call.
 - **The signing key** is `NotchIsland-signing.p12` with its password, which only the owner has. It must never get into the repository, a test branch or a log: whoever has it can make an app that macOS takes for this one, with all its permissions. `package.sh` uses it when it lies in `$NOTCH_BUILD/sign/` (with `password.txt` beside it). On a Mac: import it into the keychain and set `NOTCH_SIGN_ID="NotchIsland Self-Signed"` for `build.sh`. It doesn't replace Apple's notarization, so the first start still needs "Open Anyway".
-- **Logic tests:** `Tests/logic/run.sh`, on Linux or a Mac, about a quarter of a minute, 518 checks.
+- **Logic tests:** `Tests/logic/run.sh`, on Linux or a Mac, about a quarter of a minute, 755 checks.
 - **On a real Mac, free of charge:** `Scripts/mac-tests/` holds what was used. GitHub gives public repositories Macs with macOS 15 and 26. Its README explains how to push a temporary branch and get pictures back: a tour of every window, the ring under a real drag, a film of the island opening with its frame rate, every conversion, and a tool that presses every button and reports the ones that do nothing. Set `pretendNotch` (see below) and it looks like a MacBook.
 - For pictures and tests, `defaults write local.notchisland.app …`: `pretendNotch 190x34` gives any screen a notch, `pretendCamera -bool YES` a camera picture, `pretendBattery -bool YES` a battery, and `pretendFreeze -bool YES` hangs the app to try the guard.
 
 ## 7. What came since 10.4
+
+**12.1**
+- **Search reaches into other apps**, **Mark Up**, **uninstalling**, **installing from disk images**, **open apps**, **hold ⌘Q** and **updates in one click** (section 3 says where each lives)
 
 **12.0**
 - **Search** out of the notch, and **Apps** with the menu bar icons the notch hides (section 3)
@@ -126,16 +135,19 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 
 ## 8. What's left to do
 
-**First: hear how 12.0 behaves on the owner's own Mac.** The test Macs are virtual: no notch, no camera, no speakers, no trackpad, no Bluetooth, no battery. Ask for these, ideally as a screen recording:
+**First: hear how 12.1 behaves on the owner's own Mac.** The test Macs are virtual: no notch, no camera, no speakers, no trackpad, no Bluetooth, no battery. Ask for these, ideally as a screen recording:
 
-1. Settings → Permissions: let NotchIsland use other apps once more (12.0 is signed with the project's own certificate, which macOS sees as a new app), install the same version again over it, and see that it's still allowed. macOS calls that page Accessibility up to 26, “Device Control and Data Access” in 27.0 to 27.2 and “System & App Protection Override” from 27.3. **27.3 matters most:** no test Mac had it, so the way through its list is written from other developers' findings.
+1. Settings → Permissions: let NotchIsland use other apps once more (since 12.0 it is signed with the project's own certificate, which macOS sees as a new app), install the same version again over it, and see that it's still allowed. macOS calls that page Accessibility up to 26, “Device Control and Data Access” in 27.0 to 27.2 and “System & App Protection Override” from 27.3. **27.3 matters most:** no test Mac had it, so the way through its list is written from other developers' findings.
 2. Rest on the notch: the black swells under the pointer and the island opens without a stutter.
 3. ⌃⌥K: Search grows out of the notch. Type an app, a file, "18% of 250", "100 usd in eur", "tea 1 min timer".
 4. Scroll along the row of icons with two fingers, fast and slow, and past Camera.
 5. Carry a photo to the island and rest on Files, then on Convert. Let go on JPG in the ring.
 6. Apps → Menu Bar with more icons than fit beside the notch.
 7. System → Battery after a day of use.
-8. Play a song, then a film as well; turn the volume with the keys; lock the screen while music plays.
+8. Take a screenshot, click its card, draw on it, ⌘C, and paste it somewhere.
+9. Search for a command of the app in front, and for a tab in the browser.
+10. Right-click an app in Apps → Uninstall…, and look whether the list makes sense before anything goes.
+11. Play a song, then a film as well; turn the volume with the keys; lock the screen while music plays.
 
 **If something is wrong, look here first**
 
@@ -153,6 +165,9 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 | A list begins too high or too far to the left, or hangs a few pixels past its end after a swipe | `App/SteadyScrolling.swift`; `Scripts/mac-tests/scroller.swift` shows it with and without, `tour.py turns` measures it in the app | |
 | A long title doesn't glide, or a short one does | `Views/GlidingText.swift` | `.lineLimit(1)` instead |
 | Open island, empty cards | `StaggerIn` in `Components.swift`; `islandIsOpen` in `ExpandedView` | `let shown = true` |
+| Search doesn't find commands, windows or tabs | `AppReach.swift`; needs the permission for other apps, and `searchApps`. A browser that isn't in `browsers` only shows its windows | Settings → Voice & Shortcuts |
+| Something is missing among what an app leaves behind, or too much is there | `Leftovers.find` and its checks in `Tests/logic/apps` | Untick it |
+| What's drawn on a picture looks different in the saved one | `MarkPainter` draws both: `DrawnMark` (screen) and `paint` (file) | |
 | The ring doesn't open for dragged files | `evaluate()` in `IslandWindowController` (`draggingToShelf`), `DropZones` in `ShelfView` | Settings → Files & Convert, both switches at the top |
 | A slice does nothing | `NotchIsland convert <recipe> <file>` in Terminal says why | |
 | The result card doesn't come | `converted(_:)` in `ConvertDesk.swift`, `Notice.files` | |
@@ -179,12 +194,12 @@ The source also comes as text files, one for each part:
 
 | File | What's in it | Lines |
 |---|---|---|
-| `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 10,076 |
-| `02-island-views.txt` | How the island, its alerts, the ring and the welcome look and move | 7,119 |
-| `03-modules.txt` | The 21 modules | 6,550 |
-| `04-model.txt` | Timers, words and sums, notes, the ring's state, conversions as the island sees them | 3,047 |
-| `05-services.txt` | Music, calendar, clipboard, capture, sound, system, everything that talks to macOS or the internet | 12,238 |
-| `06-converter.txt` | Formats, pictures, PDFs, documents, films, MP3, speech, archives, fonts | 8,178 |
-| `07-settings.txt` | The settings window | 3,877 |
-| `08-desk.txt` | Desk display, widgets, record rooms, paper, breaks, jobs | 6,894 |
-| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 2,168 |
+| `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 11,268 |
+| `02-island-views.txt` | How the island, its alerts, the ring and the welcome look and move | 7,324 |
+| `03-modules.txt` | The 21 modules | 6,921 |
+| `04-model.txt` | Timers, words and sums, notes, the ring's state, conversions as the island sees them | 3,564 |
+| `05-services.txt` | Music, calendar, clipboard, capture, sound, system, everything that talks to macOS or the internet | 13,202 |
+| `06-converter.txt` | Formats, pictures, PDFs, documents, films, MP3, speech, archives, fonts | 8,456 |
+| `07-settings.txt` | The settings window | 3,929 |
+| `08-desk.txt` | Desk display, widgets, record rooms, paper, breaks, jobs | 6,902 |
+| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 2,637 |

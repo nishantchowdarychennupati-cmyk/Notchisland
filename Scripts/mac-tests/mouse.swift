@@ -53,6 +53,16 @@ case "key":
     if CommandLine.arguments.count > 3 { let m = CommandLine.arguments[3]; if m.contains("c") { f.insert(.maskControl) }; if m.contains("o") { f.insert(.maskAlternate) }; if m.contains("m") { f.insert(.maskCommand) }; if m.contains("s") { f.insert(.maskShift) } }
     for down in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(n(2)), keyDown: down)!; e.flags = f; e.post(tap: .cghidEventTap); usleep(40_000) }
     letGo()
+case "holdkey":  // key n(2) held down for n(3) seconds, repeating as a real one does; with "m" ⌘ goes down before it and up after it
+    let with = a.count > 4 && a[4].contains("m"), flags: CGEventFlags = with ? .maskCommand : []
+    func send(_ code: CGKeyCode, _ down: Bool, _ flags: CGEventFlags, again: Bool = false, modifier: Bool = false) {
+        let e = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: down)!
+        if modifier { e.type = .flagsChanged }; e.flags = flags; if again { e.setIntegerValueField(.keyboardEventAutorepeat, value: 1) }; e.post(tap: .cghidEventTap)
+    }
+    if with { send(55, true, flags, modifier: true); usleep(40_000) }
+    let end = Date().addingTimeInterval(n(3)); send(CGKeyCode(n(2)), true, flags); usleep(useconds_t(min(0.4, n(3)) * 1_000_000))
+    while Date() < end { send(CGKeyCode(n(2)), true, flags, again: true); usleep(83_000) }
+    send(CGKeyCode(n(2)), false, flags); usleep(20_000); if with { send(55, false, [], modifier: true) }; usleep(30_000)
 case "keydown", "keyup": CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(n(2)), keyDown: a[1] == "keydown")?.post(tap: .cghidEventTap); usleep(60_000)
 case "type":  // letters, whatever the keyboard's layout
     for letter in CommandLine.arguments[2] { for down in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down)!; var u = Array(String(letter).utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u); e.post(tap: .cghidEventTap); usleep(18_000) } }
@@ -88,6 +98,11 @@ case "dragto": glide(to: CGPoint(x: n(2), y: n(3)), max(n(4), 0.1), .leftMouseDr
 case "up": post(.leftMouseUp, here); usleep(60_000)
 case "right": post(.rightMouseDown, here, .right); usleep(70_000); post(.rightMouseUp, here, .right)
 case "option": let e = CGEvent(keyboardEventSource: src, virtualKey: 58, keyDown: a[2] == "down")!; e.type = .flagsChanged; e.flags = a[2] == "down" ? .maskAlternate : []; e.post(tap: .cghidEventTap)
+case "shift": let e = CGEvent(keyboardEventSource: src, virtualKey: 56, keyDown: a[2] == "down")!; e.type = .flagsChanged; e.flags = a[2] == "down" ? .maskShift : []; e.post(tap: .cghidEventTap); usleep(60_000)
+case "clip":  // the picture on the clipboard, written to a file
+    if let d = NSPasteboard.general.data(forType: .png) { try? d.write(to: URL(fileURLWithPath: a[2])); print("a picture,", d.count / 1024, "KB,", NSPasteboard.general.types?.map(\.rawValue) ?? []) } else { print("no picture:", NSPasteboard.general.types?.map(\.rawValue) ?? []) }
+case "setclip": NSPasteboard.general.clearContents(); print(NSPasteboard.general.setData(try! Data(contentsOf: URL(fileURLWithPath: a[2])), forType: .png))
+case "double": for i in 1...2 { for t in [CGEventType.leftMouseDown, .leftMouseUp] { let e = CGEvent(mouseEventSource: src, mouseType: t, mouseCursorPosition: here, mouseButton: .left)!; e.setIntegerValueField(.mouseEventClickState, value: Int64(i)); e.post(tap: .cghidEventTap); usleep(45_000) } }
 case "rows":  // how bright every row of a picture is between x = n(3) and n(4), rows n(5) to n(6): who draws a line there?
     let r = NSBitmapImageRep(data: try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])))!
     print((Int(n(5))..<min(Int(n(6)), r.pixelsHigh)).map { y in let all = (Int(n(3))..<Int(n(4))).map { x -> CGFloat in let c = r.colorAt(x: x, y: y)!; return (c.redComponent + c.greenComponent + c.blueComponent) * 85 }; return String(format: "%.0f", all.reduce(0, +) / CGFloat(all.count)) }.joined(separator: " "))
@@ -130,7 +145,18 @@ case "storm":  // n(2) quick clicks where the pointer is
 case "service":  // as if it had been chosen from the Services menu, for the files that follow
     let board = NSPasteboard(name: NSPasteboard.Name("notchisland-test")); board.clearContents(); board.writeObjects(CommandLine.arguments.dropFirst(3).map { NSURL(fileURLWithPath: $0) })
     print(NSPerformService(CommandLine.arguments[2], board))
-case "size": let f = NSScreen.main!.frame; print(Int(f.width), Int(f.height), AXIsProcessTrusted() ? "trusted" : "untrusted")
+case "pane":  // a plain window of the test's own: level, x, y from the top, width, height, filled, with a shadow, seconds. Does macOS draw its line for it?
+    NSApplication.shared.setActivationPolicy(.accessory)
+    let all = NSScreen.screens[0].frame, p = NSPanel(contentRect: NSRect(x: n(3), y: all.maxY - n(4) - n(6), width: n(5), height: n(6)), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    p.isOpaque = n(7) == 1; p.backgroundColor = n(7) == 1 ? NSColor(white: 0.2, alpha: 1) : .clear; p.hasShadow = n(8) == 1; p.level = NSWindow.Level(rawValue: Int(n(2))); p.collectionBehavior = [.canJoinAllSpaces, .stationary]; p.ignoresMouseEvents = true
+    p.setFrameOrigin(NSPoint(x: n(3), y: all.maxY - n(4) - n(6))); p.orderFrontRegardless(); print("pane", Int(all.maxY - p.frame.maxY), p.level.rawValue); fflush(stdout)
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: n(9)))
+case "tops":  // every window at the top of the screen, whoever's it is: name, level, place, how see-through
+    for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [] {
+        let b = w[kCGWindowBounds as String] as! [String: Double]; guard b["Y"]! < 50, b["Width"]! > 300 else { continue }
+        print("\(w[kCGWindowLayer as String]!) \(w[kCGWindowOwnerName as String] ?? "") '\(w[kCGWindowName as String] ?? "")' \(Int(b["X"]!)),\(b["Y"]!) \(Int(b["Width"]!))x\(b["Height"]!) alpha \(w[kCGWindowAlpha as String] ?? "")")
+    }
+case "size": let f = NSScreen.screens[0].frame; print(Int(f.width), Int(f.height), AXIsProcessTrusted() ? "trusted" : "untrusted")
 default: break
 }
 usleep(30_000)

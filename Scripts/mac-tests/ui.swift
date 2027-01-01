@@ -1,5 +1,6 @@
 // Test only: sees NotchIsland the way VoiceOver does, and presses its buttons.
 // ui list <pid> · ui press <pid> <words or #number> · ui windows <pid> · ui state <pid>
+// ui place <pid> <words>: where something is that isn't a button.
 // ui menu <pid> <words>: chooses an item of its menus.
 // ui switch <pid> <words>: the switch on the same line as these words, as in the lists of System Settings: says how it is, and presses it (not with "look" after it).
 import AppKit
@@ -45,6 +46,16 @@ if a[1] == "menus" {
     }
     if let bar = get(app, kAXMenuBarAttribute) { list(bar as! AXUIElement, 0) }; exit(0)
 }
+// Everything there is in it, with its place.
+if a[1] == "tree" {
+    func show(_ e: AXUIElement, _ depth: Int) {
+        seen += 1; guard seen < 700, depth < 24 else { return }
+        let role = get(e, kAXRoleAttribute) as? String ?? "", b = frame(e), own = ["AXDescription", "AXTitle", "AXIdentifier"].compactMap { get(e, $0) as? String }.filter { !$0.isEmpty }.joined(separator: "/")
+        print(String(repeating: " ", count: depth) + "\(role.dropFirst(2)) '\(own.prefix(70))' \(Int(b.minX)),\(Int(b.minY)) \(Int(b.width))x\(Int(b.height))")
+        for c in get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { show(c, depth + 1) }
+    }
+    show(app, 0); exit(0)
+}
 var roots: [(AXUIElement, String)] = []
 func add(_ e: AXUIElement, _ name: String) { if !roots.contains(where: { CFEqual($0.0, e) }) { roots.append((e, name)) } }
 for w in get(app, kAXWindowsAttribute) as? [AXUIElement] ?? [] { add(w, get(w, kAXTitleAttribute) as? String ?? "") }
@@ -56,6 +67,16 @@ switch a[1] {
 case "scrolls":
     func first(_ e: AXUIElement, _ depth: Int) -> CGRect? { for c in get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { let b = frame(c); if b.height > 0, get(c, kAXRoleAttribute) as? String != "AXScrollArea", get(c, kAXRoleAttribute) as? String != "AXScrollBar" { return b }; if depth < 4, let f = first(c, depth + 1) { return f } }; return nil }
     for s in areas { let b = first(s.e, 0) ?? .zero; print(String(format: "area %.1f,%.1f %.1fx%.1f first %.1f,%.1f %.1fx%.1f above %.1f", s.box.minX, s.box.minY, s.box.width, s.box.height, b.minX, b.minY, b.width, b.height, s.box.minY - b.minY)) }
+// Where something is that isn't a button, by its words.
+case "place":
+    func find(_ e: AXUIElement, _ depth: Int) -> CGRect? {
+        guard depth < 70 else { return nil }
+        if (get(e, "AXDescription") as? String)?.contains(a[3]) == true { return frame(e) }
+        for c in get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { if let hit = find(c, depth + 1) { return hit } }
+        return nil
+    }
+    for (r, _) in roots { if let b = find(r, 0) { print("\(b.minX),\(b.minY) \(b.width)x\(b.height)"); exit(0) } }
+    print("none: \(a[3])")
 case "list": for (i, x) in items.enumerated() { print("#\(i)\t\(x.role)\t\(x.on ? "" : "off")\t\(x.label)\t\(x.help)\t\(x.value)\t\(Int(x.box.minX)),\(Int(x.box.minY)) \(Int(x.box.width))x\(Int(x.box.height))\t\(x.window)") }
 case "state": print(roots.map { "[\($0.1) \(Int(frame($0.0).width))x\(Int(frame($0.0).height))]" }.joined()); print(items.map { "\($0.label)=\($0.value)\($0.on ? "" : "·off")" }.joined(separator: ";")); print(words.joined(separator: "|"))
 case "press":

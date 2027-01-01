@@ -12,11 +12,13 @@ def pid(): return run('pgrep','-x','NotchIsland').split('\n')[0]
 def ui(*a): return run('./ui',a[0],pid(),*a[1:])
 def away(): mouse('move',W*0.5+30,H*0.85,0.12); time.sleep(0.7)
 def quit(): run('pkill','-x','NotchIsland'); time.sleep(1)
-BASE=dict(hasLaunchedBefore=True,sizeIsTrue=True,whatsNewSeen='12.0',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True,pretendCamera=True)
+BASE=dict(hasLaunchedBefore=True,sizeIsTrue=True,whatsNewSeen='12.1',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True,pretendCamera=True)
 def start(**d):
     quit()
     for k,v in {**BASE,**d}.items(): run('defaults','write',D,k,*(['-bool','YES' if v else 'NO'] if isinstance(v,bool) else ['-int',v] if isinstance(v,int) else ['-array',*v] if isinstance(v,list) else ['-string',v]))
     run('open','-a',APP,'--stdout','shots/app.txt','--stderr','shots/app.txt'); time.sleep(4); say('running',bool(pid()))
+    w=[l.replace('\t',' ') for l in run('./ui','windows',pid()).splitlines() if l.split('\t')[3:4]==['0']]
+    if w: say('   windows at the start:',w,'| hasLaunchedBefore',run('defaults','read',D,'hasLaunchedBefore'),'whatsNewSeen',run('defaults','read',D,'whatsNewSeen'))
 def url(u): run('open',u)
 def window(name,pattern='.'):
     for l in run('./ui','windows',pid()).splitlines():
@@ -757,7 +759,7 @@ if part=='bar':
     for app in ('Finder','TextEdit'):
         def back(): run('open','-a',app,*([T] if app=='TextEdit' else [])); time.sleep(1.2)
         back(); time.sleep(1.5); opened('settings by link, from '+app,lambda: url('notchisland://settings')); shut(app+'/'+app)
-        back(); url('notchisland://open?tab=controls'); time.sleep(1.6); opened('settings by the gear, from '+app,gear); shut(app+'/'+app)
+        back(); url('notchisland://open?tab=controls'); time.sleep(1.6); opened('settings by the gear, from '+app,gear,secs=4.5); shut(app+'/'+app)
         back(); opened('opened again, from '+app,lambda: run('open','-a',APP),pic=False); shut(app+'/'+app)
         for what in ('Settings','Notes','Teleprompter','What','Welcome'): back(); opened(what+' by the menu, from '+app,lambda: menu(what),secs=4.6,pic=False); shut(app+'/'+app)
         back(); url('notchisland://search'); time.sleep(1.2); opened('settings from search, from '+app,lambda: mouse('key',43,'m')); opened('  over to '+app,back,app+'/'+app,2.4,False); opened('  and back by its icon',lambda: run('open','-a',APP),pic=False); shut(app+'/'+app)
@@ -859,7 +861,7 @@ if part=='photos':
 
 if part=='search':
     open(HOME+'/Desktop/quarterly report.txt','w').write('numbers'); open(HOME+'/Documents/Holiday plan.md','w').write('sun'); run('mdimport',HOME+'/Desktop',HOME+'/Documents')
-    start(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,clipboardPasteDirectly=False,islandStyle='clear'); time.sleep(8)
+    start(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,clipboardPasteDirectly=False,islandStyle='clear'); time.sleep(8)
     for t in ('https://www.apple.com/mac','The quick brown fox jumps over the lazy dog'): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.1)
     BIG=(W//2-430,0,860,560)
     def clear(): mouse('escape'); time.sleep(.35)
@@ -898,7 +900,7 @@ if part=='search':
     url('notchisland://search'); time.sleep(1); mouse('type','safari'); time.sleep(.6); mouse('click'); time.sleep(3); idle('After Search'); shot('f-after')
 
 if part=='abuse':
-    start(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,visualizerReactive=False); crashes=lambda: len([f for f in os.listdir(HOME+'/Library/Logs/DiagnosticReports') if 'NotchIsland' in f]) if os.path.isdir(HOME+'/Library/Logs/DiagnosticReports') else 0
+    start(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,visualizerReactive=False); crashes=lambda: len([f for f in os.listdir(HOME+'/Library/Logs/DiagnosticReports') if 'NotchIsland' in f]) if os.path.isdir(HOME+'/Library/Logs/DiagnosticReports') else 0
     AREA=(W//2-480,0,960,320); mem=lambda: int(run('ps','-o','rss=','-p',pid()) or 0)//1024
     def calm(name,wait=1.6):
         mouse('move',W/2+300,H*.8,.1); time.sleep(wait); shot('ab-'+name,AREA); say(name,'| processor',run('ps','-o','%cpu=','-p',pid()),'| memory',mem(),'MB | running',bool(pid()),'| crashes',crashes())
@@ -930,7 +932,7 @@ if part=='heavy':
     def longest(t,sec='1.2'):
         b=subprocess.Popen(['./beat',pid(),sec],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); time.sleep(.12); url('notchisland://open?tab='+t); r=b.communicate(timeout=60)[0]; m=re.search(r'longest (\d+) ms',r); return t+' '+(m[1] if m else '?')
     TABS=('shelf','clipboard','notes','teleprompter','terminal','apps','home','controls')
-    start(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,clipboardPersist=True,clipboardLimit=400,shelfItems=files,teleprompterScripts=[speech],tellTimes=True,terminalFavorites=['seq 1 20000','uptime'],enabledTabs=['home','controls','apps','shelf','clipboard','notes','teleprompter','terminal']); time.sleep(13)
+    start(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,clipboardPersist=True,clipboardLimit=400,shelfItems=files,teleprompterScripts=[speech],tellTimes=True,terminalFavorites=['seq 1 20000','uptime'],enabledTabs=['home','controls','apps','shelf','clipboard','notes','teleprompter','terminal']); time.sleep(13)
     say('memory',mem(),'MB, warming up:',', '.join(re.findall(r'warmed (.*)',open('shots/app.txt').read()))); url('notchisland://open?tab=home'); time.sleep(2)
     def watched(name,sec): return subprocess.Popen(['sample',pid(),str(sec),'2','-mayDie','-file','shots/sample-%s.txt'%name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     for n in (1,2):
@@ -957,7 +959,7 @@ if part=='heavy':
 if part=='feel':
     say('keys held at the start:',mouse('flags')); mouse('key',53)
     # The moments that matter, filmed: opening by hovering, closing, the pointer behind the camera, Apps under the pointer, news.
-    start(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle='clear',tellTimes=True); BOX=(W//2-480,0,960,300); away(); busy('The first 14 seconds after the start',lambda:None,14); say('warming up:',', '.join(re.findall(r'warmed (.*)',open('shots/app.txt').read())))
+    start(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle='clear',tellTimes=True); BOX=(W//2-480,0,960,300); away(); busy('The first 14 seconds after the start',lambda:None,14); say('warming up:',', '.join(re.findall(r'warmed (.*)',open('shots/app.txt').read())))
     film('hover',5,lambda:(mouse('move',W/2+40,120,.15),mouse('move',W/2,8,.12),time.sleep(1.7),mouse('move',W/2+200,H*.8,.25)),BOX); strip('hover',(0,1,2)); spring('hover'); strip('hover',0,1.5,30,6,'0.5',0)
     run('defaults','write',D,'openMode','click'); quit(); run('open','-a',APP); time.sleep(5); away()
     film('swell',5,lambda:(mouse('move',W/2-70,60,.1),mouse('move',W/2-60,12,.15),mouse('move',W/2+60,14,.9),mouse('move',W/2-20,10,.6),mouse('move',W/2,H*.7,.2)),(W//2-240,0,480,150)); run('./frames','shots/swell.mov','shots/film-swell.png','1.4','3.2','18','6','0.7',t=60)
@@ -972,7 +974,7 @@ if part=='feel':
 if part=='hovertest':
     def state(n): rows=ui('list').splitlines(); say(n,'| things:',len(rows),'| open:',any('All modules' in r or 'All Modules' in r for r in rows),'|',mouse('flags'))
     for style in ('clear','black'):
-        start(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle=style); away(); time.sleep(3); state(style+' before')
+        start(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle=style); away(); time.sleep(3); state(style+' before')
         for wait in (0,14):
             time.sleep(wait); b=subprocess.Popen(['./beat',pid(),'3'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
             q=subprocess.Popen(['sample',pid(),'2','2','-mayDie','-file','shots/sample-%s-%d.txt'%(style,wait)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -986,7 +988,7 @@ if part=='fresh':
         r=next((r for r in things() if re.search(label,r[3]+' '+r[4])),None)
         if not r: say('nothing called',label); return None
         a,b=r[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; return x+w/2,y+h/2
-    KEEP=dict(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle='clear')
+    KEEP=dict(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle='clear')
     start(**KEEP,pretendBattery=True,enabledTabs=['home','controls','apps','shelf','convert','system']); away(); time.sleep(4)
     url('notchisland://open?tab=system'); time.sleep(2); shot('sys-1',BOX); say(ui('press','^Battery')); time.sleep(1.4); shot('battery',BOX); p=middle('^Battery')
     if p: mouse('move',W/2+40,110,.3); time.sleep(.5); shot('battery-hover',BOX)
@@ -1029,7 +1031,7 @@ if part=='fresh':
 
 if part=='profile':
     # Where the time goes when the island opens, when its page is turned and when Search opens.
-    start(whatsNewSeen='12.0',expandedWidth=860,contentHeight=150,tellTimes=True); time.sleep(13); say('warming up:',', '.join(re.findall(r'warmed (.*)',open('shots/app.txt').read())))
+    start(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,tellTimes=True); time.sleep(13); say('warming up:',', '.join(re.findall(r'warmed (.*)',open('shots/app.txt').read())))
     def hovers(n=4):
         for i in range(n): mouse('move',W/2,5,.15); time.sleep(.75); mouse('move',W/2+30,H*.7,.15); time.sleep(.75)
     def searches(n=4):
@@ -1050,7 +1052,7 @@ if part=='keys':
     # Whose keyboard is it? Search has to hand it back the moment it goes.
     BOX=(W//2-430,0,860,560); TOP2=(W//2-520,0,1040,320)
     def words(): return run('osascript','-e','tell application "TextEdit" to get text of document 1')
-    start(whatsNewSeen='12.0',clipboardPasteDirectly=True,expandedWidth=860,contentHeight=150,islandStyle='clear'); away()
+    start(whatsNewSeen='12.1',clipboardPasteDirectly=True,expandedWidth=860,contentHeight=150,islandStyle='clear'); away()
     run('osascript','-e','tell application "TextEdit" to activate','-e','tell application "TextEdit" to make new document',t=40); time.sleep(3); mouse('type','one '); time.sleep(.6); say('typed into TextEdit:',words())
     front=lambda: run('osascript','-e','tell application "System Events" to get name of first process whose frontmost is true')
     mouse('key',40,'co'); time.sleep(1); mouse('type','zzz'); time.sleep(.5); mouse('escape'); mouse('escape'); mouse('type','two '); time.sleep(.9); say('opened by its keys, typed right after Esc:',words())
@@ -1232,6 +1234,155 @@ if part=='barauto':
     say(mouse('ua',C,1).replace('\n',' | ')); time.sleep(2); all('light-contrast'); dark(True); all('dark-contrast'); say(mouse('ua',C,0).replace('\n',' | ')); time.sleep(1.5)
     start(expandedWidth=600,contentHeight=112); finder('activate'); all('dark-app'); url('notchisland://open?tab=home'); time.sleep(1.5); all('dark-app-open',True); url('notchisland://close'); time.sleep(1); dark(False); all('light-app')
     quit(); events('set autohide menu bar to false')
+if part=='glassbar':
+    # The menu bar see-through, as it is on a Mac at home. (GitHub's are set to "Reduce transparency" when they're made, and the menu bar only notices a change made in System Settings.) Is there a line along its lower edge, and who draws it?
+    say(run('sw_vers','-productVersion')); new=int(run('sw_vers','-productVersion').split('.')[0])>=26; PF='/System/Library/PrivateFrameworks/'; quit(); mouse('wallpaper','light'); time.sleep(2)
+    for lib in (PF+'SkyLight.framework/SkyLight','/usr/lib/libAccessibility.dylib',PF+'UniversalAccess.framework/UniversalAccess'):
+        say(lib.split('/')[-1],'|',run('sh','-c',"dyld_info -exports "+lib+" 2>&1 | grep -iE 'ransparen|ncreasecontrast|EnhanceBackground|menubar' | awk '{print $NF}' | tr '\\n' ' '",t=60)[:2400])
+    say('words in SkyLight |',run('sh','-c',"dyld_info -section __TEXT __cstring "+PF+"SkyLight.framework/SkyLight 2>&1 | grep -iE 'menu_?bar|hairline|separator' | cut -c1-120 | sort -u | head -90 | tr '\\n' ' '",t=90)[:5000])
+    def finder(s): return run('osascript','-e','tell application "Finder" to '+s)
+    def dark(on): run('osascript','-e','tell application "System Events" to tell appearance preferences to set dark mode to '+('true' if on else 'false')); time.sleep(2.5)
+    def switch(link,words,via=None,times=1):
+        run('open',link); time.sleep(6); who=run('pgrep','-x','System Settings').split('\n')[0]; seen=run('./ui','switch',who,words,'look',t=60)
+        if 'no line' in seen and via: say('  through',via,run('./ui','press',who,via,t=60)[:120]); time.sleep(3); seen=run('./ui','switch',who,words,'look',t=60)
+        say(' ',words,'|',seen.replace('\n',' ')[:600]); shot('gb-settings-'+re.sub('[^a-z]+','-',words.lower()))
+        for _ in range(times): say('  ',run('./ui','switch',who,words,t=60).replace('\n',' ')[:200]); time.sleep(2)
+        run('pkill','-x','System Settings'); time.sleep(1.5); finder('activate')
+    seen={}
+    def edge(n):
+        away(); time.sleep(1); shot('gb-'+n,(0,0,W,120)); k=int((run('sips','-g','pixelWidth',S('gb-'+n)).split() or ['0'])[-1])/W
+        for x in (.16,.26,.74,.84):
+            X=int(W*k*x); r=[int(v) for v in run('./mouse','rows',S('gb-'+n),X,X+40,int(14*k),int(46*k)).split() if v.isdigit()]; seen[n,x]=r; dip=max(((min(r[i-2],r[i+2])-r[i],i) for i in range(2,len(r)-2)),default=(0,0))
+            say('%-24s at %2d%% %-24s rows %s'%(n,x*100,'LINE %d darker at %d'%(dip[0],int(14*k)+dip[1]) if dip[0]>4 else 'no line',' '.join(map(str,r))))
+    def both(tag):
+        # The same without NotchIsland, and with it: closed, open, and gone again.
+        quit(); edge(tag+'-without'); start(expandedWidth=600,contentHeight=112); finder('activate'); edge(tag+'-closed'); url('notchisland://open?tab=home'); time.sleep(1.6); edge(tag+'-open'); url('notchisland://close'); time.sleep(1); quit(); edge(tag+'-gone')
+        for how in ('closed','open','gone'): say('   %s: differs by at most'%how,max((abs(a-b) for x in (.16,.26,.74,.84) for a,b in zip(seen[tag+'-without',x],seen[tag+'-'+how,x])),default=0))
+    finder('close every window'); finder('activate'); edge('as-it-comes')
+    switch('x-apple.systempreferences:com.apple.Accessibility-Settings.extension?Seeing_Display','Reduce transparency','^Display',2); edge('see-through')
+    both('light'); dark(True); both('dark')
+    if new: switch('x-apple.systempreferences:com.apple.ControlCenter-Settings.extension','Show menu bar background',None,1); both('dark-background'); dark(False); both('light-background')
+    finder('make new Finder window'); finder('set bounds of front window to {40, 0, %d, 420}'%(W-60)); finder('activate'); time.sleep(1); both('light-window' if new else 'dark-window'); finder('close every window'); dark(False)
+if part.startswith('retina'):
+    # The same Mac with a Retina display of a MacBook's size as its main one, for the part named after it.
+    log=open('shots/retina.txt','w'); r=subprocess.Popen(['./retina','1512','982','1500'],stdout=log,stderr=log); time.sleep(9); say(open('shots/retina.txt').read().replace('\n',' | ')); say('size now:',mouse('size')); mouse('wallpaper','light'); time.sleep(3)
+    subprocess.run([sys.executable,'-u','ci/tour.py',part[7:] or 'shadowline']); r.terminate(); time.sleep(3); sys.exit()
+if part=='shadowline':
+    # When is there a dark line along the lower edge of a see-through menu bar, and has NotchIsland any part in it?
+    V=run('sw_vers','-productVersion'); new=int(V.split('.')[0])>=26; quit(); mouse('wallpaper','light'); time.sleep(2); found=[]
+    def finder(s): return run('osascript','-e','tell application "Finder" to '+s)
+    def events(s): return run('osascript','-e','tell application "System Events" to '+s)
+    def dark(on): events('tell appearance preferences to set dark mode to '+('true' if on else 'false')); time.sleep(2.5)
+    def autohide(on): events('tell dock preferences to set autohide menu bar to '+('true' if on else 'false')); time.sleep(2)
+    def switch(link,words,times=1):
+        run('open',link); time.sleep(6); who=run('pgrep','-x','System Settings').split('\n')[0]
+        for _ in range(times): say('  ',words,run('./ui','switch',who,words,t=60).replace('\n',' ')[:160]); time.sleep(2)
+        run('pkill','-x','System Settings'); time.sleep(1.5); finder('activate')
+    bar=(W*.2,10); tab=(W//2-300+46,16)
+    def edge(n,at=None):
+        # (Where the pointer is matters: a menu bar that hides comes down for it.)
+        if at==tab: mouse('move',W/2,3,.3); time.sleep(.4); mouse('move',W/2+4,10,.2); time.sleep(1.4); mouse('move',at[0],at[1],.5)
+        elif at: mouse('move',at[0],at[1]+60,.1); mouse('move',at[0],0,.2); time.sleep(.3); mouse('move',at[0]+3,at[1],.15)
+        else: away()
+        time.sleep(1.2); shot('line-'+n,(0,0,W,110)); wide=int((run('sips','-g','pixelWidth',S('line-'+n)).split() or ['0'])[-1]); k=wide/W; out=[]
+        for x in (.045,.20,.25,.74,.80):
+            X=int(wide*x); r=[int(v) for v in run('./mouse','rows',S('line-'+n),X,X+int(24*k),int(16*k),int(52*k)).split() if v.isdigit()]; j=int(3*k)
+            dip,i=max(((min(r[i-j],r[i+j])-r[i],i) for i in range(j,len(r)-j)),default=(0,0)); out.append('%d@%.1f'%(dip,16+i/k))
+        line=sum(int(o.split('@')[0])>8 for o in out)>=3; found.append((n,line)); say('%-34s %s  darker by: %s'%(n,'LINE' if line else '-   ',' '.join(out)))
+    finder('close every window'); finder('activate')
+    switch('x-apple.systempreferences:com.apple.Accessibility-Settings.extension?Seeing_Display','Reduce transparency',2)
+    shot('x',(0,0,100,40)); say(V,'points',W,H,'pixels per point',int((run('sips','-g','pixelWidth',S('x')).split() or ['0'])[-1])/100)
+    def round_(tag):
+        quit(); say(mouse('tops').replace('\n',' | ')[:700]); edge(tag+'without'); edge(tag+'without-pointer-in-bar',bar)
+        autohide(True); edge(tag+'without-hides-revealed',bar); autohide(False)
+        for style in ('black','clear'):
+            start(expandedWidth=600,contentHeight=112,islandStyle=style,pretendNotch='185x%d'%(34 if new else 32)); finder('activate'); edge(tag+style+'-closed')
+            url('notchisland://open?tab=home'); time.sleep(1.5); edge(tag+style+'-open-link'); url('notchisland://close'); time.sleep(1); edge(tag+style+'-open-pointer',tab)
+            if style=='black': say(mouse('tops').replace('\n',' | ')[:900])
+            away(); time.sleep(1)
+            if style=='black': autohide(True); edge(tag+style+'-hides-open-pointer',tab); away(); time.sleep(1); autohide(False)
+        quit(); edge(tag+'gone')
+    dark(True); round_('dark-'); 
+    if new: switch('x-apple.systempreferences:com.apple.ControlCenter-Settings.extension','Show menu bar background'); round_('dark-bg-')
+    dark(False); edge('light-without')
+    switch('x-apple.systempreferences:com.apple.Accessibility-Settings.extension?Seeing_Display','Increase contrast'); edge('light-contrast'); dark(True); edge('dark-contrast'); dark(False)
+    switch('x-apple.systempreferences:com.apple.Accessibility-Settings.extension?Seeing_Display','Increase contrast')
+    say('a line in:',', '.join(n for n,l in found if l) or 'none')
+if part=='widths':
+    say(run('./widths',t=60))
+if part=='triggers':
+    # What has to be under (or over) the menu bar for macOS to draw the line along its lower edge?
+    V=run('sw_vers','-productVersion'); new=int(V.split('.')[0])>=26; quit(); mouse('wallpaper','light'); time.sleep(2); BAR=0
+    def events(s): return run('osascript','-e','tell application "System Events" to '+s)
+    def finder(s): return run('osascript','-e','tell application "Finder" to '+s)
+    def dark(on): events('tell appearance preferences to set dark mode to '+('true' if on else 'false')); time.sleep(2.5)
+    def switch(link,words,times=1):
+        run('open',link); time.sleep(6); who=run('pgrep','-x','System Settings').split('\n')[0]
+        for _ in range(times): say('  ',words,run('./ui','switch',who,words,t=60).replace('\n',' ')[:160]); time.sleep(2)
+        run('pkill','-x','System Settings'); time.sleep(1.5); finder('activate')
+    def look(n):
+        # Every 24th of the width: how much darker one row is than those three points above and below it.
+        time.sleep(1); shot('t-'+n,(0,0,W,110)); wide=int((run('sips','-g','pixelWidth',S('t-'+n)).split() or ['0'])[-1]); k=wide/W; out=[]
+        for i in range(1,24,2):
+            X=int(wide*i/24); r=[int(v) for v in run('./mouse','rows',S('t-'+n),X,X+int(16*k),int(14*k),int(50*k)).split() if v.isdigit()]; j=int(2*k)
+            dip,y=max(((min(r[q-j],r[q+j])-r[q],q) for q in range(j,len(r)-j)),default=(0,0)); out.append('%3d@%-4.1f'%(dip,14+y/k) if dip>7 else '   .    ')
+        say('%-26s'%n,' '.join(out))
+    def pane(n,level,x,y,w,h,fill,shadow):
+        q=subprocess.Popen(['./mouse','pane']+[str(v) for v in (level,x,y,w,h,fill,shadow,6)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT); time.sleep(1.5); look(n); q.wait(12)
+    def hover_open(n,**d):
+        start(expandedWidth=600,contentHeight=112,pretendNotch='185x32',**d); finder('activate'); away(); mouse('move',W/2,10,.3); time.sleep(1.6); mouse('move',W/2-245,14,.5); time.sleep(1.2); look(n)
+    finder('close every window'); finder('activate')
+    switch('x-apple.systempreferences:com.apple.Accessibility-Settings.extension?Seeing_Display','Reduce transparency',2)
+    ICON=-2147483603; X=int(W*.15); WI=int(W*.15)
+    def all_(t):
+        global BAR
+        quit(); away(); look(t+'nothing'); b=24 if not new else int(run('osascript','-l','JavaScript','-e','ObjC.import("AppKit"); var s=$.NSScreen.screens.objectAtIndex(0); s.frame.size.height-s.visibleFrame.size.height-s.visibleFrame.origin.y').split('.')[0] or 30); say('menu bar',b)
+        pane(t+'window-touching',0,X,b,WI,300,1,0); pane(t+'window-touching-shadow',0,X,b,WI,300,1,1); pane(t+'window-10-below',0,X,b+10,WI,300,1,1); pane(t+'window-under-bar',0,X,0,WI,300,1,0)
+        pane(t+'clear-under-bar',0,X,0,WI,300,0,0); pane(t+'clear-whole-screen',0,0,0,W,H,0,0)
+        pane(t+'desk-touching',ICON+1,X,b,WI,300,1,0); pane(t+'desk-10-below',ICON+1,X,b+10,WI,300,1,1); pane(t+'desk-clear-whole-screen',ICON+1,0,0,W,H,0,0); pane(t+'desk-clear-under-bar',ICON+1,X,b-12,WI,300,0,0)
+        pane(t+'over-bar-clear',27,-144,0,1800,620,0,0); pane(t+'over-bar-filled',27,X,0,WI,200,1,0)
+        hover_open(t+'island-by-pointer',islandStyle='black'); say(mouse('tops').replace('\n',' | ')[:300]); away(); time.sleep(1); look(t+'island-closed'); quit()
+    dark(True); all_('dark-')
+    # "Show Desktop": the windows pushed aside.
+    for i in range(3): finder('make new Finder window')
+    time.sleep(2); look('dark-three-windows'); MC='/System/Applications/Mission Control.app/Contents/MacOS/Mission Control'
+    run(MC,'1'); time.sleep(2.5); look('dark-desktop-shown'); shot('desktop-shown')
+    start(expandedWidth=600,contentHeight=112,pretendNotch='185x32',islandStyle='black'); run(MC,'1'); time.sleep(2); mouse('move',W/2,10,.3); time.sleep(1.6); mouse('move',W/2-245,14,.5); time.sleep(1.2); look('dark-desktop-shown-island'); shot('desktop-shown-island'); away(); quit(); finder('close every window')
+    if new: switch('x-apple.systempreferences:com.apple.ControlCenter-Settings.extension','Show menu bar background'); all_('dark-bg-')
+    dark(False); all_('light-')
+if part=='widgets':
+    # A real widget on the desktop, as somebody would put it there. Does macOS draw a line along the menu bar then?
+    V=run('sw_vers','-productVersion'); new=int(V.split('.')[0])>=26; quit(); mouse('wallpaper','light'); time.sleep(2)
+    def finder(s): return run('osascript','-e','tell application "Finder" to '+s)
+    def events(s): return run('osascript','-e','tell application "System Events" to '+s)
+    def look(n):
+        time.sleep(1); shot('g-'+n,(0,0,W,110)); wide=int((run('sips','-g','pixelWidth',S('g-'+n)).split() or ['0'])[-1]); k=wide/W; out=[]
+        for i in range(1,24,2):
+            X=int(wide*i/24); r=[int(v) for v in run('./mouse','rows',S('g-'+n),X,X+int(16*k),int(22*k),int(50*k)).split() if v.isdigit()]; j=int(2*k)
+            dip,y=max(((min(r[q-j],r[q+j])-r[q],q) for q in range(j,len(r)-j)),default=(0,0)); out.append('%3d@%-4.1f'%(dip,22+y/k) if dip>7 else '   .    ')
+        say('%-26s'%n,' '.join(out))
+    def switch(link,words,times=1):
+        run('open',link); time.sleep(6); who=run('pgrep','-x','System Settings').split('\n')[0]
+        for _ in range(times): say('  ',words,run('./ui','switch',who,words,t=60).replace('\n',' ')[:160]); time.sleep(2)
+        run('pkill','-x','System Settings'); time.sleep(1.5); finder('activate')
+    finder('close every window'); finder('activate'); switch('x-apple.systempreferences:com.apple.Accessibility-Settings.extension?Seeing_Display','Reduce transparency',2)
+    events('tell appearance preferences to set dark mode to true'); time.sleep(2); away(); look('before')
+    import re as R
+    def gallery(): return [(m.group(1),m.group(2),*[int(v) for v in m.groups()[2:]]) for m in (R.match(r" *(\w+) '(.*)' (-?\d+),(-?\d+) (\d+)x(\d+)$",l) for l in TREE.splitlines()) if m]
+    mouse('move',W*.5,H*.3,.3); mouse('right'); time.sleep(1.3); mouse('move',W*.5+(80 if new else 56),H*.3+(94 if new else 87),.3); time.sleep(.4); shot('w1'); mouse('click'); time.sleep(6); shot('w2'); say(mouse('tops')[:900])
+    for name in ('NotificationCenter','Notification Center','Notification Centre','WidgetKit Simulator'):
+        q=run('pgrep','-x',name).split('\n')[0]
+        if not q: continue
+        TREE=run('./ui','tree',q,t=90); say('==',name,q,len(TREE)); say(TREE[:5000]); done=0
+        for role,label,x,y,w,h in gallery():
+            if w>=100 and h>=100 and w<500 and h<500 and y>60 and done<2: say('clicking',role,label,x,y,w,h); mouse('move',x+w/2,y+h/2,.4); time.sleep(.5); mouse('click'); time.sleep(3); done+=1; shot('w3-%d'%done)
+        for role,label,x,y,w,h in gallery():
+            if R.match('Done|Fertig|Close',label): mouse('move',x+w/2,y+h/2,.3); mouse('click'); break
+    time.sleep(1.5); mouse('escape'); time.sleep(2); away(); shot('w4'); say(mouse('tops')[:900]); look('widget-without')
+    for style in ('black','clear'):
+        start(expandedWidth=600,contentHeight=112,pretendNotch='185x34',islandStyle=style); finder('activate'); away(); look('widget-%s-closed'%style)
+        mouse('move',W/2,3,.3); time.sleep(.4); mouse('move',W/2+4,10,.2); time.sleep(1.5); mouse('move',W/2-245,14,.5); time.sleep(1.2); look('widget-%s-open'%style); shot('w5-'+style)
+    quit(); away(); look('widget-gone')
 if part=='glide':
     # A title that's too long glides past, one that fits stays. A film of one whole trip (only the two lines beside the cover), and what it costs.
     say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); LINES=(W//2-164,44,424,38)
@@ -1405,3 +1556,317 @@ if part=='readwindows':
         if g=='home': say('size:',run('osascript','-e','tell application "System Events" to tell process "NotchIsland" to set size of window 1 to {900, 960}','-e','tell application "System Events" to tell process "NotchIsland" to set position of window 1 to {300, 40}','-e','tell application "System Events" to tell process "NotchIsland" to get size of window 1',t=40)); time.sleep(.8); mouse('move',860,500,.2)
         window('w-%s-1'%g)
         for k in (2,3): mouse('fingers',0,-820,.35); time.sleep(.9); window('w-%s-%d'%(g,k))
+if part=='names':
+    # Every name beside the notch, at the sizes where it's tight: none may lose its end.
+    every=['home','controls','apps','shelf','convert','clipboard','agenda','timer','notes','capture','system','dashboard','world','mirror','teleprompter','actions','screenTime','bluetooth','translate','code','terminal']
+    for n,(w,notch,more) in enumerate(((600,'185x32',{}),(600,'200x38',{}),(600,'185x32',dict(batteryPercent=True)),(640,'185x32',{}),(700,'185x32',dict(batteryPercent=True)),(820,'185x32',dict(batteryPercent=True)))):
+        full(w,112,pretendNotch=notch,enabledTabs=every,**more); k=int(notch.split('x')[0])//2
+        if n==3: url('notchisland://awake?minutes=30'); time.sleep(1)
+        for i,t in enumerate(every): url('notchisland://open?tab='+t); time.sleep(.75); shot('n%d-%02d-%s'%(n,i,t),(W//2+k,0,w//2-k+6,34))
+# A small app of the test's own, in a folder or on a disk image: see dummy.m.
+def dummy(name,ident,version,folder,build='1',**more):
+    b=folder+'/'+name+'.app'; run('rm','-rf',b); os.makedirs(b+'/Contents/MacOS'); os.makedirs(b+'/Contents/Resources'); run('cp','dummy',b+'/Contents/MacOS/'+name)
+    run('cp','/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/ToolbarFavoritesIcon.icns',b+'/Contents/Resources/Icon.icns')
+    import plistlib; plistlib.dump({'CFBundleIdentifier':ident,'CFBundleName':name,'CFBundleExecutable':name,'CFBundlePackageType':'APPL','CFBundleShortVersionString':version,'CFBundleVersion':build,'CFBundleIconFile':'Icon','LSMinimumSystemVersion':'12.0',**more},open(b+'/Contents/Info.plist','wb'))
+    say('signed',name,version,run('codesign','-s','-','--force','--deep',b)[-60:]); return b
+def image(file,volume,*apps):
+    # A disk image as makers hand them out, with the mark a browser leaves on it.
+    d='/tmp/image-'+volume.replace(' ','-'); run('rm','-rf',d); os.makedirs(d)
+    for a in apps: run('ditto',a,d+'/'+os.path.basename(a))
+    run('ln','-s','/Applications',d+'/Applications'); run('hdiutil','create','-volname',volume,'-srcfolder',d,'-ov','-format','UDZO',file,t=90); run('xattr','-w','com.apple.quarantine','0083;%x;Safari;11111111-2222-3333-4444-555555555555'%int(time.time()),file)
+def until(f,sec=8.0,step=.1):
+    t=time.time()
+    while time.time()-t<sec:
+        if f(): return '%.1f s'%(time.time()-t)
+        time.sleep(step)
+    return 'NOT in %.0f s'%sec
+front=lambda: mouse('front').strip()
+def isup(n): return bool(run('pgrep','-x',n))
+def rows(k=10): return [x for x in (l.split('\t')[3] for l in ui('list').splitlines() if len(l.split('\t'))>3) if x][:k]
+if part=='holdq':
+    # \u2318Q has to be held: a tap keeps the app and shows a ring beside the notch, holding quits. Nothing else a keyboard does is held up.
+    F='/Applications/Foo Test.app'; dummy('Foo Test','com.maker.FooTest','1.0','/Applications'); open(HOME+'/Desktop/typed.txt','w').write('')
+    def fresh(): run('open','-a',F); return until(lambda:front()=='Foo Test')
+    def hold(name,sec,at=(.25,.55,.9,1.3)):
+        q=subprocess.Popen(['./mouse','holdkey','12',str(sec),'m']); t=time.time()
+        for i,a in enumerate(at): time.sleep(max(0,a-(time.time()-t))); shot('holdq-%s-%d'%(name,i),(W//2-330,0,660,150)); say('   %s: picture %d at %.2f s, it runs: %s'%(name,i,time.time()-t,isup('Foo Test')))
+        q.wait(); time.sleep(.9); return 'afterwards it runs: %s'%isup('Foo Test')
+    start(holdToQuit=True,expandedWidth=860,contentHeight=150); time.sleep(3); say('taps',mouse('taps',pid())); fresh()
+    say('tapped:',hold('tap',.05,(.15,.4,.8))); say('let go half way:',hold('half',.5,(.2,.45,.75))); say('held:',hold('held',1.7)); fresh()
+    mouse('move',W//2,8,0.15); time.sleep(1.4); shot('holdq-open',(W//2-430,0,860,200)); say('front:',front(),'NotchIsland runs:',bool(pid())); say('in the open island, tapped:',hold('open-tap',.05,(.25,.7))); say('in the open island, held:',hold('open-held',1.7)); say('NotchIsland runs:',bool(pid())); away(); time.sleep(1)
+    fresh(); url('notchisland://open?tab=timer'); time.sleep(1.5); say('opened by a link, front:',front(),hold('link-held',1.7),'NotchIsland runs:',bool(pid())); away(); time.sleep(1)
+    fresh(); mouse('holdkey',12,.6); mouse('holdkey',0,.05,'m'); mouse('holdkey',13,.05,'m'); say('q alone, \u2318A and \u2318W pass; runs:',isup('Foo Test'))
+    run('open','-a','TextEdit',HOME+'/Desktop/typed.txt'); until(lambda:front()=='TextEdit'); time.sleep(1); mouse('type','quick quotes, QQ'); time.sleep(.6); say('typed:',run('osascript','-e','tell application "TextEdit" to get text of document 1')); mouse('key',1,'m'); time.sleep(.5)
+    start(holdToQuit=True,quitAtOnce=['com.maker.FooTest'],expandedWidth=860,contentHeight=150); time.sleep(2); fresh(); mouse('holdkey',12,.05,'m'); time.sleep(.8); say('on the list of those that quit at once: runs',isup('Foo Test'))
+    start(holdToQuit=False,expandedWidth=860,contentHeight=150); time.sleep(2); fresh(); mouse('holdkey',12,.05,'m'); time.sleep(.8); say('switched off: runs',isup('Foo Test')); run('rm','-rf',F)
+if part=='reach':
+    # Search in the app you're in, and in the windows and tabs of the others.
+    DIR=HOME+'/Desktop/pages'; os.makedirs(DIR,exist_ok=True); SBOX=(W//2-430,0,860,500)
+    for n in ('Alpha weather','Beta recipes','Gamma trains','Delta news','Epsilon chess','Zeta poems'): open(DIR+'/'+n.split()[0]+'.html','w').write('<title>%s</title><h1>%s</h1>'%(n,n))
+    for n in ('Meeting notes','Shopping list'): open(DIR+'/'+n+'.txt','w').write('hello world')
+    page=lambda *n: ['file://'+DIR+'/'+x+'.html' for x in n]
+    have={}
+    for b,pages in (('Safari',('Alpha','Beta')),('Google Chrome',('Gamma','Delta')),('Microsoft Edge',('Epsilon','Zeta'))):
+        if not os.path.isdir('/Applications/%s.app'%b): say('no',b); continue
+        have[b]=1; run('sudo','xattr','-dr','com.apple.quarantine','/Applications/%s.app'%b,t=90)
+        if b=='Safari':
+            run('open','-a',b,page(pages[0])[0]); time.sleep(5); run('open','-a',b,page(pages[1])[0])
+        else: run('open','-a',b,'--args','--no-first-run','--no-default-browser-check',*page(*pages))
+        time.sleep(4)
+    run('open','-a','TextEdit',DIR+'/Meeting notes.txt',DIR+'/Shopping list.txt'); until(lambda:front()=='TextEdit'); time.sleep(3)
+    start(searchKey='optionSpace',expandedWidth=860,contentHeight=150); time.sleep(5); run('open','-a','TextEdit'); until(lambda:front()=='TextEdit'); time.sleep(1)
+    def ask(words,name,wait=1.6,go=False):
+        mouse('key',49,'o'); time.sleep(.7)
+        if words: mouse('type',words)
+        for i,w in enumerate((.25,wait-.25)): time.sleep(w); shot('reach-%s-%d'%(name,i),SBOX)
+        say(words or '(nothing)','\u2192',rows(14))
+        if go: mouse('key',36)
+        else: mouse('escape'); mouse('escape')
+        time.sleep(1.2)
+    q=subprocess.Popen(['sample',pid(),'5','1','-file','shots/reach-sample.txt'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) if os.path.exists('ci/SAMPLE') else None
+    busy('the first look into the other apps',lambda:ask('zoom','first'),6)
+    if q: q.wait(60); busy('the second look',lambda:ask('zoom','second'),6)
+    for w,n in (('save','save'),('recipes','tab-safari'),('news','tab-chrome'),('trains','tab-chrome-2'),('poems','tab-edge'),('chess','tab-edge-2'),('shopping','window'),('bigger','bigger')): ask(w,n)
+    text=lambda: run('osascript','-e','tell application "TextEdit" to get text of front document'); mouse('key',0,'m'); time.sleep(.3); before=text(); ask('make upper','upper',go=True); say('Make Upper Case:',before,'\u2192',text())
+    for w,n,app in (('shopping list','go-window','TextEdit'),('recipes','go-safari','Safari'),('gamma trains','go-chrome','Google Chrome'),('epsilon chess','go-edge','Microsoft Edge')):
+        run('open','-a','TextEdit'); time.sleep(1); ask(w,n,go=True); time.sleep(.8)
+        title=run('osascript','-e','tell application "System Events" to get name of front window of (first process whose frontmost is true)'); say('went to',w,'\u2192',front(),'|',title); shot('reach-there-'+n)
+    run('open','-a','TextEdit'); time.sleep(1); mouse('key',49,'o'); time.sleep(.8); mouse('key',22,'m'); time.sleep(1.3); shot('reach-commands',SBOX); say('commands',rows(20)); mouse('type','font'); time.sleep(.8); shot('reach-commands-font',SBOX); mouse('escape'); mouse('escape'); time.sleep(.6)
+    for app in ('Finder','Safari','Google Chrome'):
+        if app!='Finder' and app not in have: continue
+        run('open','-a',app); time.sleep(1.5); mouse('key',49,'o'); time.sleep(.6); mouse('key',22,'m')
+        for i,w in enumerate((.35,.8,1.6)): time.sleep(w); shot('reach-of-%s-%d'%(app.split()[-1],i),SBOX)
+        say(app,rows(16)); mouse('escape'); mouse('escape'); time.sleep(.6)
+PAGE=(W//2-480,0,960,260)
+def there(*names): return ' '.join(('+' if os.path.exists(n) else '-')+os.path.basename(n) for n in names)
+def plant(name='Foo Test',ident='com.maker.FooTest',**more):
+    # An app with everything apps leave in the Library, and next to that what belongs to others with similar names.
+    L=HOME+'/Library/'; F=dummy(name,ident,'1.0','/Applications',**more); own=[]; others=[]
+    def put(list,path,size):
+        os.makedirs(os.path.dirname(L+path),exist_ok=True); open(L+path,'wb').write(os.urandom(size)); list.append(path)
+    for path,size in (('Preferences/%s.plist'%ident,900),('Application Support/%s/data.bin'%name,3000000),('Caches/%s/c.bin'%ident,1200000),('Logs/%s/log.txt'%name,20000),('Saved Application State/%s.savedState/w.data'%ident,4000),('HTTPStorages/%s/h.db'%ident,9000)): put(own,path,size)
+    for path,size in (('Preferences/com.maker.Foo.plist',500),('Preferences/com.maker.FooTestPro.plist',500),('Application Support/Foo/x',500),('Application Support/Foo Testing/x',500),('Caches/com.maker.FooTesting/x',500)): put(others,path,size)
+    A=L+'LaunchAgents/%s.helper.plist'%ident; os.makedirs(L+'LaunchAgents',exist_ok=True); import plistlib; plistlib.dump({'Label':ident+'.helper','ProgramArguments':['/bin/sleep','5000'],'RunAtLoad':True},open(A,'wb')); run('launchctl','bootstrap','gui/%d'%os.getuid(),A); own.append('LaunchAgents/%s.helper.plist'%ident)
+    return F,own,others
+def left(list): L=HOME+'/Library/'; return [p for p in list if os.path.exists(L+p)]
+def agent(ident='com.maker.FooTest'): return 'running' if ident+'.helper' in run('launchctl','list') else 'gone'
+if part=='uninstall':
+    # An app goes with everything it has left in the Library, and nothing that belongs to another one does.
+    def page(name): shot('uninstall-'+name,PAGE); return rows(24)
+    F,own,others=plant(); start(searchKey='optionSpace',expandedWidth=860,contentHeight=150); time.sleep(5); say('helper',agent())
+    mouse('key',49,'o'); time.sleep(.7); mouse('type','uninstall foo'); time.sleep(1.2); shot('uninstall-search',(W//2-430,0,860,500)); say('search',rows(12)); mouse('key',36); time.sleep(.5); page('looking'); time.sleep(2.2); say('page',page('ready'))
+    for size in ((600,112),(1160,230),(700,136)):
+        start(searchKey='optionSpace',expandedWidth=size[0],contentHeight=size[1]); time.sleep(4); mouse('key',49,'o'); time.sleep(.7); mouse('type','uninstall foo'); time.sleep(1); mouse('key',36); time.sleep(2.6); page('%dx%d'%size)
+    start(searchKey='optionSpace',expandedWidth=860,contentHeight=150); time.sleep(4); mouse('key',49,'o'); time.sleep(.7); mouse('type','uninstall foo'); time.sleep(1); mouse('key',36); time.sleep(2.6)
+    say(ui('press','^Logs')); time.sleep(.5); say('without the logs',page('chosen')); say(ui('press','^Uninstall$'))
+    for i,w in enumerate((.1,.3,.6,1.2,2)): time.sleep(w); shot('uninstall-going-%d'%i,PAGE)
+    say('gone:',there(F),'| left of its own:',left(own),'| of others:',len(left(others)),'of',len(others),'| helper',agent(),'| trash:',sorted(os.listdir(HOME+'/.Trash'))[:12]); say('page',rows(12)); ui('press','^Done$'); time.sleep(.8); shot('uninstall-after',PAGE)
+    # Open while it's being uninstalled: it's closed first. From the ring this time.
+    F,own,others=plant(); run('open','-a',F); until(lambda:front()=='Foo Test'); import urllib.parse; url('notchisland://convert?file='+urllib.parse.quote(F)); time.sleep(1.6); shot('uninstall-ring',(W//2-430,0,860,420)); say('ring',rows(20)); say(ui('press','^Uninstall')); time.sleep(2.6); say('page',page('open')); say(ui('press','^Uninstall$'))
+    for i,w in enumerate((.15,.5,1.2,2)): time.sleep(w); shot('uninstall-closing-%d'%i,PAGE)
+    say('gone:',there(F),'runs:',isup('Foo Test'),'| left of its own:',left(own),'| of others:',len(left(others)))
+    ui('press','^Done$'); time.sleep(.5)
+    # One that won't quit.
+    F,own,others=plant(Stubborn=True); run('open','-a',F); until(lambda:front()=='Foo Test'); url('notchisland://convert?file='+urllib.parse.quote(F)); time.sleep(1.4); ui('press','^Uninstall'); time.sleep(2.4); ui('press','^Uninstall$'); time.sleep(1); shot('uninstall-asks',PAGE); say('until it says so:',until(lambda:'Force Quit' in rows(24),25)); say('stubborn',page('stubborn'),there(F)); say(ui('press','^Force Quit')); time.sleep(3.5); page('forced'); say('gone:',there(F),'runs:',isup('Foo Test'),'| left of its own:',left(own))
+    # What macOS needs itself.
+    url('notchisland://convert?file=/System/Applications/Calculator.app'); time.sleep(1.4); shot('uninstall-apple-ring',(W//2-430,0,860,420)); say('ring of an Apple app',rows(14)); say(ui('press','^Uninstall')); time.sleep(.8); shot('uninstall-apple',PAGE); away()
+if part=='openapps':
+    # Everything that's open, on one page: go there, quit it, quit them all.
+    for n,i in (('Foo Test','com.maker.FooTest'),('Bar Maker','com.maker.Bar')): dummy(n,i,'1.0','/Applications'); run('open','-a','/Applications/'+n+'.app'); time.sleep(1.5)
+    for n in ('TextEdit','Calculator'): run('open','-a',n); time.sleep(1.5)
+    for size in ((860,150),(600,112),(1160,230)):
+        start(expandedWidth=size[0],contentHeight=size[1]); time.sleep(4); url('notchisland://open?tab=apps'); time.sleep(1.2); say(ui('press','^Open$')); time.sleep(1); shot('openapps-%dx%d'%size,PAGE)
+        if size[0]==860: say('page',rows(24))
+    start(expandedWidth=860,contentHeight=150); time.sleep(4); url('notchisland://open?tab=apps'); time.sleep(1.2); ui('press','^Open$'); time.sleep(.8)
+    def spot(name):
+        for l in ui('list').splitlines():
+            c=l.split('\t')
+            if len(c)>6 and c[3]==name: x,y=c[6].split(' ')[0].split(','); w,h=c[6].split(' ')[1].split('x'); return int(x)+int(w)//2,int(y)+int(h)//2,int(w),int(h)
+    say('Foo Test is at',spot('Foo Test, open')); x,y,w,h=spot('Foo Test, open') or (W//2,90,60,60); mouse('move',x,y,.3); time.sleep(.6); shot('openapps-pointed',PAGE); say('with the pointer on it',[r for r in rows(30) if 'Foo' in r]); say(ui('press','^Quit Foo Test'))
+    for i,wt in enumerate((.1,.3,.8)): time.sleep(wt); shot('openapps-quit-%d'%i,PAGE)
+    say('Foo Test runs:',isup('Foo Test')); say(ui('press','^Calculator, open')); time.sleep(1); say('went to',front(),'island',run('./ui','windows',pid()).splitlines()[:2]); shot('openapps-went',PAGE)
+    url('notchisland://open?tab=apps'); time.sleep(1.2); ui('press','^Open$'); time.sleep(.7); say(ui('press','^Hide All')); time.sleep(1.2); shot('openapps-hidden'); say(ui('press','^Quit All')); time.sleep(.5); shot('openapps-sure',PAGE); say('after one click Bar Maker runs:',isup('Bar Maker')); time.sleep(3.2); shot('openapps-unsure',PAGE); ui('press','^Quit All'); time.sleep(.6); say(ui('press','^Quit [0-9]')); time.sleep(3); shot('openapps-all',PAGE); say('after two: Bar Maker',isup('Bar Maker'),'TextEdit',isup('TextEdit'),'Calculator',isup('Calculator'),'Finder',isup('Finder'),'NotchIsland',bool(pid())); say('page',rows(20))
+    run('rm','-rf','/Applications/Foo Test.app','/Applications/Bar Maker.app')
+mark=lambda p: run('xattr','-p','com.apple.quarantine',p)
+def about(app): i=app+'/Contents/Info.plist'; return run('defaults','read',i,'CFBundleShortVersionString')+' ('+run('defaults','read',i,'CFBundleVersion')+')' if os.path.exists(i) else 'not there'
+def volumes(): return [v for v in os.listdir('/Volumes') if v!='NotchIsland' and not os.path.islink('/Volumes/'+v)]
+if part=='install':
+    # A disk image is opened, and one click puts the app in its place, as you would by hand.
+    MADE='/tmp/made'; os.makedirs(MADE,exist_ok=True); DL=HOME+'/Downloads'; PLACE='/Applications/Foo Test.app'; run('rm','-rf',PLACE)
+    def made(version,file=None,**more): return image(DL+'/'+(file or 'Foo-%s.dmg'%version),'Foo Test '+version,dummy('Foo Test','com.maker.FooTest',version,MADE,**more))
+    for v in ('1.0','2.0','1.5'): made(v); say('image',v,os.path.getsize(DL+'/Foo-%s.dmg'%v)//1024,'KB, mark',mark(DL+'/Foo-%s.dmg'%v))
+    start(expandedWidth=860,contentHeight=150); time.sleep(4)
+    def openit(v,name,wait=14): run('open',DL+'/Foo-%s.dmg'%v); say(v,'card after',until(lambda:any('Foo Test' in r or r in ('Install','Update','Eject') for r in rows(12)),wait)); time.sleep(.9); shot('install-'+name,PAGE); say('   ',rows(10),'| volume',volumes(),'mark in there',mark('/Volumes/Foo Test %s/Foo Test.app'%v)[:60])
+    def finish(name,what,sec=25):
+        say(ui('press',what))
+        for i,w in enumerate((.1,.25,.5)): time.sleep(w); shot('install-%s-going-%d'%(name,i),PAGE)
+        say('   done after',until(lambda:any(r in ('Open','Done','Trash Image','Trash Original') for r in rows(60)),sec)); time.sleep(.7); shot('install-%s-done'%name,PAGE); say('   ',[r for r in rows(60) if r in ('Open','Done','Trash Image','Trash Original')]); say('   now there:',about(PLACE),'| mark',mark(PLACE)[:60],'| signature',run('codesign','--verify','--deep','--strict',PLACE) or 'fine','| volumes',volumes())
+    openit('1.0','new'); finish('new','^Install$'); say(ui('press','^Open$')); say('opens:',until(lambda:isup('Foo Test'),8)); time.sleep(2); shot('install-first-start'); run('xattr','-dr','com.apple.quarantine',PLACE); run('pkill','-x','Foo Test'); time.sleep(1); mouse('escape')
+    run('open','-a',PLACE); say('runs',until(lambda:isup('Foo Test'),12)); openit('2.0','update'); finish('update','^Update$'); say('   runs again:',until(lambda:isup('Foo Test'),8),'| trash',[x for x in os.listdir(HOME+'/.Trash') if 'Foo' in x]); say(ui('press','^Trash Image')); time.sleep(1.5); shot('install-trashed',PAGE); say('   image',there(DL+'/Foo-2.0.dmg')); time.sleep(3)
+    made('2.0'); openit('2.0','same'); say(ui('press','^Eject')); time.sleep(3); say('   ejected:',volumes()); openit('1.5','older'); ui('press','^Eject'); time.sleep(3)
+    # One that lies in Downloads, dropped on the notch.
+    run('pkill','-x','Foo Test'); run('rm','-rf',PLACE); dummy('Foo Test','com.maker.FooTest','3.0',DL); import urllib.parse; url('notchisland://convert?file='+urllib.parse.quote(DL+'/Foo Test.app')); time.sleep(1.5); shot('install-ring',(W//2-430,0,860,420)); say('ring',rows(16)); finish('ring','^Install'); say(ui('press','^Trash Original')); time.sleep(1.5); say('   original',there(DL+'/Foo Test.app'))
+    # Two apps, or an installer: none of our business, and the card says what it always said.
+    image(DL+'/Two.dmg','Two Things',dummy('One','com.maker.One','1.0',MADE),dummy('Two','com.maker.Two','1.0',MADE)); run('open',DL+'/Two.dmg'); time.sleep(6); shot('install-two',PAGE); say('two apps',rows(8)); run('hdiutil','detach','/Volumes/Two Things')
+    # This one itself: from the same maker, newer.
+    if os.path.exists('NotchIsland-next.dmg'):
+        say('own now',about(APP)); run('open','NotchIsland-next.dmg'); time.sleep(7); shot('install-own',PAGE); say('own',rows(10)); old=pid(); say(ui('press','^Update$')); say('another one runs after',until(lambda:pid() and pid()!=old,30)); time.sleep(4); shot('install-own-after'); say('own now',about(APP),'| mark',mark(APP)[:60],'| signature',run('codesign','--verify','--deep','--strict',APP) or 'fine','| volumes',volumes(),'| trash',[x for x in os.listdir(HOME+'/.Trash') if 'Notch' in x])
+# What a browser writes on a download: where it was, and the page with the link.
+def origin(file,*links):
+    import plistlib; run('xattr','-wx','com.apple.metadata:kMDItemWhereFroms',plistlib.dumps(list(links),fmt=plistlib.FMT_BINARY).hex(),file); return run('xattr',file).split()
+setting=lambda k: run('defaults','read',D,k)
+if part=='news':
+    # What's New, and its two switches: hold to quit, and updates that find out by themselves where they come from.
+    B=os.environ.get('GITHUB_REF_NAME','zoo'); R=os.environ.get('GITHUB_REPOSITORY',''); DL=HOME+'/Downloads'; run('rm','-f',DL+'/NotchIsland-12.1.dmg')
+    def news():
+        quit(); [run('defaults','delete',D,k) for k in ('updateRepository','autoCheckUpdates','holdToQuit')]
+        for k,v in {**BASE,'whatsNewSeen':'12.0','updateBranch':B}.items(): run('defaults','write',D,k,*(['-bool','YES' if v else 'NO'] if isinstance(v,bool) else ['-string',v]))
+        run('open','-a',APP,'--stdout','shots/app.txt','--stderr','shots/app.txt')
+    news(); time.sleep(2.2)
+    for i in range(7): window('news-%d'%i); time.sleep(.5)
+    time.sleep(4); window('news-rest'); say([l[:160] for l in ui('list').splitlines()][:20])
+    say(ui('press','^Hold ⌘Q')); time.sleep(.8); window('news-hold'); say('hold to quit',setting('holdToQuit'))
+    # Nothing in Downloads says where it's from: the page where it can be said opens, and the switch goes back.
+    say(ui('press','^It updates itself')); time.sleep(3); shot('news-nowhere'); say('from',setting('updateRepository')[-60:],'| windows',[l.split('\t')[1:3] for l in run('./ui','windows',pid()).splitlines()])
+    open(DL+'/NotchIsland-12.1.dmg','w').write('only its mark counts'); say('mark',origin(DL+'/NotchIsland-12.1.dmg','https://raw.githubusercontent.com/%s/%s/NotchIsland-12.1.dmg'%(R,B),'https://github.com/'+R))
+    news(); time.sleep(5); say(ui('press','^It updates itself')); time.sleep(2.5); window('news-on'); say('from',setting('updateRepository'),'| on',setting('autoCheckUpdates')[-20:]); say(ui('press','^Continue')); time.sleep(1.5); shot('news-after')
+    # The same from Settings.
+    start(updateBranch=B,updateRepository=''); url('notchisland://settings?page=about'); time.sleep(2.5); say(ui('press','^Update source')); time.sleep(.6); say(ui('press','^Check Now')); say('found after',until(lambda:'Install & Relaunch' in ui('list'),20)); time.sleep(.8); window('news-about'); say('from',setting('updateRepository')); run('rm','-f',DL+'/NotchIsland-12.1.dmg')
+if part=='edges':
+    # Rows that go on to the side: whole where they end, fading where they go on, and even while they move.
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); files=[]; os.makedirs('/tmp/edges',exist_ok=True)
+    for n in range(2):
+        for f in sorted(os.listdir('ci/z')): t='/tmp/edges/'+('' if n==0 else 'another ')+f; run('cp','ci/z/'+f,t); files.append(t)
+    for (w,h) in ((600,112),(820,140)):
+        full(w,h,shelfItems=files); away()
+        for n in range(10): subprocess.run('pbcopy',input=('https://example.com/page/%d'%n if n%4==1 else '#%06X'%(n*99999) if n%4==2 else 'Copied text number %d, long enough to fill its card'%n),text=True); time.sleep(.9)
+        BOX=(W//2-w//2-40,0,w+80,h+80)
+        def both(name,x,y):
+            mouse('move',x,y,.15); time.sleep(.7); shot('edge-%d-%s-0'%(w,name),BOX)
+            busy('%d %s while it moves'%(w,name),lambda:mouse('fingers',-150,0,1.4),2); time.sleep(.5); shot('edge-%d-%s-1'%(w,name),BOX); mouse('fingers',-3000,0,.6); time.sleep(1); shot('edge-%d-%s-2'%(w,name),BOX); mouse('fingers',3000,0,.6); time.sleep(1); shot('edge-%d-%s-3'%(w,name),BOX)
+        for tab,x,y in (('shelf',-120,90),('clipboard',0,110),('apps',60,90)):
+            url('notchisland://open?tab='+tab); time.sleep(1.4)
+            if tab=='apps': say(ui('press','^All Apps')); time.sleep(1.2)
+            both(tab,W//2+x,y)
+        url('notchisland://open?tab=clipboard'); time.sleep(1.2); mouse('move',W//2-100,56,.15); time.sleep(.5); shot('edge-%d-chips-0'%w,BOX); mouse('fingers',-400,0,.5); time.sleep(.8); shot('edge-%d-chips-1'%w,BOX)
+        # By its arrow.
+        mouse('fingers',400,0,.5); mouse('move',W//2+60,112,.15); time.sleep(.6); say(ui('press','^Further right')); time.sleep(.9); shot('edge-%d-arrow'%w,BOX); url('notchisland://close'); time.sleep(1)
+if part=='update':
+    # It finds a newer one of itself on the net, fetches it, looks whether it's from the same maker, and starts again.
+    B=os.environ.get('GITHUB_REF_NAME','zoo'); R=os.environ.get('GITHUB_REPOSITORY','')
+    run('rm','-rf',APP); run('ditto','/Volumes/NotchIsland/NotchIsland.app',APP); say('own now',about(APP),'the page says',run('curl','-s','https://raw.githubusercontent.com/%s/%s/latest.json'%(R,B))[:300])
+    start(expandedWidth=860,contentHeight=150,updateBranch=B,updateRepository=''); url('notchisland://settings?page=about'); time.sleep(2.5); window('update-empty'); say(ui('press','Update source')); time.sleep(.8); window('update-source')
+    # One whose sum is wrong, and one that somebody else has signed: both stay out.
+    for odd in ('wrong','foreign'):
+        start(expandedWidth=860,contentHeight=150,updateBranch=B+'/'+odd,updateRepository=R,updateAskedFor=''); say(odd,'found after',until(lambda:any('Later' in r for r in rows(12)),45)); old=pid(); say(ui('press','^Update$')); time.sleep(.6); shot('update-%s-0'%odd,PAGE)
+        say('   refused after',until(lambda:any('Try Again' in r for r in rows(12)),40)); time.sleep(.8); shot('update-%s-1'%odd,PAGE); say('   ',run('./ui','state',pid()).splitlines()[-1][:400],'| same one runs:',pid()==old,'| own now',about(APP),'| volumes',volumes())
+    start(expandedWidth=860,contentHeight=150,updateBranch=B,updateRepository=R,updateAskedFor=''); say('found by itself after',until(lambda:any('Later' in r for r in rows(12)),45)); time.sleep(.8); shot('update-card',PAGE); say(rows(8)); url('notchisland://settings?page=about'); time.sleep(2); window('update-found'); old=pid(); say(ui('press','^Update$|^Install & Relaunch'))
+    for i,w in enumerate((.3,.5,.8,1.2)): time.sleep(w); shot('update-going-%d'%i,PAGE)
+    say('another one runs after',until(lambda:pid() and pid()!=old,60)); time.sleep(4); shot('update-after'); say('own now',about(APP),'| signature',run('codesign','--verify','--deep','--strict',APP) or 'fine','| trash',[x for x in os.listdir(HOME+'/.Trash') if 'Notch' in x],'| volumes',volumes())
+if part=='markup':
+    # Drawing on a picture with the real pointer, and what of it is in the file and on the clipboard.
+    import shutil,urllib.parse as U
+    M='/tmp/marks'; shutil.rmtree(M,True); os.makedirs(M); shutil.copy('ci/picture.png',M+'/Bank letter.png'); shutil.copy('ci/glass.png',M+'/Glass.png')
+    for k in ('markStyle',): run('defaults','delete',D,k)
+    def titled(): return [(l.split('\t')[1],[int(v) for v in l.split('\t')[2].split(',')]) for l in run('./ui','windows',pid()).splitlines() if l.split('\t')[3:4]==['0']]
+    def box(): return (titled() or [('',[0,0,1020,680])])[0][1]
+    AREA=[0,0,1,1]
+    def measure():
+        # (What's kept of the picture, as the app itself says. The pointer's area is 16 points larger on each side.)
+        m=re.match(r'([-\d.]+),([-\d.]+) ([\d.]+)x([\d.]+)',ui('place','to draw on')); say('the picture lies at',m and m[0])
+        if m: AREA[:]=[float(m[1])+16,float(m[2])+16,float(m[3])-32,float(m[4])-32]
+    def at(a,b): return round(AREA[0]+a*AREA[2],1),round(AREA[1]+b*AREA[3],1)
+    def go(a,b,s=.15): mouse('move',*at(a,b),s)
+    def drag(*way,s=.45,shift=False):
+        go(*way[0]); mouse('down')
+        if shift: mouse('shift','down')
+        for p in way[1:]: mouse('dragto',*at(*p),s)
+        mouse('up')
+        if shift: mouse('shift','up')
+        time.sleep(.35)
+    KEYS=dict(a=0,b=11,o=31,t=17,p=35,m=46,s=1,h=4)
+    def tool(l): mouse('key',KEYS[l]); time.sleep(.25)
+    def pic(n): away(); window('markup-'+n)
+    def edit(f): url('notchisland://markup?file='+U.quote(M+'/'+f)); time.sleep(2.6); say('editor',titled()); measure()
+    def things(): return [r.split('\t') for r in ui('list').splitlines()]
+    def closeit(name,answer='Don.t Save'):
+        mouse('escape'); time.sleep(.3); mouse('escape'); time.sleep(1); w=titled(); say(name,'asks' if len(w)>1 else 'closed',w)
+        if len(w)>1: shot('markup-%s-asks'%name); say(ui('press',answer)); time.sleep(1); say('   now',titled())
+    start(captureOpenAfter=False,shotDestination='file',expandedWidth=860,contentHeight=150)
+    edit('Bank letter.png'); pic('00-open')
+    say('tools',[r[3] for r in things() if len(r)>3][:40])
+    drag((.72,.62),(.58,.36)); pic('01-arrow')
+    tool('b'); drag((.06,.185),(.5,.25)); tool('o'); drag((.655,.19),(.945,.57)); pic('02-box-oval')
+    tool('p'); drag((.07,.125),(.15,.135),(.25,.12),(.385,.13),s=.25); tool('m'); drag((.065,.557),(.535,.557)); drag((.065,.845),(.3,.845),shift=True); pic('03-pen-marker')
+    tool('s')
+    # (The second on the oval's line, the third on the marker's: a number goes where you click.)
+    for p in ((.6,.24),(.655,.38),(.3,.845)): go(*p); mouse('click'); time.sleep(.45)
+    pic('04-steps')
+    tool('h'); drag((.245,.36),(.485,.412)); drag((.18,.42),(.41,.468)); pic('05-hidden')
+    # An arrow can begin on a line drawn before. (Then it's taken back.)
+    tool('a'); drag((.25,.557),(.33,.72)); pic('05-arrow-from-a-line'); mouse('key',6,'m'); time.sleep(.4)
+    tool('t'); go(.52,.66); mouse('click'); time.sleep(.5); mouse('type','Pay by the 14th'); time.sleep(.4); window('markup-06-typing'); mouse('shift','down'); run('osascript','-e','tell application "System Events" to key code 36 using shift down'); mouse('shift','up'); mouse('type','or call us'); time.sleep(.4); window('markup-06-typing2'); mouse('key',36); time.sleep(.5); pic('07-words')
+    # Taking hold of things again, whatever the tool.
+    go(.6,.7); mouse('double'); time.sleep(.6); window('markup-08-again'); mouse('type','Pay by March 14'); mouse('key',36); time.sleep(.5); pic('08-again-done')
+    tool('b'); go(.65,.49); mouse('click'); time.sleep(.4); pic('09-arrow-chosen'); drag((.58,.36),(.5,.3)); pic('10-tip-pulled'); drag((.61,.46),(.55,.56)); pic('11-moved')
+    say(ui('press','^Blue$')); say(ui('press','^Large$')); time.sleep(.5); pic('12-blue-large')
+    go(.275,.25); mouse('click'); time.sleep(.3); say(ui('press','^Filled$')); time.sleep(.3); pic('13-filled')
+    # Words on it, then the box again, and a line: one click each.
+    tool('t'); go(.3,.217); mouse('click'); time.sleep(.5); mouse('type','Hi there'); time.sleep(.3); window('markup-13-words-on-it'); mouse('key',36); time.sleep(.4); mouse('key',6,'m'); time.sleep(.3)
+    tool('b'); go(.2,.845); mouse('click'); time.sleep(.4); pic('13-line-chosen'); go(.1,.217); mouse('click'); time.sleep(.4); pic('13-box-chosen'); mouse('key',124,'s'); mouse('key',125,'s'); time.sleep(.3); pic('14-nudged'); mouse('key',51); time.sleep(.5); pic('15-deleted')
+    for i in range(3): mouse('key',6,'m'); time.sleep(.3)
+    pic('16-undone'); mouse('key',6,'ms'); time.sleep(.4); pic('17-redone')
+    x,y,w,h=box(); mouse('move',x+w-280-20-15,y+h-14-15,.2); mouse('down'); time.sleep(.6); window('markup-18-compared'); mouse('up'); time.sleep(.4)
+    # How fast it follows the pointer.
+    tool('p')
+    def sampled(name,act,sec):
+        p=subprocess.Popen(['./beat',pid(),str(sec)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); time.sleep(.2); act(); say(name,'|',p.communicate(timeout=sec+20)[0].strip().replace('\n',' ')[:300])
+    if os.path.exists('beat'):
+        sampled('drawing with the pen',lambda:drag(*[(.1+.08*i,.5+.25*(i%2)) for i in range(11)],s=.3),5); mouse('key',6,'m'); time.sleep(.3)
+        tool('h'); sampled('pulling open a hiding place',lambda:drag((.1,.1),(.9,.9),(.3,.3),(.8,.95),s=.9),4); mouse('key',6,'m'); time.sleep(.3)
+    film('markup-film',5,lambda:(tool('o'),drag((.1,.5),(.6,.95),s=1.2),mouse('key',6,'m')),tuple(box()))
+    # The clipboard and the file hold the same.
+    mouse('key',8,'m'); time.sleep(.5); window('markup-19-copied'); time.sleep(1.5); say('clipboard',mouse('clip','shots/markup-clip.bin'))
+    mouse('key',1,'m'); time.sleep(2); pic('20-saved'); say('files',os.listdir(M)); saved=[f for f in os.listdir(M) if 'edited' in f]
+    if saved: shutil.copy(M+'/'+saved[0],'shots/markup-saved.bin')
+    # Turned and cropped, they go along.
+    say(ui('press','^Crop$')); time.sleep(.6); say(ui('press','Turn right')); time.sleep(.8); pic('21-turned'); say(ui('press','^1:1$')); time.sleep(.6); pic('22-square'); say(ui('press','^Mark Up$')); time.sleep(.8); pic('23-square-marks'); measure(); tool('a'); drag((.85,.9),(.6,.6)); tool('t'); go(.2,.25); mouse('click'); time.sleep(.4); mouse('type','Here'); mouse('key',36); time.sleep(.5); pic('23-square-drawn')
+    say(ui('press','^Size$')); time.sleep(.5); say(ui('press','^50%$')); time.sleep(.7); pic('24-half'); say(ui('press','^Mark Up$')); time.sleep(.6); mouse('key',1,'m'); time.sleep(2); saved=sorted([f for f in os.listdir(M) if 'edited' in f],key=lambda f:os.path.getmtime(M+'/'+f)); say('files',saved); saved and shutil.copy(M+'/'+saved[-1],'shots/markup-saved2.bin')
+    # The smallest window.
+    say(run('osascript','-e','tell application "System Events" to tell process "NotchIsland" to set size of window 1 to {820, 600}')); time.sleep(1); say(titled()); measure(); tool('b'); drag((.1,.55),(.5,.95)); pic('25-small'); say(ui('press','^Adjust$')); time.sleep(.5); pic('26-small-adjust'); say(ui('press','^Mark Up$')); time.sleep(.5)
+    closeit('first')
+    # See-through pictures stay so, and what's hidden is gone there, too.
+    edit('Glass.png'); tool('h'); drag((.25,.4),(.85,.56)); tool('m'); drag((.15,.25),(.85,.25)); tool('a'); drag((.02,.95),(.3,.7)); pic('30-glass'); mouse('key',1,'m'); time.sleep(1.5)
+    g=[f for f in os.listdir(M) if f.startswith('Glass (')]; say(g); g and shutil.copy(M+'/'+g[0],'shots/markup-glass.bin'); closeit('glass')
+    # From the clipboard.
+    say('copied',mouse('setclip','ci/picture.png')); time.sleep(2.5); url('notchisland://open?tab=clipboard'); time.sleep(2); shot('markup-40-clipboard',TOP)
+    it=[r for r in things() if len(r)>6 and 'Picture' in r[3]]; say('item',it[:1])
+    if it:
+        m=re.match(r'(-?\d+),(-?\d+) (\d+)x(\d+)',it[0][6]); mouse('move',int(m[1])+int(m[3])/2,int(m[2])+int(m[4])/2,.3); time.sleep(.3); mouse('right'); time.sleep(.9); shot('markup-41-menu'); mouse('type','Mark'); time.sleep(.3); mouse('key',36); time.sleep(2.5); say('editor',titled()); measure(); tool('a'); drag((.5,.5),(.2,.2)); pic('42-from-clipboard'); mouse('key',1,'m'); time.sleep(2); say('downloads',[f for f in os.listdir(HOME+'/Downloads') if 'lipboard' in f]); closeit('clip')
+    # Right after a screenshot.
+    away(); url('notchisland://open?tab=capture'); time.sleep(2); say(ui('press','The whole screen')); time.sleep(2.2); shot('markup-50-card',TOP); say('card',[r[3:5] for r in things() if len(r)>4][:12]); time.sleep(.2); say(ui('press','^Mark up$')); time.sleep(2.5); shot('markup-51-opened'); say('editor',titled()); closeit('shot')
+    url('notchisland://search'); time.sleep(1.2); mouse('type','annotate'); time.sleep(1.2); shot('markup-52-search'); mouse('key',36); time.sleep(3); say('from Search',titled()); closeit('search')
+    url('notchisland://markup'); time.sleep(2.5); say('the last one',titled()); closeit('last')
+    start(captureOpenAfter=True,shotDestination='file',expandedWidth=600,contentHeight=112); url('notchisland://open?tab=capture'); time.sleep(2); say(ui('press','The whole screen')); time.sleep(3); shot('markup-53-right-after'); say('by itself',titled())
+if part=='tree':
+    EDGE='/Applications/Microsoft Edge.app'; B='<title>%s</title><body>%s'
+    for i,n in enumerate(('Epsilon chess','Zeta poems')): open('/tmp/edge%d.html'%i,'w').write(B%(n,n))
+    run('open','-a',EDGE,'/tmp/edge0.html','/tmp/edge1.html'); time.sleep(8); p=run('pgrep','-x','Microsoft Edge').split('\n')[0]; tree=''
+    for i in range(14):
+        tree=run('./ui','tree',p,t=60)
+        if tree.count('\n')>12: break
+        time.sleep(3)
+    open('shots/edge-tree.txt','w').write(tree); shot('edge'); say('edge',p,tree.count('\n'),'lines after',8+3*i,'s')
+if part=='over':
+    # The new one dragged over the old one while that still runs, as most people do it: what does Finder say?
+    run('hdiutil','detach','-force','/Volumes/NotchIsland'); run('hdiutil','attach','ci/Trial.dmg'); start(); old=pid(); say('runs',old,about(APP))
+    say('Finder:',run('osascript','-e','tell application "Finder" to duplicate item "NotchIsland.app" of disk "NotchIsland" to (path to applications folder) with replacing',t=40)); time.sleep(1); shot('over-script'); say('still runs',pid()==old,about(APP))
+    # The same by hand: both windows side by side, and the icon carried over.
+    run('osascript','-e','tell application "Finder"\nclose every window\nopen disk "NotchIsland"\nset a to make new Finder window to (path to applications folder)\nset current view of a to icon view\nset bounds of a to {60,420,800,900}\nend tell'); time.sleep(2.5); shot('over-0')
+    w=[l.split('\t') for l in run('./ui','windows',run('pgrep','-x','Finder').split('\n')[0]).splitlines()]; say(w)
+    place=run('osascript','-e','tell application "Finder"\nset w to first window whose name is "NotchIsland"\nset p to position of item "NotchIsland.app" of w\nset b to bounds of w\nreturn ((item 1 of p) as text) & "," & (item 2 of p) & "," & (item 1 of b) & "," & (item 2 of b) & "," & (item 3 of b) & "," & (item 4 of b)\nend tell'); say('icon at',place)
+    try:
+        x,y,l,o,r,u=[int(float(v)) for v in place.split(',')]; X,Y=l+x,o+28+y; mouse('move',X,Y,.3); mouse('drag',430-X,800-Y,1.6); time.sleep(3); shot('over-1'); say('asked:',[l for l in run('./ui','tree',run('pgrep','-x','Finder').split('\n')[0],'6',t=30).splitlines() if 'NotchIsland' in l or 'eplace' in l or 'open' in l][:12])
+        mouse('key',36); time.sleep(3); shot('over-2')
+    except ValueError: pass
+    say('in the end: runs',pid(),'was',old,about(APP))

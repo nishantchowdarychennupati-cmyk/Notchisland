@@ -1,6 +1,6 @@
 # Sets a fresh test Mac up: the app, the helpers, and every permission given beforehand.
 set +e; mkdir -p shots; hdiutil attach -nobrowse ci/Trial.dmg | tail -1; cp -R /Volumes/NotchIsland/NotchIsland.app /Applications/
-for t in mouse ui frames press beat menubar pulse; do [ -e ci/$t.swift ] && (swiftc -O ci/$t.swift -o $t 2>&1 | grep error:) & done; wait
+for t in mouse ui frames press beat menubar pulse widths; do [ -e ci/$t.swift ] && (swiftc -O ci/$t.swift -o $t 2>&1 | grep error:) & done; [ -e ci/dummy.m ] && clang -fobjc-arc -framework AppKit -o dummy ci/dummy.m & [ -e ci/retina.m ] && clang -fobjc-arc -framework AppKit -o retina ci/retina.m 2>&1 | grep error: ; wait
 U="$HOME/Library/Application Support/com.apple.TCC/TCC.db"; G="/Library/Application Support/com.apple.TCC/TCC.db"
 allow() { sudo sqlite3 "$1" "INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,csreq,flags) VALUES('$2','$3',$4,2,3,1,NULL,0)"; }
 may() { sudo sqlite3 "$U" "INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,csreq,indirect_object_identifier_type,indirect_object_identifier,flags) VALUES('kTCCServiceAppleEvents','$1',$2,2,3,1,NULL,0,'$3',0)"; }
