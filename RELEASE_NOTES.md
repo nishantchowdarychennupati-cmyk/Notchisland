@@ -16,7 +16,7 @@ First launch: the app isn't notarized, so macOS stops it. Click **Done** (not �
 - **Names of apps in full.** In Apps, favourites move apart as far as there's room, and the list of all of them shows whole columns at every size, and more lines on a tall island.
 - **An icon made for macOS 26 and 27.** It has layers and glass edges now, and goes along when you choose dark, clear or tinted icons. Before, macOS put it, small, into a grey box.
 - **Sharper small pictures:** app icons and covers beside the notch keep their fine lines, whatever the display.
-- **Fixed:** the hours on the weather widget said “03” where the clock has twelve hours.
+- **Fixed:** a thin line ran through the first button of a row at some sizes, easiest to see on the white “All” in Clipboard. The hours on the weather widget said “03” where the clock has twelve hours.
 
 ## 12.0, build 74
 

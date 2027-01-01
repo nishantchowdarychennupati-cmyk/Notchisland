@@ -814,9 +814,9 @@ struct SearchView: View {
                 .frame(height: state.height)
                 // With more below, it fades out there instead of ending in the middle of a word.
                 .mask {
-                    VStack(spacing: 0) {
-                        Color.black
-                        LinearGradient(colors: [.black, .black.opacity(Self.overflows(state) ? 0 : 1)], startPoint: .top, endPoint: .bottom).frame(height: 20)
+                    ZStack(alignment: .bottom) {
+                        Color.black.padding(.bottom, 17.5)
+                        LinearGradient(stops: [.init(color: .black, location: 0.15), .init(color: .black.opacity(Self.overflows(state) ? 0 : 1), location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 20)
                     }
                 }
                 // (Not for the pointer: a list that moves away from under it is hard to hit.)

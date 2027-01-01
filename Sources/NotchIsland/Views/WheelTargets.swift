@@ -104,11 +104,16 @@ struct SideScroller<Content: View>: View {
                     if right != hasRight { hasRight = right }
                 })
         }
+        // (The middle reaches under both ends. Side by side they'd leave a hairline through whatever lies there, at every size
+        // where their edges fall between two pixels.)
         .mask {
-            HStack(spacing: 0) {
-                end(.leading, goesOn: hasLeft)
-                Color.black
-                end(.trailing, goesOn: hasRight)
+            ZStack {
+                Color.black.padding(.horizontal, 17.5)
+                HStack(spacing: 0) {
+                    end(.leading, goesOn: hasLeft)
+                    Spacer(minLength: 0)
+                    end(.trailing, goesOn: hasRight)
+                }
             }
         }
         .overlay(alignment: .leading) {
@@ -121,7 +126,7 @@ struct SideScroller<Content: View>: View {
     }
 
     private func end(_ side: UnitPoint, goesOn: Bool) -> some View {
-        LinearGradient(colors: [.clear, .black], startPoint: side, endPoint: side == .leading ? .trailing : .leading)
+        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.85)], startPoint: side, endPoint: side == .leading ? .trailing : .leading)
             .overlay(Color.black.opacity(goesOn ? 0 : 1))
             .frame(width: 20)
             .animation(Motion.quick, value: goesOn)
