@@ -1278,6 +1278,25 @@ if part=='turns':
         mouse('key',126); time.sleep(.25)
         if n in (5,9,13): time.sleep(.5); shot('turns-search-up%d'%n,(W//2-420,0,840,560))
     mouse('key',53); time.sleep(1)
+if part=='turnlog':
+    # With a build that writes down what the list does: does it stay where it belongs with the pointer over it while the island opens, and does the rubber band come home?
+    sup=HOME+'/Library/Application Support/NotchIsland'; os.makedirs(sup,exist_ok=True)
+    def areas(): return [[float(x) for x in re.findall(r'-?\d+\.\d+',l)] for l in run('./ui','scrolls',pid()).splitlines() if l.startswith('area')]
+    def todo(a): return max((x for x in a if x[2]<W and x[3]>20),key=lambda x:x[0],default=None)
+    at=lambda what: say('%.3f %s'%(time.time(),what))
+    for (w,h) in ((600,112),(820,140),(1160,230)):
+        quit(); json.dump(dict(scratchpad='\n'.join('Line %d of the scratchpad'%i for i in range(1,40)),todos=[dict(id='%08X-0000-0000-0000-000000000001'%i,text='Thing %d'%(i+1),done=False,created=788000000-i) for i in range(40)]),open(sup+'/notes.json','w'))
+        full(w,h); away()
+        at('%dx%d open'%(w,h)); url('notchisland://open?tab=notes'); time.sleep(1.5); a=todo(areas()); x,y=a[0]+a[2]/2,a[1]+a[3]/2; up=lambda: (todo(areas()) or [0]*9)[8]
+        mouse('move',x,y,.15); time.sleep(.6); at('at the top: %.1f'%up())
+        box=(int(a[0])-12,int(a[1])-34,int(a[2])+24,int(min(a[3],120))+44)
+        film('rubber-%d'%w,5,lambda:[mouse('fingers',0,90,.4),time.sleep(.9),mouse('fingers',0,160,.5),time.sleep(.9)],box); run('./frames','shots/rubber-%d.mov'%w,'shots/film-rubber-%d.png'%w,'0.8','3.2','60','10','1',t=80)
+        for n in range(3):
+            at('fingers down'); mouse('fingers',0,-60,.4); time.sleep(.7); at('   %.1f'%up()); at('fingers back'); mouse('fingers',0,240,.4); time.sleep(1); at('   %.1f'%up())
+        at('fingers to the end'); mouse('fingers',0,-1500,.6); time.sleep(1); at('   %.1f'%up()); at('wheel back'); mouse('wheel',5,40); time.sleep(.6); at('   %.1f'%up())
+        for n in range(6):
+            at('close'); url('notchisland://close'); time.sleep(1.2); at('open, pointer over it'); url('notchisland://open?tab=notes'); time.sleep(1.4); at('   %.1f'%up())
+    os.remove(sup+'/notes.json')
 if part=='lists':
     # Does every list start at its top? The first row against the title above it, at each size, when the page comes up, when you come back to it and when the island opens again.
     sup=HOME+'/Library/Application Support/NotchIsland'; os.makedirs(sup,exist_ok=True); BOX=(W//2-680,0,1360,500)

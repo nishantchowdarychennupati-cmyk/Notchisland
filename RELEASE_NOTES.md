@@ -9,7 +9,7 @@ First launch: the app isn't notarized, so macOS stops it. Click **Done** (not �
 - **Timer, stopwatch and focus sessions, redrawn.** The ring, the buttons and the card stay where they are, whether something runs or not. A running timer has +1 and +5 minutes and says when it rings; a focus session shows its rounds and what comes next; the stopwatch has its laps, the fastest in green and the slowest in red. Start one by voice or from Search, and the page shows it.
 - **Long titles glide past,** as on the iPhone, instead of ending in “…”.
 - **Two fingers along the tabs:** the name at the right changes together with the icon that lights up, no longer one icon later. At either end the row gives a little.
-- **Fixed: lists that began too high, and rows too far to the left.** While the island opened, macOS moved everything that scrolls a little further with each frame, until the first line or the first card was cut off. Now they stay where they are.
+- **Fixed: lists that began too high, and rows too far to the left.** While the island opened, macOS moved everything that scrolls a little further with each frame, until the first line or the first card was cut off. Now they stay where they are. And a list that’s pulled past its end always springs all the way back; it could hang a few pixels short and take no notice of the wheel.
 - **Pages that wait for a permission** look like all the others: one sentence and one button. Your day on the Music page and the Dashboard asks for the calendar with one click.
 - **The explanations in Settings** name the pages and buttons as they're called now, and the list at the left goes along when a page is opened from somewhere else.
 
