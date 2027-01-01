@@ -194,12 +194,12 @@ The source also comes as text files, one for each part:
 
 | File | What's in it | Lines |
 |---|---|---|
-| `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 11,268 |
+| `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 11,288 |
 | `02-island-views.txt` | How the island, its alerts, the ring and the welcome look and move | 7,324 |
-| `03-modules.txt` | The 21 modules | 6,921 |
+| `03-modules.txt` | The 21 modules | 6,923 |
 | `04-model.txt` | Timers, words and sums, notes, the ring's state, conversions as the island sees them | 3,564 |
-| `05-services.txt` | Music, calendar, clipboard, capture, sound, system, everything that talks to macOS or the internet | 13,202 |
+| `05-services.txt` | Music, calendar, clipboard, capture, sound, system, everything that talks to macOS or the internet | 13,215 |
 | `06-converter.txt` | Formats, pictures, PDFs, documents, films, MP3, speech, archives, fonts | 8,456 |
 | `07-settings.txt` | The settings window | 3,929 |
 | `08-desk.txt` | Desk display, widgets, record rooms, paper, breaks, jobs | 6,902 |
-| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 2,637 |
+| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 2,640 |

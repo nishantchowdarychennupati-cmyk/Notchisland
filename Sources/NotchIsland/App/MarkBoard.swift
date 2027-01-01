@@ -358,6 +358,8 @@ private struct DrawnMark: View, Equatable {
 struct MarkPointer: View {
     @ObservedObject var marking: Marking
     @ObservedObject var hand: Marking.Hand
+    /// (Handed in, so that the handles go along when the arrow keys move what's chosen: that changes nothing but the picture.)
+    let marks: [Mark]
     let stage: Marking.Stage
     @State private var shape = Marking.Shape.cross
     static let margin: CGFloat = 16
@@ -383,7 +385,7 @@ struct MarkPointer: View {
             // (On top of it, and not beside it in a stack: the handles count from the corner of the whole picture, and of a cropped one
             // that's far more than you see. They mustn't push the area under the pointer away. Nor show where nobody can reach them.)
             .overlay(alignment: .topLeading) {
-                if let mark = hand.mark ?? marking.chosenMark, marking.typing == nil { Handles(mark: mark, frame: stage.frame).offset(x: origin.x, y: origin.y).allowsHitTesting(false) }
+                if let mark = hand.mark ?? marks.first(where: { $0.id == marking.chosen }), marking.typing == nil { Handles(mark: mark, frame: stage.frame).offset(x: origin.x, y: origin.y).allowsHitTesting(false) }
             }
             .clipped()
             .overlay(alignment: .topLeading) { if let typing = marking.typing { field(typing) } }

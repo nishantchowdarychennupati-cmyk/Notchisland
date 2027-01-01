@@ -324,7 +324,7 @@ private struct PhotoEditorView: View {
                             .clipShape(RoundedRectangle(cornerRadius: isCropping ? 0 : 6, style: .continuous))
                             .shadow(color: .black.opacity(0.5), radius: 24, y: 10)
                             .overlay { if isCropping { CropFrame(editor: editor, ratio: ratio.map { $0 * Double(whole.height / whole.width) }) } }
-                            .overlay { if side == .marks { MarkPointer(marking: marking, hand: marking.hand, stage: stage).opacity(editor.isComparing ? 0 : 1) } }
+                            .overlay { if side == .marks { MarkPointer(marking: marking, hand: marking.hand, marks: edits.marks, stage: stage).opacity(editor.isComparing ? 0 : 1) } }
                             .animation(.spring(response: 0.36, dampingFraction: 0.86), value: side)
                             .animation(.spring(response: 0.36, dampingFraction: 0.86), value: editor.edits.scale)
                     } else if editor.isBroken { Label("This photo can’t be read", systemImage: "exclamationmark.triangle.fill").font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.7)) } else { ProgressView().controlSize(.large) }

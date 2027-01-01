@@ -1864,12 +1864,13 @@ if part=='over':
     # The new one dragged over the old one while that still runs, as most people do it: what does Finder say?
     run('hdiutil','detach','-force','/Volumes/NotchIsland'); run('hdiutil','attach','ci/Trial.dmg'); start(); old=pid(); say('runs',old,about(APP))
     say('Finder:',run('osascript','-e','tell application "Finder" to duplicate item "NotchIsland.app" of disk "NotchIsland" to (path to applications folder) with replacing',t=40)); time.sleep(1); shot('over-script'); say('still runs',pid()==old,about(APP))
-    # The same by hand: both windows side by side, and the icon carried over.
-    run('osascript','-e','tell application "Finder"\nclose every window\nopen disk "NotchIsland"\nset a to make new Finder window to (path to applications folder)\nset current view of a to icon view\nset bounds of a to {60,420,800,900}\nend tell'); time.sleep(2.5); shot('over-0')
-    w=[l.split('\t') for l in run('./ui','windows',run('pgrep','-x','Finder').split('\n')[0]).splitlines()]; say(w)
-    place=run('osascript','-e','tell application "Finder"\nset w to first window whose name is "NotchIsland"\nset p to position of item "NotchIsland.app" of w\nset b to bounds of w\nreturn ((item 1 of p) as text) & "," & (item 2 of p) & "," & (item 1 of b) & "," & (item 2 of b) & "," & (item 3 of b) & "," & (item 4 of b)\nend tell'); say('icon at',place)
+    # The same by hand: in the disk image's own window, from the app's icon to the one of Applications beside it.
+    run('osascript','-e','tell application "Finder"\nclose every window\nactivate\nopen disk "NotchIsland"\nend tell'); time.sleep(2.5); shot('over-0')
+    place=run('osascript','-e','tell application "Finder"\nset w to first window whose name is "NotchIsland"\nset p to position of item "NotchIsland.app" of w\nset q to position of item "Applications" of w\nset b to bounds of w\nreturn ((item 1 of p) as text) & "," & (item 2 of p) & "," & (item 1 of q) & "," & (item 2 of q) & "," & (item 1 of b) & "," & (item 2 of b)\nend tell'); say('icons at',place)
     try:
-        x,y,l,o,r,u=[int(float(v)) for v in place.split(',')]; X,Y=l+x,o+28+y; mouse('move',X,Y,.3); mouse('drag',430-X,800-Y,1.6); time.sleep(3); shot('over-1'); say('asked:',[l for l in run('./ui','tree',run('pgrep','-x','Finder').split('\n')[0],'6',t=30).splitlines() if 'NotchIsland' in l or 'eplace' in l or 'open' in l][:12])
-        mouse('key',36); time.sleep(3); shot('over-2')
+        x,y,X,Y,l,o=[int(float(v)) for v in place.split(',')]; mouse('move',l+x,o+28+y,.3); mouse('drag',X-x,Y-y,1.6)
+        for i in range(1,4):
+            time.sleep(2.5); shot('over-%d'%i); say('asked:',[l for l in run('./ui','tree',run('pgrep','-x','Finder').split('\n')[0],'6',t=30).splitlines() if 'MenuItem' not in l and ('NotchIsland' in l or 'eplace' in l or 'open' in l)][:12])
+            mouse('key',36)
     except ValueError: pass
     say('in the end: runs',pid(),'was',old,about(APP))
