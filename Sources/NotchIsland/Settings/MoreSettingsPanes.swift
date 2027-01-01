@@ -10,7 +10,7 @@ struct ThemesSection: View {
 
     var body: some View {
         Section {
-            SideScroller(spacing: 10) {
+            SideScroller(spacing: 10, isLong: true) {
                 ForEach(themes.all) { theme in
                     ThemeCard(theme: theme) { themes.apply(theme) }
                         .contextMenu {

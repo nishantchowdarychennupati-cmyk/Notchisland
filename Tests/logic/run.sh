@@ -22,7 +22,7 @@ open(out,'w').write('import Foundation\nenum Questions {\n'+part(q,'    private 
 P
               ;;
     search)   cp $S/Model/{SearchThinking,QuickThinking}.swift $2/;;
-    apps)     cp $S/Model/{HeldKey,MenuKeys,Leftovers,InstallRules}.swift $2/;;
+    apps)     cp $S/Model/{HeldKey,MenuKeys,Leftovers,InstallRules,NameLines}.swift $2/;;
     marks)    for f in Marks PhotoEdits; do sed 's/^import CoreGraphics$//' $S/Convert/$f.swift > $2/$f.swift; done;;
     claude)   for f in AgentMonitor AgentQuestions; do plain $S/Services/$f.swift > $2/$f.swift; done;;
     convert)  for f in Tree TreeYAML TreeTOML DataTable Spreadsheet MiniZip Subtitles Prose ProseMarkdown ProseHTML ProseWord ProseBook ProsePages OfficePage Stretches MP3Encoder MP3Tables; do

@@ -268,6 +268,9 @@ private final class Spindle {
 
 /// A room with your record on. Everything that moves is handed to the window server.
 struct RecordRoom: NSViewRepresentable {
+    /// Makes what the first one needs, which takes a moment. (Not on the main queue.)
+    static func warmUp() { Room.warmUp() }
+
     let scene: String
     let cover: NSImage?
     let recent: [NSImage]
@@ -803,6 +806,8 @@ struct RecordRoom: NSViewRepresentable {
             }
             c.setBlendMode(.clear); c.fillEllipse(in: CGRect(x: -134, y: -134, width: 268, height: 268))
         }
+
+        static func warmUp() { _ = (keepOff, streaks) }
 
         /// Everything but the side of the record the arm is on.
         private static let keepOff: CGImage? = soft(RoomPainter.draw(256, 256) { c in

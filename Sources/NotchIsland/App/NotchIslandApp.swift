@@ -45,7 +45,8 @@ enum NotchIslandApp {
             item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "z", with: .shift), .separator(),
             item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"), item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Paste and Match Style", #selector(NSTextView.pasteAsPlainText(_:)), "v", with: [.option, .shift]),
-            item("Delete", #selector(NSText.delete(_:))), item("Select All", #selector(NSText.selectAll(_:)), "a")
+            item("Delete", #selector(NSText.delete(_:))), item("Select All", #selector(NSText.selectAll(_:)), "a"),
+            .separator(), item("Search Settings", #selector(AppDelegate.searchSettings), "f", delegate)
         ])
         // (macOS adds what it can do with windows, and those that are open.)
         app.windowsMenu = add("Window", [
@@ -57,7 +58,7 @@ enum NotchIslandApp {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate, NSMenuItemValidation {
     private lazy var model = IslandModel()
     private var controller: IslandWindowController?
     private var lockScreen: LockScreenController?
@@ -104,7 +105,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         PaperScreen.shared.$s.map(\.hotKeys).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in self?.registerPaperKeys(on) }.store(in: &deskCancellables)
         scenes = SceneKeeper(model: model)
         // So the Controls tab knows how things are the first time it opens.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.model.switches.refresh() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            self?.model.switches.refresh()
+            _ = LaunchAtLogin.shared
+        }
         finderServices = FinderServices(model: model)
         notchMask = NotchMask()
         let warmer = TabWarmer(model: model)
@@ -363,6 +367,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc func openAbout() { model.openSettings(at: .about) }
+
+    /// ⌘F, as in System Settings.
+    @objc func searchSettings() {
+        func field(in view: NSView?) -> NSSearchField? {
+            guard let view, !view.isHidden else { return nil }
+            return view as? NSSearchField ?? view.subviews.lazy.compactMap { field(in: $0) }.first
+        }
+        // (From the window's outermost view: on some versions of macOS the field sits in the title bar.)
+        if let window = settingsWindow, let field = field(in: window.contentView?.superview) { window.makeFirstResponder(field) }
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action != #selector(searchSettings) || settingsWindow?.isKeyWindow == true
+    }
 
     // MARK: - Welcome guide
 
@@ -659,17 +677,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 }
 
 /// Wraps SMAppService so SwiftUI can bind a toggle to it.
+/// (macOS takes up to a third of a second to say whether it's on. So that's asked in the background, and not every time a page
+/// with the switch is drawn.)
 final class LaunchAtLogin: ObservableObject {
     static let shared = LaunchAtLogin()
+    @Published private var isOn = false
+    private let queue = DispatchQueue(label: "notchisland.login", qos: .userInitiated)
+
+    private init() { refresh() }
+
+    /// It can be changed in System Settings, too.
+    func refresh() {
+        queue.async { [weak self] in
+            let now = SMAppService.mainApp.status == .enabled
+            DispatchQueue.main.async { if let self, self.isOn != now { self.isOn = now } }
+        }
+    }
 
     var isEnabled: Bool {
-        get { SMAppService.mainApp.status == .enabled }
+        get { isOn }
         set {
-            objectWillChange.send()
-            do {
-                if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-            } catch {
-                NSLog("NotchIsland: launch-at-login change failed: \(error)")
+            isOn = newValue
+            queue.async { [weak self] in
+                do {
+                    if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                } catch {
+                    NSLog("NotchIsland: launch-at-login change failed: \(error)")
+                }
+                // (What has come of it.)
+                self?.refresh()
             }
         }
     }

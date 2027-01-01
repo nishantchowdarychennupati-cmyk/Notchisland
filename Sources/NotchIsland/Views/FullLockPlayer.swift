@@ -326,6 +326,9 @@ private struct ArmTube: Shape {
 
 /// The record itself. The window server turns the label on its own, so it costs the app nothing.
 struct RecordView: NSViewRepresentable {
+    /// Makes the grooves, which takes a moment the first time. (Not on the main queue.)
+    static func warmUp() { Record.warmUp() }
+
     let image: NSImage?
     let playing: Bool
     let restsWhenHidden: Bool
@@ -450,6 +453,8 @@ struct RecordView: NSViewRepresentable {
                 label.timeOffset = now
             }
         }
+
+        static func warmUp() { _ = grooves }
 
         /// Black vinyl with fine grooves, a smooth edge, and gaps between the tracks. Drawn once.
         private static let grooves: CGImage? = {

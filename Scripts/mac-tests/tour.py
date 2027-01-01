@@ -1876,9 +1876,11 @@ if part=='favs':
     # Names of apps: of a few favourites, far enough apart to be read, and in the list of all of them, in whole columns at every size.
     U='/System/Applications/Utilities/'; A='/System/Applications/'; say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion'))
     many=[A+'System Settings.app',U+'Activity Monitor.app',A+'Calculator.app',U+'System Information.app',A+'TextEdit.app',U+'Audio MIDI Setup.app',A+'Notes.app',U+'Disk Utility.app',U+'Terminal.app']
-    for w,h in ((600,112),(820,140)):
-        for n in (3,5,7,9):
+    for w,h in ((460,100),(600,112),(820,140),(1160,230)):
+        for n in (3,5,7,9) if w in (600,820) else (9,):
             full(w,h,pinnedApps=many[:n]); away(); url('notchisland://open?tab=apps'); time.sleep(1.4); ui('press','^Favourites'); time.sleep(.9); shot('favs-%d-%d'%(w,n),(W//2-w//2-40,0,w+80,h+80))
+        # (The pointer on one of nine: does what swells stay on its card?)
+        mouse('move',W//2+w*.1,h*.5,.2); time.sleep(.6); shot('favs-swell-%d'%w,(W//2-w//2-40,0,w+80,h+80))
     x=W//2+40; mouse('move',x,100,.2); time.sleep(.5); shot('favs-swell',(W//2-450,0,900,220)); mouse('move',x+60,100,.2); time.sleep(.5); shot('favs-swell-2',(W//2-450,0,900,220))
     for w,h in ((460,100),(600,112),(700,100),(820,140),(960,180),(1160,230),(1300,400)):
         full(w,h); away(); url('notchisland://open?tab=apps'); time.sleep(1.4); ui('press','^All Apps'); time.sleep(1.2); shot('favs-all-%d'%w,(W//2-w//2-20,0,w+40,h+70))
@@ -1944,3 +1946,68 @@ if part=='polish':
     say('marked',marked())
     for n in ('Large','Small','Huge','Standard'): r=ui('press','^%s$'%n)[-60:]; time.sleep(.9); say(n,r,size(),marked())
     start(expandedWidth=700,contentHeight=150); url('notchisland://settings?page=appearance'); time.sleep(1.5); window('p-own'); say('of its own',size(),marked()); say(ui('press','^Small$')[-60:]); time.sleep(.9); window('p-own-small'); say('then',size(),marked())
+if part in ('clicked','clickedold'):
+    # The settings used by hand: every row of the list clicked, then several quickly one after another, then the arrow keys. The page has to be the one that's marked, and the mark has to come before the page. (`clickedold`: the same with the older app, ci/old.dmg.)
+    if part=='clickedold': quit(); run('mkdir','-p','/tmp/old'); run('hdiutil','attach','-nobrowse','-mountpoint','/tmp/old','ci/old.dmg'); run('rm','-rf',APP); run('ditto','/tmp/old/NotchIsland.app',APP)
+    o='old-' if part=='clickedold' else ''; t0=time.time(); at=lambda: '%5.1f'%(time.time()-t0)
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion'),'cores',os.cpu_count(),'load',os.getloadavg()); start(expandedWidth=820,contentHeight=140); url('notchisland://settings?page=home'); time.sleep(2)
+    say('size:',run('osascript','-e','tell application "System Events" to tell process "NotchIsland" to set size of window 1 to {900, 860}','-e','tell application "System Events" to tell process "NotchIsland" to set position of window 1 to {300, 40}')); time.sleep(.6)
+    def spots():
+        out=[]
+        for l in ui('spots').splitlines():
+            p=l.split('\t')
+            if len(p)==2 and ' ' in p[1]: a,b=p[1].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; out.append((p[0],x,y,w,h))
+        return out
+    subjects=['Overview','Permissions','Look','Modules','Live Activities','Mouse & Keys','Music','Files & Convert','Clipboard','Time & Weather','Voice & Shortcuts','Capture & Camera','Window Snap','Code & Jobs','Lock Screen','Desk Display','Paper & Breaks','General']
+    def side(): return {t:(x+w/2,y+h/2) for t,x,y,w,h in spots() if x<300+214 and t in subjects}
+    def head():
+        # (Only the page itself; the island hangs from the top of the screen.)
+        s=[(y,t) for t,x,y,w,h in spots() if x>=300+200 and 40<=y<40+150 and h<90]; return next((n for n in subjects if any(t.startswith(n) for y,t in s)),[t[:30] for y,t in sorted(s)][:3])
+    def click(at,settle=0): mouse('move',at[0],at[1],.06); mouse('click'); time.sleep(settle)
+    rows=side(); say(at(),len(rows),'rows',[n for n in subjects if n not in rows]); wrong=[]
+    for n in subjects[::-1]:
+        if n not in rows: continue
+        b=subprocess.Popen(['./beat',pid(),'1.5'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); time.sleep(.2); click(rows[n]); r=b.communicate(timeout=60)[0]; m=re.search(r'longest (\d+) ms',r); h=head()
+        if h!=n: wrong.append((n,h))
+        say(at(),'%-18s longest %5s ms | page'%(n,m[1] if m else '?'),h)
+    say('wrong pages:',wrong)
+    for n in ('Look','General','Clipboard'):
+        click(rows[n])
+        for k,w in enumerate((.2,.6,1.6)): time.sleep(w); window(o+'after-%s-%d'%(n,k))
+        say(at(),n,'→',head())
+    for k,burst in enumerate((['Look','Modules','Live Activities','Mouse & Keys','Music'],['General','Desk Display','Lock Screen','Clipboard'],['Lock Screen','Desk Display'])):
+        for n in burst: click(rows[n])
+        time.sleep(2.5); say(at(),'quickly',burst,'→',head()); window(o+'quick-%d'%k)
+    click(rows['Overview'],1); say('the keyboard is with:',ui('focus'))
+    for k in range(9): mouse('key',125)
+    time.sleep(2.5); say(at(),'nine times down →',head(),'| the keyboard is with:',ui('focus')); window(o+'down-9')
+    for k in range(4): mouse('key',126); time.sleep(.25)
+    time.sleep(2); say(at(),'four up →',head()); window(o+'up-4')
+    WIN=(300,40,900,860); click(rows['Overview'],1)
+    film(o+'rows',6,lambda:[click(rows[n],1.3) for n in ('Look','Desk Display','General')],WIN); strip(o+'rows',nth=(0,1,2,3),seconds=.7,count=14,cols=5,scale='0.42',lead=.08)
+    # The tabs of a page, and the search field.
+    click(rows['General'],1.2); say(ui('press','^About$')); time.sleep(1.2); say(at(),'tab About →',head()); window(o+'tab-about'); say(ui('press','^General$')); time.sleep(1.2); say(at(),'tab General →',head())
+    mouse('key',3,'m'); time.sleep(.5); mouse('type','teleprompter'); time.sleep(1.8); say(at(),'⌘F teleprompter →',head()); window(o+'searched')
+if part=='paneled':
+    # How long the main thread takes while the settings are used: every page opened for the first time and once more, and everything that redraws a lot on the heavy ones. Each slow step leaves a sample of what it did.
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); start(expandedWidth=820,contentHeight=140); url('notchisland://settings?page=home'); time.sleep(2)
+    run('osascript','-e','tell application "System Events" to tell process "NotchIsland" to set size of window 1 to {900, 860}'); time.sleep(.6); slow=[]
+    def step(name,act,sec=1.6,keep=250):
+        f='/tmp/sample-%s.txt'%re.sub(r'[^a-zA-Z0-9]+','-',name); s=subprocess.Popen(['sample',pid(),str(sec),'10','-mayDie','-file',f],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(.1)
+        b=subprocess.Popen(['./beat',pid(),str(sec)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); time.sleep(.2); act(); r=b.communicate(timeout=60)[0]; s.wait(60); m=re.search(r'longest (\d+) ms, over 100 ms: (\d+) \(([\d.]+) s',r)
+        say('%-26s longest %5s ms, over 100 ms: %s times, %s s in all'%(name,m[1],m[2],m[3]) if m else name+' ? '+r[:200])
+        if m and int(m[1])>=keep: run('cp',f,'shots/'); slow.append(name)
+    every=['permissions','appearance','animation','gestures','tabs','activities','media','convert','clipboard','widgets','world','actions','capture','mirror','dropSnap','code','lock','paper','general','integrations','performance','about','desk']
+    def page(g): url('notchisland://settings?page='+g)
+    for g in every: step('first '+g,lambda: page(g))
+    for g in ('home','desk','paper','lock','appearance','desk'): step('again '+g,lambda: page(g),1.3)
+    # On the Desk Display page: another face, a face switched off and on, the size pulled along.
+    def rows(): return [l.split('\t') for l in ui('list').splitlines() if l.count('\t')>=6]
+    def middle(r): x,y=[int(v) for v in r[6].split(' ')[0].split(',')]; w,h=[int(v) for v in r[6].split(' ')[1].split('x')]; return x+w/2,y+h/2
+    b=rows(); say(len(b),'things on the page',[r[1:4] for r in b if r[1] in ('CheckBox','Switch','Slider')][:14])
+    t=next((r for r in b if r[1] in ('CheckBox','Switch') and 'Clock' in r[3]),None)
+    if t: p=middle(t); step('pick another face',lambda:(mouse('move',p[0]-20,p[1]-60,.15),mouse('click'))); window('desk-picked'); step('face off',lambda: ui('press',t[3])); step('face on',lambda: ui('press',t[3]))
+    for g in ('desk','paper'):
+        page(g); time.sleep(1.2); mouse('move',W/2+150,H/2,.1)
+        step('wheel on '+g,lambda: mouse('fingers',0,-900,.8),2.2); step('wheel back on '+g,lambda: mouse('fingers',0,900,.8),2.2)
+    say('slow:',slow)

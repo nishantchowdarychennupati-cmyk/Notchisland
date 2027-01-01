@@ -9,7 +9,7 @@ AXUIElementSetMessagingTimeout(app, 3)
 func get(_ e: AXUIElement, _ k: String) -> AnyObject? { var v: AnyObject?; return AXUIElementCopyAttributeValue(e, k as CFString, &v) == .success ? v : nil }
 func frame(_ e: AXUIElement) -> CGRect { var p = CGPoint.zero, s = CGSize.zero; if let v = get(e, kAXPositionAttribute) { AXValueGetValue(v as! AXValue, .cgPoint, &p) }; if let v = get(e, kAXSizeAttribute) { AXValueGetValue(v as! AXValue, .cgSize, &s) }; return CGRect(origin: p, size: s) }
 struct Item { let e: AXUIElement, role: String, label: String, help: String, value: String, on: Bool, box: CGRect, window: String }
-var items: [Item] = [], seen = 0, words: [String] = [], lines: [(words: String, box: CGRect)] = []
+var items: [Item] = [], seen = 0, words: [String] = [], lines: [(words: String, box: CGRect)] = [], heads: [(words: String, box: CGRect)] = []
 var areas: [(box: CGRect, e: AXUIElement)] = []
 let wanted: Set<String> = ["AXButton", "AXMenuButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXSlider", "AXIncrementor", "AXTextField", "AXTextArea", "AXLink", "AXDisclosureTriangle", "AXSwitch"]
 func text(_ e: AXUIElement, _ depth: Int) -> [String] { var out = ["AXDescription", "AXTitle", "AXValue"].compactMap { get(e, $0) as? String }.filter { !$0.isEmpty }; if depth < 3 { for c in get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { out += text(c, depth + 1) } }; return out }
@@ -18,6 +18,7 @@ func walk(_ e: AXUIElement, _ depth: Int, _ window: String) {
     let role = get(e, kAXRoleAttribute) as? String ?? ""
     if role == "AXScrollArea" { areas.append((frame(e), e)) }
     if role == "AXStaticText", let v = get(e, "AXValue") as? String { words.append(v); lines.append((v, frame(e))) }
+    if role == "AXHeading" || role == "AXGroup", let v = ["AXDescription", "AXTitle", "AXValue"].lazy.compactMap({ get(e, $0) as? String }).first(where: { !$0.isEmpty }) { heads.append((v, frame(e))) }
     if wanted.contains(role) {
         let own = ["AXDescription", "AXTitle"].compactMap { get(e, $0) as? String }.filter { !$0.isEmpty }
         items.append(Item(e: e, role: String(role.dropFirst(2)), label: (own.isEmpty ? text(e, 0) : own).joined(separator: " ").prefix(70).description, help: (get(e, kAXHelpAttribute) as? String ?? "").prefix(110).description, value: "\(get(e, "AXValue") ?? "" as AnyObject)".prefix(30).description, on: (get(e, kAXEnabledAttribute) as? Bool) ?? true, box: frame(e), window: window))
@@ -78,6 +79,12 @@ case "place":
     for (r, _) in roots { if let b = find(r, 0) { print("\(b.minX),\(b.minY) \(b.width)x\(b.height)"); exit(0) } }
     print("none: \(a[3])")
 case "list": for (i, x) in items.enumerated() { print("#\(i)\t\(x.role)\t\(x.on ? "" : "off")\t\(x.label)\t\(x.help)\t\(x.value)\t\(Int(x.box.minX)),\(Int(x.box.minY)) \(Int(x.box.width))x\(Int(x.box.height))\t\(x.window)") }
+// What has the keyboard.
+case "focus":
+    guard let e = get(app, kAXFocusedUIElementAttribute) else { print("nothing"); exit(0) }
+    let it = e as! AXUIElement; print(["AXRole", "AXSubrole", "AXDescription", "AXTitle", "AXIdentifier"].compactMap { get(it, $0) as? String }.filter { !$0.isEmpty }.joined(separator: " · "), frame(it))
+// All words and where they are.
+case "spots": for l in lines + heads where l.box.height > 0 { print("\(l.words.replacingOccurrences(of: "\n", with: " "))\t\(Int(l.box.minX)),\(Int(l.box.minY)) \(Int(l.box.width))x\(Int(l.box.height))") }
 case "state": print(roots.map { "[\($0.1) \(Int(frame($0.0).width))x\(Int(frame($0.0).height))]" }.joined()); print(items.map { "\($0.label)=\($0.value)\($0.on ? "" : "·off")" }.joined(separator: ";")); print(words.joined(separator: "|"))
 case "press":
     let what = a[3], hit = what.hasPrefix("#") ? Int(what.dropFirst()).flatMap { items.indices.contains($0) ? items[$0] : nil } : items.first { $0.on && ($0.label.range(of: what, options: [.regularExpression, .caseInsensitive]) != nil || $0.help.range(of: what, options: [.regularExpression, .caseInsensitive]) != nil) }

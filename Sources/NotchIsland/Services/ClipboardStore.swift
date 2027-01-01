@@ -60,7 +60,7 @@ struct ClipItem: Identifiable, Codable, Equatable {
 
 /// Clipboard history. macOS has no clipboard-change notification, so this checks the pasteboard's
 /// change counter (a very cheap call): twice a second while you're at it, so that two copies in quick succession are both kept,
-/// and every few seconds while you're not. It pauses while the screen sleeps.
+/// and once a second while you're not. It pauses while the screen sleeps.
 final class ClipboardStore: ObservableObject {
     @Published private(set) var items: [ClipItem] = []
     @Published private(set) var justCopied: UUID?
@@ -95,11 +95,12 @@ final class ClipboardStore: ObservableObject {
 
     private func lookAgain() {
         let isAway = CGEventType(rawValue: ~0).map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) > 20 } ?? false
-        let t = Timer(timeInterval: isAway ? 2 : 0.5, repeats: false) { [weak self] _ in
+        // (Not more seldom: you come back, copy two things one after the other, and the first would be lost.)
+        let t = Timer(timeInterval: isAway ? 1 : 0.5, repeats: false) { [weak self] _ in
             self?.check()
             self?.lookAgain()
         }
-        t.tolerance = isAway ? 1 : 0.15
+        t.tolerance = isAway ? 0.4 : 0.15
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }

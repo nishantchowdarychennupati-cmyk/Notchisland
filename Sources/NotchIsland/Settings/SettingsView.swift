@@ -213,7 +213,7 @@ struct SettingsView: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
     @ObservedObject private var door = SettingsDoor.shared
-    @State private var pane = SettingsDoor.shared.latest
+    @State private var pane = SettingsDoor.shared.pane ?? SettingsDoor.shared.latest
     @State private var query = ""
     /// The page you were on last, for every subject.
     @State private var last: [String: SettingsPane] = [:]
@@ -243,21 +243,7 @@ struct SettingsView: View {
             // (Last, so nothing around the list can override it: narrower than this and the names are cut off.)
             .navigationSplitViewColumnWidth(min: 200, ideal: 214, max: 260)
         } detail: {
-            let subject = Subject.holding(pane)
-            VStack(spacing: 0) {
-                if pane != .home { PaneHeader(pane: pane, title: subject.title) }
-                if subject.pages.count > 1 {
-                    Picker("Page", selection: $pane) { ForEach(subject.pages, id: \.pane) { Text($0.name).tag($0.pane) } }
-                        .pickerStyle(.segmented).labelsHidden().fixedSize().padding(.top, 8).padding(.bottom, 2)
-                }
-                detail(pane)
-                    .formStyle(.grouped)
-                    .scrollContentBackground(.hidden)
-                    .id(pane)
-                    .transition(.opacity)
-            }
-            .background(PaneBackdrop(color: subject.color))
-            .animation(.easeOut(duration: 0.18), value: pane)
+            PageBeside(pane: $pane) { detail($0) }
         }
         .toggleStyle(.switch)
         .modifier(NoWindowTitle())
@@ -305,6 +291,62 @@ struct SettingsView: View {
         case .dropSnap: DropSnapPane(prefs: prefs)
         case .code: CodePane(model: model, prefs: prefs)
         case .about: AboutPane(updater: model.updater, prefs: prefs)
+        }
+    }
+}
+
+/// The page beside the list. It turns a moment after your click: first that shows in the list, then the page is built, which
+/// takes longer than a click should.
+///
+/// (Which page it is, is kept in here. macOS 26 draws the columns of a split view on their own, and whatever changes around
+/// them without a click or a key only shows in them with the next one.)
+private struct PageBeside<Page: View>: View {
+    @Binding var pane: SettingsPane
+    let page: (SettingsPane) -> Page
+    @State private var shown: SettingsPane
+    @State private var aim = Aim()
+
+    /// Where you want to go: the last click counts.
+    private final class Aim {
+        var page: SettingsPane?
+    }
+
+    init(pane: Binding<SettingsPane>, @ViewBuilder page: @escaping (SettingsPane) -> Page) {
+        _pane = pane
+        self.page = page
+        _shown = State(initialValue: pane.wrappedValue)
+    }
+
+    var body: some View {
+        let subject = Subject.holding(shown)
+        VStack(spacing: 0) {
+            if shown != .home { PaneHeader(pane: shown, title: subject.title) }
+            if subject.pages.count > 1 {
+                Picker("Page", selection: Binding(get: { subject.pages.contains { $0.pane == pane } ? pane : shown }, set: { pane = $0 })) {
+                    ForEach(subject.pages, id: \.pane) { Text($0.name).tag($0.pane) }
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize().padding(.top, 8).padding(.bottom, 2)
+            }
+            page(shown)
+                .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
+                .id(shown)
+                .transition(.opacity)
+        }
+        .background(PaneBackdrop(color: subject.color))
+        .animation(.easeOut(duration: 0.18), value: shown)
+        .onChange(of: pane) { _, new in turn(to: new) }
+    }
+
+    private func turn(to page: SettingsPane) {
+        aim.page = page
+        let turn = { if aim.page == page { shown = page } }
+        // (With a record player on it: its pictures are made first, in the background.)
+        guard page == .lock || page == .desk else { return MainLoop.perform(after: 0.02, turn) }
+        DispatchQueue.global(qos: .userInitiated).async {
+            RecordRoom.warmUp()
+            RecordView.warmUp()
+            MainLoop.perform(turn)
         }
     }
 }
@@ -398,7 +440,7 @@ struct GeneralPane: View {
         Form {
             Section {
                 Toggle("Show the island", isOn: $prefs.islandEnabled)
-                Toggle("Launch at login", isOn: $login.isEnabled)
+                Toggle("Launch at login", isOn: $login.isEnabled).onAppear { login.refresh() }
                 Toggle("Show icon in menu bar", isOn: $prefs.showMenuBarIcon)
                 Toggle("Hide the notch (black menu bar strip)", isOn: $prefs.hideNotch)
                 Toggle("Shortcuts: ⌃⌥V clipboard · ⌃⌥B baskets · ⌃⌥F shelf", isOn: $prefs.droppyHotKeys)

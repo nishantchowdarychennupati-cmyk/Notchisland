@@ -13,10 +13,10 @@ First launch: the app isn't notarized, so macOS stops it. Click **Done** (not �
 - **NotchIsland updates itself.** It looks for new versions where you downloaded this one (your browser has written that on the disk image), asks, fetches it, makes sure that it's complete and by the same maker, and starts again. Nothing has to be dragged or allowed anew.
 - **Calmer to look at:** dark words on bright buttons, one kind of remove button in Settings, the ready-made size you have is marked there, lists that end cleanly, a Search list that fades where there's more below, and a tick when the ring is done.
 - **Copied pictures fill their card,** and you can tell at a glance which one it is. Before, they sat tiny in the middle, and on a small island a tall one reached over the edge. Pages with pictures have them at once when they open again.
-- **Names of apps in full.** In Apps, favourites move apart as far as there's room, and the list of all of them shows whole columns at every size, and more lines on a tall island.
+- **Names of apps in full.** In Apps, favourites move apart as far as there's room, and a long name takes two lines. The list of all of them shows whole columns at every size, and more lines on a tall island.
 - **An icon made for macOS 26 and 27.** It has layers and glass edges now, and goes along when you choose dark, clear or tinted icons. Before, macOS put it, small, into a grey box.
 - **Sharper small pictures:** app icons and covers beside the notch keep their fine lines, whatever the display.
-- **Fixed:** a thin line ran through the first button of a row at some sizes, easiest to see on the white “All” in Clipboard. The hours on the weather widget said “03” where the clock has twelve hours.
+- **Fixed:** a thin line ran through the first button of a row at some sizes, easiest to see on the white “All” in Clipboard. Two things copied right after each other are both kept, even if you hadn't touched the Mac for a while. Settings show your click at once and turn to the page right after it, and ⌘F goes to the search field; Desk Display used to hold everything up for two seconds, because it drew all of its displays at the same time. The hours on the weather widget said “03” where the clock has twelve hours.
 
 ## 12.0, build 74
 

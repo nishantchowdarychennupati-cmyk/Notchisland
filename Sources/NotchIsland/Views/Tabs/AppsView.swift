@@ -59,9 +59,10 @@ struct AppsView: View {
             let side = max(min(rows == 1 ? 74 : 52, (geo.size.width - 24) / CGFloat(perRow) - 12, (geo.size.height - 20) / CGFloat(rows) - (rows == 1 ? 34 : 12)), 8)
             // A few of them move apart as far as there's room, so their names can be read in full.
             let step = rows == 1 ? max(min((geo.size.width - 24) / CGFloat(perRow), side + 46), side + 12) : side + 12
+            let isHigh = rows == 1 && apps.contains { AppName.lines($0.name, in: step - 4) != $0.name }
             VStack(spacing: rows == 1 ? 0 : 4) {
                 ForEach(0..<rows, id: \.self) { row in
-                    MagnifyingRow(apps: Array(apps.dropFirst(row * perRow).prefix(perRow)), side: side, step: step, showsNames: rows == 1, shelf: shelf) { launch($0) } onFiles: { open($1, with: $0) }
+                    MagnifyingRow(apps: Array(apps.dropFirst(row * perRow).prefix(perRow)), side: side, step: step, showsNames: rows == 1, isHigh: isHigh, shelf: shelf) { launch($0) } onFiles: { open($1, with: $0) }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -298,6 +299,8 @@ private struct MagnifyingRow: View {
     /// From one icon to the next.
     let step: CGFloat
     let showsNames: Bool
+    /// There's a name in two lines among them: then all are as high as that one.
+    let isHigh: Bool
     @ObservedObject var shelf: AppShelf
     let onLaunch: (AppShelf.Entry) -> Void
     let onFiles: (AppShelf.Entry, [URL]) -> Void
@@ -306,19 +309,24 @@ private struct MagnifyingRow: View {
     var body: some View {
         // (Nothing swells while one is being carried: they're making room for it.)
         let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || shelf.carried != nil
+        // (They swell up from under the first line of their names, all alike.)
+        let ground = isHigh ? UnitPoint(x: 0.5, y: (side + 26) / (side + 39)) : .bottom
         HStack(spacing: 0) {
             ForEach(Array(apps.enumerated()), id: \.element.id) { i, app in
                 let distance = pointer.map { abs((CGFloat(i) + 0.5) * step - $0) / step } ?? 9
                 // A bell: the one under the pointer most, its neighbours a little, the rest not at all.
                 let swell = still ? 0 : exp(-distance * distance / 1.1) * 0.2
-                AppCell(app: app, side: side, isRunning: shelf.running.contains(app.path), shelf: shelf, showsName: showsNames, isCarried: shelf.carried == app.path) { onLaunch(app) } onFiles: { onFiles(app, $0) }
+                AppCell(app: app, side: side, isRunning: shelf.running.contains(app.path), shelf: shelf, showsName: showsNames, nameWidth: step - 4, isCarried: shelf.carried == app.path) { onLaunch(app) } onFiles: { onFiles(app, $0) }
                     // (Only its size changes as the pointer passes, not what's in it.)
                     .equatable()
-                    .scaleEffect(1 + swell, anchor: .bottom)
+                    .frame(height: isHigh ? side + 39 : nil, alignment: .top)
+                    .scaleEffect(1 + swell, anchor: ground)
                     .zIndex(swell)
                     .frame(width: step)
             }
         }
+        // (What swells needs its room above.)
+        .padding(.top, isHigh ? 7 : 0)
         .contentShape(Rectangle())
         .onContinuousHover { phase in
             if case .active(let point) = phase {
@@ -329,23 +337,36 @@ private struct MagnifyingRow: View {
     }
 }
 
-/// The name under an app's icon. Nearly every one can be read in full; a long one is written a little smaller.
+/// The name under an app's icon. Nearly every one can be read in full: a long one takes two lines where there's room for
+/// them, and elsewhere it's written a little smaller.
 struct AppName: View {
     let name: String
+    /// How wide it may be, where there's room for a second line.
+    var width: CGFloat?
 
     var body: some View {
-        Text(name).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.75).allowsTightening(true).foregroundStyle(.white.opacity(0.82))
+        let words = width.map { Self.lines(name, in: $0) } ?? name
+        Text(words).font(.system(size: 11, weight: .medium)).lineLimit(words == name ? 1 : 2).multilineTextAlignment(.center)
+            .minimumScaleFactor(0.75).allowsTightening(true).foregroundStyle(.white.opacity(0.82))
+    }
+
+    /// (With a little room to its neighbours, or two names side by side read like one.)
+    static func lines(_ name: String, in width: CGFloat) -> String {
+        let font = NSFont.systemFont(ofSize: 11, weight: .medium), wide = { (words: String) in (words as NSString).size(withAttributes: [.font: font]).width }
+        return wide(name) <= width - 4 ? name : NameLines.split(name, width: wide)
     }
 }
 
 private struct AppCell: View, Equatable {
-    static func == (a: AppCell, b: AppCell) -> Bool { a.app == b.app && a.side == b.side && a.isRunning == b.isRunning && a.showsName == b.showsName && a.isCarried == b.isCarried }
+    static func == (a: AppCell, b: AppCell) -> Bool { a.app == b.app && a.side == b.side && a.isRunning == b.isRunning && a.showsName == b.showsName && a.nameWidth == b.nameWidth && a.isCarried == b.isCarried }
 
     let app: AppShelf.Entry
     let side: CGFloat
     let isRunning: Bool
     @ObservedObject var shelf: AppShelf
     var showsName = true
+    /// (See AppName.)
+    var nameWidth: CGFloat?
     var isCarried = false
     let action: () -> Void
     let onFiles: ([URL]) -> Void
@@ -361,7 +382,7 @@ private struct AppCell: View, Equatable {
                         SpringKeyframe(0, duration: 0.3, spring: .smooth)
                     }
                     .overlay(alignment: .bottom) { if isRunning { Circle().fill(.white.opacity(0.9)).frame(width: 3.5, height: 3.5).offset(y: 5).transition(.scale) } }
-                if showsName { AppName(name: app.name) }
+                if showsName { AppName(name: app.name, width: nameWidth) }
             }
             // (Names need the room between them.)
             .padding(.horizontal, 2).padding(.vertical, 4)

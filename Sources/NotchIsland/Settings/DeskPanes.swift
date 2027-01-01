@@ -22,6 +22,50 @@ struct MinuteField: View {
 /// A look as it will be on the display, drawn small.
 struct LookPicture: View {
     let model: IslandModel
+    let store: DeskStore
+    let look: DeskLook
+    var night = false
+    var live = false
+
+    var body: some View {
+        Group {
+            if live { LookDrawing(model: model, store: store, look: look, night: night, live: true) } else { StillLook(model: model, store: store, look: look) }
+        }
+        .aspectRatio(1.6, contentMode: .fit).clipped().allowsHitTesting(false)
+    }
+}
+
+/// One of many. It waits for its turn, so that a page full of them opens at once. And while you pull a slider only the big
+/// picture goes along: this one follows when you've let go.
+private struct StillLook: View {
+    let model: IslandModel
+    @ObservedObject var store: DeskStore
+    let look: DeskLook
+    /// The settings it was drawn with.
+    @State private var drawn: DeskStore?
+
+    var body: some View {
+        ZStack {
+            store.paletteColors.back
+            if let drawn { LookDrawing(model: model, store: drawn, look: look).transition(.opacity) }
+        }
+        .task(id: store.s.drawing) {
+            let now = store.s.drawing
+            if let drawn {
+                guard drawn.s != now else { return }
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
+            guard !Task.isCancelled else { return }
+            await Turns.shared.next()
+            guard !Task.isCancelled else { return }
+            withAnimation(drawn == nil ? .easeOut(duration: 0.25) : nil) { drawn = DeskStore(asOf: now) }
+        }
+    }
+}
+
+/// Drawn as large as on a display, then made small.
+private struct LookDrawing: View {
+    let model: IslandModel
     @ObservedObject var store: DeskStore
     let look: DeskLook
     var night = false
@@ -36,7 +80,6 @@ struct LookPicture: View {
                     .frame(width: full.width, height: full.height).environment(\.colorScheme, .dark).scaleEffect(geo.size.width / full.width, anchor: .topLeading)
             }
         }
-        .aspectRatio(1.6, contentMode: .fit).clipped().allowsHitTesting(false)
     }
 }
 
@@ -66,7 +109,7 @@ struct DeskPane: View {
             }
 
             Section {
-                SideScroller(spacing: 12) {
+                SideScroller(spacing: 12, isLong: true) {
                     ForEach(store.s.faces) { item in
                         VStack(spacing: 6) {
                             LookPicture(model: model, store: store, look: item.look).frame(width: 138).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous)).opacity(item.on ? 1 : 0.35)

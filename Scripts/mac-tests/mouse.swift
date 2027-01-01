@@ -51,6 +51,8 @@ case "move": glide(to: CGPoint(x: n(2), y: n(3)), max(n(4), 0.02), .mouseMoved)
 case "key":
     var f: CGEventFlags = []
     if CommandLine.arguments.count > 3 { let m = CommandLine.arguments[3]; if m.contains("c") { f.insert(.maskControl) }; if m.contains("o") { f.insert(.maskAlternate) }; if m.contains("m") { f.insert(.maskCommand) }; if m.contains("s") { f.insert(.maskShift) } }
+    // (As a real keyboard says it of the arrows.)
+    if (123...126).contains(Int(n(2))) { f.formUnion([.maskNumericPad, .maskSecondaryFn]) }
     for down in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(n(2)), keyDown: down)!; e.flags = f; e.post(tap: .cghidEventTap); usleep(40_000) }
     letGo()
 case "holdkey":  // key n(2) held down for n(3) seconds, repeating as a real one does; with "m" ⌘ goes down before it and up after it

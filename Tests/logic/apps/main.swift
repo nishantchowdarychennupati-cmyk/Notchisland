@@ -127,4 +127,11 @@ for (title, app, isTab, wanted) in [("Trains - Memory usage - 15.4 MB", "Google 
     check(got == wanted, "“\(title)” in \(app) is “\(wanted)”, not “\(got)”")
 }
 
+// A long name in two lines: as even as its words allow, and no word is ever broken.
+for (name, lines) in [("System Settings", "System\nSettings"), ("Audio MIDI Setup", "Audio MIDI\nSetup"), ("Bluetooth File Exchange", "Bluetooth\nFile Exchange"), ("Boot Camp Assistant", "Boot Camp\nAssistant"),
+                      ("Xcode", "Xcode"), ("", ""), ("A B", "A\nB"), ("Photoshop", "Photoshop"), ("One two three four five six", "One two three\nfour five six")] {
+    let got = NameLines.split(name) { CGFloat($0.count) }
+    check(got == lines, "“\(name)” is “\(lines)”, not “\(got)”")
+}
+
 print(bad == 0 ? "\(ran) checks" : "\(bad) of \(ran) failed"); exit(bad == 0 ? 0 : 1)

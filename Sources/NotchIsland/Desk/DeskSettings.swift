@@ -304,6 +304,13 @@ struct DeskSettings: Codable, Equatable {
 
     var boards: [DeskBoard] = DeskBoard.fresh
 
+    /// What a picture of a look depends on: everything but which faces are on, and their order.
+    var drawing: DeskSettings {
+        var all = self
+        all.faces = []
+        return all
+    }
+
     /// The pages of the display, in order.
     var pages: [DeskLook] {
         let list = faces.filter(\.on).flatMap { face in [face.look] + face.stars.filter { $0 != face.look } }
@@ -330,6 +337,9 @@ final class DeskStore: ObservableObject {
             if let only = d.object(forKey: "standbyOnlyCharging") as? Bool { s.onBattery = !only }
         }
     }
+
+    /// A copy that stays as it is, for a picture that isn't drawn anew with every step of a slider. (It's never saved.)
+    init(asOf settings: DeskSettings) { s = settings }
 
     private func save() {
         pending?.cancel()
