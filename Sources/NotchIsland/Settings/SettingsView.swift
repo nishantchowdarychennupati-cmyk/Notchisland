@@ -341,6 +341,16 @@ struct SettingsIcon: View {
     }
 }
 
+/// Every symbol gets the same room, so the words of a list stand exactly below each other.
+struct ListLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 7) {
+            configuration.icon.frame(width: 20)
+            configuration.title
+        }
+    }
+}
+
 struct SliderRow: View {
     let title: String
     @Binding var value: Double
@@ -503,6 +513,22 @@ struct AppearancePane: View {
 
     private let swatches = ["#FF9F0A", "#FF375F", "#BF5AF2", "#0A84FF", "#64D2FF", "#30D158", "#FFD60A", "#FFFFFF"]
 
+    private static let own = "Custom"
+
+    /// The ready-made size the island has, or your own.
+    private var readyMade: Binding<String> {
+        Binding(
+            get: { IslandSize.presets.first { Int(prefs.expandedWidth) == Int($0.width) && Int(prefs.contentHeight) == Int($0.height) }?.name ?? Self.own },
+            set: { name in
+                guard let size = IslandSize.presets.first(where: { $0.name == name }) else { return }
+                withAnimation(islandSpring) {
+                    (prefs.expandedWidth, prefs.contentHeight) = (size.width, size.height)
+                    (prefs.mirrorSize, prefs.tpHeight) = (max(size.height * 1.25, 150), max(size.height, 136))
+                }
+            }
+        )
+    }
+
     var body: some View {
         Form {
             Section {
@@ -512,21 +538,12 @@ struct AppearancePane: View {
             }
 
             Section {
-                LabeledContent("Ready-made") {
-                    HStack(spacing: 6) {
-                        ForEach(IslandSize.presets, id: \.name) { size in
-                            let isOn = Int(prefs.expandedWidth) == Int(size.width) && Int(prefs.contentHeight) == Int(size.height)
-                            Button(size.name) {
-                                withAnimation(islandSpring) {
-                                    (prefs.expandedWidth, prefs.contentHeight) = (size.width, size.height)
-                                    (prefs.mirrorSize, prefs.tpHeight) = (max(size.height * 1.25, 150), max(size.height, 136))
-                                }
-                            }
-                            .buttonStyle(.bordered).tint(isOn ? .accentColor : nil)
-                            .accessibilityAddTraits(isOn ? .isSelected : [])
-                        }
-                    }
+                Picker("Ready-made", selection: readyMade) {
+                    ForEach(IslandSize.presets, id: \.name) { Text($0.name).tag($0.name) }
+                    // (Only there while it's a size of your own.)
+                    if readyMade.wrappedValue == Self.own { Text(Self.own).tag(Self.own) }
                 }
+                .pickerStyle(.segmented)
                 SliderRow(title: "Width", value: $prefs.expandedWidth, range: IslandSize.widths) { "\(Int($0)) pt" }
                 SliderRow(title: "Height", value: $prefs.contentHeight, range: IslandSize.heights) { "\(Int($0)) pt" }
                 SliderRow(title: "Height of Camera", value: $prefs.mirrorSize, range: 130...400) { "\(Int($0)) pt" }
@@ -987,7 +1004,7 @@ struct TabsPane: View {
                 ForEach(Array(order.enumerated()), id: \.element) { index, tab in
                     HStack {
                         Toggle(isOn: prefs.binding(for: tab)) {
-                            Label(tab.title, systemImage: tab.symbol)
+                            Label(tab.title, systemImage: tab.symbol).labelStyle(ListLabel())
                         }
                         .disabled(tab == .home)
                         Spacer()
@@ -1080,7 +1097,7 @@ struct ActivitiesPane: View {
                 ForEach(Array(list.enumerated()), id: \.element.key) { index, activity in
                     HStack {
                         Text("\(index + 1)").monospacedDigit().foregroundStyle(.secondary).frame(width: 18)
-                        Label(activity.title, systemImage: activity.symbol)
+                        Label(activity.title, systemImage: activity.symbol).labelStyle(ListLabel())
                         Spacer()
                         Button { model.moveActivity(index, by: -1) } label: { Image(systemName: "chevron.up") }
                             .disabled(index == 0)
@@ -1557,6 +1574,7 @@ struct PerformancePane: View {
                 Label("Background checks pause while the screen is asleep or locked", systemImage: "moon.zzz")
                 Label("Timers use tolerance so macOS can group wake-ups", systemImage: "timer")
             }
+            .labelStyle(ListLabel())
             .foregroundStyle(.secondary)
         }
     }
@@ -1636,6 +1654,7 @@ struct AboutPane: View {
                 Label("Swipe with two fingers to change tabs; drag files onto the notch to shelve them.", systemImage: "hand.draw")
                 Label("Hold ⌘ to reach menu bar items underneath the island.", systemImage: "command")
             }
+            .labelStyle(ListLabel())
             .foregroundStyle(.secondary)
         }
         // (It may just have found out where to look.)

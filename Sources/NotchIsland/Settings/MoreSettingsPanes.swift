@@ -10,21 +10,19 @@ struct ThemesSection: View {
 
     var body: some View {
         Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(themes.all) { theme in
-                        ThemeCard(theme: theme) { themes.apply(theme) }
-                            .contextMenu {
-                                Button("Apply") { themes.apply(theme) }
-                                Button("Export…") { themes.export(theme) }
-                                if !theme.builtIn {
-                                    Divider()
-                                    Button("Delete", role: .destructive) { themes.delete(theme) }
-                                }
+            SideScroller(spacing: 10) {
+                ForEach(themes.all) { theme in
+                    ThemeCard(theme: theme) { themes.apply(theme) }
+                        .contextMenu {
+                            Button("Apply") { themes.apply(theme) }
+                            Button("Export…") { themes.export(theme) }
+                            if !theme.builtIn {
+                                Divider()
+                                Button("Delete", role: .destructive) { themes.delete(theme) }
                             }
-                    }
+                        }
+                        .padding(.vertical, 4)
                 }
-                .padding(.vertical, 4)
             }
             HStack {
                 TextField("Name", text: $newName)

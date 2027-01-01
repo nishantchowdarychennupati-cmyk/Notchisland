@@ -132,6 +132,7 @@ struct SideScroller<Content: View>: View {
         return Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(.white)
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(.black.opacity(0.72)).overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.75)))
                 .contentShape(Circle())

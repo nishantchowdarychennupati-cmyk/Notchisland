@@ -66,21 +66,18 @@ struct DeskPane: View {
             }
 
             Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(store.s.faces) { item in
-                            VStack(spacing: 6) {
-                                LookPicture(model: model, store: store, look: item.look).frame(width: 138).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous)).opacity(item.on ? 1 : 0.35)
-                                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(face == item.face ? Color.accentColor : .primary.opacity(0.12), lineWidth: face == item.face ? 2.5 : 0.75))
-                                    .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { face = item.face } }
-                                    .draggable(item.face.rawValue)
-                                    .dropDestination(for: String.self) { dropped, _ in move(dropped.first, to: item.face) }
-                                HStack(spacing: 5) { Text(item.face.title).font(.system(size: 11.5, weight: .medium)).lineLimit(1); Toggle(item.face.title, isOn: bind(item.face, \.on)).labelsHidden().controlSize(.mini).disabled(item.on && store.s.faces.filter(\.on).count == 1) }
-                            }
-                            .contextMenu { Button("Move Earlier") { shift(item.face, -1) }; Button("Move Later") { shift(item.face, 1) } }
+                SideScroller(spacing: 12) {
+                    ForEach(store.s.faces) { item in
+                        VStack(spacing: 6) {
+                            LookPicture(model: model, store: store, look: item.look).frame(width: 138).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous)).opacity(item.on ? 1 : 0.35)
+                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(face == item.face ? Color.accentColor : .primary.opacity(0.12), lineWidth: face == item.face ? 2.5 : 0.75))
+                                .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { face = item.face } }
+                                .draggable(item.face.rawValue)
+                                .dropDestination(for: String.self) { dropped, _ in move(dropped.first, to: item.face) }
+                            HStack(spacing: 5) { Text(item.face.title).font(.system(size: 11.5, weight: .medium)).lineLimit(1); Toggle(item.face.title, isOn: bind(item.face, \.on)).labelsHidden().controlSize(.mini).disabled(item.on && store.s.faces.filter(\.on).count == 1) }
                         }
+                        .contextMenu { Button("Move Earlier") { shift(item.face, -1) }; Button("Move Later") { shift(item.face, 1) } }
                     }
-                    .padding(3)
                 }
             } header: { Text("Faces") } footer: { Note("Drag to change the order. On the display, swipe sideways for the next face and up or down for another look.") }
 

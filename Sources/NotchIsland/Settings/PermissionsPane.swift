@@ -30,7 +30,7 @@ struct PermissionsPane: View {
                     }
                 }
             } header: {
-                Text("For the most")
+                Text("Needed most")
             } footer: {
                 Note("Press Allow, and a small guide beside System Settings shows what to click. This page notices by itself, and what you’ve allowed stays when NotchIsland is updated.")
             }
