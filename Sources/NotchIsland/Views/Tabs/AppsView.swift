@@ -309,8 +309,9 @@ private struct MagnifyingRow: View {
     var body: some View {
         // (Nothing swells while one is being carried: they're making room for it.)
         let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || shelf.carried != nil
-        // (They swell up from under the first line of their names, all alike.)
-        let ground = isHigh ? UnitPoint(x: 0.5, y: (side + 26) / (side + 39)) : .bottom
+        // Two lines of a name need 28 points (with less, macOS writes them smaller), and 13 are above, between and below. They
+        // swell up from under the first line, all alike.
+        let high = side + 42, ground = isHigh ? UnitPoint(x: 0.5, y: (side + 26) / high) : .bottom
         HStack(spacing: 0) {
             ForEach(Array(apps.enumerated()), id: \.element.id) { i, app in
                 let distance = pointer.map { abs((CGFloat(i) + 0.5) * step - $0) / step } ?? 9
@@ -319,7 +320,7 @@ private struct MagnifyingRow: View {
                 AppCell(app: app, side: side, isRunning: shelf.running.contains(app.path), shelf: shelf, showsName: showsNames, nameWidth: step - 4, isCarried: shelf.carried == app.path) { onLaunch(app) } onFiles: { onFiles(app, $0) }
                     // (Only its size changes as the pointer passes, not what's in it.)
                     .equatable()
-                    .frame(height: isHigh ? side + 39 : nil, alignment: .top)
+                    .frame(height: isHigh ? high : nil, alignment: .top)
                     .scaleEffect(1 + swell, anchor: ground)
                     .zIndex(swell)
                     .frame(width: step)

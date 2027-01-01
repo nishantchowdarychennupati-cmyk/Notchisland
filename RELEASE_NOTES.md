@@ -16,7 +16,7 @@ First launch: the app isn't notarized, so macOS stops it. Click **Done** (not �
 - **Names of apps in full.** In Apps, favourites move apart as far as there's room, and a long name takes two lines. The list of all of them shows whole columns at every size, and more lines on a tall island.
 - **An icon made for macOS 26 and 27.** It has layers and glass edges now, and goes along when you choose dark, clear or tinted icons. Before, macOS put it, small, into a grey box.
 - **Sharper small pictures:** app icons and covers beside the notch keep their fine lines, whatever the display.
-- **Fixed:** a thin line ran through the first button of a row at some sizes, easiest to see on the white “All” in Clipboard. Two things copied right after each other are both kept, even if you hadn't touched the Mac for a while. Settings show your click at once and turn to the page right after it, and ⌘F goes to the search field; Desk Display used to hold everything up for two seconds, because it drew all of its displays at the same time. The hours on the weather widget said “03” where the clock has twelve hours.
+- **Fixed:** a thin line ran through the first button of a row at some sizes, easiest to see on the white “All” in Clipboard. Two things copied right after each other are both kept, even if you hadn't touched the Mac for a while. Settings show your click at once and turn to the page right after it, ⌘F goes to the search field, and the arrow keys go through the list, on macOS 27 too; Desk Display used to hold everything up for two seconds, because it drew all of its displays at the same time. The hours on the weather widget said “03” where the clock has twelve hours.
 
 ## 12.0, build 74
 

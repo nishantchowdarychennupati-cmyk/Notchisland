@@ -1962,8 +1962,9 @@ if part in ('clicked','clickedold'):
     def side(): return {t:(x+w/2,y+h/2) for t,x,y,w,h in spots() if x<300+214 and t in subjects}
     def head():
         # (Only the page itself; the island hangs from the top of the screen.)
-        s=[(y,t) for t,x,y,w,h in spots() if x>=300+200 and 40<=y<40+150 and h<90]; return next((n for n in subjects if any(t.startswith(n) for y,t in s)),[t[:30] for y,t in sorted(s)][:3])
+        s=[(y,t) for t,x,y,w,h in spots() if x>=300+200 and 40<=y<40+150 and h<90]; return next((n for n in subjects if any(t.startswith(n) for y,t in s)),'Overview' if any(t=='NotchIsland' for y,t in s) else [t[:30] for y,t in sorted(s)][:3])
     def click(at,settle=0): mouse('move',at[0],at[1],.06); mouse('click'); time.sleep(settle)
+    mouse('key',125); time.sleep(1.5); say(at(),'just opened, one down →',head(),'| the keyboard is with:',ui('focus'))
     rows=side(); say(at(),len(rows),'rows',[n for n in subjects if n not in rows]); wrong=[]
     for n in subjects[::-1]:
         if n not in rows: continue

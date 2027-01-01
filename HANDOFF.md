@@ -94,6 +94,7 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 18. **While macOS is asking you something, whoever only looks waits too.** `AEDeterminePermissionToAutomateTarget` waits for the answer about Music even with `askUser: false` and even if another app has asked, a script to an app macOS has yet to ask about does so as well, and the first look into the Desktop, Documents or Downloads. So: about the players only in `PermissionCenter.answers`, folders and scripts never on the main thread, and nothing a button needs in the same queue.
 19. **Files and links open with `Front.open(_:)`.** `NSWorkspace.open(_:)` waits until the other app has started, just while the island is closing.
 20. **Windows of its own come forward with `Front.show(_:)`, and whatever floats calls `stays()`.** When the app was active before it had a Dock icon (after a link, from Search, opened again), macOS leaves the menus of the app before it at the top. `show` lets the Dock step in for a blink, and only then brings the window (already there, it would slip behind the others for that blink); of eight ways tried on macOS 15, 26 and 27 it was the only one that worked. `stays()` keeps a panel on screen when the app is hidden: without it ⌘H in the settings takes the island away. When a window closes, `Front.rest()` gives the Dock icon and the menus up only 0.4 s later: ⌘W lights “Window” up, and if the menus went in the middle of that, macOS 15 and 26 brought them back still lit. From the island or Search, a window is only built once they have closed (`IslandModel.afterClosing`): building one takes the main thread for a moment, and the closing would stand still and then jump.
+21. **Settings.** What a column of the split view shows, and what changes it without a click or a key, is kept in that column (`PageBeside`): macOS 26 draws the columns on their own, and a page that was kept around them stayed one click behind. On macOS 27 a list with a search field above it doesn't get the keyboard from a click, so `SettingsWindow` hands it the arrow keys nobody else took. A page with many drawings on it lets them wait for their `Turns`.
 
 **Style.** Comments are short, in plain British English, and say *why*. A new setting is one `@Published var x: T = d { didSet { save(x, "x") } }` plus one line in `load()`; personal data also goes into `personalKeys`. A missing SF Symbol draws nothing, so use `Symbol.first("new.name", "old.name")` when unsure. A button that is only a picture gets `.hint("What it does")`, which also names it for VoiceOver. An empty module says what belongs there and offers the button that gets you there (`EmptyHint`). Shortcuts are registered in `registerHotKeys()`. A new module is a case in `IslandTab` and in `ModuleContent`. When the version changes, change `Info.plist`, `WhatsNewView.version`, `RELEASE_NOTES.md` and the User-Agent in `LyricsService`.
 
@@ -197,10 +198,10 @@ The source also comes as text files, one for each part:
 |---|---|---|
 | `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 11,326 |
 | `02-island-views.txt` | How the island, its alerts, the ring and the welcome look and move | 7,402 |
-| `03-modules.txt` | The 21 modules | 6,965 |
+| `03-modules.txt` | The 21 modules | 6,966 |
 | `04-model.txt` | Timers, words and sums, notes, the ring's state, conversions as the island sees them | 3,581 |
 | `05-services.txt` | Music, calendar, clipboard, capture, sound, system, everything that talks to macOS or the internet | 13,212 |
 | `06-converter.txt` | Formats, pictures, PDFs, documents, films, MP3, speech, archives, fonts | 8,456 |
-| `07-settings.txt` | The settings window | 4,032 |
+| `07-settings.txt` | The settings window | 4,057 |
 | `08-desk.txt` | Desk display, widgets, record rooms, paper, breaks, jobs | 6,917 |
-| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 2,914 |
+| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 2,915 |

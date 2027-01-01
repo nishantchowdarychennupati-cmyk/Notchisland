@@ -338,7 +338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if settingsWindow == nil {
             let hosting = NSHostingController(rootView: SettingsView(model: model, prefs: Preferences.shared))
             hosting.sceneBridgingOptions = [.toolbars]
-            let window = NSWindow(contentViewController: hosting)
+            let window = SettingsWindow(contentViewController: hosting)
             window.title = "NotchIsland Settings"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.toolbarStyle = .unified

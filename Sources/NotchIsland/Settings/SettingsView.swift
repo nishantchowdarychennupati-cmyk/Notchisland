@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -207,6 +208,21 @@ final class SettingsDoor: ObservableObject {
     @Published var pane: SettingsPane?
     /// Where you were when you closed the window.
     var latest = SettingsPane.home
+    /// One row further down the list (1) or up (-1).
+    let step = PassthroughSubject<Int, Never>()
+}
+
+/// The window the settings are in. An arrow key that nothing in it takes comes here, and goes through the list: when it has
+/// just opened, nothing has the keyboard, and on macOS 27 a click doesn't give it to a list with a search field above it.
+final class SettingsWindow: NSWindow {
+    override func keyDown(with event: NSEvent) {
+        let isPlain = event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])
+        switch event.keyCode {
+        case 125 where isPlain: SettingsDoor.shared.step.send(1)
+        case 126 where isPlain: SettingsDoor.shared.step.send(-1)
+        default: super.keyDown(with: event)
+        }
+    }
 }
 
 struct SettingsView: View {
@@ -221,8 +237,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationSplitView {
             ScrollViewReader { sidebar in List(selection: Binding(get: { Subject.holding(pane).id }, set: { id in
-                guard let id, let subject = Subject.all.first(where: { $0.id == id }) else { return }
-                pane = query.isEmpty ? last[id] ?? subject.pages[0].pane : subject.page(for: query) ?? subject.pages[0].pane
+                if let subject = Subject.all.first(where: { $0.id == id }) { open(subject) }
             })) {
                 ForEach(Subject.groups, id: \.title) { group in
                     let found = group.subjects.filter { $0.page(for: query) != nil }
@@ -253,6 +268,16 @@ struct SettingsView: View {
             door.latest = new
         }
         .onReceive(door.$pane) { if let page = $0 { pane = page; DispatchQueue.main.async { door.pane = nil } } }
+        .onReceive(door.step) { step in
+            let rows = Subject.all.filter { $0.page(for: query) != nil }
+            guard let at = rows.firstIndex(where: { $0.id == Subject.holding(pane).id }), rows.indices.contains(at + step) else { return }
+            open(rows[at + step])
+        }
+    }
+
+    /// Its page you were on last, or the one that has what you're searching for.
+    private func open(_ subject: Subject) {
+        pane = query.isEmpty ? last[subject.id] ?? subject.pages[0].pane : subject.page(for: query) ?? subject.pages[0].pane
     }
 
     private func row(_ subject: Subject) -> some View {
