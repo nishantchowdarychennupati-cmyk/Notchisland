@@ -117,19 +117,21 @@ for count in 1...21 { for space in stride(from: 40.0, through: 420, by: 3.5) {
 check(narrowTab == 0, "every tab wide enough: \(narrowTab)"); check(tooWide == 0, "never wider than its space: \(tooWide)"); check(lost == 0, "the marker and its neighbours in view: \(lost)"); check(half == 0, "whole tabs at rest: \(half)"); check(wrong == 0, "what you hit is what you see: \(wrong)"); check(twice == 0, "asked twice, the same: \(twice)"); check(hop <= 0.0501, "glides: \(hop)")
 check(TabRow(count: 9, room: 156.5).shown == 9 && TabRow(count: 11, room: 156.5).shown == 8, "nine fit beside the notch of a small island, of eleven eight do")
 // To the right of the notch: never more than there's room for.
-var over = 0, unnamed = 0
+var over = 0, unnamed = 0, cut = 0
 for full in [75.0, 137] { for short in [60.0, 77] { for badges in [0.0, 14, 33] { for weather in [0.0, 41, 52] { for battery in [0.0, 24] { for percent in [0.0, 38] { for room in stride(from: 104.0, through: 560, by: 0.5) {
-    let w = HeaderPlan.Widths(full: CGFloat(full), short: CGFloat(short), badges: CGFloat(badges), weather: CGFloat(weather), battery: CGFloat(battery), percent: CGFloat(battery == 0 ? 0 : percent)), plan = HeaderPlan.fitting(CGFloat(room), w)
+    let w = HeaderPlan.Widths(full: CGFloat(full), short: CGFloat(short), small: CGFloat(short * 0.79), badges: CGFloat(badges), weather: CGFloat(weather), battery: CGFloat(battery), percent: CGFloat(battery == 0 ? 0 : percent)), plan = HeaderPlan.fitting(CGFloat(room), w)
     if Double(plan.width(w)) > room { over += 1 }
+    // The longest name, as it's written, fits into what's left for it.
+    if plan.nameRoom(CGFloat(room), w) < (plan.name == .full ? w.full : plan.name == .short ? w.short : plan.name == .small ? w.small : 0) { cut += 1 }
     if room > 430, plan.name != .full || !plan.weather || !plan.percent || !plan.search || !plan.pin { unnamed += 1 }
 } } } } } } }
-check(over == 0, "fits: \(over)"); check(unnamed == 0, "with room for everything, everything's there: \(unnamed)")
+check(over == 0, "fits: \(over)"); check(cut == 0, "no name loses its end: \(cut)"); check(unnamed == 0, "with room for everything, everything's there: \(unnamed)")
 // 600 points wide on a MacBook, with the weather and the battery.
-let small = HeaderPlan.fitting(181.5, .init(full: 75, short: 60, weather: 41, battery: 24))
+let small = HeaderPlan.fitting(181.5, .init(full: 75, short: 60, small: 47, weather: 41, battery: 24))
 check(small.name == .short && small.weather && !small.search, "a small island with the weather: \(small)")
 // (As wide as macOS draws them: "Clipboard", "Dashboard" and "Screen Time", beside 28° and the battery.)
-for name in [62.0, 69, 80] { let plan = HeaderPlan.fitting(181.5, .init(full: 137, short: CGFloat(name), weather: 44, battery: 25)); check((plan.name == .short || plan.name == .small) && plan.weather, "no page loses its name on it: \(name), \(plan)") }
-check(HeaderPlan.fitting(240, .init(full: 137, short: 80, weather: 44, battery: 25)).name == .short, "and none is small where there's room")
-let smallPercent = HeaderPlan.fitting(181.5, .init(full: 75, short: 60, weather: 41, battery: 24, percent: 38))
+for room in [179.0, 181.5] { for name in [62.0, 69, 80] { let plan = HeaderPlan.fitting(CGFloat(room), .init(full: 137, short: CGFloat(name), small: (CGFloat(name) * 0.79).rounded(.up), weather: 44, battery: 25)); check((plan.name == .short || plan.name == .small) && plan.weather, "no page loses its name on it: \(room), \(name), \(plan)") } }
+check(HeaderPlan.fitting(240, .init(full: 137, short: 80, small: 63, weather: 44, battery: 25)).name == .short, "and none is small where there's room")
+let smallPercent = HeaderPlan.fitting(181.5, .init(full: 75, short: 60, small: 47, weather: 41, battery: 24, percent: 38))
 check(smallPercent.name == .none && smallPercent.weather && smallPercent.percent && smallPercent.search, "and with the percentage: \(smallPercent)")
 print("\(ran - bad)/\(ran) passed")

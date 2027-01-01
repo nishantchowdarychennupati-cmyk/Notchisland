@@ -76,6 +76,13 @@ case "taps":  // how many keyboard taps the process n(2) has, and whether they'r
     var count: UInt32 = 0; CGGetEventTapList(0, nil, &count); var list = [CGEventTapInformation](repeating: CGEventTapInformation(), count: Int(count) + 4); CGGetEventTapList(UInt32(list.count), &list, &count)
     print(list.prefix(Int(count)).filter { $0.tappingProcess == pid_t(n(2)) }.map { "tap \($0.eventsOfInterest) \($0.enabled ? "on" : "off")" }.joined(separator: ", "), "·")
 case "calm": print("reduce motion", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "reduce transparency", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+case "ua":  // macOS's own display settings (more contrast, less transparency), by the names of its functions: on or off
+    let kit = dlopen("/System/Library/PrivateFrameworks/UniversalAccess.framework/UniversalAccess", RTLD_NOW)
+    for name in a[2].split(separator: ",") where a[2] != "-" {
+        if let function = dlsym(kit, String(name)) { unsafeBitCast(function, to: (@convention(c) (Bool) -> Void).self)(a[3] == "1"); print("called", name, a[3]) } else { print("no", name) }
+    }
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
+    print("contrast", NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast, "less transparency", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
 case "down": post(.leftMouseDown, here); usleep(120_000)
 case "dragto": glide(to: CGPoint(x: n(2), y: n(3)), max(n(4), 0.1), .leftMouseDragged)
 case "up": post(.leftMouseUp, here); usleep(60_000)

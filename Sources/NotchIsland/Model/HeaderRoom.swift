@@ -2,7 +2,7 @@ import Foundation
 
 /// What there's room for to the right of the notch. Nothing there is ever squeezed: what doesn't fit makes way for the rest.
 struct HeaderPlan: Equatable {
-    /// (Small: the short name, and a long one may be drawn a little smaller, which beats having none.)
+    /// (Small: the short name, and a long one is written in smaller letters, which beats having none.)
     enum Name { case full, short, small, none }
     /// The name of the page. Without room for it, it's only there while you point at an icon, in place of the weather and the battery.
     var name: Name
@@ -10,17 +10,19 @@ struct HeaderPlan: Equatable {
 
     /// How wide everything is that could be there. (Nothing: 0.)
     struct Widths: Equatable {
-        /// The longest name of the pages in the row, so what's beside it doesn't come and go with every page.
-        var full: CGFloat, short: CGFloat
+        /// The longest name of the pages in the row, so what's beside it doesn't come and go with every page. (Small: in the
+        /// smallest letters.)
+        var full: CGFloat, short: CGFloat, small: CGFloat
         /// "Keeps awake" and "Focus": always shown while they're on.
         var badges: CGFloat = 0
         var weather: CGFloat = 0, battery: CGFloat = 0, percent: CGFloat = 0
     }
 
-    /// Between two things, between the name and the rest, and the three buttons (the gear's own edge reaches into the margin).
-    static let gap: CGFloat = 8, afterName: CGFloat = 10, button: CGFloat = 27, gear: CGFloat = 21
-    /// How small a name may get.
-    static let smallest: CGFloat = 0.8
+    /// Between two things, and the three buttons (the gear's own edge reaches into the margin).
+    static let gap: CGFloat = 8, button: CGFloat = 27, gear: CGFloat = 21
+    /// The sizes a name may be written in, the biggest that fits. Each one has to be measured: the smaller the letters, the more
+    /// space there is between them, so one that had just been scaled down lost its end ("Screen Ti…").
+    static let sizes: [CGFloat] = Array(stride(from: 13, through: 10, by: -0.25))
 
     /// From everything to next to nothing: the first one that fits is the one.
     private static let choices: [HeaderPlan] = [
@@ -48,10 +50,21 @@ struct HeaderPlan: Equatable {
     }
 
     func width(_ w: Widths) -> CGFloat {
-        let info = [w.badges, weather ? w.weather : 0, w.battery + (percent ? w.percent : 0)].filter { $0 > 0 }
-        let buttons = Self.gear + (search ? Self.button : 0) + (pin ? Self.button : 0)
-        let title = switch name { case .full: w.full; case .short: w.short; case .small: w.short * Self.smallest; case .none: CGFloat(0) }
-        return (title > 0 ? title + Self.afterName : 0) + info.reduce(0) { $0 + $1 + Self.gap } + buttons
+        let title = switch name { case .full: w.full; case .short: w.short; case .small: w.small; case .none: CGFloat(0) }
+        return title + afterName + rest(w) + buttons
+    }
+
+    /// How much of the room is the name's: what all the others leave. (If it's only there in their place, up to the buttons.)
+    func nameRoom(_ room: CGFloat, _ w: Widths) -> CGFloat { room - buttons - (name == .none ? Self.gap : afterName + rest(w)) }
+
+    /// Between the name and the rest. (Small letters get by with less.)
+    var afterName: CGFloat { switch name { case .full, .short: 10; case .small: Self.gap; case .none: 0 } }
+
+    private var buttons: CGFloat { Self.gear + (search ? Self.button : 0) + (pin ? Self.button : 0) }
+
+    private func rest(_ w: Widths) -> CGFloat {
+        let all = [w.badges, weather ? w.weather : 0, w.battery + (percent ? w.percent : 0)].filter { $0 > 0 }
+        return all.reduce(0, +) + CGFloat(max(all.count, 1)) * Self.gap
     }
 }
 

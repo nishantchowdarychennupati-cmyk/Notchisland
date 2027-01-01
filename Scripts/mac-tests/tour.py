@@ -1203,6 +1203,35 @@ if part=='barline':
     url('notchisland://close'); time.sleep(1); quit(); edge('app-gone')
     start(hideNotch=True); edge('app-hides-notch'); start(hideNotch=False); edge('app-shows-notch'); quit()
     macos('plain-again',('-g',BG,'-bool','NO'))
+if part=='barauto':
+    # A dark line along the lower edge of the menu bar: does macOS draw it by itself when the bar hides automatically, or with its contrast settings? Without NotchIsland first, then with it.
+    say(run('sw_vers','-productVersion')); mouse('wallpaper','light'); time.sleep(2); quit(); AX='/System/Library/PrivateFrameworks/UniversalAccess.framework/UniversalAccess'
+    names=run('sh','-c',"dyld_info -exports "+AX+" | grep -iE 'contrast|transparen' | awk '{print $NF}' | tr '\\n' ' '"); say('macOS has:',names[:900]); say('now:',mouse('ua','-').replace('\n',' | '))
+    say('its own list:',run('sh','-c',"defaults read com.apple.universalaccess 2>&1 | grep -iE 'contrast|transparen|exist' | tr '\\n' ' '"))
+    def setter(word): return next((n.lstrip('_') for n in names.split() if re.search(word,n,re.I) and re.search('set',n,re.I) and not re.search('get|notif|observer|default',n,re.I)),'-')
+    def events(s): return run('osascript','-e','tell application "System Events" to tell dock preferences to '+s)
+    def finder(s): return run('osascript','-e','tell application "Finder" to '+s)
+    def edge(n,auto,island=False):
+        if island: mouse('move',W//2-240,60,.1); mouse('move',W//2-240,0,.2); time.sleep(.3); mouse('move',W//2-236,16,.15)
+        elif auto: mouse('move',W*.2,H*.4,.1); mouse('move',W*.2,2,.2); time.sleep(.2); mouse('move',W*.2+3,0,.1)
+        else: away()
+        time.sleep(1.2); shot('bar-'+n,(0,0,W,120)); k=int((run('sips','-g','pixelWidth',S('bar-'+n)).split() or ['0'])[-1])/W
+        for x in (int(W*k*.16),int(W*k*.80)):
+            r=[int(v) for v in run('./mouse','rows',S('bar-'+n),x,x+60,int(14*k),int(46*k)).split() if v.isdigit()]; dip=max(((min(r[i-2],r[i+2])-r[i],i) for i in range(2,len(r)-2)),default=(0,0))
+            say('%-26s x %5d %-22s rows %s'%(n,x,'LINE %d darker at %d'%(dip[0],int(14*k)+dip[1]) if dip[0]>5 else 'no line',' '.join(map(str,r))))
+    def all(tag,island=False):
+        for auto in (False,True):
+            events('set autohide menu bar to '+('true' if auto else 'false')); time.sleep(1.4)
+            for under in ((False,True) if auto else (False,)):
+                if under: finder('make new Finder window'); finder('set bounds of front window to {40, 0, %d, 420}'%(W-60)); finder('activate'); time.sleep(1)
+                edge('%s%s%s'%(tag,'-hides' if auto else '','-window' if under else ''),auto,island)
+                if under: finder('close every window')
+    def dark(on): r=run('osascript','-e','tell application "System Events" to tell appearance preferences to set dark mode to '+('true' if on else 'false')); time.sleep(2.5); say('dark' if on else 'light',r)
+    finder('close every window'); finder('activate'); C,T=setter('contrast'),setter('transparen'); say('switches:',C,T); all('light'); dark(True); all('dark')
+    say(mouse('ua',T,0).replace('\n',' | ')); time.sleep(2); all('dark-clear'); dark(False); all('light-clear')
+    say(mouse('ua',C,1).replace('\n',' | ')); time.sleep(2); all('light-contrast'); dark(True); all('dark-contrast'); say(mouse('ua',C,0).replace('\n',' | ')); time.sleep(1.5)
+    start(expandedWidth=600,contentHeight=112); finder('activate'); all('dark-app'); url('notchisland://open?tab=home'); time.sleep(1.5); all('dark-app-open',True); url('notchisland://close'); time.sleep(1); dark(False); all('light-app')
+    quit(); events('set autohide menu bar to false')
 if part=='glide':
     # A title that's too long glides past, one that fits stays. A film of one whole trip (only the two lines beside the cover), and what it costs.
     say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); LINES=(W//2-164,44,424,38)

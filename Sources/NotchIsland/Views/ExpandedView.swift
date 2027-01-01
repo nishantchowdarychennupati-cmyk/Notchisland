@@ -87,16 +87,17 @@ struct ExpandedView: View {
     /// What's on the right of the notch: only as much as there's room for (see `HeaderPlan`), so nothing is ever squeezed.
     private func information(_ room: CGFloat) -> some View {
         let now = prefs.weatherEnabled && prefs.weatherInHeader ? model.weather.current : nil
-        let names = model.rowTabs, words = { (text: String, size: CGFloat, weight: NSFont.Weight) in Self.width(text, size: size, weight: weight) }
+        let names = model.rowTabs, big = HeaderPlan.sizes.first ?? 13, little = HeaderPlan.sizes.last ?? 10
         // (With room for the widest picture and for three figures, so that it stays the same from rain to sun and from 99 to 100 per cent.)
-        let plan = HeaderPlan.fitting(room, .init(
-            full: names.map { words($0.title, 13, .semibold) }.max() ?? 0, short: names.map { words($0.shortTitle, 13, .semibold) }.max() ?? 0,
+        let widths = HeaderPlan.Widths(
+            full: names.map { Self.width($0.title, big) }.max() ?? 0, short: names.map { Self.width($0.shortTitle, big) }.max() ?? 0,
+            small: names.map { Self.width($0.shortTitle, little) }.max() ?? 0,
             badges: [model.keepAwake.isOn ? 15 : 0, model.focus.isOn == true ? 12 : 0].filter { $0 > 0 }.reduce(0) { $0 == 0 ? $1 : $0 + HeaderPlan.gap + $1 },
-            weather: now.map { 21 + words(model.weather.formatted($0.temperature), 12, .medium) } ?? 0,
-            battery: prefs.batteryInHeader && model.battery.hasBattery ? 25 : 0, percent: prefs.batteryPercent ? 5 + words("100%", 12, .medium) : 0),
-            isPinned: model.isPinned, isListening: model.assistant.isListening)
+            weather: now.map { 21 + Self.width(model.weather.formatted($0.temperature), 12, isFigure: true) } ?? 0,
+            battery: prefs.batteryInHeader && model.battery.hasBattery ? 25 : 0, percent: prefs.batteryPercent ? 5 + Self.width("100%", 12, isFigure: true) : 0)
+        let plan = HeaderPlan.fitting(room, widths, isPinned: model.isPinned, isListening: model.assistant.isListening)
         return HStack(spacing: HeaderPlan.gap) {
-            HeaderInfo(model: model, cursor: model.cursor, hover: hover, name: plan.name) {
+            HeaderInfo(model: model, cursor: model.cursor, hover: hover, plan: plan, room: plan.nameRoom(room, widths)) {
                 if model.keepAwake.isOn {
                     Button { model.keepAwake.stop() } label: {
                         Image(systemName: "cup.and.saucer.fill")
@@ -146,12 +147,13 @@ struct ExpandedView: View {
         }
     }
 
-    /// How wide words are in the header. (Measured once.)
+    /// How wide a name is in the header, or a figure. (Measured once.)
     private static var widths: [String: CGFloat] = [:]
-    private static func width(_ text: String, size: CGFloat, weight: NSFont.Weight) -> CGFloat {
-        let key = "\(size) \(text)"
+    fileprivate static func width(_ text: String, _ size: CGFloat, isFigure: Bool = false) -> CGFloat {
+        let key = "\(size) \(isFigure) \(text)"
         if let known = widths[key] { return known }
-        let width = (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight)]).width.rounded(.up)
+        let font = isFigure ? NSFont.monospacedDigitSystemFont(ofSize: size, weight: .medium) : .systemFont(ofSize: size, weight: .semibold)
+        let width = (text as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
         widths[key] = width
         return width
     }
@@ -241,21 +243,23 @@ private struct HeaderInfo<Status: View>: View {
     let model: IslandModel
     @ObservedObject var cursor: TabCursor
     @ObservedObject var hover: TabHover
-    let name: HeaderPlan.Name
+    let plan: HeaderPlan
+    /// For the name.
+    let room: CGFloat
     @ViewBuilder let status: Status
 
     var body: some View {
-        let isNaming = name == .none && (cursor.isPassing || hover.tab != nil)
+        let isNaming = plan.name == .none && (cursor.isPassing || hover.tab != nil)
         HStack(spacing: 0) {
-            if name != .none { HeaderTitle(model: model, cursor: cursor, hover: hover, isShort: name != .full) }
-            Spacer(minLength: name == .none ? 0 : HeaderPlan.afterName)
+            if plan.name != .none { HeaderTitle(model: model, cursor: cursor, hover: hover, room: room, isShort: plan.name != .full) }
+            Spacer(minLength: plan.afterName)
             HStack(spacing: HeaderPlan.gap) { status }
                 .opacity(isNaming ? 0 : 1)
                 .blur(radius: isNaming ? 5 : 0)
                 .allowsHitTesting(!isNaming)
         }
         .overlay(alignment: .leading) {
-            if isNaming { HeaderTitle(model: model, cursor: cursor, hover: hover, isShort: true, isGuest: true).transition(.blurReplace) }
+            if isNaming { HeaderTitle(model: model, cursor: cursor, hover: hover, room: room, isShort: true, isGuest: true).transition(.blurReplace) }
         }
         .animation(Motion.quick, value: isNaming)
     }
@@ -266,6 +270,7 @@ private struct HeaderTitle: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var cursor: TabCursor
     @ObservedObject var hover: TabHover
+    let room: CGFloat
     var isShort = false
     /// It's only there while you point at an icon.
     var isGuest = false
@@ -277,10 +282,9 @@ private struct HeaderTitle: View {
         let title = model.assistant.isBusy && hover.tab == nil ? "Voice" : model.showsAllModules && hover.tab == nil ? (isShort ? "Modules" : "All Modules") : isShort ? tab.shortTitle : tab.title
         ZStack(alignment: .leading) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: HeaderPlan.sizes.first { ExpandedView.width(title, $0) <= room } ?? 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(tab == here ? 0.92 : 0.6))
                 .lineLimit(1)
-                .minimumScaleFactor(HeaderPlan.smallest)
                 .id(title)
                 // One soft change is lovely; ten blurs on top of each other are a smudge that costs frames.
                 .transition(cursor.isPassing ? .identity : AnyTransition(.blurReplace))
