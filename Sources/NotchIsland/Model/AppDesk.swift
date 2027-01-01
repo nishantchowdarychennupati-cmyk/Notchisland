@@ -12,6 +12,7 @@ extension IslandModel {
     }
 
     func wireApps() {
+        wireUpdates()
         apps.onUninstall = { [weak self] in self?.uninstall($0) }
         apps.remover.onDone = { [weak self] app, size in
             guard let self else { return }
@@ -19,6 +20,31 @@ extension IslandModel {
             // (With the page in front of you, you've seen it.)
             guard !self.isOpen || self.tab != .apps else { return }
             self.notify(Notice(id: "uninstalled", symbol: "trash.fill", color: .red, title: "\(app.name) is gone", detail: "\(UninstallView.size(size)) in the Trash"), for: 4)
+        }
+    }
+
+    // MARK: This one
+
+    /// A newer NotchIsland. It asks once, and again after a few days if the answer was "Later".
+    func wireUpdates() {
+        updater.onFound = { [weak self] version in
+            guard let self else { return }
+            let store = UserDefaults.standard
+            let asked = store.object(forKey: "updateAskedAt") as? Date ?? .distantPast
+            guard store.string(forKey: "updateAskedFor") != version || Date().timeIntervalSince(asked) > 3 * 86_400 else { return }
+            store.set(version, forKey: "updateAskedFor")
+            store.set(Date(), forKey: "updateAskedAt")
+            self.offerUpdate(to: version)
+        }
+    }
+
+    private func offerUpdate(to version: String, trouble: String? = nil) {
+        let card = trouble.map { Notice(id: "update", symbol: "exclamationmark.triangle.fill", color: .orange, title: "NotchIsland is still the old one", detail: $0, choices: [.init(title: "Later"), .init(title: "Try Again", isMain: true)]) }
+            ?? Notice(id: "update", symbol: "arrow.down.app.fill", color: .blue, title: "NotchIsland \(version) is here", detail: "Takes a few seconds, and everything stays as you set it", choices: [.init(title: "Later"), .init(title: "Update", isMain: true)], app: Bundle.main.bundleURL)
+        notify(card, for: 20) { [weak self] index in
+            guard index == 1, let self else { return }
+            self.notify(Notice(id: "update", symbol: "arrow.down.app.fill", color: .blue, title: "Updating NotchIsland…", detail: "It starts again by itself", app: Bundle.main.bundleURL, progress: self.updater.progress), for: 900)
+            self.updater.install { [weak self] in self?.offerUpdate(to: version, trouble: $0) }
         }
     }
 
@@ -77,7 +103,7 @@ extension IslandModel {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var wasOpen = false
             let result = Result { () throws -> URL in
-                try Installer.install(offer, progress: progress) { old in
+                try Installer.install(offer, tell: progress.tell) { old in
                     // Everything's ready; only now does the old one have to go.
                     wasOpen = DispatchQueue.main.sync { !Uninstaller.running(in: old).isEmpty }
                     guard wasOpen else { return true }

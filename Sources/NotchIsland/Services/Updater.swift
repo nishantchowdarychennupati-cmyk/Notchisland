@@ -1,158 +1,164 @@
 import AppKit
+import CryptoKit
 import Security
 
-/// Checks GitHub Releases for a newer NotchIsland and installs it in place.
+/// Looks for a newer NotchIsland and puts it in this one's place.
 ///
-/// While the repository is private, GitHub only answers with a token: paste a read-only
-/// fine-grained token in Settings → Code & AI (it's stored in your Keychain).
+/// Where to look is yours to say (Settings → General → About): nothing is built in, so copies that are passed on don't
+/// carry it. Beside the download there's a small file, `latest.json`, that says which version that is; without one it
+/// looks at the releases. A private repository only answers with a token (Settings → Code & AI, kept in your Keychain).
 final class Updater: ObservableObject {
-    /// The GitHub "owner/repo" to update from. Nothing is built into the app, so downloaded
-    /// copies don't carry it; the owner enters it once in Settings → About.
+    /// "owner/repository" on GitHub.
     static var repository: String {
         get { UserDefaults.standard.string(forKey: "updateRepository")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
-        set { UserDefaults.standard.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "updateRepository") }
+        set { UserDefaults.standard.set(UpdateRules.source(from: newValue) ?? "", forKey: "updateRepository") }
     }
+
+    /// Where the download is. (Another one only for trying things out.)
+    private static var branch: String { UserDefaults.standard.string(forKey: "updateBranch") ?? "download" }
 
     enum Status: Equatable {
         case idle, checking, upToDate, available(String), downloading, installing, failed(String)
+        var isBusy: Bool { [.checking, .downloading, .installing].contains(self) }
     }
 
     @Published private(set) var status: Status = .idle
     @Published private(set) var latestNotes = ""
+    /// From the first byte to the app in its place.
+    let progress = Installer.Progress()
+    /// A newer one turned up by itself, while you weren't looking for it.
+    var onFound: ((_ version: String) -> Void)?
 
-    private var assetURL: URL?
+    private struct Found {
+        let version: InstallRules.Version
+        let file: URLRequest
+        var sum: String?
+        var notes = ""
+    }
+
+    private var found: Found?
     private var timer: Timer?
+    private var watch: NSKeyValueObservation?
 
-    var currentVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+    static var own: InstallRules.Version {
+        func own(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "0" }
+        return .init(name: own("CFBundleShortVersionString"), build: own("CFBundleVersion"))
     }
 
     /// The way macOS writes it, with the build in brackets: the only thing that tells two builds of one version apart.
-    static var shown: String {
-        func own(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "0" }
-        return "Version \(own("CFBundleShortVersionString")) (\(own("CFBundleVersion")))"
-    }
+    static var shown: String { "Version \(own.name) (\(own.build))" }
 
     func startAutomaticChecks(_ enabled: Bool) {
+        guard enabled != (timer != nil) else { return }
         timer?.invalidate()
         timer = nil
         guard enabled else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.check(userInitiated: false) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in if self?.timer != nil { self?.check(userInitiated: false) } }
         let t = Timer(timeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.check(userInitiated: false) }
         t.tolerance = 1800
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
 
+    // MARK: Looking
+
     func check(userInitiated: Bool) {
-        if status == .checking || status == .downloading || status == .installing { return }
-        guard Self.repository.contains("/") else {
-            if userInitiated { status = .failed("Enter an update source below first.") }
+        guard !status.isBusy else { return }
+        let source = Self.repository
+        guard !source.isEmpty else {
+            if userInitiated { status = .failed("Paste your download link below first") }
             return
         }
         status = .checking
-        guard let url = URL(string: "https://api.github.com/repos/\(Self.repository)/releases/latest") else { status = .idle; return }
-        var request = URLRequest(url: url)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        if let token = Keychain.token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        URLSession.shared.dataTask(with: request) { [weak self] data, response, _ in
-            guard let self else { return }
-            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-            guard code == 200, let data,
-                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let tag = json["tag_name"] as? String else {
-                let message = code == 404
-                    ? "No release found. If the repository is private, add a GitHub token in Code & AI."
-                    : "Couldn't reach GitHub."
-                DispatchQueue.main.async { self.status = userInitiated ? .failed(message) : .idle }
-                return
+        Task { @MainActor in
+            do {
+                let new = try await Self.newest(from: source)
+                latestNotes = new.notes
+                found = InstallRules.verdict(new.version, over: Self.own) == .update ? new : nil
+                guard found != nil else { return status = userInitiated ? .upToDate : .idle }
+                status = .available(new.version.name)
+                if !userInitiated { onFound?(new.version.name) }
+            } catch {
+                status = userInitiated ? .failed(error.localizedDescription) : .idle
             }
-            let latest = tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
-            let assets = json["assets"] as? [[String: Any]] ?? []
-            let dmg = assets.first { ($0["name"] as? String)?.hasSuffix(".dmg") == true }
-            DispatchQueue.main.async {
-                self.latestNotes = json["body"] as? String ?? ""
-                // The API asset URL works for private repositories (with the token); the browser URL for public ones.
-                self.assetURL = (dmg?["url"] as? String).flatMap(URL.init(string:))
-                if Self.isNewer(latest, than: self.currentVersion), self.assetURL != nil {
-                    self.status = .available(latest)
-                } else {
-                    self.status = userInitiated ? .upToDate : .idle
-                }
-            }
-        }.resume()
+        }
     }
 
-    /// Downloads the DMG, swaps the app in place and relaunches.
-    func install() {
-        guard let assetURL else { return }
+    private static func newest(from source: String) async throws -> Found {
+        let page = "https://raw.githubusercontent.com/\(source)/\(branch)/"
+        if let data = try await read(page + "latest.json", as: "application/json"), let latest = UpdateRules.Latest(data), let file = request(page + latest.file, as: "application/octet-stream") {
+            return Found(version: latest.version, file: file, sum: latest.sum, notes: latest.notes)
+        }
+        guard let data = try await read("https://api.github.com/repos/\(source)/releases/latest", as: "application/vnd.github+json"),
+              let release = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let tag = release["tag_name"] as? String,
+              // (This address works for private repositories too; the one for browsers doesn't.)
+              let image = (release["assets"] as? [[String: Any]] ?? []).first(where: { ($0["name"] as? String)?.hasSuffix(".dmg") == true })?["url"] as? String,
+              let file = request(image, as: "application/octet-stream") else { throw Installer.Trouble.other("There’s no download at \(source)") }
+        return Found(version: .init(name: tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV")), build: ""), file: file, notes: release["body"] as? String ?? "")
+    }
+
+    /// Nil if there's no such thing there; an error if nobody answered.
+    private static func read(_ address: String, as kind: String) async throws -> Data? {
+        guard let request = request(address, as: kind) else { return nil }
+        guard let (data, answer) = try? await URLSession.shared.data(for: request) else { throw Installer.Trouble.other("Couldn’t reach GitHub") }
+        return (answer as? HTTPURLResponse)?.statusCode == 200 ? data : nil
+    }
+
+    private static func request(_ address: String, as kind: String) -> URLRequest? {
+        guard let url = URL(string: address) else { return nil }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.setValue(kind, forHTTPHeaderField: "Accept")
+        if let token = Keychain.token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        return request
+    }
+
+    // MARK: Installing
+
+    /// Downloads it, has a good look at it, puts it in this one's place and starts again.
+    func install(_ failed: @escaping (String) -> Void = { _ in }) {
+        guard let found, !status.isBusy else { return }
         status = .downloading
-        var request = URLRequest(url: assetURL)
-        request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
-        if let token = Keychain.token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        URLSession.shared.downloadTask(with: request) { [weak self] file, response, _ in
-            guard let self else { return }
-            guard let file, (response as? HTTPURLResponse)?.statusCode == 200 else {
-                DispatchQueue.main.async { self.status = .failed("The download failed.") }
-                return
-            }
-            let dmg = FileManager.default.temporaryDirectory.appendingPathComponent("NotchIsland-update.dmg")
-            try? FileManager.default.removeItem(at: dmg)
-            do { try FileManager.default.moveItem(at: file, to: dmg) } catch {
-                DispatchQueue.main.async { self.status = .failed("Couldn't save the update.") }
-                return
-            }
-            DispatchQueue.main.async {
-                self.status = .installing
-                self.replaceAndRelaunch(dmg: dmg)
-            }
-        }.resume()
+        progress.part = 0
+        let fail = { [weak self] (error: Error) in
+            DispatchQueue.main.async { self?.status = .failed(error.localizedDescription); failed(error.localizedDescription) }
+        }
+        let task = URLSession.shared.downloadTask(with: found.file) { [weak self] file, answer, _ in
+            do {
+                guard let file, (answer as? HTTPURLResponse)?.statusCode == 200 else { throw Installer.Trouble.other("The download stopped. Try again in a while") }
+                // (It's gone as soon as this is over.)
+                let workshop = FileManager.default.temporaryDirectory.appendingPathComponent("NotchIsland-" + UUID().uuidString, isDirectory: true)
+                try FileManager.default.createDirectory(at: workshop, withIntermediateDirectories: true)
+                let image = workshop.appendingPathComponent("NotchIsland.dmg")
+                try FileManager.default.moveItem(at: file, to: image)
+                DispatchQueue.global(qos: .userInitiated).async {
+                    DispatchQueue.main.async { self?.status = .installing }
+                    defer { try? FileManager.default.removeItem(at: workshop) }
+                    do {
+                        guard let place = try self?.unpack(image, sum: found.sum, in: workshop) else { return }
+                        DispatchQueue.main.async { Installer.startAgain(at: place) }
+                    } catch { fail(error) }
+                }
+            } catch { fail(error) }
+        }
+        watch = task.progress.observe(\.fractionCompleted) { [weak self] done, _ in self?.progress.tell(done.fractionCompleted * 0.8) }
+        task.resume()
     }
 
-    private func replaceAndRelaunch(dmg: URL) {
-        let appPath = Bundle.main.bundlePath
-        let pid = ProcessInfo.processInfo.processIdentifier
-        let mount = FileManager.default.temporaryDirectory.appendingPathComponent("NotchIsland-mount").path
-        let script = """
-        #!/bin/sh
-        while kill -0 \(pid) 2>/dev/null; do sleep 0.3; done
-        hdiutil detach "\(mount)" -force -quiet 2>/dev/null
-        mkdir -p "\(mount)"
-        # Whatever goes wrong, the app you had comes back.
-        if ! hdiutil attach -nobrowse -readonly -mountpoint "\(mount)" "\(dmg.path)"; then open "\(appPath)"; exit 1; fi
-        if codesign --verify --deep "\(mount)/NotchIsland.app"; then
-            rm -rf "\(appPath).old" "\(appPath).new"
-            if cp -R "\(mount)/NotchIsland.app" "\(appPath).new" && mv "\(appPath)" "\(appPath).old"; then
-                mv "\(appPath).new" "\(appPath)" || mv "\(appPath).old" "\(appPath)"
-            fi
-        fi
-        hdiutil detach "\(mount)" -quiet
-        xattr -dr com.apple.quarantine "\(appPath)" 2>/dev/null
-        rm -rf "\(appPath).new" "\(appPath).old" "\(dmg.path)"
-        open "\(appPath)"
-        """
-        let scriptURL = FileManager.default.temporaryDirectory.appendingPathComponent("notchisland-update.sh")
-        do {
-            try script.write(to: scriptURL, atomically: true, encoding: .utf8)
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/bin/sh")
-            process.arguments = ["-c", "nohup /bin/sh \"\(scriptURL.path)\" >/dev/null 2>&1 &"]
-            try process.run()
-            process.waitUntilExit()
-            NSApp.terminate(nil)
-        } catch {
-            status = .failed("Couldn't start the installer.")
+    private func unpack(_ image: URL, sum: String?, in workshop: URL) throws -> URL {
+        if let sum {
+            let own = SHA256.hash(data: try Data(contentsOf: image, options: .mappedIfSafe)).map { String(format: "%02x", $0) }.joined()
+            guard own == sum.lowercased() else { throw Installer.Trouble.other("The download isn’t complete. Try again in a few minutes") }
         }
-    }
-
-    static func isNewer(_ a: String, than b: String) -> Bool {
-        let x = a.split(separator: ".").map { Int($0) ?? 0 }
-        let y = b.split(separator: ".").map { Int($0) ?? 0 }
-        for i in 0..<max(x.count, y.count) {
-            let l = i < x.count ? x[i] : 0, r = i < y.count ? y[i] : 0
-            if l != r { return l > r }
+        let volume = workshop.appendingPathComponent("volume", isDirectory: true)
+        guard Installer.read("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", volume.path, image.path]) != nil else { throw Installer.Trouble.other("The download can’t be opened") }
+        defer { _ = Installer.read("/usr/bin/hdiutil", ["detach", volume.path, "-force"]) }
+        let inside = (try? FileManager.default.contentsOfDirectory(at: volume, includingPropertiesForKeys: nil)) ?? []
+        // Only what the maker of this one has signed too, and nothing older, whatever the page says.
+        guard let app = inside.first(where: { $0.pathExtension == "app" }), let offer = Installer.offer(for: app), offer.isOwn, Installer.isOurs(app) else {
+            throw Installer.Trouble.other("That isn’t signed by whoever made this one, so it stays out")
         }
-        return false
+        guard InstallRules.verdict(offer.version, over: Self.own) == .update else { throw Installer.Trouble.other("The download isn’t newer than this one") }
+        return try Installer.install(offer, tell: { [weak self] in self?.progress.tell(0.8 + $0 * 0.2) }, close: { _ in true })
     }
 }
 

@@ -25,6 +25,9 @@ enum Installer {
     final class Progress: ObservableObject, Equatable {
         @Published var part = 0.0
         static func == (a: Progress, b: Progress) -> Bool { a === b }
+
+        /// From any queue. (A hundred times is enough.)
+        func tell(_ new: Double) { DispatchQueue.main.async { if abs(new - self.part) > 0.01 || new == 1 { self.part = new } } }
     }
 
     enum Trouble: LocalizedError {
@@ -86,7 +89,7 @@ enum Installer {
 
     /// Hands back where it is now. The old one goes to the Trash, and not before the new one has been copied completely.
     /// - Parameter close: quits the old one, and says whether it has.
-    static func install(_ offer: Offer, progress: Progress, close: (URL) -> Bool) throws -> URL {
+    static func install(_ offer: Offer, tell: @escaping (Double) -> Void, close: (URL) -> Bool) throws -> URL {
         let files = FileManager.default
         var folder = offer.old?.deletingLastPathComponent() ?? URL(fileURLWithPath: homes[0])
         if !files.isWritableFile(atPath: folder.path) {
@@ -101,7 +104,7 @@ enum Installer {
         guard let workshop = try? files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: folder, create: true) else { throw Trouble.notAllowed }
         defer { try? files.removeItem(at: workshop) }
         let fresh = workshop.appendingPathComponent(offer.app.lastPathComponent)
-        try Copier.copy(offer.app, to: fresh) { part in DispatchQueue.main.async { if part - progress.part > 0.01 || part == 1 { progress.part = part } } }
+        try Copier.copy(offer.app, to: fresh, progress: tell)
         if offer.isOwn, isOurs(fresh) { Quarantine.remove(from: fresh) } else { Quarantine.put(on: fresh, from: offer) }
         if let old = offer.old {
             if !offer.isOwn { guard close(old) else { throw Trouble.stillOpen } }
@@ -114,7 +117,7 @@ enum Installer {
     }
 
     /// Signed by whoever signed this one. Then it's an update you've asked for, and not something from anywhere.
-    private static func isOurs(_ app: URL) -> Bool {
+    static func isOurs(_ app: URL) -> Bool {
         var own: SecCode?, still: SecStaticCode?, wanted: SecRequirement?, code: SecStaticCode?
         guard SecCodeCopySelf([], &own) == errSecSuccess, let own, SecCodeCopyStaticCode(own, [], &still) == errSecSuccess, let still,
               SecCodeCopyDesignatedRequirement(still, [], &wanted) == errSecSuccess, let wanted,
@@ -141,7 +144,8 @@ enum Installer {
         NSApp.terminate(nil)
     }
 
-    private static func read(_ tool: String, _ words: [String]) -> Data? {
+    /// What it says, or nil if it didn't work.
+    static func read(_ tool: String, _ words: [String]) -> Data? {
         let process = Process(), pipe = Pipe()
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = words

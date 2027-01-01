@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Shown once after an update: the one big thing, played out on a notch, and the few others worth knowing about.
 struct WhatsNewView: View {
-    static let version = "12.0"
+    static let version = "12.1"
     /// Now is the first start, or the first one after an update: the welcome guide opens, or this does.
     static var isDue: Bool { !UserDefaults.standard.bool(forKey: "hasLaunchedBefore") || UserDefaults.standard.string(forKey: "whatsNewSeen") != version }
     static let size = CGSize(width: 660, height: 600)

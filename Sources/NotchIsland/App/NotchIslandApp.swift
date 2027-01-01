@@ -121,7 +121,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.applySystemSettings() }
             .store(in: &cancellables)
-        model.updater.startAutomaticChecks(Preferences.shared.autoCheckUpdates)
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(screensChanged),
@@ -338,12 +337,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             // Each page says what it is in its own header.
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
-            window.setContentSize(NSSize(width: 960, height: 740))
+            // High enough for the whole list of pages, if the screen is.
+            let high = min(800, (NSScreen.main?.visibleFrame.height ?? 900) - 24)
+            window.setContentSize(NSSize(width: 960, height: high))
             window.contentMinSize = NSSize(width: 760, height: 520)
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.setFrameAutosaveName("Settings")
             if !window.setFrameUsingName("Settings") { window.center() }
+            // (740 is what it was before 12.1, and that hid the last page. Any other height is your own.)
+            if let inside = window.contentView?.frame.height, abs(inside - 740) < 1, high > inside {
+                window.setFrame(window.frame.insetBy(dx: 0, dy: (inside - high) / 2), display: false)
+            }
             settingsWindow = window
         }
         // Show a Dock icon while settings are open so the window behaves like a normal app.
@@ -429,6 +434,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func applySystemSettings() {
         let prefs = Preferences.shared
         islandMenuItem?.state = prefs.islandEnabled ? .on : .off
+        model.updater.startAutomaticChecks(prefs.autoCheckUpdates)
         let hotKeyConfig = "\(prefs.hotKey.rawValue)|\(prefs.tabHotKeys)|\(prefs.muteHotKey)|\(prefs.enabledTabsRaw)|\(prefs.captureHotKeys)|\(prefs.droppyHotKeys)|\(prefs.windowKeys)|\(prefs.searchKey.rawValue)"
         if hotKeyConfig != lastHotKeyConfig {
             lastHotKeyConfig = hotKeyConfig

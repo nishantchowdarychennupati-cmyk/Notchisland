@@ -365,7 +365,7 @@ private struct LockPreview: View {
             ZStack(alignment: .top) {
                 SampleWallpaper()
                 if kind == .wallpaper {
-                    Text(Date(), format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
+                    Text(Date().clock)
                         .font(.system(size: 110, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.9)).padding(.top, 60)
                 } else {
                     LockBackdropView(model: model, kind: kind)

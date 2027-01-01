@@ -44,7 +44,7 @@ enum Permission: String, CaseIterable, Identifiable {
 
     var purpose: String {
         switch self {
-        case .accessibility: return "Volume and brightness in the notch, notifications, window snap, direct paste, cleaning mode"
+        case .accessibility: return "Volume and brightness in the notch, notifications, window snap, direct paste, cleaning mode, hold ⌘Q, and Search in other apps"
         case .screenRecording: return "Screenshots and screen recordings"
         case .calendars: return "Upcoming events, with a Join button for calls"
         case .reminders: return "Today’s reminders, to tick off in the island"
@@ -56,7 +56,7 @@ enum Permission: String, CaseIterable, Identifiable {
         case .location: return "The weather where you are"
         case .bluetooth: return "The Bluetooth switch, and connecting your devices"
         case .notifications: return "Sends alerts to Notification Center too"
-        case .fullDisk: return "Shows which Focus is on"
+        case .fullDisk: return "Shows which Focus is on, and how much an app leaves behind when it goes"
         }
     }
 

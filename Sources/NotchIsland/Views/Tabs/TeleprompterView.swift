@@ -160,7 +160,7 @@ struct TeleprompterView: View {
                 Button(action: playOrPause) {
                     Image(systemName: tp.isActive || pacer.isListening ? "pause.fill" : (prefs.tpFollowVoice ? "mic.fill" : "play.fill"))
                         .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(accent.ink)
                         .frame(width: 38, height: 38)
                         .background(Circle().fill(accent))
                         .contentTransition(.symbolEffect(.replace))

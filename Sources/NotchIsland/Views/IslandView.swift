@@ -1134,7 +1134,7 @@ struct ActivityBubble: View {
                     .padding(.horizontal, 3)
                     .padding(.vertical, 1)
                     .background(Capsule().fill(model.accent))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(model.accent.ink)
                     .offset(x: 4, y: 2)
             }
         }

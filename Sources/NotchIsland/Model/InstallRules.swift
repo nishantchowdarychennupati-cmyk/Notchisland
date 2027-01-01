@@ -46,3 +46,42 @@ enum InstallRules {
 
     static func mark(at date: Date) -> String { "0181;" + String(Int(date.timeIntervalSince1970), radix: 16) + ";NotchIsland;" }
 }
+
+/// Where updates come from, and what's there.
+enum UpdateRules {
+    /// "owner/repository" from whatever was pasted: that, the page, or the link of the download itself.
+    static func source(from pasted: String) -> String? {
+        var words = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+        func drop(_ start: String) -> Bool {
+            guard words.lowercased().hasPrefix(start) else { return false }
+            words.removeFirst(start.count)
+            return true
+        }
+        for start in ["https://", "http://", "git@", "www."] { _ = drop(start) }
+        for host in ["api.github.com/repos/", "github.com/", "github.com:", "raw.githubusercontent.com/"] where drop(host) { break }
+        let parts = words.split(separator: "/", omittingEmptySubsequences: false).map { String($0.prefix { !"?#".contains($0) }) }
+        guard parts.count > 1 else { return nil }
+        let name = parts[1].hasSuffix(".git") ? String(parts[1].dropLast(4)) : parts[1]
+        func isFine(_ word: String, _ others: String) -> Bool { !word.isEmpty && word.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || others.contains($0)) } }
+        // (No dot in an owner's name: "example.com/…" is somewhere else.)
+        return isFine(parts[0], "-") && isFine(name, "-_.") && name != "." && name != ".." ? parts[0] + "/" + name : nil
+    }
+
+    /// What `latest.json` says.
+    struct Latest: Equatable {
+        let version: InstallRules.Version
+        /// Beside it. Never a link to somewhere else.
+        let file: String
+        let sum: String?
+        let notes: String
+
+        init?(_ data: Data) {
+            guard let list = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let name = list["version"] as? String, !name.isEmpty,
+                  let file = list["file"] as? String, file.hasSuffix(".dmg"), file.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) }) else { return nil }
+            version = .init(name: name, build: list["build"] as? String ?? "")
+            self.file = file
+            sum = list["sha256"] as? String
+            notes = list["notes"] as? String ?? ""
+        }
+    }
+}

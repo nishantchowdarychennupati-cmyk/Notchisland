@@ -610,6 +610,11 @@ struct QuitBadge: View {
             .scaleEffect(hint.phase == .quitting ? 0.3 : 1)
             .blur(radius: hint.phase == .quitting ? 3 : 0)
             .opacity(hint.phase == .quitting ? 0 : 1)
+            .overlay {
+                Image(systemName: "checkmark").font(.system(size: side * 0.42, weight: .bold)).foregroundStyle(.white)
+                    .scaleEffect(hint.phase == .quitting ? 1 : 0.4)
+                    .opacity(hint.phase == .quitting ? 1 : 0)
+            }
             .animation(Motion.move, value: hint.phase)
             .frame(width: side, height: side)
             .overlay { HoldRing(isFilling: hint.phase != .released, seconds: hint.seconds) }

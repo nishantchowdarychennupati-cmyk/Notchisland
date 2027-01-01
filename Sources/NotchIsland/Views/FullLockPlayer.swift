@@ -220,7 +220,7 @@ struct LockBackdropView: View {
                     VStack(spacing: 0) {
                         Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
                             .font(.system(size: geo.size.height * 0.02, weight: .semibold)).opacity(0.85)
-                        Text(context.date, format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
+                        Text(context.date.clock)
                             .font(.system(size: geo.size.height * 0.078, weight: .semibold, design: .rounded)).monospacedDigit()
                     }
                     .foregroundStyle(.white)

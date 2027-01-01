@@ -144,10 +144,7 @@ struct WorldPane: View {
                         Text(ClockRow.city(TimeZone(identifier: zone) ?? .current))
                         Text(zone).foregroundStyle(.secondary).font(.caption)
                         Spacer()
-                        Button { prefs.worldClocks.removeAll { $0 == zone } } label: {
-                            Image(systemName: "minus.circle.fill").foregroundStyle(.red)
-                        }
-                        .buttonStyle(.plain)
+                        RemoveButton { prefs.worldClocks.removeAll { $0 == zone } }
                     }
                 }
                 HStack {

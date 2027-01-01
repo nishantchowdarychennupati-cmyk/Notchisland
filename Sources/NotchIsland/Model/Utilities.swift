@@ -78,6 +78,26 @@ extension CGImage {
     }
 }
 
+extension Color {
+    /// What can be read on this colour: black on the bright ones, white on the deep ones (blue, purple, red).
+    var ink: Color {
+        guard let rgb = NSColor(self).usingColorSpace(.sRGB) else { return .black }
+        func light(_ part: CGFloat) -> Double { part <= 0.04045 ? Double(part) / 12.92 : pow((Double(part) + 0.055) / 1.055, 2.4) }
+        return 0.2126 * light(rgb.redComponent) + 0.7152 * light(rgb.greenComponent) + 0.0722 * light(rgb.blueComponent) > 0.3 ? .black : .white
+    }
+}
+
+extension Date {
+    /// "3:46" or "15:46", as the lock screen writes it. (SwiftUI's own format, told to leave out AM and PM, makes it "03:46".)
+    var clock: String {
+        let words = DateFormatter()
+        words.locale = .autoupdatingCurrent
+        words.setLocalizedDateFormatFromTemplate("jmm")
+        words.dateFormat = words.dateFormat.filter { $0 != "a" }.trimmingCharacters(in: .whitespaces)
+        return words.string(from: self)
+    }
+}
+
 extension TimelineSchedule where Self == PeriodicTimelineSchedule {
     /// Ticks at the moment the seconds since then change. (Ticking from "now" shows some seconds for longer than others,
     /// and skips one now and then.)

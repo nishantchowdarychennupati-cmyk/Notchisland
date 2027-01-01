@@ -59,7 +59,7 @@ struct ScreenTimeView: View {
                                     .frame(width: 120, alignment: .leading)
                                 // With a limit, the bar shows how much of it is used up.
                                 LevelBar(value: limit.map { usage.seconds / $0 } ?? (total > 0 ? usage.seconds / max(today.first?.seconds ?? 1, 1) : 0),
-                                         color: limit.map { usage.seconds >= $0 ? .red : (usage.seconds >= $0 * 0.8 ? .orange : .green) } ?? .cyan)
+                                         color: limit.map { usage.seconds >= $0 ? .red : (usage.seconds >= $0 * 0.8 ? .orange : .green) } ?? .cyan, height: 7)
                                 Text(formatDuration(usage.seconds) + (limit.map { " / " + formatDuration($0) } ?? "")).font(.system(size: 11, weight: .medium)).monospacedDigit()
                                     .foregroundStyle(.white.opacity(0.75))
                                     .lineLimit(1)

@@ -126,11 +126,7 @@ struct DashboardPane: View {
                         AppIcon(path: path).frame(width: 18, height: 18)
                         Text(FileManager.default.displayName(atPath: path))
                         Spacer()
-                        Button { if prefs.pinnedApps.indices.contains(index) { prefs.pinnedApps.remove(at: index) } } label: {
-                            Image(systemName: "minus.circle.fill").foregroundStyle(.red)
-                        }
-                        .buttonStyle(.plain)
-                        .hint("Remove")
+                        RemoveButton { if prefs.pinnedApps.indices.contains(index) { prefs.pinnedApps.remove(at: index) } }
                     }
                 }
                 Button("Add App…") {

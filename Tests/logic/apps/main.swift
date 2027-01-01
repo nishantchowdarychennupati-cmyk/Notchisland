@@ -88,4 +88,19 @@ check(InstallRules.image(mountedAt: "/Volumes/Foo", in: answer) == nil && Instal
 for (image, wanted) in [("0083;5f3e1a2b;Safari;ABC-1", "0183;5f3e1a2b;Safari;ABC-1"), ("01c3;5f3e1a2b;Safari;ABC-1", "0183;5f3e1a2b;Safari;ABC-1"), ("0181;;;", "0181;;;"), ("odd", "odd")] { check(InstallRules.mark(from: image) == wanted, "\(image) → \(InstallRules.mark(from: image))") }
 check(InstallRules.mark(at: Date(timeIntervalSince1970: 255)) == "0181;ff;NotchIsland;", "a mark of its own")
 
+// Where NotchIsland's own updates come from, whatever is pasted.
+for (pasted, wanted) in [("owner/app", "owner/app"), (" https://github.com/Owner-1/My.App_2 \n", "Owner-1/My.App_2"), ("https://github.com/owner/app/raw/download/NotchIsland-12.1.dmg", "owner/app"),
+                         ("github.com/owner/app/releases/tag/v1?x=1#top", "owner/app"), ("https://www.github.com/owner/app/", "owner/app"), ("http://raw.githubusercontent.com/owner/app/download/latest.json", "owner/app"),
+                         ("git@github.com:owner/app.git", "owner/app"), ("https://api.github.com/repos/owner/app/releases/latest", "owner/app"), ("https://github.com/owner/app.git", "owner/app"), ("HTTPS://GitHub.com/owner/app?tab=readme", "owner/app"),
+                         ("https://example.com/owner/app", nil), ("example.com/app", nil), ("owner", nil), ("", nil), ("owner/", nil), ("/app", nil), ("owner/..", nil), ("owner/a b", nil), ("https://github.com/owner", nil), ("../etc/passwd", nil), ("owner/äpp", nil)] as [(String, String?)] {
+    check(UpdateRules.source(from: pasted) == wanted, "“\(pasted)” is from \(wanted ?? "nowhere"), not \(UpdateRules.source(from: pasted) ?? "nowhere")")
+}
+func latest(_ words: String) -> UpdateRules.Latest? { .init(Data(words.utf8)) }
+let note = latest(#"{"version":"12.2","build":"76","file":"NotchIsland-12.2.dmg","sha256":"AB","notes":"Smoother","more":[1]}"#)
+check(note?.version == v("12.2", "76") && note?.file == "NotchIsland-12.2.dmg" && note?.sum == "AB" && note?.notes == "Smoother", "everything it says")
+check(latest(#"{"version":"13","file":"a.dmg"}"#).map { $0.version == v("13") && $0.sum == nil && $0.notes.isEmpty } == true, "the rest may be missing")
+for odd in [#"{"version":"13","file":"https://evil.example/a.dmg"}"#, #"{"version":"13","file":"../a.dmg"}"#, #"{"version":"13","file":"a.zip"}"#, #"{"version":"","file":"a.dmg"}"#, #"{"version":13,"file":"a.dmg"}"#, #"{"file":"a.dmg"}"#, "404: Not Found", "", "[]"] {
+    check(latest(odd) == nil, "nothing to go by: \(odd)")
+}
+
 print(bad == 0 ? "\(ran) checks" : "\(bad) of \(ran) failed"); exit(bad == 0 ? 0 : 1)

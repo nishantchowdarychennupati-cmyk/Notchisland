@@ -680,6 +680,7 @@ struct GlidingBar: NSViewRepresentable {
 struct LevelBar: View {
     let value: Double
     var color: Color = .white
+    var height: CGFloat = 5
 
     var body: some View {
         GeometryReader { geo in
@@ -690,7 +691,7 @@ struct LevelBar: View {
                     .frame(width: max(4, geo.size.width * min(max(value, 0), 1)))
             }
         }
-        .frame(height: 5)
+        .frame(height: height)
         .animation(.spring(response: 0.25, dampingFraction: 0.85), value: value)
     }
 }
@@ -878,7 +879,7 @@ struct PillButtonStyle: ButtonStyle {
             .font(.system(size: large ? 13 : 11, weight: .semibold))
             .padding(.horizontal, large ? 14 : 9)
             .padding(.vertical, large ? 7 : 5)
-            .foregroundStyle(prominent ? Color.black : tint)
+            .foregroundStyle(prominent ? tint.ink : tint)
             .background(
                 Capsule().fill(prominent ? tint.opacity(configuration.isPressed ? 0.75 : 0.95)
                                          : Color.white.opacity(configuration.isPressed ? 0.24 : 0.12))
@@ -907,7 +908,7 @@ struct WideButtonStyle: ButtonStyle {
                 .font(.system(size: 13, weight: .semibold))
                 .monospacedDigit()
                 .opacity(isEnabled ? 1 : 0.4)
-                .foregroundStyle(prominent && tint != .red ? Color.black.opacity(0.85) : .white)
+                .foregroundStyle(prominent && tint.ink == .black ? Color.black.opacity(0.85) : .white)
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(prominent ? tint : Color.white.opacity(!isEnabled ? 0.05 : hovering ? 0.17 : 0.1)).brightness(prominent && hovering ? 0.06 : 0))

@@ -235,6 +235,7 @@ struct SettingsView: View {
             .onAppear { DispatchQueue.main.async { sidebar.scrollTo(Subject.holding(pane).id) } }
             .onChange(of: pane) { _, new in withAnimation(.easeOut(duration: 0.2)) { sidebar.scrollTo(Subject.holding(new).id) } } }
             .searchable(text: $query, placement: .sidebar, prompt: "Search")
+            .modifier(CleanEdge())
             .onChange(of: query) { _, q in
                 guard !q.isEmpty, Subject.holding(pane).page(for: q) == nil || !pane.matches(q), let page = Subject.all.lazy.compactMap({ $0.page(for: q) }).first else { return }
                 pane = page
@@ -309,6 +310,13 @@ struct SettingsView: View {
 }
 
 /// Each page has its own header, so the bar above it stays empty.
+/// What's scrolled away ends at the search field. (From macOS 26 on it would shine through above and below it.)
+private struct CleanEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) { content.scrollEdgeEffectStyle(.hard, for: .top) } else { content }
+    }
+}
+
 private struct NoWindowTitle: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 15, *) { content.toolbar(removing: .title) } else { content }
@@ -1312,9 +1320,7 @@ struct ClipboardPane: View {
                     HStack {
                         Text("#" + tag)
                         Spacer()
-                        Button(role: .destructive) { prefs.clipboardTags.removeAll { $0 == tag } } label: { Image(systemName: "minus.circle") }
-                            .buttonStyle(.borderless)
-                            .hint("Remove #\(tag)")
+                        RemoveButton(label: "Remove #\(tag)") { prefs.clipboardTags.removeAll { $0 == tag } }
                     }
                 }
                 HStack {
@@ -1340,17 +1346,11 @@ struct ClipboardPane: View {
                     HStack {
                         Text(snippet).lineLimit(2)
                         Spacer()
-                        Button(role: .destructive) {
-                            if prefs.snippets.indices.contains(index) { prefs.snippets.remove(at: index) }
-                        } label: {
-                            Image(systemName: "minus.circle.fill").foregroundStyle(.red)
-                        }
-                        .buttonStyle(.plain)
+                        RemoveButton { if prefs.snippets.indices.contains(index) { prefs.snippets.remove(at: index) } }
                     }
                 }
                 HStack {
                     TextField("New snippet", text: $newSnippet)
-                        .textFieldStyle(.roundedBorder)
                         .onSubmit(addSnippet)
                     Button("Add", action: addSnippet)
                         .disabled(newSnippet.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -1509,7 +1509,7 @@ struct AppPickerList: View {
                 AppIcon(bundleID: id).frame(width: 18, height: 18)
                 Text(SystemNowPlaying.appName(for: id))
                 Spacer()
-                Button(role: .destructive) { apps.removeAll { $0 == id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).hint("Remove")
+                RemoveButton { apps.removeAll { $0 == id } }
             }
         }
         Button("Add App…") {
@@ -1568,6 +1568,16 @@ struct AboutPane: View {
     @ObservedObject var updater: Updater
     @ObservedObject var prefs: Preferences
     @State private var updateSource = Updater.repository
+    @State private var isWrong = false
+
+    private func saveSource() {
+        let pasted = updateSource.trimmingCharacters(in: .whitespacesAndNewlines)
+        isWrong = !pasted.isEmpty && UpdateRules.source(from: pasted) == nil
+        guard !isWrong else { return }
+        Updater.repository = pasted
+        updateSource = Updater.repository
+        if !updateSource.isEmpty { updater.check(userInitiated: true) }
+    }
 
     var body: some View {
         Form {
@@ -1592,12 +1602,14 @@ struct AboutPane: View {
                 LabeledContent("Status") {
                     HStack {
                         Text(statusText).foregroundStyle(.secondary)
-                        if case .available = updater.status {
+                        if updater.status == .downloading || updater.status == .installing {
+                            UpdateBar(progress: updater.progress)
+                        } else if case .available = updater.status {
                             Button("Install & Relaunch") { updater.install() }
                                 .buttonStyle(.borderedProminent)
                         } else {
                             Button("Check Now") { updater.check(userInitiated: true) }
-                                .disabled(updater.status == .checking || updater.status == .downloading || updater.status == .installing)
+                                .disabled(updater.status.isBusy)
                         }
                     }
                 }
@@ -1607,14 +1619,15 @@ struct AboutPane: View {
             } header: {
                 Text("Updates")
             } footer: {
-                Note("Installing replaces the app and relaunches it; your settings stay.")
+                Note("Installing takes a few seconds: NotchIsland starts again by itself, and your settings and permissions stay.")
             }
 
             Section {
                 Fold(title: "Update source") {
-                    TextField("owner/repository", text: $updateSource).onSubmit { Updater.repository = updateSource }
-                    Button("Save") { Updater.repository = updateSource }.disabled(updateSource == Updater.repository)
-                    Text("The GitHub repository whose releases this copy updates from. Leave it empty to turn update checks off. A private one needs a token: see Code & AI.").font(.callout).foregroundStyle(.secondary)
+                    TextField("Download link", text: $updateSource, prompt: Text("github.com/…")).onSubmit(saveSource)
+                    Button("Save", action: saveSource).disabled(updateSource == Updater.repository)
+                    Text(isWrong ? "That isn’t a link to GitHub." : "The link you downloaded NotchIsland from. From then on it finds newer versions by itself. Empty, it doesn’t look. (A private repository needs a token: see Code & AI.)")
+                        .font(.callout).foregroundStyle(isWrong ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                 }
             }
 
@@ -1645,6 +1658,29 @@ struct AboutPane: View {
         case .installing: return "Installing…"
         case .failed(let message): return message
         }
+    }
+}
+
+/// How far an update is.
+private struct UpdateBar: View {
+    @ObservedObject var progress: Installer.Progress
+    var body: some View { ProgressView(value: progress.part).frame(width: 120) }
+}
+
+/// Takes a row out of a list. The same in every list, and quiet until you go to it.
+struct RemoveButton: View {
+    var label = "Remove"
+    let action: () -> Void
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "minus.circle.fill").foregroundStyle(hovering && isEnabled ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary)).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { hovering = inside } }
+        .hint(label)
     }
 }
 

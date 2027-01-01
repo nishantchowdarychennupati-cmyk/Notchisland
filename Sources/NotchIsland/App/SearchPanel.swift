@@ -624,6 +624,16 @@ struct SearchView: View {
     static let line: CGFloat = 50, letters: CGFloat = 28, inset: CGFloat = 61
     private static let row: CGFloat = 42, icon = CGSize(width: 76, height: 84), glyph: CGFloat = 47
 
+    /// There's more than can be seen at once.
+    private static func overflows(_ state: SearchPanel.State) -> Bool {
+        switch state.page {
+        case .list: return state.finds.reduce(0) { $0 + ($1.kind == .answer ? 60 : row) } > row * 8.5
+        case .apps: return state.finds.count > 24
+        case .emoji: return state.finds.count > 65
+        case .start, .one: return false
+        }
+    }
+
     static func height(of state: SearchPanel.State) -> CGFloat {
         switch state.page {
         case .one: return state.hint == nil ? 0 : 48
@@ -802,6 +812,13 @@ struct SearchView: View {
                     .animation(Motion.quick, value: state.selected)
                 }
                 .frame(height: state.height)
+                // With more below, it fades out there instead of ending in the middle of a word.
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .black.opacity(Self.overflows(state) ? 0 : 1)], startPoint: .top, endPoint: .bottom).frame(height: 20)
+                    }
+                }
                 // (Not for the pointer: a list that moves away from under it is hard to hit.)
                 .onChange(of: state.selected) { _, i in if state.isByKeys, state.finds.indices.contains(i) { withAnimation(.spring(response: 0.26, dampingFraction: 0.92)) { proxy.scrollTo(state.finds[i].id) } } }
                 .onChange(of: state.text) { if let first = state.finds.first { proxy.scrollTo(first.id, anchor: .top) } }
