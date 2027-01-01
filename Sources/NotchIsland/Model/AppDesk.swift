@@ -6,7 +6,11 @@ extension IslandModel {
 
     /// The Apps page, with this app and everything that belongs to it. Nothing goes before you've seen it and said so.
     func uninstall(_ app: URL) {
-        if let objection = apps.remover.start(app) { return showPeek(.info(symbol: "hand.raised.fill", text: objection), for: 2.8) }
+        if let objection = apps.remover.start(app) {
+            showPeek(.info(symbol: "hand.raised.fill", text: objection), for: 2.8)
+            // (Another one is still on its way, perhaps waiting for your answer to macOS. That's what you see then.)
+            guard apps.remover.isBusy else { return }
+        }
         open(tab: .apps)
         keyboardHold = true
     }

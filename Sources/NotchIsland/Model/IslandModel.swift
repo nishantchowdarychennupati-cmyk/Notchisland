@@ -641,6 +641,8 @@ final class IslandModel: ObservableObject {
             self.captures.add(url, isVideo: isVideo)
             if self.prefs.captureToShelf && self.prefs.isEnabled(.shelf) { self.shelf.add([url]) }
             self.lastCapture = Capture(url: url, isVideo: isVideo, isScreen: true)
+            // (With the picture open in front of you, nobody has to tell you that there is one.)
+            if self.prefs.captureOpenAfter, FileKind(url) == .photo { return }
             self.showPeek(.captured(video: isVideo), for: 6)
         }
         screenCapture.onCode = { [weak self] code in

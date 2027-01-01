@@ -49,6 +49,17 @@ let step = Mark(kind: .step, points: [P(0.5, 0.5)]); check(hit(step, 520, 310) &
 let pen = Mark(kind: .pen, points: [P(0.1, 0.1), P(0.2, 0.1), P(0.2, 0.5)]); check(hit(pen, 200, 200) && !hit(pen, 150, 200) && hit(Mark(kind: .pen, points: [P(0.1, 0.1)]), 102, 61), "a pen's way, and a dot")
 check(!hit(Mark(kind: .arrow, points: [P(0.1, 0.1)]), 100, 60) && !hit(Mark(kind: .pen, points: []), 0, 0), "half a thing is nothing")
 
+// With a tool in hand: what's taken hold of, and what's only drawn on.
+var fill = Mark(kind: .box, points: [P(0.2, 0.1), P(0.6, 0.5)]); fill.isFilled = true
+let hidden = Mark(kind: .hide, points: [P(0.2, 0.1), P(0.6, 0.5)]), line = Mark(kind: .marker, points: [P(0.1, 0.1), P(0.5, 0.1)]), outline = Mark(kind: .oval, points: [P(0.2, 0.1), P(0.6, 0.5)])
+for tool in [Mark.Kind.arrow, .box, .oval, .hide] {
+    check([arrow, outline, words, step].allSatisfy { $0.isHeld(by: tool) }, "\(tool): an arrow, a line round something, words and numbers can be moved at once")
+    check([fill, hidden, line, pen].allSatisfy { !$0.isHeld(by: tool) }, "\(tool): but one can begin on an area or on a line drawn by hand")
+}
+for tool in [Mark.Kind.pen, .marker] { check([arrow, outline, words, step, fill, hidden, line, pen].allSatisfy { !$0.isHeld(by: tool) }, "\(tool) draws over everything") }
+check(step.isHeld(by: .step) && [arrow, outline, words, fill, hidden, line, pen].allSatisfy { !$0.isHeld(by: .step) }, "a number goes where you click, and only numbers are moved then")
+check(words.isHeld(by: .words) && [arrow, outline, step, fill, hidden, line, pen].allSatisfy { !$0.isHeld(by: .words) }, "so do words")
+
 // Pulling: the other end stays.
 var pulled = arrow; pulled.pull(1, to: P(0.9, 0.9)); check(pulled.points == [P(0.1, 0.2), P(0.9, 0.9)], "an arrow's tip"); pulled.pull(0, to: P(0, 0)); check(pulled.points[0] == P(0, 0) && arrow.opposite(0, in: frame) == P(700, 240), "its other end")
 for i in 0..<4 {

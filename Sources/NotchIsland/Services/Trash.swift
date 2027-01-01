@@ -6,11 +6,16 @@ enum Trash {
     /// Whether Finder may be used for it. The first time macOS asks you: then it's told so, and this waits for your answer.
     /// (Not on the main queue.)
     static func isAllowed(onQuestion: () -> Void = {}) -> Bool {
+        // (As long as its question is on the screen, macOS has no answer for anybody, not even to whether it would ask.)
+        if questions.with({ $0 > 0 }) { onQuestion() }
         let known = PermissionCenter.player("com.apple.finder", asking: false)
         guard known == .notAsked || known == .unknown else { return known == .allowed }
         if known == .notAsked { onQuestion() }
+        questions.with { $0 += 1 }
+        defer { questions.with { $0 -= 1 } }
         return PermissionCenter.player("com.apple.finder", asking: true) == .allowed
     }
+    private static let questions = Locked(0)
 
     /// Hands back what's still where it was. (Not on the main queue: it can take a while.)
     static func move(_ urls: [URL], byFinder isAllowed: Bool) -> [URL] {

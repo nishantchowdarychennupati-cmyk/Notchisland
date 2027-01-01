@@ -285,6 +285,7 @@ private struct PhotoEditorView: View {
     @ObservedObject var marking: Marking
     @State private var ratio: Double?
     @State private var shape = "Free"
+    @Namespace private var pill
     private var side: PhotoEditor.Side { editor.side }
 
     init(editor: PhotoEditor) { (self.editor, marking) = (editor, editor.marking) }
@@ -354,13 +355,15 @@ private struct PhotoEditorView: View {
 
     private var panel: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 2) {
+            SameRoom(spacing: 2) {
                 ForEach(PhotoEditor.Side.allCases, id: \.self) { item in
-                    Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { editor.side = item } } label: {
+                    Button { withAnimation(Motion.move) { editor.side = item } } label: {
                         Text(item.rawValue).font(.system(size: 12, weight: .semibold)).lineLimit(1).fixedSize().foregroundStyle(side == item ? .black : .white.opacity(0.75)).frame(maxWidth: .infinity).frame(height: 28)
-                            .background(Capsule().fill(.white.opacity(side == item ? 0.95 : 0))).contentShape(Capsule())
+                            .background { if side == item { Capsule().fill(.white.opacity(0.95)).matchedGeometryEffect(id: "side", in: pill) } }
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(side == item ? .isSelected : [])
                 }
             }
             .padding(3)
@@ -567,6 +570,28 @@ private struct SizeField: View {
                 .onAppear { words = "\(value)" }
                 .onChange(of: value) { _, new in if !isEditing { words = "\(new)" } }
                 .onChange(of: isEditing) { _, on in if !on { if let v = Int(words.filter(\.isNumber)), v > 0, v != value { onSet(v) } else { words = "\(value)" } } }
+        }
+    }
+}
+
+/// A row in which each is as wide as its words, and all have the same room around them. (In parts of the same size, a long word is
+/// squeezed while a short one swims.)
+private struct SameRoom: Layout {
+    var spacing: CGFloat = 0
+
+    private func widths(_ subviews: Subviews) -> [CGFloat] { subviews.map { $0.sizeThatFits(.unspecified).width } }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let own = widths(subviews).reduce(0, +) + spacing * CGFloat(max(subviews.count - 1, 0))
+        return CGSize(width: max(proposal.width ?? own, own), height: subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        let own = widths(subviews), count = CGFloat(max(subviews.count, 1)), more = (bounds.width - own.reduce(0, +) - spacing * (count - 1)) / count
+        var x = bounds.minX
+        for (view, width) in zip(subviews, own) {
+            view.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: width + more, height: bounds.height))
+            x += width + more + spacing
         }
     }
 }

@@ -52,6 +52,18 @@ struct Mark: Identifiable, Equatable {
 
     var canBeFilled: Bool { [.box, .oval, .words].contains(kind) }
     var hasCorners: Bool { [.box, .oval, .hide].contains(kind) }
+    /// A line or an area that other things are drawn on.
+    var isFlat: Bool { [.pen, .marker, .hide].contains(kind) || hasCorners && isFilled }
+
+    /// Whether a press on it takes hold of it while you have that tool, rather than starting something new there. What lies flat would be
+    /// in the way of everything you draw on it; a click still chooses it. A number and words go where you click, whatever's there.
+    func isHeld(by tool: Kind) -> Bool {
+        switch tool {
+        case .pen, .marker: return false
+        case .step, .words: return kind == tool
+        default: return !isFlat
+        }
+    }
 
     func spots(in frame: CGSize) -> [CGPoint] { points.map { CGPoint(x: $0.x * frame.width, y: $0.y * frame.height) } }
 

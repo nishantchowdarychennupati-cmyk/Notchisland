@@ -481,6 +481,8 @@ struct ClipCard: View {
             if let url = item.imageURL {
                 FileThumbnail(url: url, size: 56)
                     .frame(maxWidth: .infinity, alignment: .center)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Picture")
             }
         case .file:
             HStack(spacing: 6) {

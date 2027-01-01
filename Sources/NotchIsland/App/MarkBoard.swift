@@ -147,11 +147,8 @@ final class Marking: ObservableObject {
         if let mark = chosenMark, let handle = handle(of: mark, at: p) { grip = .pull(mark, handle); return }
         let under = mark(at: p)
         if let under, isMovable(under) { grip = .move(under); return }
-        grip = .draw(under: under)
-        if tool == .step, under == nil {
-            grip = .place
-            hand.mark = make(.step, [stage.inside(p)])
-        }
+        grip = tool == .step ? .place : .draw(under: tool == .words ? nil : under)
+        if tool == .step { hand.mark = make(.step, [stage.inside(p)]) }
     }
 
     func release(at p: CGPoint) {
@@ -205,10 +202,8 @@ final class Marking: ObservableObject {
         mark.handles(in: stage.frame).enumerated().map { ($0.offset, hypot($0.element.x - p.x, $0.element.y - p.y)) }.filter { $0.1 <= 13 }.min { $0.1 < $1.1 }?.0
     }
 
-    /// A large area mustn't be in the way of what you draw on it, nor a line in that of the next one. Once chosen, everything can be moved.
-    private func isMovable(_ mark: Mark) -> Bool {
-        mark.id == chosen || ![.pen, .marker].contains(tool) && mark.kind != .hide && !(mark.hasCorners && mark.isFilled)
-    }
+    /// (Once chosen, everything can be moved.)
+    private func isMovable(_ mark: Mark) -> Bool { mark.id == chosen || mark.isHeld(by: tool) }
 
     enum Shape { case arrow, cross, text, hand, fist }
     func shape(at p: CGPoint, on stage: Stage) -> Shape {
@@ -485,6 +480,16 @@ private struct WordsField: NSViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: WordsText, context: Context) -> CGSize? { nsView.wanted }
 }
 
+/// What's chosen is highlighted as far as the label goes. (A line with a break after it would be all the way to the picture's edge.)
+private final class WordsLayout: NSLayoutManager {
+    override func fillBackgroundRectArray(_ boxes: UnsafePointer<NSRect>, count: Int, forCharacterRange range: NSRange, color: NSColor) {
+        let end = firstTextView?.bounds.maxX ?? .greatestFiniteMagnitude
+        var all = (0..<count).map { boxes[$0] }
+        for i in all.indices { all[i].size.width = max(min(all[i].maxX, end) - all[i].minX, 0) }
+        super.fillBackgroundRectArray(&all, count: count, forCharacterRange: range, color: color)
+    }
+}
+
 private final class WordsText: NSTextView, NSTextViewDelegate {
     var onType: (String, String) -> Void = { _, _ in }
     var onEnd: () -> Void = {}
@@ -495,7 +500,7 @@ private final class WordsText: NSTextView, NSTextViewDelegate {
 
     /// (Laid out the way words are drawn on the picture, so that nothing moves when they become part of it.)
     static func make() -> WordsText {
-        let storage = NSTextStorage(), layout = NSLayoutManager(), room = NSTextContainer(size: NSSize(width: 100, height: CGFloat.greatestFiniteMagnitude))
+        let storage = NSTextStorage(), layout = WordsLayout(), room = NSTextContainer(size: NSSize(width: 100, height: CGFloat.greatestFiniteMagnitude))
         layout.usesFontLeading = false
         room.lineFragmentPadding = 0
         storage.addLayoutManager(layout)
@@ -530,7 +535,19 @@ private final class WordsText: NSTextView, NSTextViewDelegate {
         guard let layoutManager, let textContainer else { return CGSize(width: 4, height: 20) }
         layoutManager.ensureLayout(for: textContainer)
         let used = layoutManager.usedRect(for: textContainer), extra = layoutManager.extraLineFragmentRect, line = layoutManager.defaultLineHeight(for: font ?? .systemFont(ofSize: 20))
-        return CGSize(width: max(used.maxX, extra.maxX).rounded(.up) + 3, height: max(used.maxY, extra.maxY, line).rounded(.up))
+        return CGSize(width: longest(layoutManager).rounded(.up) + 3, height: max(used.maxY, extra.maxY, line).rounded(.up))
+    }
+
+    /// Where its longest line ends. (One with a break after it is said to take all the room there is.)
+    private func longest(_ layout: NSLayoutManager) -> CGFloat {
+        let text = string as NSString
+        var end: CGFloat = 0
+        layout.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: layout.numberOfGlyphs)) { line, used, _, glyphs, _ in
+            guard glyphs.length > 0 else { return }
+            let last = glyphs.upperBound - 1, letter = text.substring(with: NSRange(location: layout.characterIndexForGlyph(at: last), length: 1))
+            end = max(end, letter.first?.isNewline == true ? line.minX + layout.location(forGlyphAt: last).x : used.maxX)
+        }
+        return end
     }
 
     private func tell() {
@@ -540,9 +557,9 @@ private final class WordsText: NSTextView, NSTextViewDelegate {
         var lines = ""
         layoutManager.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: layoutManager.numberOfGlyphs)) { _, _, _, glyphs, _ in
             var line = text.substring(with: layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil))
-            // (Full, so the next word went to the next line.)
-            if !line.hasSuffix("\n") { while line.last == " " { line.removeLast() }; line += "\n" }
-            lines += line
+            // (Without a break of its own it was full, and the space before the next word isn't needed.)
+            if line.last?.isNewline == true { line.removeLast() } else { while line.last == " " { line.removeLast() } }
+            lines += line + "\n"
         }
         if lines.hasSuffix("\n") { lines.removeLast() }
         onType(words, lines)
