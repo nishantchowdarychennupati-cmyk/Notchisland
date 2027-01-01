@@ -57,9 +57,11 @@ struct AppsView: View {
             let apps = shelf.favourites, rows = apps.count > 9 ? 2 : 1
             let perRow = max(rows == 2 ? Int((Double(apps.count) / 2).rounded(.up)) : apps.count, 1)
             let side = max(min(rows == 1 ? 74 : 52, (geo.size.width - 24) / CGFloat(perRow) - 12, (geo.size.height - 20) / CGFloat(rows) - (rows == 1 ? 34 : 12)), 8)
+            // A few of them move apart as far as there's room, so their names can be read in full.
+            let step = rows == 1 ? max(min((geo.size.width - 24) / CGFloat(perRow), side + 46), side + 12) : side + 12
             VStack(spacing: rows == 1 ? 0 : 4) {
                 ForEach(0..<rows, id: \.self) { row in
-                    MagnifyingRow(apps: Array(apps.dropFirst(row * perRow).prefix(perRow)), side: side, showsNames: rows == 1, shelf: shelf) { launch($0) } onFiles: { open($1, with: $0) }
+                    MagnifyingRow(apps: Array(apps.dropFirst(row * perRow).prefix(perRow)), side: side, step: step, showsNames: rows == 1, shelf: shelf) { launch($0) } onFiles: { open($1, with: $0) }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -71,17 +73,28 @@ struct AppsView: View {
     }
 
     private var everything: some View {
-        // Down, then right, two lines at a time: it moves sideways like everything else in here.
-        SideScroller(spacing: 0) {
-            LazyHGrid(rows: Array(repeating: GridItem(.fixed(64), spacing: 4), count: 2), spacing: 0) {
-                ForEach(shelf.all) { app in
-                    AppCell(app: app, side: 38, isRunning: shelf.running.contains(app.path), shelf: shelf, nameRoom: 42) { launch(app) } onFiles: { open($0, with: app) }
-                        .frame(width: 88)
-                }
+        grid { column in
+            ForEach(shelf.all) { app in
+                AppCell(app: app, side: 38, isRunning: shelf.running.contains(app.path), shelf: shelf) { launch(app) } onFiles: { open($0, with: app) }
+                    .frame(width: column)
             }
-            .padding(.horizontal, 6)
         }
         .overlay { if shelf.all.isEmpty { ProgressView().controlSize(.small) } }
+    }
+
+    /// Down, then right, two lines at a time: it moves sideways like everything else in here. In as many whole columns as fit,
+    /// so no app is cut off at the end of the first page, whatever the island's size.
+    private func grid<Cells: View>(@ViewBuilder _ cells: @escaping (_ column: CGFloat) -> Cells) -> some View {
+        GeometryReader { geo in
+            let room = max(geo.size.width - 12, 60)
+            SideScroller(spacing: 0) {
+                LazyHGrid(rows: Array(repeating: GridItem(.fixed(64), spacing: 4), count: 2), spacing: 0) {
+                    cells(room / max((room / 92).rounded(), 1))
+                }
+                .padding(.horizontal, 6)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
         .islandCard()
     }
 
@@ -92,32 +105,28 @@ struct AppsView: View {
         } else if bar.items.isEmpty {
             EmptyHint(symbol: "menubar.rectangle", text: bar.isRead ? "No other app has an icon in the menu bar" : "Looking…").islandCard()
         } else {
-            SideScroller(spacing: 0) {
-                LazyHGrid(rows: Array(repeating: GridItem(.fixed(64), spacing: 4), count: 2), spacing: 0) {
-                    ForEach(bar.items) { item in
-                        Button {
-                            // The menu opens where the icon is (or would be), so the island gets out of its way first.
-                            model.close()
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { bar.press(item) }
-                        } label: {
-                            VStack(spacing: 5) {
-                                AppIcon(path: item.path).frame(width: 34, height: 34)
-                                    .overlay(alignment: .topTrailing) {
-                                        if item.isHidden { Image(systemName: "eye.slash.fill").font(.system(size: 8, weight: .bold)).padding(3).background(Circle().fill(Color.orange)).offset(x: 5, y: -4) }
-                                    }
-                                Text(item.title.isEmpty ? item.app : item.title).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.82).allowsTightening(true).foregroundStyle(.white.opacity(0.8))
-                            }
-                            .frame(width: 84, height: 62)
-                            .contentShape(Rectangle())
+            grid { column in
+                ForEach(bar.items) { item in
+                    Button {
+                        // The menu opens where the icon is (or would be), so the island gets out of its way first.
+                        model.close()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { bar.press(item) }
+                    } label: {
+                        VStack(spacing: 5) {
+                            AppIcon(path: item.path).frame(width: 34, height: 34)
+                                .overlay(alignment: .topTrailing) {
+                                    if item.isHidden { Image(systemName: "eye.slash.fill").font(.system(size: 8, weight: .bold)).padding(3).background(Circle().fill(Color.orange)).offset(x: 5, y: -4) }
+                                }
+                            AppName(name: item.title.isEmpty ? item.app : item.title).padding(.horizontal, 4)
                         }
-                        .buttonStyle(TileStyle())
-                        .help(item.title.isEmpty ? item.app : "\(item.app): \(item.title)" + (item.isFolded ? " (behind « in the menu bar)" : item.isHidden ? " (hidden by the notch)" : ""))
-                        .accessibilityLabel(item.title.isEmpty ? item.app : "\(item.app), \(item.title)")
+                        .frame(width: column, height: 62)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(TileStyle())
+                    .help(item.title.isEmpty ? item.app : "\(item.app): \(item.title)" + (item.isFolded ? " (behind « in the menu bar)" : item.isHidden ? " (hidden by the notch)" : ""))
+                    .accessibilityLabel(item.title.isEmpty ? item.app : "\(item.app), \(item.title)")
                 }
-                .padding(.horizontal, 6)
             }
-            .islandCard()
         }
     }
 
@@ -285,6 +294,8 @@ final class AppShelf: ObservableObject {
 private struct MagnifyingRow: View {
     let apps: [AppShelf.Entry]
     let side: CGFloat
+    /// From one icon to the next.
+    let step: CGFloat
     let showsNames: Bool
     @ObservedObject var shelf: AppShelf
     let onLaunch: (AppShelf.Entry) -> Void
@@ -293,7 +304,7 @@ private struct MagnifyingRow: View {
 
     var body: some View {
         // (Nothing swells while one is being carried: they're making room for it.)
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || shelf.carried != nil, step = side + 12
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || shelf.carried != nil
         HStack(spacing: 0) {
             ForEach(Array(apps.enumerated()), id: \.element.id) { i, app in
                 let distance = pointer.map { abs((CGFloat(i) + 0.5) * step - $0) / step } ?? 9
@@ -317,6 +328,15 @@ private struct MagnifyingRow: View {
     }
 }
 
+/// The name under an app's icon. Nearly every one can be read in full; a long one is written a little smaller.
+struct AppName: View {
+    let name: String
+
+    var body: some View {
+        Text(name).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.78).allowsTightening(true).foregroundStyle(.white.opacity(0.82))
+    }
+}
+
 private struct AppCell: View, Equatable {
     static func == (a: AppCell, b: AppCell) -> Bool { a.app == b.app && a.side == b.side && a.isRunning == b.isRunning && a.showsName == b.showsName && a.isCarried == b.isCarried }
 
@@ -325,8 +345,6 @@ private struct AppCell: View, Equatable {
     let isRunning: Bool
     @ObservedObject var shelf: AppShelf
     var showsName = true
-    /// How much wider than its icon the name may be. ("Activity Monitor" and "System Settings" can be read in full in a list of all of them.)
-    var nameRoom: CGFloat = 26
     var isCarried = false
     let action: () -> Void
     let onFiles: ([URL]) -> Void
@@ -342,7 +360,7 @@ private struct AppCell: View, Equatable {
                         SpringKeyframe(0, duration: 0.3, spring: .smooth)
                     }
                     .overlay(alignment: .bottom) { if isRunning { Circle().fill(.white.opacity(0.9)).frame(width: 3.5, height: 3.5).offset(y: 5).transition(.scale) } }
-                if showsName { Text(app.name).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.82).allowsTightening(true).foregroundStyle(.white.opacity(0.82)).frame(maxWidth: side + nameRoom) }
+                if showsName { AppName(name: app.name) }
             }
             .padding(4)
             .background { if isTarget { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.accentColor.opacity(0.5)) } }

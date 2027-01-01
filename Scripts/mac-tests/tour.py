@@ -1857,6 +1857,30 @@ if part=='sharp':
     for w,h in ((600,112),(1160,230)):
         full(w,h); url('notchisland://open?tab=apps'); time.sleep(1.5); ui('press','All Apps'); time.sleep(2); shot('sharp-apps-%d'%w,(W//2-w//2-40,0,w+80,h+70)); url('notchisland://close'); time.sleep(.6)
     url('notchisland://search'); time.sleep(1); mouse('type','te'); time.sleep(1.5); shot('sharp-search',(W//2-400,0,800,500)); mouse('key',53)
+if part=='clips':
+    # Copied pictures fill their cards at every size: a tiny one, a tall one, a wide one and a photo, beside a text and a colour. And a page that opens again has its pictures at once.
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); run('sips','-Z','24','ci/z/tall.png','--out','/tmp/tiny.png'); run('sips','-s','format','png','ci/z/photo.jpg','--out','/tmp/photo.png')
+    files=[]; os.makedirs('/tmp/clips',exist_ok=True)
+    for f in ('photo.jpg','second.jpg','tall.png','report.pdf'): run('cp','ci/z/'+f,'/tmp/clips/'+f); files.append('/tmp/clips/'+f)
+    full(600,112,shelfItems=files); away()
+    for text in ('A line of text beside the pictures','#FF6A3D'): subprocess.run('pbcopy',input=text,text=True); time.sleep(1.2)
+    for f in ('/tmp/photo.png','ci/picture.png','ci/z/tall.png','/tmp/tiny.png'): say(f,mouse('setclip',f)); time.sleep(1.8)
+    for w,h in ((460,100),(600,112),(820,140),(960,180),(1160,230)):
+        full(w,h,shelfItems=files); away(); BOX=(W//2-w//2-40,0,w+80,h+80); url('notchisland://open?tab=clipboard'); time.sleep(2.2); shot('clips-%d'%w,BOX); say(w,[l.split('\t')[1:4] for l in ui('list').splitlines() if 'Picture' in l][:4])
+        if w in (600,1160):
+            url('notchisland://open?tab=shelf'); time.sleep(2.2); shot('clips-files-%d'%w,BOX); url('notchisland://close'); time.sleep(1.2); film('clips-again-%d'%w,4,lambda:url('notchisland://open?tab=shelf'),BOX); run('./frames','shots/clips-again-%d.mov'%w,'shots/clips-film-%d.png'%w,'1.1','2.5','14','2','1',t=80)
+        url('notchisland://close'); time.sleep(.7)
+    full(820,140); url('notchisland://open?tab=clipboard'); time.sleep(1.5); say(ui('press','^Search everything')); time.sleep(2); window('clips-window'); mouse('key',13,'m')
+if part=='favs':
+    # Names of apps: of a few favourites, far enough apart to be read, and in the list of all of them, in whole columns at every size.
+    U='/System/Applications/Utilities/'; A='/System/Applications/'; say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion'))
+    many=[A+'System Settings.app',U+'Activity Monitor.app',A+'Calculator.app',U+'System Information.app',A+'TextEdit.app',U+'Audio MIDI Setup.app',A+'Notes.app',U+'Disk Utility.app',U+'Terminal.app']
+    for w,h in ((600,112),(820,140)):
+        for n in (3,5,7,9):
+            full(w,h,pinnedApps=many[:n]); away(); url('notchisland://open?tab=apps'); time.sleep(1.4); ui('press','^Favourites'); time.sleep(.9); shot('favs-%d-%d'%(w,n),(W//2-w//2-40,0,w+80,h+80))
+    x=W//2+40; mouse('move',x,100,.2); time.sleep(.5); shot('favs-swell',(W//2-450,0,900,220)); mouse('move',x+60,100,.2); time.sleep(.5); shot('favs-swell-2',(W//2-450,0,900,220))
+    for w,h in ((460,100),(600,112),(700,100),(820,140),(960,180),(1160,230),(1300,400)):
+        full(w,h); away(); url('notchisland://open?tab=apps'); time.sleep(1.4); ui('press','^All Apps'); time.sleep(1.2); shot('favs-all-%d'%w,(W//2-w//2-20,0,w+40,h+70))
 if part=='tree':
     EDGE='/Applications/Microsoft Edge.app'; B='<title>%s</title><body>%s'
     for i,n in enumerate(('Epsilon chess','Zeta poems')): open('/tmp/edge%d.html'%i,'w').write(B%(n,n))

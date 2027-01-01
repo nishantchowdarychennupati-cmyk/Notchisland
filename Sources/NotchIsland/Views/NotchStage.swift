@@ -148,8 +148,9 @@ struct NotchStage: View {
                         if let app = line.app { AppIcon(path: app).frame(width: 22, height: 22) } else {
                             RoundedRectangle(cornerRadius: 6, style: .continuous).fill(line.color.gradient).overlay { Image(systemName: line.symbol).font(.system(size: 11, weight: .semibold)) }.frame(width: 22, height: 22)
                         }
-                        Text(line.title).font(.system(size: 13, weight: .semibold))
-                        Text(line.detail).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.55))
+                        // (The next result takes the place of the last one, without the two showing through each other.)
+                        Text(line.title).font(.system(size: 13, weight: .semibold)).contentTransition(.identity)
+                        Text(line.detail).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.55)).contentTransition(.identity)
                         Spacer(minLength: 0)
                         Text(line.verb).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.white.opacity(i == 0 ? 0.8 : 0.4))
                         if i == 0 { Image(systemName: "return").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.7)) }
