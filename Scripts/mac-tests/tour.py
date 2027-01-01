@@ -1862,15 +1862,16 @@ if part=='clips':
     say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); run('sips','-Z','24','ci/z/tall.png','--out','/tmp/tiny.png'); run('sips','-s','format','png','ci/z/photo.jpg','--out','/tmp/photo.png')
     files=[]; os.makedirs('/tmp/clips',exist_ok=True)
     for f in ('photo.jpg','second.jpg','tall.png','report.pdf'): run('cp','ci/z/'+f,'/tmp/clips/'+f); files.append('/tmp/clips/'+f)
-    full(600,112,shelfItems=files); away()
-    for text in ('A line of text beside the pictures','#FF6A3D'): subprocess.run('pbcopy',input=text,text=True); time.sleep(1.2)
-    for f in ('/tmp/photo.png','ci/picture.png','ci/z/tall.png','/tmp/tiny.png'): say(f,mouse('setclip',f)); time.sleep(1.8)
+    # (The history starts afresh with the app, so it's all copied again for every size.)
+    def copy():
+        for text in ('A line of text beside the pictures','#FF6A3D'): subprocess.run('pbcopy',input=text,text=True); time.sleep(1)
+        for f in ('/tmp/photo.png','ci/picture.png','ci/z/tall.png','/tmp/tiny.png'): mouse('setclip',f); time.sleep(1.3)
     for w,h in ((460,100),(600,112),(820,140),(960,180),(1160,230)):
-        full(w,h,shelfItems=files); away(); BOX=(W//2-w//2-40,0,w+80,h+80); url('notchisland://open?tab=clipboard'); time.sleep(2.2); shot('clips-%d'%w,BOX); say(w,[l.split('\t')[1:4] for l in ui('list').splitlines() if 'Picture' in l][:4])
+        full(w,h,shelfItems=files); copy(); away(); BOX=(W//2-w//2-40,0,w+80,h+80); url('notchisland://open?tab=clipboard'); time.sleep(2.2); shot('clips-%d'%w,BOX); say(w,[l.split('\t')[1:4] for l in ui('list').splitlines() if 'Picture' in l][:4])
         if w in (600,1160):
             url('notchisland://open?tab=shelf'); time.sleep(2.2); shot('clips-files-%d'%w,BOX); url('notchisland://close'); time.sleep(1.2); film('clips-again-%d'%w,4,lambda:url('notchisland://open?tab=shelf'),BOX); run('./frames','shots/clips-again-%d.mov'%w,'shots/clips-film-%d.png'%w,'1.1','2.5','14','2','1',t=80)
         url('notchisland://close'); time.sleep(.7)
-    full(820,140); url('notchisland://open?tab=clipboard'); time.sleep(1.5); say(ui('press','^Search everything')); time.sleep(2); window('clips-window'); mouse('key',13,'m')
+    full(820,140); copy(); url('notchisland://open?tab=clipboard'); time.sleep(1.5); say(ui('press','^Search everything')); time.sleep(2); window('clips-window'); mouse('key',13,'m')
 if part=='favs':
     # Names of apps: of a few favourites, far enough apart to be read, and in the list of all of them, in whole columns at every size.
     U='/System/Applications/Utilities/'; A='/System/Applications/'; say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion'))
@@ -1904,3 +1905,42 @@ if part=='over':
             mouse('key',36)
     except ValueError: pass
     say('in the end: runs',pid(),'was',old,about(APP))
+if part=='icons':
+    # How macOS draws the app's icon: the old file, the new file, and the new one with its layers (three ways), on a light and a dark ground.
+    import plistlib,glob
+    K='ci/icons/'; say(run('swiftc','-O',K+'show.swift','-o','show',t=120)[-300:])
+    def made(x):
+        try: return [int(v) for v in run('defaults','read',x+'/Contents/Info','CFBundleShortVersionString').split('.')]
+        except ValueError: return [0]
+    X=sorted(set(os.path.realpath(x) for x in glob.glob('/Applications/Xcode*.app')),key=made); say('Xcodes',[(os.path.basename(x),made(x)) for x in X]); xc=X[-1]; V=sorted(d for d in os.listdir(K) if os.path.isdir(K+d)); apps=[]
+    T=xc+'/Contents/Applications/Icon Composer.app/Contents/Executables/ictool'; say('tool',os.path.exists(T),run(T,'--help')[:1200])
+    def app(name,icns,car=None):
+        b='/Applications/Icons/'+name+'.app'; os.makedirs(b+'/Contents/MacOS'); os.makedirs(b+'/Contents/Resources'); run('cp','dummy',b+'/Contents/MacOS/run'); run('cp',icns,b+'/Contents/Resources/AppIcon.icns')
+        i={'CFBundleIdentifier':'com.maker.icon'+re.sub('[^a-z]','',name.lower()),'CFBundleName':name,'CFBundleExecutable':'run','CFBundlePackageType':'APPL','CFBundleShortVersionString':'1.0','CFBundleVersion':str(int(time.time())),'CFBundleIconFile':'AppIcon','LSMinimumSystemVersion':'12.0'}
+        if car: run('cp',car,b+'/Contents/Resources/Assets.car'); i['CFBundleIconName']='AppIcon'
+        plistlib.dump(i,open(b+'/Contents/Info.plist','wb')); run('codesign','-s','-','--force',b); run('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister','-f',b); apps.append(b)
+    app('Old',K+'old.icns'); app('New',K+'new.icns')
+    for v in V:
+        os.makedirs('shots/car-'+v,exist_ok=True); say(v,run('env','DEVELOPER_DIR='+xc+'/Contents/Developer','bash',K+'compile.sh',os.path.abspath(K+v+'/AppIcon.icon'),os.path.abspath('shots/car-'+v),t=150)[-700:])
+        c='shots/car-'+v+'/Assets.car'
+        if os.path.exists(c): app('Layers '+v,K+'new.icns',c); say(run('xcrun','assetutil','--info',c)[:900] if v==V[0] else os.path.getsize(c))
+        p=[]
+        for r in ('Default','Dark','ClearLight','ClearDark','TintedLight','TintedDark'):
+            f='/tmp/ic-%s-%s.png'%(v,r); say(v,r,run(T,K+v+'/AppIcon.icon','--export-preview','macOS',r,'412','412','1','-45',f,t=60)[-200:])
+            if not os.path.exists(f): say(run(T,K+v+'/AppIcon.icon','--export-image','--output-file',f,'--platform','macOS','--rendition',r,'--width','412','--height','412','--scale','1',t=60)[-200:])
+            if os.path.exists(f): p.append(f)
+        if p: say(run('./show',S('icons-looks-'+v),'206',*p))
+    time.sleep(3); say(run('./show',S('icons-macos'),'256',*apps))
+    run('osascript','-e','tell application "Finder"\nactivate\nopen POSIX file "/Applications/Icons"\nset w to front Finder window\nset current view of w to icon view\nset bounds of w to {120, 120, 1120, 560}\nset icon size of icon view options of w to 128\nset arrangement of icon view options of w to arranged by name\nend tell'); time.sleep(3); shot('icons-finder',(120,120,1000,440))
+if part=='polish':
+    # The pages of the settings that were tidied up last, and the ready-made sizes: which one is marked, and does choosing one change the island?
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); start(expandedWidth=820,contentHeight=140)
+    size=lambda: run('defaults','read',D,'expandedWidth')+' x '+run('defaults','read',D,'contentHeight')
+    marked=lambda: [l.split('\t')[1:5] for l in ui('list').splitlines() if re.search(r'\t(Small|Standard|Large|Huge|Custom)\t',l)]
+    for g in ('home','permissions','tabs','activities','desk','performance','about','appearance'):
+        url('notchisland://settings?page='+g); time.sleep(1.3)
+        if g=='home': run('osascript','-e','tell application "System Events" to tell process "NotchIsland" to set size of window 1 to {900, 860}'); time.sleep(.6)
+        window('p-'+g)
+    say('marked',marked())
+    for n in ('Large','Small','Huge','Standard'): r=ui('press','^%s$'%n)[-60:]; time.sleep(.9); say(n,r,size(),marked())
+    start(expandedWidth=700,contentHeight=150); url('notchisland://settings?page=appearance'); time.sleep(1.5); window('p-own'); say('of its own',size(),marked()); say(ui('press','^Small$')[-60:]); time.sleep(.9); window('p-own-small'); say('then',size(),marked())

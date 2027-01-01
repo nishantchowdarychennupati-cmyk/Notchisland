@@ -91,7 +91,7 @@ enum Installer {
     /// Hands back where it is now. The old one goes to the Trash, and not before the new one has been copied completely.
     /// - Parameter close: quits the old one, and says whether it has.
     /// - Parameter onQuestion: macOS asks you something first.
-    static func install(_ offer: Offer, tell: @escaping (Double) -> Void, close: (URL) -> Bool, onQuestion: () -> Void) throws -> URL {
+    static func install(_ offer: Offer, tell: @escaping (Double) -> Void, close: (URL) -> Bool, onQuestion: @escaping () -> Void) throws -> URL {
         let files = FileManager.default
         var folder = offer.old?.deletingLastPathComponent() ?? URL(fileURLWithPath: homes[0])
         if !files.isWritableFile(atPath: folder.path) {

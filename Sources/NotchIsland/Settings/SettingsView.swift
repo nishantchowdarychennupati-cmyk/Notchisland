@@ -1567,15 +1567,17 @@ struct PerformancePane: View {
             }
 
             Section("How NotchIsland saves power") {
-                Label("Reacts to mouse movement instead of constantly checking the cursor", systemImage: "cursorarrow.motionlines")
-                Label("Music and Spotify tell NotchIsland when songs change; nothing is polled", systemImage: "music.note")
-                Label("Volume, output device and battery changes come straight from macOS", systemImage: "bolt.horizontal")
-                Label("Camera, system stats and Shortcuts run only while their tab is open", systemImage: "eye")
-                Label("Background checks pause while the screen is asleep or locked", systemImage: "moon.zzz")
-                Label("Timers use tolerance so macOS can group wake-ups", systemImage: "timer")
+                Group {
+                    Label("Reacts to mouse movement instead of constantly checking the cursor", systemImage: "cursorarrow.motionlines")
+                    Label("Music and Spotify tell NotchIsland when songs change; nothing is polled", systemImage: "music.note")
+                    Label("Volume, output device and battery changes come straight from macOS", systemImage: "bolt.horizontal")
+                    Label("Camera, system stats and Shortcuts run only while their tab is open", systemImage: "eye")
+                    Label("Background checks pause while the screen is asleep or locked", systemImage: "moon.zzz")
+                    Label("Timers use tolerance so macOS can group wake-ups", systemImage: "timer")
+                }
+                .labelStyle(ListLabel())
+                .foregroundStyle(.secondary)
             }
-            .labelStyle(ListLabel())
-            .foregroundStyle(.secondary)
         }
     }
 }
@@ -1650,12 +1652,14 @@ struct AboutPane: View {
             }
 
             Section("Tips") {
-                Label("Point at the notch to open the island; hold it and speak to ask for something.", systemImage: "cursorarrow.motionlines")
-                Label("Swipe with two fingers to change tabs; drag files onto the notch to shelve them.", systemImage: "hand.draw")
-                Label("Hold ⌘ to reach menu bar items underneath the island.", systemImage: "command")
+                Group {
+                    Label("Point at the notch to open the island; hold it and speak to ask for something.", systemImage: "cursorarrow.motionlines")
+                    Label("Swipe with two fingers to change tabs; drag files onto the notch to shelve them.", systemImage: "hand.draw")
+                    Label("Hold ⌘ to reach menu bar items underneath the island.", systemImage: "command")
+                }
+                .labelStyle(ListLabel())
+                .foregroundStyle(.secondary)
             }
-            .labelStyle(ListLabel())
-            .foregroundStyle(.secondary)
         }
         // (It may just have found out where to look.)
         .onReceive(updater.$status.dropFirst()) { _ in if updateSource.isEmpty { updateSource = Updater.repository } }

@@ -26,7 +26,8 @@ if ! xcrun vtool -show-build "${APP}/Contents/MacOS/NotchIsland" | grep -q "sdk 
   xcrun vtool -set-build-version macos 14.0 "$SDK" -replace -output "${APP}/Contents/MacOS/NotchIsland" "${APP}/Contents/MacOS/NotchIsland"
 fi
 cp Info.plist "${APP}/Contents/Info.plist"
-cp Resources/AppIcon.icns "${APP}/Contents/Resources/AppIcon.icns"
+# The icon: for macOS 14 and 15 a picture, for later ones its layers (Scripts/icon says how both are made).
+cp Resources/AppIcon.icns Resources/Assets.car "${APP}/Contents/Resources/"
 cp ThirdParty/LICENSES.md "${APP}/Contents/Resources/Licences.txt"
 cp -R BrowserExtension "${APP}/Contents/Resources/BrowserExtension"
 # The rooms the record plays in (rendered for NotchIsland).

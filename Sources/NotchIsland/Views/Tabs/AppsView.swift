@@ -333,7 +333,7 @@ struct AppName: View {
     let name: String
 
     var body: some View {
-        Text(name).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.78).allowsTightening(true).foregroundStyle(.white.opacity(0.82))
+        Text(name).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.75).allowsTightening(true).foregroundStyle(.white.opacity(0.82))
     }
 }
 
@@ -362,7 +362,8 @@ private struct AppCell: View, Equatable {
                     .overlay(alignment: .bottom) { if isRunning { Circle().fill(.white.opacity(0.9)).frame(width: 3.5, height: 3.5).offset(y: 5).transition(.scale) } }
                 if showsName { AppName(name: app.name) }
             }
-            .padding(4)
+            // (Names need the room between them.)
+            .padding(.horizontal, 2).padding(.vertical, 4)
             .background { if isTarget { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.accentColor.opacity(0.5)) } }
             .contentShape(Rectangle())
         }
