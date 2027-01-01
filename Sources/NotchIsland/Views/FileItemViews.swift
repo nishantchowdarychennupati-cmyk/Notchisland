@@ -69,11 +69,11 @@ struct FileThumbnail: View {
     var body: some View {
         Group {
             if let image {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
+                Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: size * 0.14, style: .continuous))
                     .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
             } else if let icon = icon ?? Self.icons.object(forKey: url.path as NSString) {
-                Image(nsImage: icon).resizable()
+                Image(nsImage: icon).resizable().interpolation(.high)
             } else {
                 // Until macOS hands over the real icon, never an empty space.
                 Image(systemName: stand)
@@ -134,7 +134,8 @@ struct AppIcon: View {
     var body: some View {
         Group {
             if let image = image ?? Self.cache.object(forKey: key as NSString) {
-                Image(nsImage: image).resizable()
+                // (Otherwise only every fifth point of it would be seen in a small one, and the thin red line on TextEdit's sheet isn't among them.)
+                Image(nsImage: image).resizable().interpolation(.high)
             } else {
                 RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.white.opacity(0.08)).transition(.opacity)
             }
