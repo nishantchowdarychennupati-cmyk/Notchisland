@@ -79,7 +79,7 @@ struct ControlsView: View {
                     .foregroundStyle(.white.opacity(0.7))
                 }
             }
-            .frame(width: switches.keyboardLight == nil ? (isTight ? 118 : 134) : (isTight ? 156 : 186))
+            .frame(width: switches.keyboardLight == nil ? (isTight ? 112 : 134) : (isTight ? 152 : 186))
             .frame(maxHeight: 206)
             .frame(maxHeight: .infinity)
             .staggerIn(1)
@@ -99,7 +99,7 @@ struct ControlsView: View {
                 }
             }
             .padding(7)
-            .frame(width: isTight ? 196 : 232)
+            .frame(width: isTight ? 206 : 232)
             .frame(maxHeight: 206)
             .islandCard()
             .staggerIn(2)
@@ -194,7 +194,8 @@ struct ControlFace: View {
     var body: some View {
         VStack(spacing: isSmall ? 2 : 5) {
             Image(systemName: symbol).font(.system(size: isSmall ? 14 : 16, weight: .semibold)).frame(height: isSmall ? 17 : 20).contentTransition(.symbolEffect(.replace))
-            Text(name).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            // (Always as high, so a name in slightly smaller letters stands level with its neighbours.)
+            Text(name).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).frame(height: 13).padding(.horizontal, 3)
         }
         .foregroundStyle(isOn && isBright ? .black : .white.opacity(isOn || hovering ? 1 : 0.85))
         // (On a high island they stay tiles, and don't become pillars.)

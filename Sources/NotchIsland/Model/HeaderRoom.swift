@@ -20,9 +20,8 @@ struct HeaderPlan: Equatable {
 
     /// Between two things, and the three buttons (the gear's own edge reaches into the margin).
     static let gap: CGFloat = 8, button: CGFloat = 27, gear: CGFloat = 21
-    /// The sizes a name may be written in, the biggest that fits. Each one has to be measured: the smaller the letters, the more
-    /// space there is between them, so one that had just been scaled down lost its end ("Screen Ti…").
-    static let sizes: [CGFloat] = Array(stride(from: 13, through: 10, by: -0.25))
+    /// The sizes a name may be written in: the biggest that fits is taken.
+    static let sizes: [CGFloat] = Array(stride(from: 13, through: 10, by: -0.5))
 
     /// From everything to next to nothing: the first one that fits is the one.
     private static let choices: [HeaderPlan] = [
@@ -53,9 +52,6 @@ struct HeaderPlan: Equatable {
         let title = switch name { case .full: w.full; case .short: w.short; case .small: w.small; case .none: CGFloat(0) }
         return title + afterName + rest(w) + buttons
     }
-
-    /// How much of the room is the name's: what all the others leave. (If it's only there in their place, up to the buttons.)
-    func nameRoom(_ room: CGFloat, _ w: Widths) -> CGFloat { room - buttons - (name == .none ? Self.gap : afterName + rest(w)) }
 
     /// Between the name and the rest. (Small letters get by with less.)
     var afterName: CGFloat { switch name { case .full, .short: 10; case .small: Self.gap; case .none: 0 } }

@@ -92,12 +92,14 @@ struct ExpandedView: View {
         let widths = HeaderPlan.Widths(
             full: names.map { Self.width($0.title, big) }.max() ?? 0, short: names.map { Self.width($0.shortTitle, big) }.max() ?? 0,
             small: names.map { Self.width($0.shortTitle, little) }.max() ?? 0,
-            badges: [model.keepAwake.isOn ? 15 : 0, model.focus.isOn == true ? 12 : 0].filter { $0 > 0 }.reduce(0) { $0 == 0 ? $1 : $0 + HeaderPlan.gap + $1 },
-            weather: now.map { 21 + Self.width(model.weather.formatted($0.temperature), 12, isFigure: true) } ?? 0,
-            battery: prefs.batteryInHeader && model.battery.hasBattery ? 25 : 0, percent: prefs.batteryPercent ? 5 + Self.width("100%", 12, isFigure: true) : 0)
+            badges: [model.keepAwake.isOn ? Self.width(of: ["cup.and.saucer.fill"], 11) : 0, model.focus.isOn == true ? Self.width(of: ["moon.fill"], 11) : 0]
+                .filter { $0 > 0 }.reduce(0) { $0 == 0 ? $1 : $0 + HeaderPlan.gap + $1 },
+            weather: now.map { Self.width(of: WeatherService.symbols, 12, .medium) + 3 + Self.width(model.weather.formatted($0.temperature), 12, isFigure: true) } ?? 0,
+            battery: prefs.batteryInHeader && model.battery.hasBattery ? Self.width(of: BatteryMonitor.symbols, 15) : 0,
+            percent: prefs.batteryPercent ? 5 + Self.width("100%", 12, isFigure: true) : 0)
         let plan = HeaderPlan.fitting(room, widths, isPinned: model.isPinned, isListening: model.assistant.isListening)
         return HStack(spacing: HeaderPlan.gap) {
-            HeaderInfo(model: model, cursor: model.cursor, hover: hover, plan: plan, room: plan.nameRoom(room, widths)) {
+            HeaderInfo(model: model, cursor: model.cursor, hover: hover, plan: plan) {
                 if model.keepAwake.isOn {
                     Button { model.keepAwake.stop() } label: {
                         Image(systemName: "cup.and.saucer.fill")
@@ -149,11 +151,21 @@ struct ExpandedView: View {
 
     /// How wide a name is in the header, or a figure. (Measured once.)
     private static var widths: [String: CGFloat] = [:]
-    fileprivate static func width(_ text: String, _ size: CGFloat, isFigure: Bool = false) -> CGFloat {
+    private static func width(_ text: String, _ size: CGFloat, isFigure: Bool = false) -> CGFloat {
         let key = "\(size) \(isFigure) \(text)"
         if let known = widths[key] { return known }
         let font = isFigure ? NSFont.monospacedDigitSystemFont(ofSize: size, weight: .medium) : .systemFont(ofSize: size, weight: .semibold)
         let width = (text as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
+        widths[key] = width
+        return width
+    }
+
+    /// The widest of some pictures: they're wider than their letters are high, and not the same on every macOS.
+    private static func width(of pictures: [String], _ size: CGFloat, _ weight: NSFont.Weight = .regular) -> CGFloat {
+        let key = "\(size) \(pictures[0])"
+        if let known = widths[key] { return known }
+        let look = NSImage.SymbolConfiguration(pointSize: size, weight: weight)
+        let width = pictures.compactMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil)?.withSymbolConfiguration(look)?.size.width }.max()?.rounded(.up) ?? size * 1.5
         widths[key] = width
         return width
     }
@@ -244,14 +256,13 @@ private struct HeaderInfo<Status: View>: View {
     @ObservedObject var cursor: TabCursor
     @ObservedObject var hover: TabHover
     let plan: HeaderPlan
-    /// For the name.
-    let room: CGFloat
     @ViewBuilder let status: Status
 
     var body: some View {
         let isNaming = plan.name == .none && (cursor.isPassing || hover.tab != nil)
         HStack(spacing: 0) {
-            if plan.name != .none { HeaderTitle(model: model, cursor: cursor, hover: hover, room: room, isShort: plan.name != .full) }
+            // (First in line for what the rest leaves.)
+            if plan.name != .none { HeaderTitle(model: model, cursor: cursor, hover: hover, isShort: plan.name != .full).layoutPriority(1) }
             Spacer(minLength: plan.afterName)
             HStack(spacing: HeaderPlan.gap) { status }
                 .opacity(isNaming ? 0 : 1)
@@ -259,7 +270,7 @@ private struct HeaderInfo<Status: View>: View {
                 .allowsHitTesting(!isNaming)
         }
         .overlay(alignment: .leading) {
-            if isNaming { HeaderTitle(model: model, cursor: cursor, hover: hover, room: room, isShort: true, isGuest: true).transition(.blurReplace) }
+            if isNaming { HeaderTitle(model: model, cursor: cursor, hover: hover, isShort: true, isGuest: true).transition(.blurReplace) }
         }
         .animation(Motion.quick, value: isNaming)
     }
@@ -270,7 +281,6 @@ private struct HeaderTitle: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var cursor: TabCursor
     @ObservedObject var hover: TabHover
-    let room: CGFloat
     var isShort = false
     /// It's only there while you point at an icon.
     var isGuest = false
@@ -281,10 +291,14 @@ private struct HeaderTitle: View {
         let tab = cursor.isPassing || isGuest && cursor.near != nil ? here : hover.tab ?? here
         let title = model.assistant.isBusy && hover.tab == nil ? "Voice" : model.showsAllModules && hover.tab == nil ? (isShort ? "Modules" : "All Modules") : isShort ? tab.shortTitle : tab.title
         ZStack(alignment: .leading) {
-            Text(title)
-                .font(.system(size: HeaderPlan.sizes.first { ExpandedView.width(title, $0) <= room } ?? 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(tab == here ? 0.92 : 0.6))
+            // As big as it fits. SwiftUI tries the sizes itself: one that had been worked out beside it was a point too wide
+            // for some names, and they lost their end. (Is even the smallest too wide, it gives way a little more.)
+            ViewThatFits(in: .horizontal) {
+                ForEach(HeaderPlan.sizes, id: \.self) { Text(title).font(.system(size: $0, weight: .semibold)) }
+                Text(title).font(.system(size: HeaderPlan.sizes.last ?? 10, weight: .semibold)).minimumScaleFactor(0.7)
+            }
                 .lineLimit(1)
+                .foregroundStyle(.white.opacity(tab == here ? 0.92 : 0.6))
                 .id(title)
                 // One soft change is lovely; ten blurs on top of each other are a smudge that costs frames.
                 .transition(cursor.isPassing ? .identity : AnyTransition(.blurReplace))
@@ -695,7 +709,7 @@ private struct AllModules: View {
             Button(action: action) {
                 VStack(spacing: 6) {
                     Image(systemName: tab.symbol).font(.system(size: 17, weight: .semibold)).frame(height: 21)
-                    Text(tab.shortTitle).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 2)
+                    Text(tab.shortTitle).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).frame(height: 13).padding(.horizontal, 2)
                 }
                 .foregroundStyle(.white.opacity(hovering ? 1 : isInRow ? 0.92 : 0.66))
                 .frame(maxWidth: .infinity)

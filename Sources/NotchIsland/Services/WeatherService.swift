@@ -283,6 +283,10 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
 
     func formatted(_ value: Double) -> String { "\(Int(value.rounded()))°" }
 
+    /// All the pictures there are for the weather.
+    static let symbols = ["sun.max.fill", "moon.stars.fill", "cloud.sun.fill", "cloud.moon.fill", "cloud.fill", "cloud.fog.fill", "cloud.drizzle.fill",
+                          "cloud.rain.fill", "cloud.heavyrain.fill", "cloud.snow.fill", "cloud.bolt.rain.fill"]
+
     /// SF Symbol for a WMO weather code.
     static func symbol(code: Int, isDay: Bool) -> String {
         switch code {

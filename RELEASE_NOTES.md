@@ -1,5 +1,5 @@
 Download **NotchIsland.dmg** below, open it and drag NotchIsland into Applications.
-Already installed? Drag the new one over it. (Settings → Overview says which build you have: “Version 12.0 (73)”.) Or let it update itself: Settings → General → About, with the name of this repository under Update source.
+Already installed? Drag the new one over it. (Settings → Overview says which build you have: “Version 12.0 (74)”.) Or let it update itself: Settings → General → About, with the name of this repository under Update source.
 
 First launch: the app isn't notarized, so macOS stops it. Click **Done** (not “Move to Trash”), then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 

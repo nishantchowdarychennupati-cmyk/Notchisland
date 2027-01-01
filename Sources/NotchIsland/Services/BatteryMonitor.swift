@@ -115,6 +115,7 @@ final class BatteryMonitor: ObservableObject {
         }
     }
 
+    static let symbols = ["battery.100", "battery.75", "battery.50", "battery.25", "battery.0"]
     var symbolName: String {
         switch level {
         case 88...: return "battery.100"
