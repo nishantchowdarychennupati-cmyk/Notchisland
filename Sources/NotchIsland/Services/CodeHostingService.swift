@@ -39,7 +39,7 @@ final class CodeHostingService: ObservableObject {
 
     func refresh() {
         guard Keychain.token != nil else {
-            status = "Add a GitHub token in Settings → Code & AI."
+            status = "Add a GitHub token in Settings → Code & Jobs."
             return
         }
         search("is:open is:pr review-requested:@me archived:false") { [weak self] prs in

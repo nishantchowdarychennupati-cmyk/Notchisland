@@ -220,7 +220,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(selection: Binding(get: { Subject.holding(pane).id }, set: { id in
+            ScrollViewReader { sidebar in List(selection: Binding(get: { Subject.holding(pane).id }, set: { id in
                 guard let id, let subject = Subject.all.first(where: { $0.id == id }) else { return }
                 pane = query.isEmpty ? last[id] ?? subject.pages[0].pane : subject.page(for: query) ?? subject.pages[0].pane
             })) {
@@ -231,6 +231,9 @@ struct SettingsView: View {
                     }
                 }
             }
+            // A page opened from somewhere else may be further down the list than you can see.
+            .onAppear { DispatchQueue.main.async { sidebar.scrollTo(Subject.holding(pane).id) } }
+            .onChange(of: pane) { _, new in withAnimation(.easeOut(duration: 0.2)) { sidebar.scrollTo(Subject.holding(new).id) } } }
             .searchable(text: $query, placement: .sidebar, prompt: "Search")
             .onChange(of: query) { _, q in
                 guard !q.isEmpty, Subject.holding(pane).page(for: q) == nil || !pane.matches(q), let page = Subject.all.lazy.compactMap({ $0.page(for: q) }).first else { return }
@@ -535,8 +538,8 @@ struct AppearancePane: View {
                 }
             }
 
-            Section("Color") {
-                Picker("Accent color", selection: $prefs.accentMode) {
+            Section("Colour") {
+                Picker("Accent colour", selection: $prefs.accentMode) {
                     ForEach(AccentMode.allCases) { Text($0.title).tag($0) }
                 }
                 if prefs.accentMode == .custom {
@@ -553,7 +556,7 @@ struct AppearancePane: View {
                             }
                         }
                     }
-                    ColorPicker("Custom color", selection: customColor, supportsOpacity: false)
+                    ColorPicker("Custom colour", selection: customColor, supportsOpacity: false)
                 }
             }
 
@@ -732,7 +735,7 @@ struct GesturesPane: View {
             } header: {
                 Text("Two-finger swipe")
             } footer: {
-                Note("Swipe with two fingers on the trackpad while the cursor is over the open island. Continuous moves through tabs as your fingers travel, like a slider; you can also drag across the tab bar with the mouse. On the Clipboard and File Shelf tabs, swipe over the top row (where the tabs are) so the lists can still scroll.")
+                Note("Swipe with two fingers on the trackpad while the cursor is over the open island. Continuous moves through tabs as your fingers travel, like a slider; you can also drag across the tab bar with the mouse. Where a page has a row that scrolls sideways itself, like Clipboard or Files, swipe over the tabs at the top.")
             }
 
             Section {
@@ -1109,7 +1112,7 @@ struct ActivitiesPane: View {
             } header: {
                 Text("Good to know")
             } footer: {
-                Note("Rain and the morning card use the weather, so they need Weather switched on in Weather, Clocks & Live.")
+                Note("Rain and the morning card use the weather, so they need it switched on under Time & Weather.")
             }
 
             Section("Battery") {
@@ -1183,7 +1186,7 @@ struct WidgetsPane: View {
             } header: {
                 Text("Staying focused")
             } footer: {
-                Note("Hidden apps keep running; they’re only put out of sight if you open them during a focus round. Eye breaks have a page of their own: Breaks.")
+                Note("Hidden apps keep running; they’re only put out of sight if you open them during a focus round. Eye breaks have a page of their own under Paper & Breaks.")
             }
         }
     }
@@ -1244,7 +1247,7 @@ struct MediaPane: View {
             Section {
                 LabeledContent("Control Music and Spotify") { PermissionButton(permission: .automation) }
             } footer: {
-                Note("NotchIsland asks Music and Spotify for the current track, and reads other apps through the system’s Now Playing. If Music or Spotify don’t show up, make sure NotchIsland is allowed under Privacy & Security → Automation.")
+                Note("NotchIsland asks Music and Spotify for the current track, and reads other apps through the system’s Now Playing. If Music or Spotify don’t show up, allow them under Permissions.")
             }
         }
     }
@@ -1395,7 +1398,7 @@ struct ActionsPane: View {
             } header: {
                 Text("Voice")
             } footer: {
-                Note("Press the waveform in the island (or hold the notch) and talk; it stops listening when you do. Your voice is recognised on this Mac when possible. Questions go to Apple’s on-device model, so they need Apple Intelligence.")
+                Note("Hold the notch, or press the waveform in Search, and talk; it stops listening when you do. Your voice is recognised on this Mac when possible. Questions go to Apple’s on-device model, so they need Apple Intelligence.")
             }
 
             Section {
@@ -1459,7 +1462,7 @@ struct ActionsPane: View {
             } header: {
                 Text("Focus")
             } footer: {
-                Note("macOS only lets apps switch Focus through Shortcuts. In the Shortcuts app, make two shortcuts with the “Set Focus” action (one turning it on, one off), then choose them here. The moon button in the Shortcuts & Dictation tab runs them.")
+                Note("macOS only lets apps switch Focus through Shortcuts. In the Shortcuts app, make two shortcuts with the “Set Focus” action (one turning it on, one off), then choose them here. The moon button in Controls runs them.")
             }
 
             Section {

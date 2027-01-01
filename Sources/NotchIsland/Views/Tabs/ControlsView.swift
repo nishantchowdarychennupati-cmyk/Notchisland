@@ -80,6 +80,7 @@ struct ControlsView: View {
                 }
             }
             .frame(width: switches.keyboardLight == nil ? (isTight ? 118 : 134) : (isTight ? 156 : 186))
+            .frame(maxHeight: 206)
             .frame(maxHeight: .infinity)
             .staggerIn(1)
 
@@ -89,7 +90,7 @@ struct ControlsView: View {
                     action("display", "Display Off", "Turn the display off") { SystemSwitches.sleepDisplay() }
                     Button { model.toggleFocus() } label: { ControlFace(symbol: model.focus.isOn == true ? "moon.fill" : "moon", name: "Focus", isOn: model.focus.isOn == true, tint: .indigo) }
                         .buttonStyle(TileStyle())
-                        .help(model.focus.isOn == true ? "\(model.focus.modeName ?? "Focus") is on" : prefs.focusOnShortcut.isEmpty ? "Opens Focus settings. To switch it from here, pick a shortcut in Settings → Shortcuts" : "Turn Focus on")
+                        .help(model.focus.isOn == true ? "\(model.focus.modeName ?? "Focus") is on" : prefs.focusOnShortcut.isEmpty ? "Opens Focus settings. To switch it from here, pick a shortcut in Settings → Voice & Shortcuts" : "Turn Focus on")
                 }
                 GridRow {
                     action("display.2", "Desk", "Desk Display: clocks, music and widgets on the whole screen") { model.openDesk?() }
@@ -99,7 +100,7 @@ struct ControlsView: View {
             }
             .padding(7)
             .frame(width: isTight ? 196 : 232)
-            .frame(maxHeight: .infinity)
+            .frame(maxHeight: 206)
             .islandCard()
             .staggerIn(2)
         }
@@ -123,7 +124,7 @@ struct ControlsView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: 99)
             .islandCard(cornerRadius: 16)
         }
         .buttonStyle(TileStyle())
@@ -196,7 +197,8 @@ struct ControlFace: View {
             Text(name).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
         }
         .foregroundStyle(isOn && isBright ? .black : .white.opacity(isOn || hovering ? 1 : 0.85))
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // (On a high island they stay tiles, and don't become pillars.)
+        .frame(maxWidth: .infinity, maxHeight: isSmall ? 74 : 92)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(isOn ? tint : .white.opacity(hovering ? 0.17 : 0.09)))
         .contentShape(Rectangle())
         .onHover { inside in withAnimation(.easeOut(duration: 0.14)) { hovering = inside } }

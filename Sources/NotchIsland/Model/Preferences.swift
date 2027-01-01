@@ -677,10 +677,14 @@ final class Preferences: ObservableObject {
 
     Your script scrolls right under the camera, so you can read it while looking almost straight into the lens.
 
-    Press play to start. Swipe up or down with two fingers to move through the text, and use the plus and minus buttons to change the speed.
+    Press play to start. Swipe up or down with two fingers to move through the text, and use the tortoise and the hare to change the speed.
 
-    Paste your own script with the Paste button, or write and manage scripts in Settings → Teleprompter.
+    Click the pencil to write your own script, or to paste one.
     """
+    /// What it said before the buttons changed.
+    private static let oldSample = sampleScript
+        .replacingOccurrences(of: "the tortoise and the hare", with: "the plus and minus buttons")
+        .replacingOccurrences(of: "Click the pencil to write your own script, or to paste one.", with: "Paste your own script with the Paste button, or write and manage scripts in Settings → Teleprompter.")
 
     var currentScriptIndex: Int { min(max(teleprompterIndex, 0), max(teleprompterScripts.count - 1, 0)) }
     var currentScript: String { teleprompterScripts.isEmpty ? "" : teleprompterScripts[currentScriptIndex] }
@@ -1085,7 +1089,7 @@ final class Preferences: ObservableObject {
         glowIntensity = v("glowIntensity", 1.0)
         contentHeight = v("contentHeight", 140.0)
 
-        teleprompterScripts = v("teleprompterScripts", [Preferences.sampleScript])
+        teleprompterScripts = v("teleprompterScripts", [Preferences.sampleScript]).map { $0 == Preferences.oldSample ? Preferences.sampleScript : $0 }
         if teleprompterScripts.isEmpty { teleprompterScripts = [""] }
         teleprompterIndex = v("teleprompterIndex", 0)
         tpSpeed = v("tpSpeed", 40.0)

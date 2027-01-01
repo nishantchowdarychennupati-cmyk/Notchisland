@@ -82,70 +82,84 @@ struct ActionsView: View {
     }
 
     private var dictationPanel: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Button { dictation.toggle() } label: {
-                ZStack {
-                    Circle()
-                        .fill(dictation.isRecording ? Color.red : accent)
-                        .frame(width: 46, height: 46)
-                    if dictation.isRecording {
-                        Circle()
-                            .stroke(Color.red.opacity(0.5), lineWidth: 3)
-                            .frame(width: 46 + CGFloat(dictation.level) * 22, height: 46 + CGFloat(dictation.level) * 22)
-                            .animation(.easeOut(duration: 0.1), value: dictation.level)
-                    }
-                    Image(systemName: dictation.isRecording ? "stop.fill" : "mic.fill")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .frame(width: 66, height: 66)
-            }
-            .buttonStyle(PressableStyle())
-            .help(dictation.isRecording ? "Stop dictation" : "Start dictation")
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(dictation.isRecording ? "Listening…" : "Dictation")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(dictation.isRecording ? Color.red : Color.white)
-                if let error = dictation.errorMessage {
-                    Text(error).font(.system(size: 11)).foregroundStyle(.orange)
-                    if dictation.canBePutRight {
-                        Button("Open Settings") { dictation.putRight() }.buttonStyle(PillButtonStyle(tint: .orange))
-                    }
-                } else if dictation.transcript.isEmpty {
-                    Text(prefs.dictationAutoCopy ? "Speak, then stop. The text is copied for you." : "Speak, then stop.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.6))
-                } else {
-                    ScrollViewReader { proxy in
-                        ScrollView(.vertical, showsIndicators: false) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(dictation.transcript)
-                                    .font(.system(size: 12))
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .textSelection(.enabled)
-                                Color.clear.frame(height: 1).id("end")
-                            }
-                        }
-                        .onChange(of: dictation.transcript) { _, _ in
-                            withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("end", anchor: .bottom) }
-                        }
-                    }
-                    .frame(maxHeight: .infinity)
-                    if !dictation.isRecording {
-                        HStack(spacing: 4) {
-                            Button("Copy") {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(dictation.transcript, forType: .string)
-                            }
-                            Button("Clear") { dictation.clear() }
-                        }
-                        .buttonStyle(PillButtonStyle())
-                    }
-                }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                CardTitle(dictation.isRecording ? "Listening…" : "Dictation", symbol: "waveform", color: dictation.isRecording ? .red : accent)
                 Spacer(minLength: 0)
+                if !dictation.transcript.isEmpty, !dictation.isRecording, dictation.errorMessage == nil {
+                    Button {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(dictation.transcript, forType: .string)
+                    } label: { Image(systemName: "doc.on.doc") }
+                        .buttonStyle(IconButtonStyle(size: 20)).hint("Copy the text")
+                    Button { dictation.clear() } label: { Image(systemName: "trash") }
+                        .buttonStyle(IconButtonStyle(size: 20)).hint("Clear it")
+                }
+            }
+            HStack(spacing: 10) {
+                Button { dictation.toggle() } label: {
+                    ZStack {
+                        Circle()
+                            .fill(dictation.isRecording ? Color.red : accent)
+                            .frame(width: 46, height: 46)
+                        if dictation.isRecording {
+                            Circle()
+                                .stroke(Color.red.opacity(0.5), lineWidth: 3)
+                                .frame(width: 46 + CGFloat(dictation.level) * 22, height: 46 + CGFloat(dictation.level) * 22)
+                                .animation(.easeOut(duration: 0.1), value: dictation.level)
+                        }
+                        Image(systemName: dictation.isRecording ? "stop.fill" : "mic.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .frame(width: 66, height: 66)
+                }
+                .buttonStyle(PressableStyle())
+                .help(dictation.isRecording ? "Stop dictation" : "Start dictation")
+
+                words.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: .infinity)
+        }
+    }
+
+    @ViewBuilder private var words: some View {
+        if let error = dictation.errorMessage {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(error).font(.system(size: 12)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                if dictation.canBePutRight {
+                    Button("Open Settings") { dictation.putRight() }.buttonStyle(PillButtonStyle(tint: .orange))
+                }
+            }
+        } else if dictation.transcript.isEmpty {
+            Text(dictation.isRecording ? "Say something." : prefs.dictationAutoCopy ? "Speak, and the text is copied." : "Speak, and it becomes text.")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.6))
+        } else {
+            // (A few words stand beside the button; more than fit follow you as you speak.)
+            ViewThatFits(in: .vertical) {
+                said
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            said
+                            Color.clear.frame(height: 1).id("end")
+                        }
+                    }
+                    .onAppear { proxy.scrollTo("end", anchor: .bottom) }
+                    .onChange(of: dictation.transcript) { _, _ in
+                        withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("end", anchor: .bottom) }
+                    }
+                }
             }
         }
+    }
+
+    private var said: some View {
+        Text(dictation.transcript)
+            .font(.system(size: 12))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .textSelection(.enabled)
     }
 }

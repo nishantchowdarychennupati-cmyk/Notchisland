@@ -22,9 +22,9 @@ struct MirrorView: View {
         Group {
             if camera.status != .authorized {
                 PermissionPrompt(symbol: "camera.fill", title: "A mirror in your notch",
-                                 message: camera.status == .notDetermined ? "Check yourself before a call, and take photos and videos. The camera only runs while you look."
+                                 message: camera.status == .notDetermined ? "Check yourself before a call, and take photos and videos.\nThe camera only runs while you look."
                                      : "The camera is switched off for NotchIsland in System Settings.",
-                                 buttonTitle: camera.status == .notDetermined ? "Allow Access" : "Open Settings") {
+                                 buttonTitle: camera.status == .notDetermined ? "Allow…" : "Open Settings…") {
                     PermissionCenter.shared.ask(.camera)
                 }
             } else if !camera.hasCamera {
@@ -151,7 +151,7 @@ struct CameraDesk: View {
 
     private func choice<L: View>(_ isOn: Bool, _ help: String, _ run: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
         Button(action: run) {
-            label().foregroundStyle(isOn ? .black : .white.opacity(0.75)).frame(width: 27, height: 24)
+            label().foregroundStyle(isOn ? .black : .white.opacity(0.75)).fixedSize().padding(.horizontal, 5).frame(minWidth: 27).frame(height: 24)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(isOn ? 0.92 : 0.08)))
         }
         .buttonStyle(PressableStyle())

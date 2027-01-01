@@ -107,7 +107,11 @@ struct DashboardWidgetView: View {
                     big(now.formatted(.dateTime.day()))
                     Text(now, format: .dateTime.weekday(.wide)).font(.system(size: 13, weight: .semibold)).foregroundStyle(.red)
                 }
-                small(model.calendar.hasAccess ? "Nothing coming up" : "Allow access in Agenda")
+                if model.calendar.hasAccess {
+                    small("Nothing coming up")
+                } else {
+                    Button("Allow…") { PermissionCenter.shared.ask(.calendars) }.buttonStyle(PillButtonStyle()).help("Your next event, right here")
+                }
             }
         case .todos:
             let open = model.notes.openTodos

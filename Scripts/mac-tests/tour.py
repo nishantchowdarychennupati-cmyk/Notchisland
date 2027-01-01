@@ -466,7 +466,7 @@ if part in ('allow','players','back'):
             right+=ok; say(name,'| in front:',seen,'' if ok else '→ WRONG',r if 'error' in r else '')
             if not ok: shot('back-wrong-%d'%len(name)); [say('   asked by macOS:',[l.split('\t')[3] for l in run('./ui','list',x,t=40).splitlines() if len(l.split('\t'))>3]) for x in run('pgrep','-x','UserNotificationCenter').split()]
         def island(stays=False):
-            url('notchisland://open?tab=apps'); time.sleep(1.7); ui('press','Menu Bar'); time.sleep(.7); r=ui('press','Allow Access')
+            url('notchisland://open?tab=apps'); time.sleep(1.7); ui('press','Menu Bar'); time.sleep(.7); r=ui('press','^Allow')
             if not stays: url('notchisland://close')
             return r
         # (Numbers: TextEdit turns the first letter into a capital.)
@@ -478,10 +478,10 @@ if part in ('allow','players','back'):
     if part=='players':
         # "Deny" to a question that came from the island: the guide goes with it, and what you type next reaches the app you were in.
         forbid(); start(expandedWidth=860,contentHeight=150); open('/tmp/typed.txt','w').write(''); run('open','-a','TextEdit','/tmp/typed.txt'); time.sleep(3.5); mouse('type','one '); time.sleep(.4)
-        url('notchisland://open?tab=apps'); time.sleep(2); say(ui('press','Menu Bar')); time.sleep(1.2); shot('pl-1'); follow(lambda: ui('press','Allow Access'),12 if run('sw_vers','-productVersion').startswith('27') else 3); question('pl-2-asks','^Deny'); time.sleep(1); shot('pl-3-denied'); time.sleep(1.5); say('windows left:',mouse('appear',.1).replace('\n',' | ')); say('in front:',front())
+        url('notchisland://open?tab=apps'); time.sleep(2); say(ui('press','Menu Bar')); time.sleep(1.2); shot('pl-1'); follow(lambda: ui('press','^Allow'),12 if run('sw_vers','-productVersion').startswith('27') else 3); question('pl-2-asks','^Deny'); time.sleep(1); shot('pl-3-denied'); time.sleep(1.5); say('windows left:',mouse('appear',.1).replace('\n',' | ')); say('in front:',front())
         mouse('type','two '); mouse('key',1,'m'); time.sleep(1.2); say('TextEdit has:',repr(open('/tmp/typed.txt').read())); shot('pl-4')
         # A second time it leads straight to the list. Closing System Settings has to bring you back as well.
-        url('notchisland://open?tab=apps'); time.sleep(2); ui('press','Menu Bar'); time.sleep(1.2); say(ui('press','Allow Access')); time.sleep(6); shot('pl-4-list'); say('page:',title()); say(run('osascript','-e','tell application "System Events" to tell process "System Settings" to click button 1 of window 1')); time.sleep(2.5); say('in front after closing System Settings:',front())
+        url('notchisland://open?tab=apps'); time.sleep(2); ui('press','Menu Bar'); time.sleep(1.2); say(ui('press','^Allow')); time.sleep(6); shot('pl-4-list'); say('page:',title()); say(run('osascript','-e','tell application "System Events" to tell process "System Settings" to click button 1 of window 1')); time.sleep(2.5); say('in front after closing System Settings:',front())
         mouse('type','three '); mouse('key',1,'m'); time.sleep(1.2); say('TextEdit has:',repr(open('/tmp/typed.txt').read())); shot('pl-4-back'); run('pkill','-x','TextEdit')
         # Music and Spotify with neither open: one is started out of sight, so that macOS can ask, and is quit again afterwards. (Only hidden,
         # if it has never been opened before: its welcome doesn't let it quit.)
@@ -1151,3 +1151,167 @@ if part=='panes':
     run('pkill','-x','System Settings')
 
 if os.path.exists(HOME+'/Library/Logs/NotchIsland/frozen.txt'): say('THE GUARD WROTE SOMETHING DOWN'); run('cp',HOME+'/Library/Logs/NotchIsland/frozen.txt','shots/frozen-%s.txt'%part); run('rm',HOME+'/Library/Logs/NotchIsland/frozen.txt')
+
+# Everything a full Mac has and a test Mac hasn't: a battery, Spotify, a busy day. (Without it, rows look roomier than they are.)
+def full(w,h,**d):
+    quit()
+    for k,v in (('expandedWidth',w),('contentHeight',h),('mirrorSize',max(h,130)),('tpHeight',h)): run('defaults','write',D,k,'-float',v)
+    sp='/Applications/Spotify.app/Contents'
+    if not os.path.isdir(sp):
+        os.makedirs(sp+'/MacOS'); open(sp+'/MacOS/Spotify','w').write('#!/bin/sh\nsleep 99999\n'); os.chmod(sp+'/MacOS/Spotify',0o755)
+        open(sp+'/Info.plist','w').write('<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.spotify.client</string><key>CFBundleName</key><string>Spotify</string><key>CFBundleExecutable</key><string>Spotify</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>')
+        run('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister','-f','/Applications/Spotify.app')
+    start(**{**dict(pretendBattery=True,batteryPercent=False,enabledTabs=['home','clipboard','shelf','convert','timer','capture','system','mirror','notes','agenda'],shelfItems=[os.path.abspath('ci/z/'+f) for f in sorted(os.listdir('ci/z'))]),**d})
+EVERY='home controls apps shelf convert clipboard agenda timer notes capture system dashboard world mirror teleprompter actions screenTime bluetooth translate code terminal'.split()
+if part in ('readsmall','readusual','readodd'):
+    # Every page, full of things, at every size. Made for the build that draws a box around each text that's cut short (red) or wrapped (orange).
+    BOX=(W//2-680,0,1360,500)
+    for n,(w,h) in enumerate(dict(readsmall=((600,112),(460,100),(700,100)),readusual=((820,140),(960,180),(1160,230)),readodd=((1300,100),(460,400),(1300,400)))[part]):
+        full(w,h,batteryPercent=n>0); away()
+        for t in ('The quick brown fox jumps over the lazy dog','https://www.apple.com/mac','#FF6A3D'): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.1)
+        for tab in EVERY+['modules']: url('notchisland://modules' if tab=='modules' else 'notchisland://open?tab='+tab); time.sleep(1); shot('r%dx%d-%s'%(w,h,tab),BOX)
+        url('notchisland://close'); time.sleep(.6); say('pages at',w,h)
+if part=='row':
+    # The row of tabs beside the notch, with more of them than fit: what fingers do to it, and every width of the header.
+    BOX=(W//2-340,0,680,230); y=17
+    full(600,112); url('notchisland://open?tab=home'); time.sleep(1.2); mouse('move',W/2-300+48,y,.2); time.sleep(.6); shot('row-0',BOX)
+    # (Up would fold the island away. Down does nothing, or shouldn't: it used to push the row aside.)
+    for i,(dx,dy) in enumerate(((-9,-70),(-14,-50),(12,-60),(-30,-4))): mouse('fingers',dx,dy,.35); time.sleep(.9); shot('row-%d-after-%d-%d'%(i+1,dx,dy),BOX)
+    # A page further along: the row glides on, and back.
+    for t in ('mirror','agenda','clipboard','home'): url('notchisland://open?tab='+t); time.sleep(1.2); shot('row-at-'+t,BOX)
+    url('notchisland://open?tab=home'); time.sleep(1)
+    film('row-swipe',5,lambda:(mouse('fingers',-330,0,1.1),time.sleep(.8),mouse('fingers',330,0,1.1)),(W//2-340,0,680,40)); run('./frames','shots/row-swipe.mov','shots/film-row-glide.png','1.3','2.6','39','3','1',t=80); run('./frames','shots/row-swipe.mov','shots/film-row-back.png','3.1','4.5','39','3','1',t=80); open('shots/row-swipe.txt','w').write(run('./frames','shots/row-swipe.mov','changes',t=80)); shot('row-swiped',BOX)
+    for w in (460,520,560,600,640,680,720,760,820,900):
+        for p in (False,True):
+            full(w,112,batteryPercent=p); url('notchisland://open?tab=home'); time.sleep(1.2); shot('head-%d-%s'%(w,'percent' if p else 'plain'),(W//2-470,0,940,180))
+if part=='barline':
+    # The lower edge of the menu bar over a light wallpaper, without NotchIsland and with it: who draws a line there?
+    say(run('sw_vers','-productVersion')); mouse('wallpaper','light'); time.sleep(2); run('osascript','-e','tell application "Finder" to activate')
+    def edge(n):
+        away(); time.sleep(.8); shot('edge-'+n,(0,0,W,90)); k=int((run('sips','-g','pixelWidth',S('edge-'+n)).split() or ['0'])[-1])/W
+        for x in (int(W*k*.30),int(W*k*.70)): say('%-22s x %5d rows %s'%(n,x,run('./mouse','rows',S('edge-'+n),x,x+60,int(16*k),int(44*k))))
+    def macos(n,*sets):
+        for s in sets: run('defaults','write',*s)
+        for p in ('cfprefsd','universalaccessd','ControlCenter','SystemUIServer','Dock','MenuBarAgent','WindowManager'): run('killall',p)
+        time.sleep(4); run('osascript','-e','tell application "Finder" to activate'); time.sleep(1); edge(n)
+    quit(); edge('plain'); BG='SLSMenuBarUseBlurredAppearance'; UA='com.apple.universalaccess'
+    macos('background',('-g',BG,'-bool','YES'))
+    macos('background-contrast',(UA,'increaseContrast','-bool','YES')); macos('background-solid',(UA,'increaseContrast','-bool','NO'),(UA,'reduceTransparency','-bool','YES'))
+    macos('background-again',(UA,'reduceTransparency','-bool','NO'))
+    start(expandedWidth=600,contentHeight=112); edge('app-closed'); say(run('./ui','windows',pid()))
+    url('notchisland://open?tab=home'); time.sleep(2); shot('edge-app-open',(0,0,W,300)); edge('app-open-left'); say(run('./ui','windows',pid()))
+    url('notchisland://close'); time.sleep(1); quit(); edge('app-gone')
+    start(hideNotch=True); edge('app-hides-notch'); start(hideNotch=False); edge('app-shows-notch'); quit()
+    macos('plain-again',('-g',BG,'-bool','NO'))
+if part=='glide':
+    # A title that's too long glides past, one that fits stays. A film of one whole trip (only the two lines beside the cover), and what it costs.
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); LINES=(W//2-164,44,424,38)
+    def song(f):
+        if not music_pid(): run('open','-g','-a','Music',t=40); time.sleep(5)
+        run('open','-g','-a','Music','ci/'+f,t=40); time.sleep(3)
+        if not playing().get('playing'): say('   from its menu:',run('./ui','menu',music_pid(),'^Play$')); time.sleep(2)
+        say('plays:',playing().get('title'))
+    quit(); full(600,112); away(); song('long.m4a')
+    film('glide',24,lambda:url('notchisland://open?tab=home'),LINES); run('./frames','shots/glide.mov','shots/film-glide.png','1','23','45','3','1',t=80)
+    rows=[l.split() for l in run('./frames','shots/glide.mov','changes',t=80).splitlines()]; rows=[(float(r[0]),float(r[1])) for r in rows if len(r)==2 and r[0].replace('.','',1).isdigit()]
+    steps=[b[0]-a[0] for a,b in zip(rows,rows[1:]) if 4.5<a[0]<12]; steps.sort()
+    if steps: say('while it glides: %d frames in 7.5 s, longest gaps %s ms'%(len(steps),[round(x*1000) for x in steps[-5:]]))
+    url('notchisland://close'); time.sleep(1); url('notchisland://open?tab=home'); time.sleep(3); idle('a long title, gliding',8); shot('glide-long',(W//2-340,0,680,170)); url('notchisland://close'); time.sleep(.8)
+    song('song.m4a'); url('notchisland://open?tab=home'); time.sleep(3); idle('a short title, still',8); shot('glide-short',(W//2-340,0,680,170)); url('notchisland://close')
+if part=='rowfilm':
+    # Two fingers along the row of tabs, to its end and back; then a slow one, one tab at a time. (More tabs than fit at 600.) Films that start where something moves.
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion'))
+    for (w,h) in ((600,112),(820,140)):
+        quit(); full(w,h); url('notchisland://open?tab=home'); time.sleep(1.2); mouse('move',W/2-w/2+60,17,.2); time.sleep(.6); n='rf-%d'%w; HEAD=(W//2-w//2-20,0,w+40,40)
+        film(n,8,lambda:(mouse('fingers',330,0,1.1),time.sleep(.9),mouse('fingers',-330,0,1.1)),HEAD)
+        for k in (0,1): strip(n,k,1.6,39,3,'1')
+        mouse('move',W/2-w/2+60,17,.2); film(n+'-slow',6,lambda:(mouse('fingers',45,0,.5),time.sleep(.7),mouse('fingers',45,0,.5)),(W//2-w//2-20,0,w+40,h+60)); strip(n+'-slow',0,.9,12,3,'0.6'); strip(n+'-slow',1,.9,12,3,'0.6')
+        url('notchisland://close'); time.sleep(.6)
+if part=='experiment':
+    print(run('swiftc','-O','ci/scroller.swift','-o','scroller',t=100)[-600:]); say('experiment\n'+run('./scroller',t=90))
+if part=='scrolls':
+    # Where the to-do list's scroll view is and where its content is, after opening and after coming back. And an experiment with each effect alone.
+    sup=HOME+'/Library/Application Support/NotchIsland'; os.makedirs(sup,exist_ok=True)
+    for (w,h) in ((600,112),(820,140)):
+        quit(); json.dump(dict(scratchpad='\n'.join('Line %d of the scratchpad'%i for i in range(1,16)),todos=[dict(id='%08X-0000-0000-0000-000000000001'%i,text='Thing %d'%(i+1),done=False,created=788000000-i) for i in range(12)]),open(sup+'/notes.json','w')); full(w,h); away()
+        for n in range(3):
+            url('notchisland://open?tab=notes'); time.sleep(1.2); say('%dx%d opened\n'%(w,h)+run('./ui','scrolls',pid()))
+            url('notchisland://open?tab=system'); time.sleep(.8); url('notchisland://open?tab=notes'); time.sleep(1); say('%dx%d came back\n'%(w,h)+run('./ui','scrolls',pid())); url('notchisland://close'); time.sleep(1.2)
+    os.remove(sup+'/notes.json')
+if part=='lists':
+    # Does every list start at its top? The first row against the title above it, at each size, when the page comes up, when you come back to it and when the island opens again.
+    sup=HOME+'/Library/Application Support/NotchIsland'; os.makedirs(sup,exist_ok=True); BOX=(W//2-680,0,1360,500)
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion'))
+    def spot(word):
+        for l in ui('list').splitlines():
+            f=l.split('\t')
+            if len(f)>6 and (re.search(word,f[3]) or re.search(word,f[4])): return f[6]
+    for (w,h) in ((600,112),(820,140),(700,100),(1160,230),(600,160)):
+        for count in (4,12):
+            quit(); json.dump(dict(scratchpad='\n'.join('Line %d of the scratchpad'%i for i in range(1,3 if count==4 else 16)),todos=[dict(id='%08X-0000-0000-0000-000000000001'%i,text='Thing %d'%(i+1),done=False,created=788000000-i) for i in range(count)]),open(sup+'/notes.json','w')); full(w,h); away()
+            def look(when): say('%dx%d with %d, %-12s first %s second %s plus %s'%(w,h,count,when,spot('^Thing 1$'),spot('^Thing 2$'),spot('Add a to-do')))
+            url('notchisland://open?tab=notes')
+            for t in (.35,.6,1.2): time.sleep(t); look('opened')
+            shot('list-%dx%d-%d-opened'%(w,h,count),BOX)
+            url('notchisland://open?tab=system'); time.sleep(1); url('notchisland://open?tab=notes'); time.sleep(1); look('came back'); shot('list-%dx%d-%d-back'%(w,h,count),BOX)
+            url('notchisland://close'); time.sleep(1.4); url('notchisland://open?tab=notes'); time.sleep(1.2); look('open again'); shot('list-%dx%d-%d-again'%(w,h,count),BOX); url('notchisland://close'); time.sleep(.8)
+    os.remove(sup+'/notes.json')
+if part=='timers':
+    # The timer, a focus session and the stopwatch in every state, at three sizes; and whether anything jumps when a timer starts.
+    BOX=(W//2-680,0,1360,500); say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion'))
+    def side(word):
+        # (Two things can be called Timer: the tab, and the line in the menu down the left of the page, which is wider.)
+        for l in ui('list').splitlines():
+            f=l.split('\t')
+            if len(f)>6 and f[3]==word and int(f[6].split(' ')[1].split('x')[0])>60: return ui('press',f[0])
+        return 'no line '+word
+    for n,(w,h) in enumerate(((600,112),(820,140),(960,180))):
+        quit(); [run('defaults','delete',D,x) for x in ('timers','timerState') if run('defaults','read',D,x)]; full(w,h,batteryPercent=n>0); away()
+        def pic(name,wait=.9): time.sleep(wait); shot('t%dx%d-%s'%(w,h,name),BOX)
+        def go(word,name,wait=.9): r=ui('press','^%s$'%word); 'pressed' in r or say(w,word,r); pic(name,wait)
+        url('notchisland://open?tab=timer'); time.sleep(1.1); say(w,side('Timer')); pic('0-ready')
+        if n<2:
+            film('t-start-%d'%w,4,lambda:ui('press','^Start'),BOX); strip('t-start-%d'%w,0,.7,12,3,'0.5')
+        else: ui('press','^Start')
+        pic('1-runs'); go('Add 5 minutes','2-plus-five'); go('Pause','3-paused'); go('Resume','4-resumed')
+        url('notchisland://timer?minutes=9&name=Eggs'); pic('5-two',1.6); url('notchisland://timer?minutes=45&name=Pasta%20for%20the%20whole%20family'); url('notchisland://timer?minutes=30'); pic('6-four',1.6)
+        if n<2: film('t-stop-%d'%w,4,lambda:ui('press','^Stop$'),BOX); strip('t-stop-%d'%w,0,.7,12,3,'0.5')
+        for k in range(5): ui('press','^Stop$'); time.sleep(.5)
+        pic('7-stopped'); url('notchisland://focus'); pic('8-focus',1.6); go('Skip to Break','9-break'); url('notchisland://timer?minutes=9&name=Eggs'); pic('a-break-two',1.6); ui('press','^Stop$'); ui('press','^Stop$'); time.sleep(.6)
+        say(w,side('Stopwatch')); pic('b-watch'); go('Start','c-watch-runs',1.7)
+        for k in range(4): ui('press','^Lap$'); time.sleep(.9+.35*k)
+        pic('d-laps',.4); go('Pause','e-watch-paused'); go('Reset','f-watch-reset'); url('notchisland://close'); time.sleep(.6)
+if part=='readlife':
+    # Pages in real use: long names, many things at once, timers that run. (Like readsmall: for the build that draws a box around each text that's cut short or wrapped.)
+    sup=HOME+'/Library/Application Support/NotchIsland'; os.makedirs(sup,exist_ok=True); BOX=(W//2-680,0,1360,500); Z=[os.path.abspath('ci/z/'+f) for f in sorted(os.listdir('ci/z'))]
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); LONG='Ask everybody whether the big meeting room is free on Thursday afternoon'
+    doc=HOME+'/Desktop/The quarterly report about everything, second draft.txt'; open(doc,'w').write('Hello')
+    if not music_pid(): run('open','-g','-a','Music',t=40); time.sleep(5)
+    run('open','-g','-a','Music','ci/long.m4a',t=40); time.sleep(3)
+    if not playing().get('playing'): say('from its menu:',run('./ui','menu',music_pid(),'^Play$')); time.sleep(2)
+    say('plays:',playing().get('title'))
+    for n,(w,h) in enumerate(((600,112),(820,140),(960,180))):
+        quit(); json.dump(dict(scratchpad='Shopping: milk, bread, two lemons\nCall the garage about the winter tyres before Friday\n12 + 30% = 15.6',todos=[dict(id='%08X-0000-0000-0000-000000000001'%i,text=t,done=i==2,created=788000000-i) for i,t in enumerate((LONG,'Buy milk','Send the report','Water the plants in the kitchen and on the balcony'))]),open(sup+'/notes.json','w'))
+        full(w,h,batteryPercent=n>0,recentColors=['#FF6A3D','#2255AA','#33CC88'],shelfItems=[doc]+Z)
+        if n==0:
+            for t in ('lunch with the whole family at the harbour tomorrow 1pm','remind me to call the garage about the tyres at six'): url('notchisland://search'); time.sleep(1.3); mouse('type',t); time.sleep(1.3); shot('l-'+t.split()[0]); mouse('key',36); time.sleep(1.6); mouse('escape'); mouse('escape'); time.sleep(.5)
+        away()
+        for t in (LONG,'https://www.example.com/a/very/long/address/that/goes/on/and/on','#FF6A3D'): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.1)
+        def page(tab,name=None,wait=1.1): url('notchisland://open?tab='+tab); time.sleep(wait); shot('l%dx%d-%s'%(w,h,name or tab),BOX)
+        def sub(word,name,wait=1.1): r=ui('press','^%s$'%word); time.sleep(wait); shot('l%dx%d-%s'%(w,h,name),BOX); 'pressed' in r or say(word,r)
+        page('home','song',2); page('system'); sub('Battery','battery'); sub('Busy Apps','busy',2.6); sub('App Volume','volume',1.6); sub('Gauges','gauges')
+        page('apps'); sub('All Apps','allapps',1.6); sub('Menu Bar','menubar',2.2); sub('Favourites','favourites')
+        page('timer'); sub('Sounds','sounds'); url('notchisland://stopwatch'); page('timer','timer-before'); sub('Stopwatch','stopwatch',1.6); url('notchisland://stopwatch')
+        url('notchisland://timer?minutes=20&name=Pasta%20for%20the%20whole%20family'); page('timer','timer-runs',1.6); url('notchisland://timer?minutes=9&name=Eggs'); page('timer','timer-two',1.6); url('notchisland://close'); time.sleep(1.6); shot('l%dx%d-closed-timers'%(w,h),BOX)
+        for t in ('notes','clipboard','shelf','agenda','dashboard','translate','capture','convert','actions','screenTime','world','terminal','mirror'): page(t)
+        url('notchisland://close'); time.sleep(.6); say('life at',w,h)
+        quit(); [run('defaults','delete',D,x) for x in ('timers','timerState') if run('defaults','read',D,x)]; full(w,h,batteryPercent=n>0); url('notchisland://focus'); page('timer','focus-runs',1.6); url('notchisland://close')
+    os.remove(sup+'/notes.json'); run('pkill','-x','Music')
+if part=='readwindows':
+    # Every page of the settings from top to bottom, in a window as high as the screen allows.
+    say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion')); start(expandedWidth=820,contentHeight=140)
+    for g in ('home','permissions','appearance','animation','gestures','tabs','activities','media','convert','clipboard','widgets','world','actions','capture','mirror','dropSnap','code','lock','desk','paper','general','integrations','performance','about'):
+        url('notchisland://settings?page='+g); time.sleep(1.3)
+        if g=='home': say('size:',run('osascript','-e','tell application "System Events" to tell process "NotchIsland" to set size of window 1 to {900, 960}','-e','tell application "System Events" to tell process "NotchIsland" to set position of window 1 to {300, 40}','-e','tell application "System Events" to tell process "NotchIsland" to get size of window 1',t=40)); time.sleep(.8); mouse('move',860,500,.2)
+        window('w-%s-1'%g)
+        for k in (2,3): mouse('fingers',0,-820,.35); time.sleep(.9); window('w-%s-%d'%(g,k))

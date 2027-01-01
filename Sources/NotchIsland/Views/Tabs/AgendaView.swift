@@ -48,7 +48,7 @@ struct AgendaView: View {
                 }
             }
             if !calendar.hasAccess {
-                accessButton("See your day here.", denied: calendar.isDenied, .calendars)
+                accessButton("See your day here", denied: calendar.isDenied, .calendars)
             } else {
                 let list = calendar.selectedDay == nil ? calendar.upcoming : calendar.dayEvents
                 if list.isEmpty {
@@ -83,7 +83,7 @@ struct AgendaView: View {
                 }
             }
             if !calendar.hasReminderAccess {
-                accessButton("Tick things off from here.", denied: calendar.reminderDenied, .reminders)
+                accessButton("Tick things off from here", denied: calendar.reminderDenied, .reminders)
             } else if calendar.reminders.isEmpty {
                 EmptyHint(symbol: "checkmark.circle", text: "All done", button: onAdd == nil ? "" : "New Reminder…") { onAdd?(.reminder) }
             } else {
@@ -101,14 +101,8 @@ struct AgendaView: View {
     }
 
     private func accessButton(_ text: String, denied: Bool, _ permission: Permission) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(denied ? "Access was denied." : text)
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.6))
-            Button(denied ? "Open Settings" : "Allow Access") {
-                PermissionCenter.shared.ask(permission)
-            }
-            .buttonStyle(PillButtonStyle())
+        EmptyHint(symbol: permission == .calendars ? "calendar" : "checklist", text: denied ? "Turned off in System Settings" : text, button: denied ? "Open Settings…" : "Allow…") {
+            PermissionCenter.shared.ask(permission)
         }
     }
 }
@@ -141,7 +135,6 @@ struct MonthGrid: View {
     @ObservedObject var calendar: CalendarService
     @State private var offset = 0
     @State private var forward = true
-    private static let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
     private var month: DateInterval {
         let cal = Calendar.current
@@ -172,19 +165,25 @@ struct MonthGrid: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-            LazyVGrid(columns: Self.columns, spacing: 0) {
-                ForEach(Array(Self.days(in: month).enumerated()), id: \.offset) { _, day in
-                    DayCell(day: day, busy: day.map { calendar.busyDays.contains($0) } ?? false,
-                            selected: day != nil && day == calendar.selectedDay) {
-                        withAnimation(islandSpring) { calendar.select(day: calendar.selectedDay == day ? nil : day) }
+            // (The weeks share the height there is: six of them move together a little, and on a high island they spread out.)
+            VStack(spacing: 0) {
+                ForEach(Array(Self.weeks(in: month).enumerated()), id: \.offset) { _, week in
+                    HStack(spacing: 0) {
+                        ForEach(0..<7, id: \.self) { i in
+                            DayCell(day: week[i], busy: week[i].map { calendar.busyDays.contains($0) } ?? false,
+                                    selected: week[i] != nil && week[i] == calendar.selectedDay) {
+                                withAnimation(islandSpring) { calendar.select(day: calendar.selectedDay == week[i] ? nil : week[i]) }
+                            }
+                        }
                     }
+                    .frame(minHeight: 12.5, maxHeight: 24)
                 }
             }
             .id(offset)
             .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: forward ? 18 : -18)),
                                     removal: .opacity.animation(.easeOut(duration: 0.1))))
-            Spacer(minLength: 0)
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .wheelTarget(.month) { steps in go(steps > 0 ? -1 : 1) }
         .onAppear { calendar.show(month: month) }
         .onChange(of: offset) { _, _ in calendar.show(month: self.month) }
@@ -208,12 +207,13 @@ struct MonthGrid: View {
         return (0..<7).map { letters[($0 + cal.firstWeekday - 1) % 7] }
     }
 
-    private static func days(in month: DateInterval) -> [Date?] {
+    private static func weeks(in month: DateInterval) -> [[Date?]] {
         let cal = Calendar.current
         let lead = (cal.component(.weekday, from: month.start) - cal.firstWeekday + 7) % 7
         let count = cal.range(of: .day, in: .month, for: month.start)?.count ?? 30
         let dates: [Date?] = (0..<count).map { cal.date(byAdding: .day, value: $0, to: month.start) }
-        return Array(repeating: nil, count: lead) + dates
+        let all = Array(repeating: nil, count: lead) + dates
+        return stride(from: 0, to: all.count, by: 7).map { i in (i..<i + 7).map { all.indices.contains($0) ? all[$0] : nil } }
     }
 }
 
@@ -237,13 +237,13 @@ private struct DayCell: View {
                     .overlay(alignment: .bottom) {
                         if busy && !today { Circle().fill(.red.opacity(0.9)).frame(width: 2.5, height: 2.5).offset(y: 0.5) }
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
         } else {
-            Color.clear.frame(height: 15)
+            Color.clear
         }
     }
 }
@@ -267,7 +267,7 @@ struct ReminderRow: View {
                     Text(reminder.title)
                         .font(.system(size: 12, weight: .medium))
                         .strikethrough(checked)
-                        .lineLimit(1)
+                        .lineLimit(2)
                     if let due = reminder.due {
                         Text(due.formatted(date: Calendar.current.isDateInToday(due) ? .omitted : .abbreviated, time: .shortened))
                             .font(.system(size: 10))
@@ -292,7 +292,7 @@ struct EventRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(event.title)
                     .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
+                    .lineLimit(2)
                 TimelineView(.everyMinute) { context in
                     HStack(spacing: 6) {
                         Text(Self.timeText(for: event, now: context.date))

@@ -151,7 +151,8 @@ final class QuickTimer: ObservableObject {
             start(minutes: minutes)
             return
         }
-        total = max(total, remaining)
+        // (Ten minutes and five more are fifteen, also when some of the ten are over.)
+        total = max(total + max(extra, 0), remaining)
     }
 
     func pause() {
@@ -233,23 +234,29 @@ final class QuickTimer: ObservableObject {
         }
     }
 
-    private func advancePomodoro() {
-        let next: Kind
+    /// What follows this part of a focus session.
+    var nextPhase: Kind {
         switch kind {
-        case .focus(let round):
-            next = round >= config.rounds ? .longBreak : .shortBreak(round: round)
-        case .shortBreak(let round):
-            next = .focus(round: round + 1)
-        case .longBreak, .simple:
-            next = .focus(round: 1)
+        case .focus(let round): return round >= config.rounds ? .longBreak : .shortBreak(round: round)
+        case .shortBreak(let round): return .focus(round: round + 1)
+        case .longBreak, .simple: return .focus(round: 1)
         }
+    }
+
+    /// How long a part of a focus session takes.
+    func minutes(of phase: Kind) -> Double {
+        switch phase {
+        case .focus: return config.focus
+        case .shortBreak: return config.shortBreak
+        case .longBreak: return config.longBreak
+        case .simple: return 0
+        }
+    }
+
+    private func advancePomodoro() {
+        let next = nextPhase
         kind = next
-        switch next {
-        case .focus: begin(seconds: config.focus * 60)
-        case .shortBreak: begin(seconds: config.shortBreak * 60)
-        case .longBreak: begin(seconds: config.longBreak * 60)
-        case .simple: break
-        }
+        begin(seconds: minutes(of: next) * 60)
         onPhaseChange?(next)
     }
 }

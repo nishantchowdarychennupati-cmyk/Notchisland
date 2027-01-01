@@ -44,7 +44,12 @@ extension NSWindow {
 
 /// Lets buttons respond to the first click even though the panel is never key. For every window that floats above others.
 final class IslandHostingView<Content: View>: NSHostingView<Content> {
+    private let steady = SteadyScrolling()
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        steady.window = window
+    }
 }
 
 /// Positions the island and decides when it opens and closes.
@@ -712,11 +717,14 @@ final class IslandWindowController {
                     if model.switchTab(by: offset) {
                         scrollX += scrollX < 0 ? step : -step
                     } else {
-                        scrollX = 0 // reached the first/last tab
+                        // The first or the last one: it stays pulled until your fingers come back.
+                        scrollX = scrollX < 0 ? -step : step
                         break
                     }
                 }
-                let progress = Double(max(-1, min(1, -scrollX / step))) * Double(flip)
+                let pulled = Double(max(-1, min(1, -scrollX / step))) * Double(flip)
+                // (Beyond the ends it only gives a little, like everything elastic.)
+                let progress = model.hasTab(by: pulled < 0 ? -1 : 1) ? pulled : pulled * 0.2
                 if abs(progress - model.swipeProgress) > 0.04 { model.swipeProgress = progress }
                 return true
             }
@@ -1044,12 +1052,10 @@ final class IslandWindowController {
 
     /// Rest on an icon with a file in hand and its page opens, like a folder in Finder. (Only pages that take files.)
     private func spring(at mouse: NSPoint) {
-        let row = model.rowFrame, tabs = model.rowTabs
+        let row = model.row
         var tab: IslandTab?
-        if isDragging, model.isOpen, row.width > 8, panel.frame.maxY - mouse.y <= row.maxY {
-            let i = Int(floor((mouse.x - panel.frame.minX - row.minX - 2) / ((row.width - 4) / CGFloat(max(tabs.count, 1)))))
-            if tabs.indices.contains(i), [.shelf, .convert, .apps].contains(tabs[i]) { tab = tabs[i] }
-        }
+        if isDragging, model.isOpen, row.frame.width > 8, panel.frame.maxY - mouse.y <= row.frame.maxY,
+           let over = row.tab(at: mouse.x - panel.frame.minX - row.frame.minX, of: model.rowTabs), [.shelf, .convert, .apps].contains(over) { tab = over }
         guard tab != springTab else { return }
         springTab = tab
         springWork?.cancel()

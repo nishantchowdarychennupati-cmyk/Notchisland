@@ -602,7 +602,7 @@ struct CountdownRing: NSViewRepresentable {
     }
 }
 
-/// The line being sung, under the closed notch. (Settings → Now Playing → Live lyrics under the notch.)
+/// The line being sung, under the closed notch. (Settings → Music → Live lyrics under the notch.)
 struct ClosedLyricsView: View {
     @ObservedObject var media: MediaController
     let lines: [LyricLine]

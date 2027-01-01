@@ -137,18 +137,25 @@ struct ModuleStage<Content: View>: View {
         content()
             .frame(width: size.width, height: size.height, alignment: .top)
             .environment(\.stageWidth, size.width)
+            .environment(\.stageHeight, size.height)
             .scaleEffect(zoom, anchor: .topLeading)
             .frame(width: size.width * zoom, height: size.height * zoom, alignment: .topLeading)
     }
 }
 
 private struct StageWidthKey: EnvironmentKey { static let defaultValue: CGFloat = 800 }
+private struct StageHeightKey: EnvironmentKey { static let defaultValue: CGFloat = 136 }
 
 extension EnvironmentValues {
     /// How wide the module has it, before it's grown.
     var stageWidth: CGFloat {
         get { self[StageWidthKey.self] }
         set { self[StageWidthKey.self] = newValue }
+    }
+    /// And how high.
+    var stageHeight: CGFloat {
+        get { self[StageHeightKey.self] }
+        set { self[StageHeightKey.self] = newValue }
     }
 }
 

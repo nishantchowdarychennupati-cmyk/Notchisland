@@ -341,8 +341,7 @@ final class IslandModel: ObservableObject {
     @Published var showsAllModules = false
     /// The row at the top. A module that isn't in it stands at its end while it's open, like an app in the Dock.
     var rowTabs: [IslandTab] { let row = prefs.enabledTabs; return row.contains(tab) ? row : row + [tab] }
-    /// Where that row is, from the top left corner of the window: for files that are carried to it.
-    var rowFrame = CGRect.zero
+    let row = RowPlace()
     /// The formats around the notch while you hold files.
     let ring = RingModel()
     /// The island is as tall as the ring while that's shown.
@@ -1213,6 +1212,7 @@ final class IslandModel: ObservableObject {
         case .track: return tab == .home ? nil : peek
         case .shelfAdded: return tab == .shelf ? nil : peek
         case .captured: return tab == .mirror ? nil : peek
+        case .pomodoro: return tab == .timer && timerMode == .timer ? nil : peek
         default: return peek
         }
     }
@@ -1264,6 +1264,13 @@ final class IslandModel: ObservableObject {
         if prefs.tabHaptics {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
+    }
+
+    /// Is there another tab on that side? (The row ends, unless it goes round.)
+    func hasTab(by offset: Int) -> Bool {
+        let tabs = rowTabs
+        guard tabs.count > 1, let index = tabs.firstIndex(of: tab) else { return false }
+        return prefs.wrapTabs || tabs.indices.contains(index + offset)
     }
 
     /// Moves to the next/previous enabled tab (used by trackpad swipes). Returns false at the ends.

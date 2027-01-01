@@ -167,8 +167,8 @@ struct DeskPane: View {
         case .note: Section { TextField("Note", text: $store.s.note, axis: .vertical) }
         case .photos: PhotoOptions(store: store)
         case .calendar: Section { Toggle("Hide the names of events", isOn: $store.s.hideEventNames) }
-        case .boardA, .boardB, .boardC: Section { Text("Arrange the cards in Settings → Widget Studio.").foregroundStyle(.secondary) }
-        case .world: Section { Text("Choose your cities in Settings → Weather, Clocks & Live.").foregroundStyle(.secondary) }
+        case .boardA, .boardB, .boardC: Section { Text("Arrange the cards under Desk Display → Widgets.").foregroundStyle(.secondary) }
+        case .world: Section { Text("Choose your cities under Time & Weather → Weather & Clocks.").foregroundStyle(.secondary) }
         default: EmptyView()
         }
     }

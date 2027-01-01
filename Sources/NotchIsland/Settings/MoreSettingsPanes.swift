@@ -237,7 +237,7 @@ struct IntegrationsPane: View {
             } header: {
                 Text("Focus & Do Not Disturb")
             } footer: {
-                Note("macOS keeps the current Focus in a protected file, so seeing it needs Full Disk Access for NotchIsland. To switch Focus from the island, choose shortcuts in Shortcuts & Dictation.")
+                Note("macOS keeps the current Focus in a protected file, so seeing it needs Full Disk Access for NotchIsland. To switch Focus from the island, choose two shortcuts under Voice & Shortcuts.")
             }
 
             Section {
@@ -266,7 +266,7 @@ struct IntegrationsPane: View {
             } header: {
                 Text("Calls & audio")
             } footer: {
-                Note("While any app uses the mic, the notch shows it; mute every app at once with ⌃⌥M or the mic button in Shortcuts & Dictation.")
+                Note("While any app uses the mic, the notch shows it. Mute it for every app at once with ⌃⌥M or the Microphone button in Controls.")
             }
 
             Section {
@@ -276,15 +276,6 @@ struct IntegrationsPane: View {
                 Text("Downloads")
             } footer: {
                 Note("Works with Safari, Chrome and other apps that report progress in your Downloads folder. macOS may ask once for access to Downloads.")
-            }
-
-            Section {
-                Toggle("Show clicks in screen recordings", isOn: $prefs.screenRecordClicks)
-                Toggle("Record microphone audio with screen recordings", isOn: $prefs.screenRecordAudio)
-            } header: {
-                Text("Screenshots & screen recording")
-            } footer: {
-                Note("Use the Quick buttons in the Shortcuts & Dictation tab. Screenshots go to your photos folder and recordings to your videos folder (Settings → Camera). macOS asks once for Screen Recording permission.")
             }
         }
     }

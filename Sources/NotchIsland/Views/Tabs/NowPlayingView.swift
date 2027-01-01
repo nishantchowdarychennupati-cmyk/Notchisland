@@ -127,13 +127,9 @@ struct NowPlayingView: View {
             HStack(alignment: .top, spacing: 10) {
                 TrackHeading(lyrics: model.lyrics, showLyrics: prefs.showLyrics) {
                     VStack(alignment: .leading, spacing: 2) {
-                    Text(track.title)
-                        .font(.system(size: 17, weight: .bold))
-                        .lineLimit(1)
-                    TimelineView(.everyMinute) { _ in Text(track.byline(at: media.position(at: Date()))) }
-                        .font(.system(size: 14, weight: .medium))
+                    GlidingText(track.title, size: 17, weight: .bold)
+                    TimelineView(.everyMinute) { _ in GlidingText(track.byline(at: media.position(at: Date())), size: 14, weight: .medium) }
                         .foregroundStyle(.white.opacity(0.6))
-                        .lineLimit(1)
                   }
                   .id(track.title + track.artist)
                   .transition(.song(media.skipDirection))
@@ -225,7 +221,7 @@ struct NowPlayingView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Nothing Playing").font(.system(size: 17, weight: .bold))
                 if let trouble = media.trouble { TroubleNote(media: media, trouble: trouble) } else {
-                    Text("Whatever plays, in any app, shows up here.").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
+                    Text("Whatever you play shows up here.").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
                 }
                 HStack(spacing: 7) {
                     // Whatever you had on last, without looking for its app.
@@ -571,11 +567,13 @@ private struct TrackHeading<Title: View, Panel: View>: View {
     let showLyrics: Bool
     @ViewBuilder let title: Title
     @ViewBuilder let panel: Panel
+    @Environment(\.stageWidth) private var stageWidth
 
     var body: some View {
         let hasLyrics = showLyrics && lyrics.state != .idle && lyrics.state != .notFound && lyrics.state != .loading
         HStack(alignment: .top, spacing: 10) {
-            title.frame(maxWidth: hasLyrics ? 170 : .infinity, alignment: .leading)
+            // (On a wide island the song gets its share of the width as well.)
+            title.frame(maxWidth: hasLyrics ? 170 + min(max(stageWidth - 700, 0) * 0.5, 110) : .infinity, alignment: .leading)
             if hasLyrics { panel.transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.25), value: hasLyrics)
@@ -726,6 +724,7 @@ private struct DayGlance: View {
     @ObservedObject var model: IslandModel
     @ObservedObject private var weather: WeatherService
     @ObservedObject private var calendar: CalendarService
+    @Environment(\.stageWidth) private var stageWidth
 
     init(model: IslandModel) {
         self.model = model
@@ -740,7 +739,8 @@ private struct DayGlance: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: -2) {
                         Text(now, format: .dateTime.hour().minute()).font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText())
-                        Text(now, format: .dateTime.weekday(.wide).day().month(.wide)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        Text(now, format: .dateTime.weekday(.wide).day().month(.wide)).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.6)).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     Spacer(minLength: 8)
                     if let today = weather.current {
@@ -749,6 +749,7 @@ private struct DayGlance: View {
                                 Image(systemName: WeatherService.symbol(code: today.code, isDay: today.isDay)).symbolRenderingMode(.multicolor).font(.system(size: 17))
                                 Text(weather.formatted(today.temperature)).font(.system(size: 17, weight: .semibold)).monospacedDigit()
                             }
+                            .fixedSize()
                             .padding(.top, 9)
                         }
                         .buttonStyle(PressableStyle())
@@ -756,24 +757,25 @@ private struct DayGlance: View {
                     }
                 }
                 Spacer(minLength: 6)
-                Button { model.select(.agenda) } label: {
+                Button { if calendar.hasAccess { model.select(.agenda) } else { PermissionCenter.shared.ask(.calendars) } } label: {
                     HStack(spacing: 9) {
                         Capsule().fill(next.map { Color(nsColor: $0.color) } ?? Color.white.opacity(0.25)).frame(width: 3.5, height: 26)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(next?.title ?? (calendar.hasAccess ? "Nothing left today" : "Your next event")).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                            Text(next.map { $0.start <= now ? "Now, until \($0.end.formatted(date: .omitted, time: .shortened))" : $0.start.formatted(.relative(presentation: .named)).firstUppercased } ?? (calendar.hasAccess ? "Enjoy it" : "Allow the calendar in Agenda")).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                            Text(next.map { $0.start <= now ? "Now, until \($0.end.formatted(date: .omitted, time: .shortened))" : $0.start.formatted(.relative(presentation: .named)).firstUppercased } ?? (calendar.hasAccess ? "Enjoy it" : "Click to allow the calendar")).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
                         }
                         Spacer(minLength: 0)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableStyle())
-                .help("Your agenda")
+                .help(calendar.hasAccess ? "Your agenda" : "macOS asks you once")
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .frame(width: 292)
+        // (A little narrower where space is short: the three buttons beside it need theirs.)
+        .frame(width: min(292, max(stageWidth - 432, 250)))
         .frame(maxHeight: .infinity)
         .islandCard()
     }

@@ -206,7 +206,7 @@ struct WorldClockFace: View {
 
     private var offsetText: String {
         let hours = Double(zone.secondsFromGMT(for: now) - TimeZone.current.secondsFromGMT(for: now)) / 3600
-        return hours == 0 ? "here" : String(format: "%+gh", hours)
+        return hours == 0 ? "here" : String(format: "%+gh", hours).replacingOccurrences(of: "-", with: "−")
     }
 }
 

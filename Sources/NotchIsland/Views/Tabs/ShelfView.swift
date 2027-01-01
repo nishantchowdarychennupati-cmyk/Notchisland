@@ -12,6 +12,17 @@ struct ShelfView: View {
     @ObservedObject private var prefs = Preferences.shared
     @Environment(\.isRehearsal) private var isRehearsal
     @State private var showRecents = false
+    @Environment(\.stageHeight) private var stageHeight
+
+    /// The files themselves.
+    private var files: some View {
+        ForEach(shelf.items, id: \.self) { url in
+            ShelfItemView(url: url, shelf: shelf, model: model) {
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { shelf.remove(url) }
+            }
+            .transition(.asymmetric(insertion: .dropIn, removal: .poof))
+        }
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -29,16 +40,15 @@ struct ShelfView: View {
                 recentStrip.frame(maxWidth: .infinity, maxHeight: .infinity).transition(.blurReplace)
                 recentsButton.frame(width: 40)
             } else {
-                SideScroller(spacing: 6, isLong: shelf.items.count > 20) {
-                    Group {
-                        ForEach(shelf.items, id: \.self) { url in
-                            ShelfItemView(url: url, shelf: shelf, model: model) {
-                                withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { shelf.remove(url) }
-                            }
-                            .transition(.asymmetric(insertion: .dropIn, removal: .poof))
+                Group {
+                    // (One row, or as many as there's height for.)
+                    if stageHeight < 250 {
+                        SideScroller(spacing: 6, isLong: shelf.items.count > 20) { Group { files }.padding(.horizontal, 4) }
+                    } else {
+                        ScrollView(.vertical, showsIndicators: false) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 94), spacing: 6)], spacing: 6) { files }.padding(8)
                         }
                     }
-                    .padding(.horizontal, 4)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .islandCard()

@@ -74,8 +74,8 @@ struct AppsView: View {
 
     @ViewBuilder private var menuBar: some View {
         if permissions.state(.accessibility) != .allowed {
-            PermissionPrompt(symbol: "menubar.rectangle", title: "Icons the notch hides", message: "Not every icon in the menu bar fits beside the notch. With your permission they’re all here.",
-                             buttonTitle: "Allow Access", isWaiting: permissions.waiting.contains(.accessibility)) { permissions.ask(.accessibility) }
+            PermissionPrompt(symbol: "menubar.rectangle", title: "Icons the notch hides", message: "Not every icon in the menu bar fits beside the notch.\nWith your permission they’re all here.",
+                             buttonTitle: "Allow…", isWaiting: permissions.waiting.contains(.accessibility)) { permissions.ask(.accessibility) }
         } else if bar.items.isEmpty {
             EmptyHint(symbol: "menubar.rectangle", text: bar.isRead ? "No other app has an icon in the menu bar" : "Looking…").islandCard()
         } else {
@@ -279,14 +279,14 @@ private struct AppCell: View, Equatable {
                         SpringKeyframe(0, duration: 0.3, spring: .smooth)
                     }
                     .overlay(alignment: .bottom) { if isRunning { Circle().fill(.white.opacity(0.9)).frame(width: 3.5, height: 3.5).offset(y: 5).transition(.scale) } }
-                if showsName { Text(app.name).font(.system(size: 11, weight: .medium)).lineLimit(1).foregroundStyle(.white.opacity(0.82)).frame(maxWidth: side + 24) }
+                if showsName { Text(app.name).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.82).allowsTightening(true).foregroundStyle(.white.opacity(0.82)).frame(maxWidth: side + 26) }
             }
             .padding(4)
             .background { if isTarget { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.accentColor.opacity(0.5)) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .help(showsName ? "" : app.name)
+        .help(app.name)
         .opacity(isCarried ? 0.3 : 1)
         .onDrag {
             FileDrag.outgoing = true

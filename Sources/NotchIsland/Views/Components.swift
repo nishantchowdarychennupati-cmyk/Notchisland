@@ -851,13 +851,30 @@ struct RingGauge: View {
 
 // MARK: - Button styles
 
+/// A button's words stay in one piece: with too little space it's what's around it that gives way. (It may be wider than its words.)
+struct NeverNarrower: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        guard let words = subviews.first else { return .zero }
+        return words.sizeThatFits(room(proposal, words))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: room(ProposedViewSize(bounds.size), subviews[0]))
+    }
+
+    private func room(_ proposal: ProposedViewSize, _ words: LayoutSubview) -> ProposedViewSize {
+        let own = words.sizeThatFits(.unspecified).width
+        return ProposedViewSize(width: max(proposal.width ?? own, own), height: proposal.height)
+    }
+}
+
 struct PillButtonStyle: ButtonStyle {
     var tint: Color = .white
     var prominent = false
     var large = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        NeverNarrower { HStack(spacing: 4) { configuration.label }.lineLimit(1) }
             .font(.system(size: large ? 13 : 11, weight: .semibold))
             .padding(.horizontal, large ? 14 : 9)
             .padding(.vertical, large ? 7 : 5)
@@ -883,15 +900,17 @@ struct WideButtonStyle: ButtonStyle {
         let tint: Color
         let prominent: Bool
         @State private var hovering = false
+        @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
             configuration.label
                 .font(.system(size: 13, weight: .semibold))
                 .monospacedDigit()
+                .opacity(isEnabled ? 1 : 0.4)
                 .foregroundStyle(prominent ? Color.black.opacity(0.85) : .white)
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(prominent ? tint : Color.white.opacity(hovering ? 0.17 : 0.1)).brightness(prominent && hovering ? 0.06 : 0))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(prominent ? tint : Color.white.opacity(!isEnabled ? 0.05 : hovering ? 0.17 : 0.1)).brightness(prominent && hovering ? 0.06 : 0))
                 .contentShape(Rectangle())
                 .scaleEffect(configuration.isPressed ? 0.965 : 1)
                 .animation(Motion.press, value: configuration.isPressed)

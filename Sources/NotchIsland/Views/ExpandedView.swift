@@ -66,19 +66,37 @@ struct ExpandedView: View {
             HStack(spacing: 2) {
                 TabSwitcher(model: model, cursor: model.cursor, swipe: model.tabSwipe, hover: hover, tabs: model.rowTabs, style: prefs.tabIndicator,
                             shelfCount: model.shelf.items.count, accent: model.accent,
-                            maxWidth: side - TabSwitcher.sidePadding - 27)
+                            maxWidth: side - TabSwitcher.sidePadding - 29)
                 headerButton("ellipsis", "All modules", active: model.showsAllModules) { model.showsAllModules.toggle() }
                 Spacer(minLength: 0)
             }
             .padding(.leading, 16)
-            .padding(.trailing, 10)
+            .padding(.trailing, 4)
             .frame(width: side)
 
             Color.clear.frame(width: model.notchSize.width)
 
-            HStack(spacing: 8) {
-                if side > 190 { HeaderTitle(model: model, cursor: model.cursor, hover: hover) }
-                Spacer(minLength: 0)
+            information(side - 26)
+                .padding(.leading, 10)
+                .padding(.trailing, 16)
+                .frame(width: side)
+        }
+        .frame(height: model.notchSize.height)
+    }
+
+    /// What's on the right of the notch: only as much as there's room for (see `HeaderPlan`), so nothing is ever squeezed.
+    private func information(_ room: CGFloat) -> some View {
+        let now = prefs.weatherEnabled && prefs.weatherInHeader ? model.weather.current : nil
+        let names = model.rowTabs, words = { (text: String, size: CGFloat, weight: NSFont.Weight) in Self.width(text, size: size, weight: weight) }
+        // (With room for the widest picture and for three figures, so that it stays the same from rain to sun and from 99 to 100 per cent.)
+        let plan = HeaderPlan.fitting(room, .init(
+            full: names.map { words($0.title, 13, .semibold) }.max() ?? 0, short: names.map { words($0.shortTitle, 13, .semibold) }.max() ?? 0,
+            badges: [model.keepAwake.isOn ? 15 : 0, model.focus.isOn == true ? 12 : 0].filter { $0 > 0 }.reduce(0) { $0 == 0 ? $1 : $0 + HeaderPlan.gap + $1 },
+            weather: now.map { 21 + words(model.weather.formatted($0.temperature), 12, .medium) } ?? 0,
+            battery: prefs.batteryInHeader && model.battery.hasBattery ? 25 : 0, percent: prefs.batteryPercent ? 5 + words("100%", 12, .medium) : 0),
+            isPinned: model.isPinned, isListening: model.assistant.isListening)
+        return HStack(spacing: HeaderPlan.gap) {
+            HeaderInfo(model: model, cursor: model.cursor, hover: hover, name: plan.name) {
                 if model.keepAwake.isOn {
                     Button { model.keepAwake.stop() } label: {
                         Image(systemName: "cup.and.saucer.fill")
@@ -96,7 +114,7 @@ struct ExpandedView: View {
                         .foregroundStyle(.indigo)
                         .help(model.focus.modeName ?? "Focus is on")
                 }
-                if side > 175, prefs.weatherEnabled && prefs.weatherInHeader, let now = model.weather.current {
+                if plan.weather, let now {
                     HStack(spacing: 3) {
                         Image(systemName: WeatherService.symbol(code: now.code, isDay: now.isDay))
                             .symbolRenderingMode(.multicolor)
@@ -104,31 +122,38 @@ struct ExpandedView: View {
                     }
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.85))
+                    .fixedSize()
                     .help("\(WeatherService.describe(code: now.code))\(model.weather.place.isEmpty ? "" : " in " + model.weather.place)")
                 }
                 if prefs.batteryInHeader {
-                    BatteryBadge(battery: model.battery, showPercent: prefs.batteryPercent)
+                    BatteryBadge(battery: model.battery, showPercent: plan.percent && prefs.batteryPercent).fixedSize()
                 }
-                HStack(spacing: 0) {
-                    if side > 230 {
-                        // (While it's listening to you, the same button stops it.)
-                        if model.assistant.isListening {
-                            headerButton("waveform", "Stop listening", active: true) { model.assistant.toggle() }
-                        } else {
-                            headerButton("magnifyingglass", "Search apps, files, settings, sums…" + (prefs.searchKey == .none ? "" : " (\(prefs.searchKey.title))")) { model.search.show() }
-                        }
-                        headerButton(model.isPinned ? "pin.fill" : "pin", model.isPinned ? "Let it close again" : "Keep the island open",
-                                     active: model.isPinned) { model.isPinned.toggle() }
-                    }
-                    headerButton("gearshape.fill", "NotchIsland Settings") { model.openSettings() }
-                }
-                .padding(.trailing, -6)
             }
-            .padding(.leading, 10)
-            .padding(.trailing, 16)
-            .frame(width: side)
+            HStack(spacing: 0) {
+                // (While it's listening to you, the same button stops it.)
+                if model.assistant.isListening {
+                    headerButton("waveform", "Stop listening", active: true) { model.assistant.toggle() }
+                } else if plan.search {
+                    headerButton("magnifyingglass", "Search apps, files, settings, sums…" + (prefs.searchKey == .none ? "" : " (\(prefs.searchKey.title))")) { model.search.show() }
+                }
+                if plan.pin {
+                    headerButton(model.isPinned ? "pin.fill" : "pin", model.isPinned ? "Let it close again" : "Keep the island open",
+                                 active: model.isPinned) { model.isPinned.toggle() }
+                }
+                headerButton("gearshape.fill", "NotchIsland Settings") { model.openSettings() }
+            }
+            .padding(.trailing, -6)
         }
-        .frame(height: model.notchSize.height)
+    }
+
+    /// How wide words are in the header. (Measured once.)
+    private static var widths: [String: CGFloat] = [:]
+    private static func width(_ text: String, size: CGFloat, weight: NSFont.Weight) -> CGFloat {
+        let key = "\(size) \(text)"
+        if let known = widths[key] { return known }
+        let width = (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight)]).width.rounded(.up)
+        widths[key] = width
+        return width
     }
 
     /// The whole height of the top row is the button, right up to the edge of the screen, so a quick flick of
@@ -210,36 +235,80 @@ private struct Grabber: View {
     }
 }
 
+/// The page's name, and what the day and the Mac are up to. On an island too narrow for both, the name takes the place of the
+/// rest while you point at an icon or run along the row.
+private struct HeaderInfo<Status: View>: View {
+    let model: IslandModel
+    @ObservedObject var cursor: TabCursor
+    @ObservedObject var hover: TabHover
+    let name: HeaderPlan.Name
+    @ViewBuilder let status: Status
+
+    var body: some View {
+        let isNaming = name == .none && (cursor.isPassing || hover.tab != nil)
+        HStack(spacing: 0) {
+            if name != .none { HeaderTitle(model: model, cursor: cursor, hover: hover, isShort: name != .full) }
+            Spacer(minLength: name == .none ? 0 : HeaderPlan.afterName)
+            HStack(spacing: HeaderPlan.gap) { status }
+                .opacity(isNaming ? 0 : 1)
+                .blur(radius: isNaming ? 5 : 0)
+                .allowsHitTesting(!isNaming)
+        }
+        .overlay(alignment: .leading) {
+            if isNaming { HeaderTitle(model: model, cursor: cursor, hover: hover, isShort: true, isGuest: true).transition(.blurReplace) }
+        }
+        .animation(Motion.quick, value: isNaming)
+    }
+}
+
 /// The name of the tab you're on, or of the one under the pointer.
 private struct HeaderTitle: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var cursor: TabCursor
     @ObservedObject var hover: TabHover
+    var isShort = false
+    /// It's only there while you point at an icon.
+    var isGuest = false
 
     var body: some View {
         // (Running along the row, the name goes with the marker, not with the pointer.)
         let tab = cursor.isPassing ? cursor.tab : hover.tab ?? cursor.tab
-        let title = model.assistant.isBusy && hover.tab == nil ? "Voice" : model.showsAllModules && hover.tab == nil ? "All Modules" : tab.title
+        let title = model.assistant.isBusy && hover.tab == nil ? "Voice" : model.showsAllModules && hover.tab == nil ? (isShort ? "Modules" : "All Modules") : isShort ? tab.shortTitle : tab.title
         ZStack(alignment: .leading) {
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white.opacity(tab == model.tab ? 0.92 : 0.6))
                 .lineLimit(1)
-                .fixedSize()
+                .minimumScaleFactor(HeaderPlan.smallest)
                 .id(title)
                 // One soft change is lovely; ten blurs on top of each other are a smudge that costs frames.
                 .transition(cursor.isPassing ? .identity : AnyTransition(.blurReplace))
         }
         .animation(cursor.isPassing ? nil : .spring(response: 0.28, dampingFraction: 0.9), value: title)
         // You've gone somewhere: that's the name to show, until the pointer moves to another icon.
-        .onChange(of: cursor.tab) { if hover.tab != nil { hover.tab = nil } }
+        .onChange(of: cursor.tab) { if hover.tab != nil, !isGuest { hover.tab = nil } }
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Where the row of tabs is and which of them are in view: for the row itself, and for files that are carried to it.
+final class RowPlace {
+    /// From the top left corner of the window.
+    var frame = CGRect.zero
+    var plan = TabRow(count: 0, room: 0)
+    var first: CGFloat = 0
+
+    func tab(at x: CGFloat, of tabs: [IslandTab]) -> IslandTab? {
+        // (Two points of the bar are its edge.)
+        plan.index(at: x - 2, first: first).flatMap { tabs.indices.contains($0) ? tabs[$0] : nil }
     }
 }
 
 /// Segmented tab slider modelled on the macOS 26/27 segmented control (e.g. Activity Monitor):
 /// a glass "lens" that you can grab and drag. It follows the pointer or your fingers continuously,
 /// stretches with speed, magnifies the icon beneath it, and springs into the nearest tab when released.
+///
+/// If there isn't room for all of them it shows as many whole ones as fit, and glides on as the lens comes near its end.
 struct TabSwitcher: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var cursor: TabCursor
@@ -250,68 +319,29 @@ struct TabSwitcher: View {
     let shelfCount: Int
     let accent: Color
     @Environment(\.onGlass) private var onGlass
-    /// Space available beside the notch; segments shrink to fit so every tab stays visible.
+    /// Space available beside the notch.
     var maxWidth: CGFloat = 240
 
     @State private var springWork: DispatchWorkItem?
     @State private var springTab: IslandTab?
-    /// Thumb centre while the pointer is dragging it (nil when resting).
+    /// Where the thumb is while the pointer is dragging it, from the left end of the bar (nil when resting).
     @State private var dragCenter: CGFloat?
     @State private var dragSpeed: CGFloat = 0
-    @State private var pressed = false
     @State private var hovered: IslandTab?
-    /// Where a scrolling bar has nothing more to show.
-    @State private var ends = Ends()
-    private struct Ends: Equatable { var left = true, right = true }
 
     /// Space the header keeps free around the bar on its side of the notch.
-    static let sidePadding: CGFloat = 26
-    /// Room the bar needs to show this many tabs at a comfortable size.
-    static func idealWidth(tabs: Int) -> CGFloat { CGFloat(tabs) * 26 + 4 + 27 }
-
-    /// On a screen too narrow for them all, the bar scrolls instead of shrinking icons too small to hit.
-    private var needsScroll: Bool { CGFloat(tabs.count) * 17 + 4 > maxWidth }
-
-    private var segment: CGFloat {
-        if needsScroll { return 20 }
-        let fit = (maxWidth - 4) / CGFloat(max(tabs.count, 1))
-        return floor(min(28, max(17, fit)))
-    }
-    private var iconSize: CGFloat { min(13, segment * 0.47) }
+    static let sidePadding: CGFloat = 20
     private let height: CGFloat = 22
 
     var body: some View {
-        if needsScroll {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    bar.onGeometryChange(for: Ends.self) { [maxWidth] bar in
-                        let frame = bar.frame(in: .scrollView)
-                        return Ends(left: frame.minX > -2, right: frame.maxX < maxWidth + 2)
-                    } action: { ends = $0 }
-                }
-                    .frame(width: maxWidth)
-                    // Soft where there's more, so icons slide out of view instead of being cut off. (The first and the last are whole.)
-                    .mask {
-                        LinearGradient(stops: [.init(color: .black.opacity(ends.left ? 1 : 0), location: 0), .init(color: .black, location: 0.06),
-                                               .init(color: .black, location: 0.94), .init(color: .black.opacity(ends.right ? 1 : 0), location: 1)],
-                                       startPoint: .leading, endPoint: .trailing)
-                            .animation(Motion.quick, value: ends)
-                    }
-                    .onChange(of: model.tab) { _, tab in
-                        withAnimation(islandSpring) { proxy.scrollTo(tab, anchor: .center) }
-                    }
-                    .onAppear { proxy.scrollTo(model.tab, anchor: .center) }
-            }
-        } else {
-            bar
-        }
-    }
-
-    @ViewBuilder private var bar: some View {
-        let index = CGFloat(tabs.firstIndex(of: model.tab) ?? 0)
-        let width = segment * CGFloat(tabs.count)
-        let swipeShift = CGFloat(swipe.progress) * segment
-        let center = dragCenter ?? ((index + 0.5) * segment + swipeShift)
+        let row = TabRow(count: tabs.count, room: maxWidth - 4), segment = row.segment, last = CGFloat(max(tabs.count - 1, 0))
+        // Where the lens is, in tabs.
+        let at = CGFloat(tabs.firstIndex(of: model.tab) ?? 0) + CGFloat(swipe.progress)
+        // (With the lens in your hand, the icons stay where they are.)
+        let first = dragCenter == nil ? row.first(for: min(max(at, 0), last), from: model.row.first) : model.row.first
+        let _ = remember(row, first)
+        let width = segment * CGFloat(row.shown)
+        let center = dragCenter ?? (at - first + 0.5) * segment
         let moving = dragCenter != nil || swipe.progress != 0
         // Stretch along the direction of travel, like a drop of liquid.
         let stretch = moving ? min(0.12 + abs(dragSpeed) / 2400, 0.4) : 0
@@ -321,66 +351,29 @@ struct TabSwitcher: View {
                 .fill(.white.opacity(0.07))
                 .overlay(Capsule().strokeBorder(.white.opacity(0.06), lineWidth: 0.5))
 
-            thumb(moving: moving)
-                .frame(width: segment * (1 + stretch) + 2, height: height * (moving ? 1.12 : 1))
+            thumb(moving: moving, segment: segment)
+                .frame(width: max(segment + 2, height) + segment * stretch, height: height * (moving ? 1.12 : 1))
                 .position(x: center, y: height / 2)
 
             HStack(spacing: 0) {
                 ForEach(Array(tabs.enumerated()), id: \.element) { i, tab in
-                    let distance = abs((CGFloat(i) + 0.5) * segment - center) / segment
-                    let lensScale = moving && style == .glass ? 1 + 0.3 * max(0, 1 - distance) : 1
-                    let lit = distance < 0.5
-                    let pointed = hovered == tab && !moving
-                    TabIcon(symbol: tab.symbol, selected: model.page == tab, hops: !model.reduceEffects)
-                        .font(.system(size: iconSize, weight: .semibold))
-                        .foregroundStyle(lit ? (style == .underline || style == .dot ? accent : Color.white)
-                                         : Color.white.opacity(pointed ? 0.95 : 0.55))
-                        .scaleEffect(lensScale * (pointed && !lit ? 1.22 : 1))
-                        .animation(Motion.quick, value: pointed)
-                        .frame(width: segment, height: height)
-                        .overlay(alignment: .topTrailing) {
-                            if tab == .shelf && shelfCount > 0 {
-                                Circle().fill(accent).frame(width: 4, height: 4).offset(x: -3, y: 3)
-                            }
-                        }
-                        .help(tab.title)
-                        // (The bar is one surface to slide on. For VoiceOver it's a row of buttons.)
-                        .accessibilityElement()
-                        .accessibilityLabel(tab.title)
-                        .accessibilityAddTraits(model.tab == tab ? [.isButton, .isSelected] : .isButton)
-                        .accessibilityAction { model.select(tab) }
-                        .id(tab)
-                        .contextMenu {
-                            Button("Open \(tab.title) in Window") { model.openModuleWindow(tab) }
-                            Divider()
-                            if tab != .home {
-                                Button("Hide \(tab.title)") { setShown(tab, false) }
-                            }
-                            // Tick the tabs you want in the island (also in Settings → Modules).
-                            Menu("Choose Tabs") {
-                                ForEach(model.prefs.orderedTabs.filter { $0 != .home }) { item in
-                                    Toggle(item.title, isOn: Binding(get: { model.prefs.isEnabled(item) },
-                                                                     set: { setShown(item, $0) }))
-                                }
-                            }
-                        }
+                    icon(tab, distance: abs((CGFloat(i) - first + 0.5) * segment - center) / segment, presence: row.presence(of: i, first: first), moving: moving, segment: segment)
                 }
             }
+            .offset(x: -first * segment)
+            .frame(width: width, alignment: .leading)
         }
         .frame(width: width, height: height)
         .padding(2)
         // The icons can be hit anywhere up to the edge of the screen, so there's nothing to aim for vertically.
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.rowFrame = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.row.frame = $0 }
         // (For files dragged out of the island. Those from elsewhere are followed by the window, which sees them on every macOS.)
         .onDrop(of: [.fileURL], delegate: springs)
         .onContinuousHover { phase in
             var tab: IslandTab?
-            if case .active(let point) = phase {
-                let i = Int((point.x - 2) / segment)
-                if point.x >= 2, tabs.indices.contains(i) { tab = tabs[i] }
-            }
+            if case .active(let point) = phase { tab = model.row.tab(at: point.x, of: tabs) }
             if hovered != tab {
                 hovered = tab
                 hover.tab = tab
@@ -389,24 +382,68 @@ struct TabSwitcher: View {
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { value in
-                    pressed = true
-                    let x = min(max(value.location.x - 2, segment * 0.5), width - segment * 0.5)
                     if abs(value.translation.width) > 2 || dragCenter != nil {
-                        dragCenter = x
+                        dragCenter = min(max(value.location.x - 2, segment * 0.5), width - segment * 0.5)
                         dragSpeed = value.velocity.width
-                        selectTab(at: x)
+                        selectTab(at: dragCenter! + 2)
                     }
                 }
                 .onEnded { value in
-                    pressed = false
                     if model.assistant.isBusy { model.assistant.dismiss() }
-                    selectTab(at: min(max(value.location.x - 2, 0), width - 1))
+                    selectTab(at: min(max(value.location.x, 2), width + 1))
                     dragSpeed = 0
                     withAnimation(Motion.move) { dragCenter = nil }
                 }
         )
-        .animation(moving ? .interactiveSpring(response: 0.16, dampingFraction: 0.86) : islandSpring, value: center)
+        .animation(moving ? .interactiveSpring(response: 0.16, dampingFraction: 0.86) : islandSpring, value: [center, first])
         .animation(Motion.quick, value: moving)
+    }
+
+    private func remember(_ row: TabRow, _ first: CGFloat) {
+        model.row.plan = row
+        model.row.first = first
+    }
+
+    private func icon(_ tab: IslandTab, distance: CGFloat, presence: CGFloat, moving: Bool, segment: CGFloat) -> some View {
+        let lensScale = moving && style == .glass ? 1 + 0.3 * max(0, 1 - distance) : 1
+        let lit = distance < 0.5
+        let pointed = hovered == tab && !moving
+        return TabIcon(symbol: tab.symbol, selected: model.page == tab, hops: !model.reduceEffects)
+            .font(.system(size: min(13, max(segment * 0.47, min(9.5, segment * 0.56))), weight: .semibold))
+            .foregroundStyle(lit ? (style == .underline || style == .dot ? accent : Color.white)
+                             : Color.white.opacity(pointed ? 0.95 : 0.55))
+            .scaleEffect(lensScale * (pointed && !lit ? 1.22 : 1))
+            .animation(Motion.quick, value: pointed)
+            .frame(width: segment, height: height)
+            .overlay(alignment: .topTrailing) {
+                if tab == .shelf && shelfCount > 0 {
+                    Circle().fill(accent).frame(width: 4, height: 4).offset(x: -3, y: 3)
+                }
+            }
+            // On its way out of the row it gets smaller and is gone before it reaches what's beside it.
+            .scaleEffect(0.6 + 0.4 * presence)
+            .opacity(presence * presence)
+            .allowsHitTesting(presence > 0.5)
+            .help(presence > 0.5 ? tab.title : "")
+            // (The bar is one surface to slide on. For VoiceOver it's a row of buttons.)
+            .accessibilityElement()
+            .accessibilityLabel(tab.title)
+            .accessibilityAddTraits(model.tab == tab ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { model.select(tab) }
+            .contextMenu {
+                Button("Open \(tab.title) in Window") { model.openModuleWindow(tab) }
+                Divider()
+                if tab != .home {
+                    Button("Hide \(tab.title)") { setShown(tab, false) }
+                }
+                // Tick the tabs you want in the island (also in Settings → Modules).
+                Menu("Choose Tabs") {
+                    ForEach(model.prefs.orderedTabs.filter { $0 != .home }) { item in
+                        Toggle(item.title, isOn: Binding(get: { model.prefs.isEnabled(item) },
+                                                         set: { setShown(item, $0) }))
+                    }
+                }
+            }
     }
 
     /// Shows or hides a tab, resizing the island smoothly to fit the ones that are left.
@@ -418,18 +455,16 @@ struct TabSwitcher: View {
     /// Rest on an icon with a file in hand and its page opens, like a folder in Finder. (Only pages that take files.)
     private var springs: SpringLoadedRow {
         SpringLoadedRow(work: $springWork, over: $springTab) { x in
-            let i = Int((x - 2) / segment)
-            return x >= 2 && tabs.indices.contains(i) && [.shelf, .convert, .apps].contains(tabs[i]) ? tabs[i] : nil
+            model.row.tab(at: x, of: tabs).flatMap { [.shelf, .convert, .apps].contains($0) ? $0 : nil }
         } open: { model.select($0) }
     }
 
     private func selectTab(at x: CGFloat) {
-        let i = Int(x / segment)
-        guard tabs.indices.contains(i), tabs[i] != model.tab else { return }
-        model.select(tabs[i])
+        guard let tab = model.row.tab(at: x, of: tabs), tab != model.tab else { return }
+        model.select(tab)
     }
 
-    @ViewBuilder private func thumb(moving: Bool) -> some View {
+    @ViewBuilder private func thumb(moving: Bool, segment: CGFloat) -> some View {
         switch style {
         case .glass:
             // Glass can't refract other glass, so on a glass island the lens is a bright, solid highlight.
@@ -621,12 +656,14 @@ struct OpenHUD: View {
 private struct AllModules: View {
     @ObservedObject var model: IslandModel
     @ObservedObject var prefs: Preferences
+    @Environment(\.stageHeight) private var stageHeight
 
     var body: some View {
         // Those in the row first, in their order.
         let all = prefs.enabledTabs + prefs.orderedTabs.filter { !prefs.isEnabled($0) }
-        // (Always two rows: there's no room for a third.)
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: max(10, (all.count + 1) / 2)), spacing: 4) {
+        // (Two rows, or a third on a high island.)
+        let columns = stageHeight >= 206 ? max(7, (all.count + 2) / 3) : max(10, (all.count + 1) / 2)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: columns), spacing: 4) {
             ForEach(Array(all.enumerated()), id: \.element) { index, tab in
                 ModuleTile(tab: tab, isInRow: prefs.isEnabled(tab), tint: model.accent) {
                     model.showsAllModules = false
@@ -652,7 +689,7 @@ private struct AllModules: View {
             Button(action: action) {
                 VStack(spacing: 6) {
                     Image(systemName: tab.symbol).font(.system(size: 17, weight: .semibold)).frame(height: 21)
-                    Text(tab.shortTitle).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(tab.shortTitle).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 2)
                 }
                 .foregroundStyle(.white.opacity(hovering ? 1 : isInRow ? 0.92 : 0.66))
                 .frame(maxWidth: .infinity)

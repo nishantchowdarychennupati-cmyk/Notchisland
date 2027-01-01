@@ -139,10 +139,7 @@ struct BluetoothView: View {
                     .hint("Bluetooth settings")
             }
             if !permissions.isAllowed(.bluetooth) {
-                HStack(spacing: 10) {
-                    Text("Connect your headphones, mouse and speakers with one click.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
-                    Button("Allow Access") { permissions.ask(.bluetooth) }.buttonStyle(PillButtonStyle())
-                }
+                EmptyHint(symbol: "headphones", text: "Your headphones, mice and speakers, one click away", button: "Allow…") { permissions.ask(.bluetooth) }
             } else if bluetooth.devices.isEmpty {
                 EmptyHint(symbol: "headphones", text: "Headphones, mice and speakers you’ve paired show up here", button: "Pair a Device…") { SystemSettingsLink.openPane("com.apple.BluetoothSettings") }
             }
@@ -515,10 +512,9 @@ struct CodeView: View {
                 UsageLine(usage: model.codeUsage, color: claudeColor)
                 if !AgentMonitor.isInstalled {
                     EmptyHint(symbol: "sparkles", text: "See your sessions, and answer them from here", button: "Connect Claude Code…") { model.openSettings(at: .code) }
-                } else if agents.sessions.isEmpty {
-                    Text("No sessions yet. Start `claude` in a terminal.")
-                        .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
-                }
+                } else if agents.sessions.isEmpty, questions.open.isEmpty {
+                    EmptyHint(symbol: "sparkles", text: "Start claude in a terminal, and it shows up here")
+                } else {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(questions.open) { question in
@@ -562,6 +558,7 @@ struct CodeView: View {
                         }
                     }
                 }
+                }
             }
             .movesAlong(with: questions.open.map(\.id) + agents.sessions.map(\.id))
             .padding(12)
@@ -580,6 +577,7 @@ struct CodeView: View {
                 } else if !code.status.isEmpty {
                     Text(code.status).font(.system(size: 11)).foregroundStyle(.orange)
                 }
+                if prefs.codeHostingEnabled {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 4) {
                         if !code.reviewRequests.isEmpty {
@@ -591,6 +589,7 @@ struct CodeView: View {
                             ForEach(code.myPullRequests) { pr in row(pr) }
                         }
                     }
+                }
                 }
             }
             .padding(12)

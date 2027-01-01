@@ -81,12 +81,20 @@ case "dragto": glide(to: CGPoint(x: n(2), y: n(3)), max(n(4), 0.1), .leftMouseDr
 case "up": post(.leftMouseUp, here); usleep(60_000)
 case "right": post(.rightMouseDown, here, .right); usleep(70_000); post(.rightMouseUp, here, .right)
 case "option": let e = CGEvent(keyboardEventSource: src, virtualKey: 58, keyDown: a[2] == "down")!; e.type = .flagsChanged; e.flags = a[2] == "down" ? .maskAlternate : []; e.post(tap: .cghidEventTap)
+case "rows":  // how bright every row of a picture is between x = n(3) and n(4), rows n(5) to n(6): who draws a line there?
+    let r = NSBitmapImageRep(data: try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])))!
+    print((Int(n(5))..<min(Int(n(6)), r.pixelsHigh)).map { y in let all = (Int(n(3))..<Int(n(4))).map { x -> CGFloat in let c = r.colorAt(x: x, y: y)!; return (c.redComponent + c.greenComponent + c.blueComponent) * 85 }; return String(format: "%.0f", all.reduce(0, +) / CGFloat(all.count)) }.joined(separator: " "))
 case "wallpaper":
+    let light = CommandLine.arguments.count > 2
     let size = NSSize(width: 1920, height: 1200), image = NSImage(size: size, flipped: false) { box in
+        if light {  // like a plastered wall
+            NSColor(red: 0.80, green: 0.77, blue: 0.69, alpha: 1).setFill(); box.fill(); srand48(3)
+            for _ in 0..<9000 { NSColor(white: drand48() < 0.5 ? 0 : 1, alpha: 0.035).setFill(); NSRect(x: drand48() * 1920, y: drand48() * 1200, width: 3 + drand48() * 14, height: 2 + drand48() * 5).fill() }
+            return true }
         NSGradient(colorsAndLocations: (NSColor(red: 0.99, green: 0.62, blue: 0.42, alpha: 1), 0), (NSColor(red: 0.93, green: 0.33, blue: 0.5, alpha: 1), 0.35), (NSColor(red: 0.42, green: 0.3, blue: 0.85, alpha: 1), 0.7), (NSColor(red: 0.16, green: 0.45, blue: 0.95, alpha: 1), 1))!.draw(in: box, angle: 62)
         for i in 0..<7 { NSColor(white: 1, alpha: 0.07).setFill(); NSBezierPath(ovalIn: NSRect(x: CGFloat(i * 290 - 120), y: CGFloat((i * 397) % 900), width: 520, height: 520)).fill() }
         return true }
-    let file = URL(fileURLWithPath: NSHomeDirectory() + "/Pictures/wall.png"); try? NSBitmapImageRep(data: image.tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: file)
+    let file = URL(fileURLWithPath: NSHomeDirectory() + (light ? "/Pictures/wall-light.png" : "/Pictures/wall.png")); try? NSBitmapImageRep(data: image.tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: file)
     for s in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(file, for: s) }; print("wallpaper")
 case "middle": post(.otherMouseDown, here, .center); usleep(60_000); post(.otherMouseUp, here, .center)
 case "drag": post(.leftMouseDown, here); usleep(60_000); glide(to: CGPoint(x: here.x + n(2), y: here.y + n(3)), max(n(4), 0.1), .leftMouseDragged); usleep(80_000); post(.leftMouseUp, here)

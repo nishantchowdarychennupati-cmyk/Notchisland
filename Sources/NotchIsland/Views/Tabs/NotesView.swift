@@ -76,7 +76,8 @@ struct NotesView: View {
                                         .font(.system(size: 12, weight: .medium))
                                         .strikethrough(item.done)
                                         .foregroundStyle(item.done ? Color.white.opacity(0.4) : Color.white)
-                                        .lineLimit(1)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.leading)
                                 }
                             }
                             .buttonStyle(RowButtonStyle())

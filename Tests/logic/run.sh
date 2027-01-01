@@ -26,7 +26,7 @@ P
     convert)  for f in Tree TreeYAML TreeTOML DataTable Spreadsheet MiniZip Subtitles Prose ProseMarkdown ProseHTML ProseWord ProseBook ProsePages OfficePage Stretches MP3Encoder MP3Tables; do
                 sed 's/^import Foundation$/import Foundation\n#if canImport(FoundationXML)\nimport FoundationXML\n#endif/' $S/Convert/$f.swift > $2/$f.swift; done
               [ "$(uname)" = Darwin ] && cp $S/Convert/Deflate.swift $2/ ;;
-    progress) cp $S/Model/{Swelling,PointerPace,Droplet}.swift $2/
+    progress) cp $S/Model/{Swelling,PointerPace,Droplet,HeaderRoom}.swift $2/
               python3 - "$S" "$2/Bar.swift" <<'P'
 import sys
 S,out=sys.argv[1:]; s=open(S+'/Views/Components.swift').read(); b=s[s.index('    final class BarView: NSView {'):s.index('// MARK: - HUD bar and meters')].rstrip()

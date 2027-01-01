@@ -9,11 +9,13 @@ func get(_ e: AXUIElement, _ k: String) -> AnyObject? { var v: AnyObject?; retur
 func frame(_ e: AXUIElement) -> CGRect { var p = CGPoint.zero, s = CGSize.zero; if let v = get(e, kAXPositionAttribute) { AXValueGetValue(v as! AXValue, .cgPoint, &p) }; if let v = get(e, kAXSizeAttribute) { AXValueGetValue(v as! AXValue, .cgSize, &s) }; return CGRect(origin: p, size: s) }
 struct Item { let e: AXUIElement, role: String, label: String, help: String, value: String, on: Bool, box: CGRect, window: String }
 var items: [Item] = [], seen = 0, words: [String] = [], lines: [(words: String, box: CGRect)] = []
+var areas: [(box: CGRect, e: AXUIElement)] = []
 let wanted: Set<String> = ["AXButton", "AXMenuButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXSlider", "AXIncrementor", "AXTextField", "AXTextArea", "AXLink", "AXDisclosureTriangle", "AXSwitch"]
 func text(_ e: AXUIElement, _ depth: Int) -> [String] { var out = ["AXDescription", "AXTitle", "AXValue"].compactMap { get(e, $0) as? String }.filter { !$0.isEmpty }; if depth < 3 { for c in get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { out += text(c, depth + 1) } }; return out }
 func walk(_ e: AXUIElement, _ depth: Int, _ window: String) {
     seen += 1; guard seen < 6000, depth < 70 else { return }
     let role = get(e, kAXRoleAttribute) as? String ?? ""
+    if role == "AXScrollArea" { areas.append((frame(e), e)) }
     if role == "AXStaticText", let v = get(e, "AXValue") as? String { words.append(v); lines.append((v, frame(e))) }
     if wanted.contains(role) {
         let own = ["AXDescription", "AXTitle"].compactMap { get(e, $0) as? String }.filter { !$0.isEmpty }
@@ -50,6 +52,10 @@ let all = AXUIElementCreateSystemWide(), wide = NSScreen.main!.frame.width
 for x in stride(from: wide / 2 - 500, through: wide / 2 + 500, by: 62) { for y in stride(from: 5.0, to: 330, by: 40) { var e: AXUIElement?; if AXUIElementCopyElementAtPosition(all, Float(x), Float(y), &e) == .success, let e { var p: pid_t = 0; AXUIElementGetPid(e, &p); if p == pid { var t = e; while let up = get(t, kAXParentAttribute) { let u = up as! AXUIElement; if (get(u, kAXRoleAttribute) as? String) == "AXApplication" { break }; t = u }; add(t, "island") } } } }
 for (r, n) in roots { walk(r, 0, n) }
 switch a[1] {
+// Every scrolling part, and the first thing in it.
+case "scrolls":
+    func first(_ e: AXUIElement, _ depth: Int) -> CGRect? { for c in get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { let b = frame(c); if b.height > 0, get(c, kAXRoleAttribute) as? String != "AXScrollArea", get(c, kAXRoleAttribute) as? String != "AXScrollBar" { return b }; if depth < 4, let f = first(c, depth + 1) { return f } }; return nil }
+    for s in areas { let b = first(s.e, 0) ?? .zero; print(String(format: "area %.1f,%.1f %.1fx%.1f first %.1f,%.1f %.1fx%.1f above %.1f", s.box.minX, s.box.minY, s.box.width, s.box.height, b.minX, b.minY, b.width, b.height, s.box.minY - b.minY)) }
 case "list": for (i, x) in items.enumerated() { print("#\(i)\t\(x.role)\t\(x.on ? "" : "off")\t\(x.label)\t\(x.help)\t\(x.value)\t\(Int(x.box.minX)),\(Int(x.box.minY)) \(Int(x.box.width))x\(Int(x.box.height))\t\(x.window)") }
 case "state": print(roots.map { "[\($0.1) \(Int(frame($0.0).width))x\(Int(frame($0.0).height))]" }.joined()); print(items.map { "\($0.label)=\($0.value)\($0.on ? "" : "·off")" }.joined(separator: ";")); print(words.joined(separator: "|"))
 case "press":

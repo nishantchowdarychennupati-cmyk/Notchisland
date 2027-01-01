@@ -171,7 +171,7 @@ enum DeskBackdrop: String, Codable, CaseIterable, Identifiable {
         case .aurora: return "Aurora"
         case .rain: return "Rain on Glass"
         case .lights: return "Soft Lights"
-        case .mesh: return "Flowing Color"
+        case .mesh: return "Flowing Colour"
         case .grain: return "Paper Grain"
         case .photo: return "Photo"
         case .video: return "Video"

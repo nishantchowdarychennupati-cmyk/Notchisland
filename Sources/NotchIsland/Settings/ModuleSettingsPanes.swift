@@ -76,7 +76,7 @@ struct DashboardPane: View {
             } header: {
                 Text("Profiles & widget slots")
             } footer: {
-                Note("Each profile fills the Dashboard's four slots. With automatic switching on, a profile takes over during its hours (for example Work on weekdays 9–18); otherwise the one you pick in the Dashboard's menu is used.")
+                Note("Each profile fills the Dashboard's four slots. With automatic switching on, a profile takes over during its hours (for example Work on weekdays 9–18); otherwise it's the one you choose below, or by right-clicking the Dashboard.")
             }
 
             Section("Switching") {

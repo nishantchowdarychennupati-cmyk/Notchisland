@@ -283,7 +283,7 @@ private struct MixerPage: View {
             // All of it together, and where it comes out.
             HStack(spacing: 8) {
                 Image(systemName: audio.outputSymbol).font(.system(size: 13, weight: .semibold)).frame(width: 22)
-                Text(audio.outputName).font(.system(size: 12, weight: .semibold)).lineLimit(1).frame(width: 128, alignment: .leading)
+                Text(audio.outputName).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85).frame(width: 152, alignment: .leading)
                 IslandSlider(value: audio.isMuted ? 0 : Double(audio.volume), symbol: CompactView.volumeSymbol(audio.volume, muted: audio.isMuted)) { audio.setVolume(Float($0)) }
                     .wheelTarget(.volume) { steps in audio.setVolume(audio.volume + Float(steps) / 32) }
                 Text("\(Int(((audio.isMuted ? 0 : audio.volume) * 100).rounded()))%").font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(.white.opacity(0.7)).frame(width: 36, alignment: .trailing)
@@ -324,7 +324,7 @@ private struct MixerRow: View {
     var body: some View {
         HStack(spacing: 8) {
             AppIcon(bundleID: app.id).frame(width: 22, height: 22)
-            Text(app.name).font(.system(size: 12, weight: .medium)).lineLimit(1).frame(width: 128, alignment: .leading)
+            Text(app.name).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85).frame(width: 152, alignment: .leading)
             IslandSlider(value: level, symbol: CompactView.volumeSymbol(Float(level), muted: false), onChange: set)
                 .wheelTarget(.app(app.id)) { steps in set(min(max(level + steps / 32, 0), 1)) }
             Text("\(Int((level * 100).rounded()))%")

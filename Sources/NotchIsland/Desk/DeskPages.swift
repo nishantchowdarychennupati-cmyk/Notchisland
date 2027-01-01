@@ -165,7 +165,7 @@ struct WeatherLook: View {
                         HStack(spacing: 2.6 * u) { Image(systemName: WeatherService.symbol(code: w.code, isDay: w.isDay)); Text("\(weather.formatted(w.temperature)) \(WeatherService.describe(code: w.code))") }.font(s.big(6.4 * u))
                         Text(change).font(s.big(4.4 * u, .medium)).opacity(0.75).padding(.top, u)
                     } else {
-                        Text("Choose a place in Settings → Weather").font(s.big(5 * u))
+                        Text("Choose a place in Settings → Time & Weather").font(s.big(5 * u))
                     }
                 }
                 .foregroundStyle(s.night ? s.text : .white).shadow(color: .black.opacity(0.3), radius: 2 * u).padding(10 * u)

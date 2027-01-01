@@ -1,7 +1,16 @@
 Download **NotchIsland.dmg** below, open it and drag NotchIsland into Applications.
-Already installed? Drag the new one over it. (Settings → Overview says which build you have: “Version 12.0 (72)”.) Or let it update itself: Settings → General → About, with the name of this repository under Update source.
+Already installed? Drag the new one over it. (Settings → Overview says which build you have: “Version 12.0 (73)”.) Or let it update itself: Settings → General → About, with the name of this repository under Update source.
 
 First launch: the app isn't notarized, so macOS stops it. Click **Done** (not “Move to Trash”), then go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
+## Build 73
+
+- **Nothing is squeezed, wrapped or cut off, at any size.** What's beside the notch is measured first, and only what fits is shown. Before, the weather, the battery and a few tabs could push each other into two lines on a small island, “Play” broke in the middle next to Spotify and Music, and the first tab was cut off at its left. Every page was read word by word at nine sizes, from 460 × 100 to 1300 × 400.
+- **Timer, stopwatch and focus sessions, redrawn.** The ring, the buttons and the card stay where they are, whether something runs or not. A running timer has +1 and +5 minutes and says when it rings; a focus session shows its rounds and what comes next; the stopwatch has its laps, the fastest in green and the slowest in red. Start one by voice or from Search, and the page shows it.
+- **Long titles glide past,** as on the iPhone, instead of ending in “…”.
+- **Fixed: lists that began too high, and rows too far to the left.** While the island opened, macOS moved everything that scrolls a little further with each frame, until the first line or the first card was cut off. Now they stay where they are.
+- **Pages that wait for a permission** look like all the others: one sentence and one button. Your day on the Music page and the Dashboard asks for the calendar with one click.
+- **The explanations in Settings** name the pages and buttons as they're called now, and the list at the left goes along when a page is opened from somewhere else.
 
 ## New in 12.0
 

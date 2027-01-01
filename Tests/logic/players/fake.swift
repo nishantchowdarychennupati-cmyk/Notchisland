@@ -37,7 +37,10 @@ final class PermissionCenter { enum State { case allowed, notAsked, denied, unkn
     return undecided.contains(app) ? .notAsked : refused.contains(app) ? .denied : .allowed } }
 /// How many scripts reached a player, and which players one of them has started. (On a Mac any script to a closed one does.)
 var asked = 0, started: [String] = []
-var log: [String] = []
+private let logLock = NSLock(); private var logged: [String] = []
+/// (Written from two queues at once: Spotify is told on its own.)
+var log: [String] { get { logLock.lock(); defer { logLock.unlock() }; return logged } set { logLock.lock(); logged = newValue; logLock.unlock() } }
+func note(_ line: String) { logLock.lock(); logged.append(line); logLock.unlock() }
 let lock = NSLock()
 final class Descriptor { let stringValue: String?; let data: Data; init(_ s: String?, _ d: Data = Data([1])) { stringValue = s; data = d } }
 typealias NSAppleEventDescriptor = Descriptor
@@ -48,13 +51,13 @@ final class NSAppleScript { static let errorNumber = "n"; let s: String; init?(s
     if PermissionCenter.player(id, asking: true) == .denied { e.pointee = [NSAppleScript.errorNumber: -1743]; return Descriptor(nil) }
     asked += 1
     if s.contains("raw data") { return Descriptor(nil) }
-    if s.contains("\npause\n") { world[app]?.playing = false; log.append("\(app) pause"); return Descriptor(nil) }
-    if s.contains("\nplay\n") { world[app]?.playing = true; log.append("\(app) play"); return Descriptor(nil) }
-    if s.contains("set player position") { log.append(app + " " + s.components(separatedBy: "\n")[3]); return Descriptor(nil) }
+    if s.contains("\npause\n") { world[app]?.playing = false; note("\(app) pause"); return Descriptor(nil) }
+    if s.contains("\nplay\n") { world[app]?.playing = true; note("\(app) play"); return Descriptor(nil) }
+    if s.contains("set player position") { note(app + " " + s.components(separatedBy: "\n")[3]); return Descriptor(nil) }
     guard let w = world[app] else { return Descriptor("stopped") }
     return Descriptor([w.playing ? "playing" : "paused", w.title, "Artist", "", "200", "\(w.pos)", "Al", "false", "off", "false"].joined(separator: "||")) } }
 final class Preferences { enum P { case auto, music, spotify, system }; var preferredPlayer = P.auto; var systemMedia = true }
-final class BrowserBridge { struct State { var title = "", artist = "", artwork = "", site = "", isPlaying = false, position = 0.0, duration = 0.0, updated = Date() }; func send(_ c: String, value: Double = 0) { log.append("browser \(c)") } }
+final class BrowserBridge { struct State { var title = "", artist = "", artwork = "", site = "", isPlaying = false, position = 0.0, duration = 0.0, updated = Date() }; func send(_ c: String, value: Double = 0) { note("browser \(c)") } }
 final class PageModes { struct State { var app = "", shuffle: Bool?, repeatMode: NowPlaying.RepeatMode?, hasShuffle = false, hasRepeat = false, needsPermission = false }; enum Button { case shuffle, again }
   var onChange: ((State?) -> Void)?; var state: State?; func look(in: String?) {}; func press(_ b: Button, in: String, then: @escaping (Bool) -> Void) { then(true) } }
 final class SystemNowPlaying { 
@@ -64,6 +67,6 @@ final class SystemNowPlaying {
   var onUpdate: ((Info?) -> Void)?; var last: Info?
   func tell(_ i: Info?) { last = i; onUpdate?(i) }
   func start() {}; func stop() {}; func refresh() { onUpdate?(last) }
-  func send(_ c: Command, force: Bool = false, then: ((Bool) -> Void)? = nil) { log.append("system \(c)"); if c == .play || c == .pause || c == .toggle, var l = last { l.isPlaying = c == .toggle ? !l.isPlaying : c == .play; DispatchQueue.main.async { self.tell(l) } }; then?(true) }
+  func send(_ c: Command, force: Bool = false, then: ((Bool) -> Void)? = nil) { note("system \(c)"); if c == .play || c == .pause || c == .toggle, var l = last { l.isPlaying = c == .toggle ? !l.isPlaying : c == .play; DispatchQueue.main.async { self.tell(l) } }; then?(true) }
   func send(_ c: Command, elseForced: Bool) { send(c) }
-  func seek(to: Double) { log.append("system seek \(to)") }; func setShuffle(_ b: Bool) {}; func setRepeat(_ m: NowPlaying.RepeatMode) {} }
+  func seek(to: Double) { note("system seek \(to)") }; func setShuffle(_ b: Bool) {}; func setRepeat(_ m: NowPlaying.RepeatMode) {} }
