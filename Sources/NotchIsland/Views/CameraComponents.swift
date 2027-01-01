@@ -204,7 +204,7 @@ struct CaptureStrip: View {
                 ForEach(store.items) { item in
                     ZStack(alignment: .bottomTrailing) {
                         if let image = store.thumbnails[item.url] {
-                            Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                            Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
                         } else {
                             Color.white.opacity(0.1)
                         }

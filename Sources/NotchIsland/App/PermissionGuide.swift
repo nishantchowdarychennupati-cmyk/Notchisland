@@ -269,7 +269,7 @@ private struct PermissionGuideView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 11) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 36, height: 36)
+                Image(nsImage: NSApp.applicationIconImage).resizable().interpolation(.high).frame(width: 36, height: 36)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Allow NotchIsland").font(.system(size: 14, weight: .semibold))
                     Text(state.permission.title).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.7))

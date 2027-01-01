@@ -249,7 +249,7 @@ private struct TopRow: View {
         HStack(spacing: 6) {
             Group {
                 if let icon = item.icon {
-                    Image(nsImage: icon).resizable()
+                    Image(nsImage: icon).resizable().interpolation(.high)
                 } else {
                     Image(systemName: "gearshape.fill").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5))
                 }

@@ -347,7 +347,8 @@ struct ArtworkView: View {
                 // The picture fills the box without ever being larger than it: a wide video thumbnail used to
                 // stretch this view to its own width and cover the text beside it.
                 Color.clear
-                    .overlay { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
+                    // (A cover is five times as large as it's shown beside the notch. Drawn with all its points, it isn't jagged there.)
+                    .overlay { Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fill) }
                     .clipped()
                     // A new cover dissolves over the old one (or slides in) instead of popping in.
                     .id(ObjectIdentifier(image))
