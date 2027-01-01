@@ -216,7 +216,7 @@ final class SearchIndex {
     /// Without it there's nothing to list.
     private var permission: Find {
         let isAllowed = OtherApps.areAllowed
-        return Find(id: "reach:allow", kind: .action, picture: .symbol(isAllowed ? "switch.2" : "hand.raised.fill", .orange), title: isAllowed ? "Turn It On" : "Allow Accessibility",
+        return Find(id: "reach:allow", kind: .action, picture: .symbol(isAllowed ? "switch.2" : "hand.raised.fill", .orange), title: isAllowed ? "Turn It On" : "Allow \(Permission.accessibility.title)",
                     detail: "to see what \(reach.front?.localizedName ?? "the app in front") can do", verb: isAllowed ? "Turn On" : "Allow") { [model] in
             model.prefs.searchApps = true
             if isAllowed { model.search.show(in: .commands) } else { PermissionCenter.shared.ask(.accessibility) }

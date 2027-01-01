@@ -56,7 +56,7 @@ struct AppsView: View {
         GeometryReader { geo in
             let apps = shelf.favourites, rows = apps.count > 9 ? 2 : 1
             let perRow = max(rows == 2 ? Int((Double(apps.count) / 2).rounded(.up)) : apps.count, 1)
-            let side = min(rows == 1 ? 74 : 52, (geo.size.width - 24) / CGFloat(perRow) - 12, (geo.size.height - 20) / CGFloat(rows) - (rows == 1 ? 34 : 12))
+            let side = max(min(rows == 1 ? 74 : 52, (geo.size.width - 24) / CGFloat(perRow) - 12, (geo.size.height - 20) / CGFloat(rows) - (rows == 1 ? 34 : 12)), 8)
             VStack(spacing: rows == 1 ? 0 : 4) {
                 ForEach(0..<rows, id: \.self) { row in
                     MagnifyingRow(apps: Array(apps.dropFirst(row * perRow).prefix(perRow)), side: side, showsNames: rows == 1, shelf: shelf) { launch($0) } onFiles: { open($1, with: $0) }

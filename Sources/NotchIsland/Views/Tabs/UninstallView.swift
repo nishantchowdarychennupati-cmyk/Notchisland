@@ -192,7 +192,7 @@ struct OpenAppsPage: View {
                     EmptyHint(symbol: "moon.zzz", text: "Only Finder is open")
                 } else {
                     GeometryReader { geo in
-                        let side = min(50, geo.size.height - 46)
+                        let side = max(min(50, geo.size.height - 46), 8)
                         SideScroller(spacing: 2) {
                             ForEach(shelf.open) { app in
                                 OpenAppCell(app: app, side: side, isLeaving: shelf.leaving.contains(app.pid)) { onSwitch(app) } onQuit: { shelf.quit(app, byForce: $0) }
