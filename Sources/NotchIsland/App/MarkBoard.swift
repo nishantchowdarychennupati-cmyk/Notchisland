@@ -366,24 +366,27 @@ struct MarkPointer: View {
     private func onPicture(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - origin.x, y: p.y - origin.y) }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            Color.clear.contentShape(Rectangle())
-                .accessibilityLabel("The picture, to draw on")
-                .gesture(DragGesture(minimumDistance: 0)
-                    .onChanged { move in
-                        marking.drag(from: onPicture(move.startLocation), to: onPicture(move.location), on: stage)
-                        look(at: move.location)
-                    }
-                    .onEnded { move in
-                        marking.release(at: onPicture(move.location))
-                        look(at: move.location)
-                    })
-                .onContinuousHover { if case .active(let p) = $0 { look(at: p) } else if #unavailable(macOS 15) { NSCursor.arrow.set() } }
-                .pointer(shape)
-            if let mark = hand.mark ?? marking.chosenMark, marking.typing == nil { Handles(mark: mark, frame: stage.frame).offset(x: origin.x, y: origin.y).allowsHitTesting(false) }
-            if let typing = marking.typing { field(typing) }
-        }
-        .frame(width: stage.kept.width * stage.frame.width + Self.margin * 2, height: stage.kept.height * stage.frame.height + Self.margin * 2)
+        Color.clear.contentShape(Rectangle())
+            .accessibilityLabel("The picture, to draw on")
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { move in
+                    marking.drag(from: onPicture(move.startLocation), to: onPicture(move.location), on: stage)
+                    look(at: move.location)
+                }
+                .onEnded { move in
+                    marking.release(at: onPicture(move.location))
+                    look(at: move.location)
+                })
+            .onContinuousHover { if case .active(let p) = $0 { look(at: p) } else if #unavailable(macOS 15) { NSCursor.arrow.set() } }
+            .pointer(shape)
+            .frame(width: stage.kept.width * stage.frame.width + Self.margin * 2, height: stage.kept.height * stage.frame.height + Self.margin * 2)
+            // (On top of it, and not beside it in a stack: the handles count from the corner of the whole picture, and of a cropped one
+            // that's far more than you see. They mustn't push the area under the pointer away. Nor show where nobody can reach them.)
+            .overlay(alignment: .topLeading) {
+                if let mark = hand.mark ?? marking.chosenMark, marking.typing == nil { Handles(mark: mark, frame: stage.frame).offset(x: origin.x, y: origin.y).allowsHitTesting(false) }
+            }
+            .clipped()
+            .overlay(alignment: .topLeading) { if let typing = marking.typing { field(typing) } }
     }
 
     private func look(at p: CGPoint) {

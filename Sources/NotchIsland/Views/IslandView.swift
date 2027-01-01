@@ -200,6 +200,8 @@ struct IslandView: View {
             }
             Divider()
             Button("Hide the Island") { prefs.islandEnabled = false }
+            // (The icon in the menu bar can be switched off, and there's none in the Dock.)
+            Button("Quit NotchIsland") { NSApp.terminate(nil) }
         }
         // (Added after the island's hit area so the bubble is clickable. And from behind, so that it never lies over what the island shows.)
         .background(alignment: .topTrailing) { bubbles(beside: size) }

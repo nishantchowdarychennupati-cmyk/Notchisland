@@ -1,5 +1,5 @@
 Download **NotchIsland.dmg** below, open it and drag NotchIsland into Applications.
-Already installed? Drag the new one over it. (Settings → Overview says which build you have: “Version 12.1 (75)”.) From 12.1 on it updates itself: Settings → General → About → Check Now. It knows this page from the disk image in your Downloads; if that’s gone, paste the page’s address under Update source.
+Already installed? Quit NotchIsland first (its icon in the menu bar → Quit NotchIsland; Finder doesn’t replace an app that’s open), then drag the new one over the old one. (Settings → Overview says which build you have: “Version 12.1 (75)”.) From 12.1 on it updates itself: Settings → General → About → Check Now. It knows this page from the disk image in your Downloads; if that’s gone, paste the page’s address under Update source.
 
 First launch: the app isn't notarized, so macOS stops it. Click **Done** (not “Move to Trash”), then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
