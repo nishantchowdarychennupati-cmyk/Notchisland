@@ -75,8 +75,8 @@ struct AppsView: View {
         SideScroller(spacing: 0) {
             LazyHGrid(rows: Array(repeating: GridItem(.fixed(64), spacing: 4), count: 2), spacing: 0) {
                 ForEach(shelf.all) { app in
-                    AppCell(app: app, side: 38, isRunning: shelf.running.contains(app.path), shelf: shelf) { launch(app) } onFiles: { open($0, with: app) }
-                        .frame(width: 80)
+                    AppCell(app: app, side: 38, isRunning: shelf.running.contains(app.path), shelf: shelf, nameRoom: 42) { launch(app) } onFiles: { open($0, with: app) }
+                        .frame(width: 88)
                 }
             }
             .padding(.horizontal, 6)
@@ -105,7 +105,7 @@ struct AppsView: View {
                                     .overlay(alignment: .topTrailing) {
                                         if item.isHidden { Image(systemName: "eye.slash.fill").font(.system(size: 8, weight: .bold)).padding(3).background(Circle().fill(Color.orange)).offset(x: 5, y: -4) }
                                     }
-                                Text(item.title.isEmpty ? item.app : item.title).font(.system(size: 11, weight: .medium)).lineLimit(1).foregroundStyle(.white.opacity(0.8))
+                                Text(item.title.isEmpty ? item.app : item.title).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.82).allowsTightening(true).foregroundStyle(.white.opacity(0.8))
                             }
                             .frame(width: 84, height: 62)
                             .contentShape(Rectangle())
@@ -325,6 +325,8 @@ private struct AppCell: View, Equatable {
     let isRunning: Bool
     @ObservedObject var shelf: AppShelf
     var showsName = true
+    /// How much wider than its icon the name may be. ("Activity Monitor" and "System Settings" can be read in full in a list of all of them.)
+    var nameRoom: CGFloat = 26
     var isCarried = false
     let action: () -> Void
     let onFiles: ([URL]) -> Void
@@ -340,7 +342,7 @@ private struct AppCell: View, Equatable {
                         SpringKeyframe(0, duration: 0.3, spring: .smooth)
                     }
                     .overlay(alignment: .bottom) { if isRunning { Circle().fill(.white.opacity(0.9)).frame(width: 3.5, height: 3.5).offset(y: 5).transition(.scale) } }
-                if showsName { Text(app.name).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.82).allowsTightening(true).foregroundStyle(.white.opacity(0.82)).frame(maxWidth: side + 26) }
+                if showsName { Text(app.name).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.82).allowsTightening(true).foregroundStyle(.white.opacity(0.82)).frame(maxWidth: side + nameRoom) }
             }
             .padding(4)
             .background { if isTarget { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.accentColor.opacity(0.5)) } }

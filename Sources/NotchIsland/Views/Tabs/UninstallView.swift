@@ -266,7 +266,7 @@ private struct OpenAppCell: View {
                     .opacity(app.isHidden ? 0.55 : 1)
                     .scaleEffect(isLeaving ? 0.86 : 1)
                     .overlay { if isLeaving { ProgressView().controlSize(.small).transition(.opacity) } }
-                Text(app.name).font(.system(size: 11, weight: .medium)).lineLimit(1).foregroundStyle(.white.opacity(0.82))
+                Text(app.name).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.82).allowsTightening(true).foregroundStyle(.white.opacity(0.82))
             }
             .frame(width: side + 30)
             .contentShape(Rectangle())
