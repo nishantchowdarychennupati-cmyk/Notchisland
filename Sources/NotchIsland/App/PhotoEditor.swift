@@ -495,12 +495,13 @@ private struct CropFrame: View {
                 Rectangle().strokeBorder(.white, lineWidth: 1.25).frame(width: box.width, height: box.height).offset(x: box.minX, y: box.minY)
                 Color.clear.contentShape(Rectangle()).frame(width: max(box.width - 24, 1), height: max(box.height - 24, 1)).offset(x: box.minX + 12, y: box.minY + 12)
                     .gesture(pull(.init(x: 0, y: 0), w, h))
-                    .onHover { $0 ? NSCursor.openHand.push() : NSCursor.pop() }
+                    .pointer(.init(x: 0, y: 0), isHeld: start != nil)
                 ForEach(PhotoEdits.handles, id: \.self) { handle in
                     let x = box.midX + box.width / 2 * CGFloat(handle.x), y = box.midY + box.height / 2 * CGFloat(handle.y), isCorner = handle.x != 0 && handle.y != 0
                     Capsule().fill(.white).shadow(color: .black.opacity(0.4), radius: 2)
                         .frame(width: isCorner ? 13 : handle.x == 0 ? 30 : 5, height: isCorner ? 13 : handle.y == 0 ? 30 : 5)
                         .frame(width: 34, height: 34).contentShape(Rectangle())
+                        .pointer(handle, isHeld: start != nil)
                         .position(x: x, y: y)
                         .gesture(pull(handle, w, h))
                 }
@@ -520,6 +521,25 @@ private struct CropFrame: View {
                 if let crop = editor.edits.crop, crop.width > 0.999, crop.height > 0.999 { editor.edits.crop = nil }
                 editor.commit()
             }
+    }
+}
+
+private extension View {
+    /// The pointer shows which way a handle can be pulled, and a hand where the whole frame moves.
+    @ViewBuilder func pointer(_ handle: PhotoEdits.Handle, isHeld: Bool) -> some View {
+        if #available(macOS 15, *) { pointerStyle(handle.pointer(isHeld)) } else { onHover { ($0 ? handle.x == 0 && handle.y == 0 ? NSCursor.openHand : .crosshair : .arrow).set() } }
+    }
+}
+
+@available(macOS 15, *) private extension PhotoEdits.Handle {
+    func pointer(_ isHeld: Bool) -> PointerStyle {
+        switch (x, y) {
+        case (0, 0): return isHeld ? .grabActive : .grabIdle
+        case (0, _): return .frameResize(position: y < 0 ? .top : .bottom)
+        case (_, 0): return .frameResize(position: x < 0 ? .leading : .trailing)
+        case (_, ..<0): return .frameResize(position: x < 0 ? .topLeading : .topTrailing)
+        default: return .frameResize(position: x < 0 ? .bottomLeading : .bottomTrailing)
+        }
     }
 }
 
