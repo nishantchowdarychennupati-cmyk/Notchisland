@@ -376,7 +376,8 @@ struct ClipCard: View {
                 .foregroundStyle(.white.opacity(0.6))
 
                 content
-                Spacer(minLength: 0)
+                // (A picture and a colour reach down to the same margin as at their sides.)
+                if item.kind != .image && item.kind != .color { Spacer(minLength: 0) }
                 if !item.tags.isEmpty {
                     HStack(spacing: 3) {
                         ForEach(item.tags, id: \.self) { tag in
@@ -479,8 +480,8 @@ struct ClipCard: View {
         switch item.kind {
         case .image:
             if let url = item.imageURL {
-                FileThumbnail(url: url, size: 56)
-                    .frame(maxWidth: .infinity, alignment: .center)
+                // As large as the card lets it be, so you can tell at a glance which one it is.
+                FileThumbnail(url: url, size: 240, fills: true)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Picture")
             }

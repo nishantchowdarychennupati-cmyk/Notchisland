@@ -56,24 +56,34 @@ enum ReadyIcon {
 struct FileThumbnail: View {
     let url: URL
     var size: CGFloat = 46
+    /// Takes all the room there is instead of a square of this size (a copied picture on its card).
+    var fills = false
     @State private var image: NSImage?
     @State private var icon: NSImage?
+    @State private var isLost = false
 
     /// Finder icons already looked up. Asking macOS for one can take a moment, so it happens once per
     /// file and off the main thread instead of on every redraw.
     private static let icons = NSCache<NSString, NSImage>()
+    /// The pictures seen last, so a page that opens again starts with them instead of with plain icons.
+    private static let pictures: NSCache<NSString, NSImage> = { let seen = NSCache<NSString, NSImage>(); seen.totalCostLimit = 24 << 20; return seen }()
+    private var key: NSString { "\(url.path)@\(Int(size))" as NSString }
 
     /// The icon of a file you've seen here.
     static func known(_ url: URL) -> NSImage? { icons.object(forKey: url.path as NSString) }
 
     var body: some View {
         Group {
-            if let image {
+            if let image = image ?? Self.pictures.object(forKey: key) {
                 Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: size * 0.14, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: fills ? 7 : size * 0.14, style: .continuous))
                     .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+                    // (One that's tiny itself isn't blown up.)
+                    .frame(maxWidth: fills ? max(image.size.width, 44) : nil, maxHeight: fills ? max(image.size.height, 44) : nil)
+            } else if fills && !isLost {
+                Color.clear
             } else if let icon = icon ?? Self.icons.object(forKey: url.path as NSString) {
-                Image(nsImage: icon).resizable().interpolation(.high)
+                Image(nsImage: icon).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
             } else {
                 // Until macOS hands over the real icon, never an empty space.
                 Image(systemName: stand)
@@ -83,7 +93,8 @@ struct FileThumbnail: View {
                     .padding(size * 0.14)
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: fills ? nil : size, height: fills ? nil : size)
+        .frame(maxWidth: fills ? .infinity : nil, maxHeight: fills ? .infinity : nil)
         .task(id: url) { await load() }
     }
 
@@ -93,6 +104,8 @@ struct FileThumbnail: View {
     }
 
     private func load() async {
+        let key = key
+        image = Self.pictures.object(forKey: key)
         if let known = Self.icons.object(forKey: url.path as NSString) {
             icon = known
         } else {
@@ -104,9 +117,12 @@ struct FileThumbnail: View {
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: size, height: size),
                                                    scale: scale, representationTypes: .thumbnail)
-        if let rep = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) {
-            image = rep.nsImage
-        }
+        let rep = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request)
+        guard !Task.isCancelled else { return }
+        guard let rep else { isLost = true; return }
+        let picture = rep.nsImage
+        Self.pictures.setObject(picture, forKey: key, cost: rep.cgImage.bytesPerRow * rep.cgImage.height)
+        withAnimation(image == nil ? .easeOut(duration: 0.18) : nil) { image = picture }
     }
 }
 
