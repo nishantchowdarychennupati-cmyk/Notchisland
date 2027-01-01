@@ -1851,6 +1851,12 @@ if part=='markup':
     desk=HOME+'/Desktop'; had=set(os.listdir(desk)); mouse('key',20,'ms'); say('macOS saved one after',until(lambda:set(os.listdir(desk))-had-{'.DS_Store'},14)); time.sleep(1); new=[f for f in set(os.listdir(desk))-had if not f.startswith('.')]; say(new,[run('xattr',desk+'/'+f).split('\n') for f in new])
     url('notchisland://markup'); time.sleep(3); say('the last one now',titled()); window('markup-54-of-macos'); closeit('mac')
     start(captureOpenAfter=True,shotDestination='file',expandedWidth=600,contentHeight=112); url('notchisland://open?tab=capture'); time.sleep(2); say(ui('press','The whole screen')); time.sleep(3); shot('markup-53-right-after'); say('by itself',titled())
+if part=='sharp':
+    # Small pictures of large ones, as sharp as they can be: the cover beside the notch and in the player, app icons in every size. (After part music.)
+    full(600,112); away(); time.sleep(2); say('plays:',playing().get('title')); shot('sharp-closed',(W//2-200,0,400,60)); url('notchisland://open?tab=home'); time.sleep(2); shot('sharp-player',(W//2-340,0,680,170))
+    for w,h in ((600,112),(1160,230)):
+        full(w,h); url('notchisland://open?tab=apps'); time.sleep(1.5); ui('press','All Apps'); time.sleep(2); shot('sharp-apps-%d'%w,(W//2-w//2-40,0,w+80,h+70)); url('notchisland://close'); time.sleep(.6)
+    url('notchisland://search'); time.sleep(1); mouse('type','te'); time.sleep(1.5); shot('sharp-search',(W//2-400,0,800,500)); mouse('key',53)
 if part=='tree':
     EDGE='/Applications/Microsoft Edge.app'; B='<title>%s</title><body>%s'
     for i,n in enumerate(('Epsilon chess','Zeta poems')): open('/tmp/edge%d.html'%i,'w').write(B%(n,n))
