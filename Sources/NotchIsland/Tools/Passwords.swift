@@ -198,6 +198,16 @@ final class Passwords: ObservableObject {
 
     func showVault() { if isVaultOpen { vaultStaysOpen(); NSWorkspace.shared.open(Self.vaultPlace) } else { openVault() } }
 
+    /// NotchIsland is quitting, and nobody would be left to lock it. (Doesn't wait: macOS finishes it alone.)
+    static func lockForGood() {
+        guard FileManager.default.fileExists(atPath: vaultPlace.path) else { return }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+        process.arguments = ["detach", vaultPlace.path]
+        (process.standardOutput, process.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice)
+        try? process.run()
+    }
+
     func closeVault(tells: Bool = false) {
         guard isVaultOpen else { return }
         lockVault?.cancel()

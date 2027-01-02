@@ -190,6 +190,7 @@ final class Toolbox: ObservableObject {
         hyper.setOn(false, escape: false)
         talk.setOn(false, key: 0)
         EqualiserKeeper.shared.stop()
+        Passwords.lockForGood()
     }
 
     // MARK: Small helpers

@@ -435,6 +435,8 @@ final class CheatSheet {
     }
 
     private func close() {
+        // (Every key you type comes by here.)
+        guard isHeld || panel != nil || wait != nil else { return }
         isHeld = false
         wait?.cancel()
         wait = nil

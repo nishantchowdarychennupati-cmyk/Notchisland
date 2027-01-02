@@ -435,6 +435,8 @@ struct NewsView: View {
 
     private struct QuoteCell: View {
         let quote: Quote, remove: (Quote) -> Void
+        /// The line of the day is drawn from left to right, once.
+        @State private var isDrawn = false
         var body: some View {
             let color: Color = quote.change >= 0 ? .green : .red, low = quote.points.min() ?? 0, reach = max((quote.points.max() ?? 1) - low, .ulpOfOne)
             Button { if let url = URL(string: "https://finance.yahoo.com/quote/\(CloudPlace.escape(quote.symbol))") { Front.open(url) } } label: {
@@ -446,6 +448,8 @@ struct NewsView: View {
                     }
                     Spacer(minLength: 0)
                     Sparkline(values: quote.points.map { ($0 - low) / reach * 0.9 + 0.05 }, color: color).frame(width: 52, height: 30)
+                        .mask(alignment: .leading) { Rectangle().scaleEffect(x: isDrawn ? 1 : 0, anchor: .leading) }
+                        .onAppear { withAnimation(.easeInOut(duration: 0.7)) { isDrawn = true } }
                 }
                 .padding(.horizontal, 9).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white.opacity(0.07))).contentShape(Rectangle())
             }
@@ -555,7 +559,7 @@ struct HabitsView: View {
             VStack(spacing: 5) {
                 ZStack {
                     RingGauge(value: Double(count) / Double(max(habit.goal, 1)), color: done ? .green : model.accent, lineWidth: 6)
-                    Image(systemName: done ? "checkmark" : habit.symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(done ? .green : .white).contentTransition(.symbolEffect(.replace))
+                    Image(systemName: done ? "checkmark" : habit.symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(done ? .green : .white).contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce.up, value: done)
                 }
                 .frame(width: 58, height: 58)
                 Text(habit.name).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
