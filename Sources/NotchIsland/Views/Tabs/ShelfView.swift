@@ -85,6 +85,13 @@ struct ShelfView: View {
             + (pages.count > 1 ? [.item("Combine Pictures and PDFs into One PDF") { DropAction.perform(.pdf, urls: pages, prefs: Preferences.shared, shelf: shelf) }] : [])
             + [.item("New Folder") { withAnimation(islandSpring) { _ = shelf.newFolder() } },
                .divider,
+               .item("Rename…") { RenameDesk.show(shelf.items) },
+               .item("Encrypt…") { SafeFiles.lock(shelf.items) },
+               .item("Remove Place and Camera from Photos") { SafeFiles.clean(shelf.items) },
+               .item("Make a Share Link…") { ShareLinks.make(shelf.items) },
+               .item("Put into the Private Vault") { Passwords.shared.store(shelf.items) },
+               .item("Send to a Phone…") { PhoneDrop.shared.show() },
+               .divider,
                .item("Recent Files") {
                    if !prefs.shelfRecents { prefs.shelfRecents = true }
                    withAnimation(islandSpring) { showRecents = true }
@@ -374,6 +381,10 @@ struct DropZones: View {
         case .jpeg, .png: return .pink
         case .move: return .blue
         case .open: return .green
+        case .rename: return .blue
+        case .lock, .vault: return .indigo
+        case .scrub: return .teal
+        case .link: return .purple
         }
     }
 

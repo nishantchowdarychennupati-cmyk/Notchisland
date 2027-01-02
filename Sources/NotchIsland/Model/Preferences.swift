@@ -149,7 +149,8 @@ enum GlowStyle: String, CaseIterable, Identifiable {
 enum IslandTab: String, CaseIterable, Identifiable {
     // `home` keeps its stored name so existing settings carry over; it's shown as "Now Playing".
     case home, dashboard, timer, world, agenda, notes, shelf, clipboard, system, teleprompter, mirror, actions,
-         screenTime, bluetooth, translate, code, capture, terminal, controls, convert, apps
+         screenTime, bluetooth, translate, code, capture, terminal, controls, convert, apps,
+         tools, workspaces, passwords, news, house, habits, mail
     var id: Self { self }
 
     var title: String {
@@ -175,6 +176,13 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .teleprompter: return "Teleprompter"
         case .mirror: return "Camera"
         case .actions: return "Shortcuts & Dictation"
+        case .tools: return "Tools"
+        case .workspaces: return "Workspaces"
+        case .passwords: return "Passwords & Codes"
+        case .news: return "News & Markets"
+        case .house: return "Smart Home"
+        case .habits: return "Habits & Hours"
+        case .mail: return "Mail"
         }
     }
 
@@ -201,6 +209,13 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .teleprompter: return "text.alignleft"
         case .mirror: return "camera.fill"
         case .actions: return "wand.and.stars"
+        case .tools: return "wrench.and.screwdriver.fill"
+        case .workspaces: return "macwindow.on.rectangle"
+        case .passwords: return "key.fill"
+        case .news: return "newspaper.fill"
+        case .house: return "house.fill"
+        case .habits: return "checkmark.circle.fill"
+        case .mail: return "envelope.fill"
         }
     }
 
@@ -211,6 +226,10 @@ enum IslandTab: String, CaseIterable, Identifiable {
         case .teleprompter: return "Prompter"
         case .actions: return "Shortcuts"
         case .code: return "Code"
+        case .passwords: return "Passwords"
+        case .news: return "News"
+        case .house: return "Home"
+        case .habits: return "Habits"
         default: return title
         }
     }
@@ -218,12 +237,13 @@ enum IslandTab: String, CaseIterable, Identifiable {
     /// Order until you arrange them yourself: the everyday modules first.
     static let standardOrder: [IslandTab] = [.home, .controls, .apps, .shelf, .convert, .clipboard, .agenda, .timer, .notes, .capture, .system, .dashboard, .world,
                                              .mirror, .teleprompter, .actions, .screenTime, .bluetooth, .translate,
-                                             .code, .terminal]
+                                             .code, .terminal,
+                                             .tools, .workspaces, .mail, .passwords, .news, .house, .habits]
 
     /// In the row of a fresh install: what's used every day. Everything else is behind the ⋯ at its end.
     static let defaultOn: [IslandTab] = [.home, .controls, .apps, .shelf, .convert, .clipboard, .agenda, .timer, .notes, .capture, .system]
     /// Before version 11 the row had all of these, which was a lot of tiny icons.
-    static let oldDefault: Set<IslandTab> = Set(allCases).subtracting([.bluetooth, .translate, .code, .terminal, .convert])
+    static let oldDefault: Set<IslandTab> = Set(allCases).subtracting([.bluetooth, .translate, .code, .terminal, .convert, .tools, .workspaces, .passwords, .news, .house, .habits, .mail])
 }
 
 // MARK: - Preferences store
@@ -755,7 +775,7 @@ final class Preferences: ObservableObject {
 
     /// Personal data and bookkeeping that doesn't belong in a settings file.
     private static let personalKeys: Set<String> = ["shelfItems", "shelfPinned", "focusLog", "screenTimeLog", "lastTab", "whatsNewSeen", "hasLaunchedBefore",
-                                                 "teleprompterScripts", "snippets", "recentColors", "morningShown", "lyricShifts", "permissionsBuild", "lastPlayer", "convertRecent"]
+                                                 "teleprompterScripts", "snippets", "recentColors", "morningShown", "lyricShifts", "permissionsBuild", "lastPlayer", "convertRecent", "toolbox"]
 
     /// Restores every setting to its default value.
     func reset() {

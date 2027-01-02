@@ -3,7 +3,7 @@ import PDFKit
 
 /// What can happen to files dropped on the island (the drop zones). Choose and order them in Settings.
 enum DropAction: String, CaseIterable, Identifiable {
-    case shelf, airdrop, zip, pdf, jpeg, png, move, open
+    case shelf, airdrop, zip, pdf, jpeg, png, move, open, rename, lock, scrub, link, vault
     var id: Self { self }
 
     var title: String {
@@ -16,6 +16,11 @@ enum DropAction: String, CaseIterable, Identifiable {
         case .png: return "Convert to PNG"
         case .move: return "Move to Folder"
         case .open: return "Open"
+        case .rename: return "Rename"
+        case .lock: return "Encrypt"
+        case .scrub: return "Clean Photos"
+        case .link: return "Share Link"
+        case .vault: return "Private Vault"
         }
     }
 
@@ -29,6 +34,11 @@ enum DropAction: String, CaseIterable, Identifiable {
         case .png: return "photo.on.rectangle"
         case .move: return "folder.fill"
         case .open: return "arrow.up.forward.app"
+        case .rename: return "character.cursor.ibeam"
+        case .lock: return "lock.doc.fill"
+        case .scrub: return "location.slash.fill"
+        case .link: return "link.badge.plus"
+        case .vault: return "lock.square.stack.fill"
         }
     }
 
@@ -42,6 +52,11 @@ enum DropAction: String, CaseIterable, Identifiable {
             shelf.airDrop(urls)
         case .open:
             urls.forEach { Front.open($0) }
+        case .rename: RenameDesk.show(urls)
+        case .lock: SafeFiles.lock(urls)
+        case .scrub: SafeFiles.clean(urls)
+        case .link: ShareLinks.make(urls)
+        case .vault: Passwords.shared.store(urls)
         case .zip:
             run { compress(urls) } then: { result in finish([result], shelf: shelf) }
         case .pdf:

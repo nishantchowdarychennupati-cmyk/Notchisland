@@ -969,6 +969,10 @@ final class IslandModel: ObservableObject {
         updateVisibleServices(open: servicesOpen, tab: page)
     }
 
+    /// These only work while you look at them.
+    private static let desks: [(IslandTab, (Bool) -> Void)] = [(.news, { NewsDesk.shared.setVisible($0) }), (.house, { HomeDesk.shared.setVisible($0) }), (.mail, { MailDesk.shared.setVisible($0) })]
+    private var busyDesks = Set<IslandTab>()
+
     private func updateVisibleServices(open: Bool, tab: IslandTab) {
         var shown = moduleWindows
         if open { shown.insert(tab) }
@@ -994,6 +998,10 @@ final class IslandModel: ObservableObject {
         if shown.contains(.clipboard) { Intelligence.check() }
         if shown.contains(.system) || shown.contains(.controls) { watch.readAccessories() }
         mixer.setVisible(shown.contains(.system))
+        for (tab, show) in Self.desks where shown.contains(tab) != busyDesks.contains(tab) {
+            if shown.contains(tab) { busyDesks.insert(tab) } else { busyDesks.remove(tab) }
+            show(shown.contains(tab))
+        }
         if shown.contains(.apps) || apps.isVisible { apps.isVisible = shown.contains(.apps) }
         if visible != .teleprompter && pacer.isListening { pacer.stop() }
         if !open {
@@ -1487,7 +1495,10 @@ final class IslandModel: ObservableObject {
         banners.append(banner)
         if banners.count > 8 { banners.removeFirst() }
         let new = Peek.notification(title: banner.title, body: banner.body)
-        guard banner.isCall else { return showPeek(new, for: 5) }
+        // (Kept for later all the same, just not shown to everyone who's watching.)
+        let box = Toolbox.shared, matters = box.s.people.contains { banner.title.localizedCaseInsensitiveContains($0) }
+        if box.veil.isWatched || (!matters && !banner.isCall && banner.appID.map(box.s.mutedApps.contains) == true) { return }
+        guard banner.isCall else { return showPeek(new, for: matters ? 15 : 5) }
         // Someone's ringing: that can't wait its turn, and it stays until it's answered or stops.
         if let current = peek, current.isImportant, current.key != new.key { waiting.insert(Alert(peek: current, seconds: 4), at: 0) }
         present(new, for: 30)

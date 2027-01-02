@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case home, permissions, lock, paper, desk, studio, breaks, jobs, general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, convert, dropSnap, code, integrations, performance, about
+    case home, permissions, lock, paper, desk, studio, breaks, jobs, general, appearance, animation, gestures, tabs, dashboard, activities, world, widgets, media, teleprompter, mirror, capture, clipboard, actions, convert, dropSnap, code, integrations, performance, about, typing, helpers, secrets, online
     var id: Self { self }
 
     var title: String {
@@ -38,6 +38,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .integrations: return "Integrations"
         case .performance: return "Battery & Performance"
         case .about: return "About"
+        case .typing: return "Keys & Text"
+        case .helpers: return "Screen & Sound"
+        case .secrets: return "Privacy"
+        case .online: return "Home, Cloud & Folders"
         }
     }
 
@@ -72,6 +76,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .integrations: return "puzzlepiece.extension.fill"
         case .performance: return "leaf.fill"
         case .about: return "info.circle.fill"
+        case .typing: return "wrench.and.screwdriver.fill"
+        case .helpers: return "macwindow"
+        case .secrets: return "eye.slash.fill"
+        case .online: return "house.fill"
         }
     }
 
@@ -107,6 +115,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .integrations: return "notifications focus do not disturb browser extension microphone mute downloads screenshot screen recording"
         case .performance: return "battery power low power stats"
         case .about: return "version update check token github"
+        case .typing: return "snippets text expander abbreviations hyper key caps lock writing tools grammar cheat sheet shortcuts"
+        case .helpers: return "show keys keystrokes clicks zoom dim others hazeover push to talk microphone input lock pet cat displays restore windows"
+        case .secrets: return "privacy screen sharing hide notifications mute apps vip people camera microphone log vault card numbers"
+        case .online: return "smart home assistant hue lights cloud s3 r2 share links rss news stocks feeds folder rules automation watch sort"
         }
     }
 
@@ -146,6 +158,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .integrations: return .indigo
         case .performance: return .green
         case .about: return .gray
+        case .typing: return .blue
+        case .helpers: return .cyan
+        case .secrets: return .indigo
+        case .online: return .green
         }
     }
 }
@@ -182,6 +198,7 @@ private struct Subject: Identifiable, Hashable {
             Subject("Voice & Shortcuts", .actions),
             Subject("Capture & Camera", .capture, [("Screen", .capture), ("Camera", .mirror), ("Teleprompter", .teleprompter)]),
             Subject("Window Snap", .dropSnap),
+            Subject("Tools", .typing, [("Keys & Text", .typing), ("Screen & Sound", .helpers), ("Privacy", .secrets), ("Home & Cloud", .online)]),
             Subject("Code & Jobs", .code, [("Code & AI", .code), ("Jobs", .jobs)])
         ]),
         ("The Whole Screen", [
@@ -315,6 +332,10 @@ struct SettingsView: View {
         case .convert: ConvertPane(model: model, prefs: prefs)
         case .dropSnap: DropSnapPane(prefs: prefs)
         case .code: CodePane(model: model, prefs: prefs)
+        case .typing: TypingPane()
+        case .helpers: HelpersPane()
+        case .secrets: PrivatePane(prefs: prefs)
+        case .online: OnlinePane()
         case .about: AboutPane(updater: model.updater, prefs: prefs)
         }
     }

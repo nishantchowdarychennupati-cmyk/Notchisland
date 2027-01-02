@@ -69,6 +69,10 @@ extension SettingsPane {
         case .integrations: return "Notifications, Focus and your browser"
         case .performance: return "What the island may use, and when"
         case .about: return "Version and updates"
+        case .typing: return "Text shortcuts, writing tools and the Hyper key"
+        case .helpers: return "Showing keys, dimming, displays and your microphone"
+        case .secrets: return "What stays hidden, and who used your camera"
+        case .online: return "Lights, share links, feeds and folders that tidy themselves"
         }
     }
 }

@@ -574,12 +574,15 @@ final class SearchIndex {
             make("mission", "Mission Control", "rectangle.3.group.fill", .white, "", after { SystemSwitches.missionControl() }),
             make("trash", "Empty Trash…", "trash.fill", .red, "Finder asks first") { FinderOrders.emptyTrash() },
             make("speed", "Test Internet Speed", "gauge.with.dots.needle.67percent", .green, "Takes about 15 seconds") { model.assistant.type("speed test", as: .speedTest) },
+            make("awakeapp", "Keep Awake While This App Is Open", "cup.and.saucer.fill", .orange, "") { model.keepAwake.start(while: NSWorkspace.shared.frontmostApplication) },
             make("settings", "NotchIsland Settings", "gearshape.fill", .gray, "") { model.openSettings() },
             make("quit", "Quit NotchIsland", "xmark.circle.fill", .red, "") { NSApp.terminate(nil) },
             folder("downloads", "Downloads", "arrow.down.circle.fill", home + "/Downloads"), folder("desktopfolder", "Desktop", "menubar.dock.rectangle", home + "/Desktop"),
             folder("documents", "Documents", "doc.fill", home + "/Documents"), folder("homefolder", "Home Folder", "house.fill", home), folder("applications", "Applications", "square.grid.3x3.fill", "/Applications"),
             folder("icloud", "iCloud Drive", "icloud.fill", home + "/Library/Mobile Documents/com~apple~CloudDocs"), folder("trashfolder", "Trash", "trash", home + "/.Trash")
-        ]
+        ] + Tool.all.map { tool in
+            make("tool:" + tool.id, tool.title, tool.symbol, tool.color, tool.about, tool.isOnScreen ? after(tool.run) : tool.run)
+        }
     }()
 
     /// What else people type for these.
@@ -591,9 +594,12 @@ final class SearchIndex {
             "do:focus": ["pomodoro", "concentrate"], "do:dictate": ["voice", "talk", "assistant"], "do:clean": ["clean keyboard", "wipe screen"], "do:trash": ["bin", "delete trash"], "do:speed": ["speed test", "internet speed", "wifi speed"],
             "do:desktop": ["show desktop", "hide windows"], "do:mission": ["all windows"], "do:paper": ["eye comfort", "grain"], "do:incognito": ["private"], "do:settings": ["preferences", "options"], "do:basket": ["file basket", "drop zone"],
             "module:home": ["music", "player", "song", "lyrics"], "module:controls": ["switches", "toggles"], "module:shelf": ["file shelf", "airdrop"], "module:agenda": ["calendar", "events"], "module:timer": ["stopwatch", "countdown", "focus sounds"],
+            "module:tools": ["utilities"], "module:workspaces": ["window layouts", "profiles"], "module:passwords": ["authenticator", "2fa", "totp", "vault"], "module:news": ["rss", "stocks", "crypto", "currency"],
+            "module:house": ["smart home", "lights", "hue", "home assistant"], "module:habits": ["water", "time tracking", "billing"], "module:mail": ["inbox", "email"],
             "module:notes": ["to-do", "scratchpad", "todo"], "module:capture": ["screenshots"], "module:system": ["cpu", "memory", "battery", "app volume"], "module:mirror": ["mirror", "webcam", "selfie"], "module:actions": ["siri shortcuts", "dictation"],
             "module:world": ["weather", "clocks", "time zones"], "module:code": ["claude code", "pull requests", "github"], "module:convert": ["converter", "pdf", "compress"], "module:clipboard": ["copied", "history", "snippets"]
         ]
+        for tool in Tool.all { words["do:tool:" + tool.id] = tool.words + [tool.name] }
         for (_, pane, extra) in panes where !extra.isEmpty { words["pane:" + pane] = extra }
         return words
     }()

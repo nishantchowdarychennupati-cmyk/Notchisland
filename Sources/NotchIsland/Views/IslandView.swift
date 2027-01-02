@@ -177,16 +177,7 @@ struct IslandView: View {
                 get: { !prefs.hideFromCapture }, set: { prefs.hideFromCapture = !$0 }))
             Toggle("Keep Menu Bar Items Usable", isOn: $prefs.menuBarFriendly)
             Toggle("Incognito (pause clipboard & tracking)", isOn: $prefs.incognito)
-            Menu(model.keepAwake.isOn ? "Keep Awake: On" : "Keep Mac Awake") {
-                if model.keepAwake.isOn {
-                    Button("Turn Off") { model.keepAwake.stop() }
-                    Divider()
-                }
-                Button("Until I Turn It Off") { model.keepAwake.start() }
-                Button("For 30 Minutes") { model.keepAwake.start(minutes: 30) }
-                Button("For 1 Hour") { model.keepAwake.start(minutes: 60) }
-                Button("For 2 Hours") { model.keepAwake.start(minutes: 120) }
-            }
+            AwakeMenu(awake: model.keepAwake)
             Menu("Capture") {
                 Button("Screenshot of an Area") { model.screenCapture.screenshot(.selection) }
                 Button("Screenshot of a Window") { model.screenCapture.screenshot(.window) }
@@ -1228,4 +1219,25 @@ private struct ClosedTitle: View {
 private struct ConvertPercent: View {
     @ObservedObject private var converter = Converter.shared
     var body: some View { Text("\(Int((converter.progress?.fraction ?? 1) * 100))%").monospacedDigit().contentTransition(.numericText()).animation(.easeOut(duration: 0.2), value: converter.progress?.fraction) }
+}
+
+/// How long the Mac stays awake.
+private struct AwakeMenu: View {
+    let awake: KeepAwake
+    var body: some View {
+        Menu(awake.isOn ? "Keep Awake: On" : "Keep Mac Awake") {
+            if awake.isOn {
+                Button("Turn Off") { awake.stop() }
+                Divider()
+            }
+            Button("Until I Turn It Off") { awake.start() }
+            Button("For 30 Minutes") { awake.start(minutes: 30) }
+            Button("For 1 Hour") { awake.start(minutes: 60) }
+            Button("For 2 Hours") { awake.start(minutes: 120) }
+            Button("For 5 Hours") { awake.start(minutes: 300) }
+            Menu("While This App Is Open") {
+                ForEach(NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }, id: \.processIdentifier) { app in Button(app.localizedName ?? "") { awake.start(while: app) } }
+            }
+        }
+    }
 }

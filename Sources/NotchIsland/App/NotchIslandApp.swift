@@ -110,6 +110,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             _ = LaunchAtLogin.shared
         }
         finderServices = FinderServices(model: model)
+        Toolbox.shared.begin(model)
+        Toolbox.shared.settings.$v.map(\.writingKey).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in self?.registerWritingKey(on) }.store(in: &cancellables)
         notchMask = NotchMask()
         let warmer = TabWarmer(model: model)
         warmer.start()
@@ -205,6 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         DeskStore.shared.saveNow()
         PaperScreen.shared.saveNow()
         model.clipboard.saveNow()
+        Toolbox.shared.end()
     }
 
     /// Opening the app again (e.g. from Finder or Spotlight) shows settings.
@@ -482,6 +485,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         func say(_ kind: PaperKind?) { model.showPeek(.info(symbol: "doc.plaintext.fill", text: kind.map { "\($0.title)" } ?? "Paper off"), for: 1.6) }
         hotKeys.register(keyCode: 35, modifiers: controlOption, group: "paper") { paper.toggle(); say(paper.showing) }
         hotKeys.register(keyCode: 35, modifiers: controlOption | 0x0200, group: "paper") { paper.choose(paper.s.following(paper.current)); paper.s.on = true; say(paper.current) }
+    }
+
+    /// ⌃⌥W rewrites what's selected.
+    private func registerWritingKey(_ on: Bool) {
+        hotKeys.unregister(group: "writing")
+        guard on else { return }
+        hotKeys.register(keyCode: 13, modifiers: 0x1800, group: "writing") { [weak self] in
+            let wasOpen = self?.model.isOpen == true
+            self?.model.close()
+            DispatchQueue.main.asyncAfter(deadline: .now() + (wasOpen ? 0.35 : 0)) { WritingDesk.shared.begin() }
+        }
     }
 
     private func registerHotKeys() {

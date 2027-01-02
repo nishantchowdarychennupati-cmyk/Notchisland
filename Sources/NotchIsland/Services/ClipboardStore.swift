@@ -127,6 +127,7 @@ final class ClipboardStore: ObservableObject {
         } else if let string = pasteboard.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !string.isEmpty {
             // Millions of letters aren't something to paste again from here, and they'd be written to disk with every copy.
             guard string.utf8.count < 4_000_000 else { return }
+            if Toolbox.shared.s.forgetsSecrets, SecretText.kind(of: string) != nil { return }
             let kind = Self.kind(of: string)
             let clean = kind == .link && prefs.clipboardCleanLinks ? LinkCleaner.clean(string) : string
             if clean != string {

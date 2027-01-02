@@ -48,6 +48,7 @@ struct ToolSettings: Codable, Equatable {
     // Files
     var cloud = CloudPlace()
     var usesCloud = false
+    var rules: [FolderRule] = []
 
     // News, home and habits
     var feeds = ["https://hnrss.org/frontpage", "https://feeds.bbci.co.uk/news/world/rss.xml"]
@@ -145,6 +146,7 @@ final class Toolbox: ObservableObject {
     let veil = SharingVeil()
     let layouts = WindowLayouts()
     let pet = PetKeeper()
+    let rules = FolderRules()
 
     func begin(_ model: IslandModel) {
         guard self.model == nil else { return }
@@ -177,6 +179,7 @@ final class Toolbox: ObservableObject {
         veil.setOn(s.hidesWhileSharing, desktop: s.hidesDesktop)
         layouts.setOn(s.restoresWindows)
         pet.setOn(s.pet)
+        rules.set(s.rules)
         EqualiserKeeper.shared.set(s.equaliser)
         model?.objectWillChange.send()
     }

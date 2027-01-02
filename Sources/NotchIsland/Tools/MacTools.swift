@@ -253,7 +253,7 @@ final class NetDesk: ObservableObject {
     }
 
     /// Where the internet thinks you are. Asked only when you press the button.
-    func findPlace() {
+    func findPlace(tells: Bool = false) {
         isBusy = true
         URLSession.shared.dataTask(with: URLRequest(url: URL(string: "https://ipwho.is/?fields=ip,success,country,country_code,city")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)) { data, _, _ in
             let found = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
@@ -262,6 +262,7 @@ final class NetDesk: ObservableObject {
                 guard let found, let ip = found["ip"] as? String else { return self.place = "No answer" }
                 let flag = (found["country_code"] as? String ?? "").unicodeScalars.compactMap { UnicodeScalar(127_397 + $0.value) }.map(String.init).joined()
                 self.place = [flag, found["city"] as? String, ip].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+                if tells { ToolWindow.copy(ip); Toolbox.shared.say("globe", "\(self.place ?? ip) copied", for: 5) }
             }
         }.resume()
     }

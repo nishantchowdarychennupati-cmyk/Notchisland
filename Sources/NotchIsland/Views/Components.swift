@@ -1150,7 +1150,7 @@ struct SideMenu<Item: Hashable>: View {
                     }
                     .foregroundStyle(.white.opacity(isOn ? 1 : 0.6))
                     .padding(.horizontal, 9)
-                    .frame(height: 30)
+                    .frame(height: entries.count > 4 ? 24 : 30)
                     .background { if isOn { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.15)).matchedGeometryEffect(id: "mark", in: mark) } }
                     .contentShape(Rectangle())
                 }

@@ -8,14 +8,15 @@ struct SystemView: View {
     @ObservedObject var battery: BatteryMonitor
 
     private enum Page: String, CaseIterable {
-        case gauges, battery, apps, mixer
+        case gauges, battery, apps, mixer, equaliser
 
         var symbol: String {
             switch self {
             case .gauges: return "gauge.with.dots.needle.33percent"
             case .battery: return "battery.75percent"
             case .apps: return "list.number"
-            case .mixer: return "slider.vertical.3"
+            case .mixer: return "speaker.wave.2.fill"
+            case .equaliser: return "slider.vertical.3"
             }
         }
 
@@ -25,6 +26,7 @@ struct SystemView: View {
             case .battery: return "Battery"
             case .apps: return "Busy Apps"
             case .mixer: return "App Volume"
+            case .equaliser: return "Equaliser"
             }
         }
     }
@@ -48,6 +50,7 @@ struct SystemView: View {
                 case .gauges, .battery: overview.transition(.blurReplace)
                 case .apps: topApps.transition(.blurReplace)
                 case .mixer: MixerPage(mixer: model.mixer, audio: audio).transition(.blurReplace)
+                case .equaliser: EqualiserPage(accent: model.accent).transition(.blurReplace)
                 }
             }
             .padding(.horizontal, 14)
@@ -424,6 +427,89 @@ private struct BatteryPage: View {
             }
             .overlay { if readings.count < 3 { Text("Fills up over the day").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.45)) } }
             .accessibilityLabel("How full the battery was over the last day")
+        }
+    }
+}
+
+/// Ten bands for everything the Mac plays, a louder "loudest", and both ears in one.
+private struct EqualiserPage: View {
+    let accent: Color
+    @ObservedObject private var box = Toolbox.shared
+    @ObservedObject private var keeper = EqualiserKeeper.shared
+
+    var body: some View {
+        let now = box.s.equaliser
+        HStack(spacing: 14) {
+            HStack(spacing: 4) {
+                ForEach(Array(EqualiserSettings.bands.enumerated()), id: \.offset) { i, band in
+                    VStack(spacing: 4) {
+                        Band(value: now.gains[i] / EqualiserSettings.reach, color: now.isOn ? accent : .white.opacity(0.4)) { value in
+                            box.s.equaliser.gains[i] = (value * EqualiserSettings.reach * 2).rounded() / 2
+                            if !box.s.equaliser.isOn { box.s.equaliser.isOn = true }
+                        }
+                        Text(band < 1000 ? "\(Int(band))" : "\(Int(band / 1000))k").font(.system(size: 9.5, weight: .semibold)).monospacedDigit().foregroundStyle(.white.opacity(0.6))
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(Int(band)) hertz")
+                    .accessibilityValue("\(now.gains[i].formatted()) decibels")
+                    .accessibilityAdjustableAction { way in box.s.equaliser.gains[i] = min(max(now.gains[i] + (way == .increment ? 1 : -1), -EqualiserSettings.reach), EqualiserSettings.reach) }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    Button(now.isOn ? "On" : "Off") { withAnimation(Motion.quick) { box.s.equaliser.isOn.toggle() } }.buttonStyle(PillButtonStyle(tint: accent, prominent: now.isOn))
+                    MenuButton { EqualiserSettings.presets.map { preset in .item(preset.name, isOn: preset.gains == now.gains) { withAnimation(Motion.move) { box.s.equaliser.gains = preset.gains; box.s.equaliser.isOn = true } } } } label: {
+                        HStack(spacing: 5) { Text(EqualiserSettings.presets.first { $0.gains == now.gains }?.name ?? "Mine").lineLimit(1); Image(systemName: "chevron.up.chevron.down").font(.system(size: 8, weight: .bold)).opacity(0.55) }
+                    }
+                    .buttonStyle(PillButtonStyle())
+                }
+                if let problem = keeper.problem, now.isOn {
+                    Text(problem).font(.system(size: 11)).foregroundStyle(.orange).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                    Button("Allow…") { PermissionCenter.shared.ask(.systemAudio) }.buttonStyle(PillButtonStyle())
+                } else {
+                    IslandSlider(value: (now.boost - 1) / 2, symbol: "speaker.plus.fill", height: 24) { value in
+                        box.s.equaliser.boost = 1 + (value * 20).rounded() / 10
+                        if value > 0, !box.s.equaliser.isOn { box.s.equaliser.isOn = true }
+                    }
+                    .help("Louder than the loudest: up to three times")
+                    HStack {
+                        Text("Volume ×\(now.boost.formatted(.number.precision(.fractionLength(1))))").font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(.white.opacity(0.7))
+                        Spacer(minLength: 4)
+                        Button("Mono") { box.s.equaliser.mono.toggle(); if box.s.equaliser.mono { box.s.equaliser.isOn = true } }.buttonStyle(PillButtonStyle(prominent: now.mono)).help("The same in both ears")
+                    }
+                }
+            }
+            .frame(width: 176)
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    /// From -1 to 1, with the middle where it changes nothing.
+    private struct Band: View {
+        let value: Double
+        let color: Color
+        let onChange: (Double) -> Void
+        @State private var hovering = false
+
+        var body: some View {
+            GeometryReader { geo in
+                let high = geo.size.height, middle = high / 2, reach = middle - 6, y = middle - reach * CGFloat(value)
+                ZStack {
+                    Capsule().fill(.white.opacity(0.13)).frame(width: 5)
+                    Capsule().fill(color).frame(width: 5, height: max(abs(y - middle), 1)).position(x: geo.size.width / 2, y: (y + middle) / 2)
+                    Capsule().fill(.white).frame(width: hovering ? 20 : 16, height: 8).position(x: geo.size.width / 2, y: y)
+                }
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                    let new = Double((middle - drag.location.y) / reach)
+                    // (It holds on to the middle a little.)
+                    onChange(abs(new) < 0.06 ? 0 : min(max(new, -1), 1))
+                })
+                .simultaneousGesture(TapGesture(count: 2).onEnded { onChange(0) })
+            }
+            .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { hovering = inside } }
+            .help("Double-click for the middle")
         }
     }
 }

@@ -605,6 +605,7 @@ struct ModuleContent: View {
         case .agenda: AgendaView(calendar: model.calendar, prefs: prefs, onAdd: { model.search.show(for: $0) })
         case .shelf: ShelfView(shelf: model.shelf, accent: model.accent, isTargeted: model.isDropTargeted,
                                fileDragActive: model.isFileDragActive, model: model)
+        case .clipboard where Toolbox.shared.veil.isWatched: EmptyHint(symbol: "eye.slash.fill", text: "Hidden while your screen is shared")
         case .clipboard: ClipboardView(store: model.clipboard, prefs: prefs, accent: model.accent, model: model)
         case .system: SystemView(model: model)
         case .teleprompter: TeleprompterView(model: model, prefs: prefs, accent: model.accent)
@@ -619,6 +620,13 @@ struct ModuleContent: View {
         case .controls: ControlsView(model: model)
         case .convert: ConvertView(model: model, prefs: prefs)
         case .apps: AppsView(model: model, prefs: prefs)
+        case .tools: ToolsView(model: model)
+        case .workspaces: WorkspacesView(model: model)
+        case .passwords: PasswordsView(model: model)
+        case .news: NewsView(model: model)
+        case .house: HomeDeskView(model: model)
+        case .habits: HabitsView(model: model)
+        case .mail: MailView(model: model)
         }
     }
 }
@@ -681,11 +689,11 @@ private struct AllModules: View {
     var body: some View {
         // Those in the row first, in their order.
         let all = prefs.enabledTabs + prefs.orderedTabs.filter { !prefs.isEnabled($0) }
-        // (Two rows, or a third on a high island.)
-        let columns = stageHeight >= 206 ? max(7, (all.count + 2) / 3) : max(10, (all.count + 1) / 2)
+        // (Three rows that fill the height, whatever it is.)
+        let columns = max(7, (all.count + 2) / 3), high = min((stageHeight - 8) / 3, 66)
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: columns), spacing: 4) {
             ForEach(Array(all.enumerated()), id: \.element) { index, tab in
-                ModuleTile(tab: tab, isInRow: prefs.isEnabled(tab), tint: model.accent) {
+                ModuleTile(tab: tab, isInRow: prefs.isEnabled(tab), height: high) {
                     model.showsAllModules = false
                     model.select(tab)
                 }
@@ -701,21 +709,21 @@ private struct AllModules: View {
     private struct ModuleTile: View {
         let tab: IslandTab
         let isInRow: Bool
-        let tint: Color
+        let height: CGFloat
         let action: () -> Void
         @State private var hovering = false
 
         var body: some View {
             Button(action: action) {
-                VStack(spacing: 6) {
-                    Image(systemName: tab.symbol).font(.system(size: 17, weight: .semibold)).frame(height: 21)
+                VStack(spacing: height > 54 ? 5 : 2) {
+                    Image(systemName: tab.symbol).font(.system(size: height > 54 ? 17 : 14.5, weight: .semibold)).frame(height: height > 54 ? 21 : 17)
                     Text(tab.shortTitle).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).frame(height: 13).padding(.horizontal, 2)
                 }
                 .foregroundStyle(.white.opacity(hovering ? 1 : isInRow ? 0.92 : 0.66))
                 .frame(maxWidth: .infinity)
-                .frame(height: 66)
-                .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(.white.opacity(hovering ? 0.16 : isInRow ? 0.08 : 0)))
-                .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .frame(height: height)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(hovering ? 0.16 : isInRow ? 0.08 : 0)))
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(TileStyle())
             .onHover { inside in withAnimation(.easeOut(duration: 0.14)) { hovering = inside } }
