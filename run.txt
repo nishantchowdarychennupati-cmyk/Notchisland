@@ -1,0 +1,81 @@
+== tools13
+running True
+macOS asked: pressed Allow ·  → 0
+Measure        pressed Measure · Measure on the Screen: Distances and sizes | alive True | windows 1 → 2
+Long Shot      pressed Long Shot · Scrolling Screenshot: Scroll, and everyt | alive True | windows 1 → 2
+Which Font     pressed Which Font · Which Font Is This?: Point at words on  | alive True | windows 1 → 2
+Colours        pressed Colours · Colours & Contrast: Your palettes, and whe | alive True | windows 1 → 2
+Float Window   pressed Float Window · Float the Front Window: A live copy o | alive True | windows 1 → 2
+Camera Bubble  pressed Camera Bubble · Camera Bubble: Your face in a corner | alive True | windows 2 → 3
+Show Keys      pressed Show Keys · Show Keys and Clicks: For demonstrations | alive True | windows 2 → 2
+Dim Others     pressed Dim Others · Dim Everything Else: Only the window yo | alive True | windows 2 → 3
+Trim Film      pressed Trim Film · Trim a Film or Make a GIF: Your latest r | alive True | windows 2 → 3
+Zoom Clicks    pressed Zoom Clicks · Zoom In on Clicks: Your latest recordi | alive True | windows 2 → 2
+memory 139 MB
+after all tools uses 1.0% of a core at rest
+app says: 
+== mend13
+running True
+pressed Copy ·  → 0
+checksum right: True
+floating: 86		-100,0,1800,620	27
+87	Item-0	1357,0,38,24	25
+96	prepare.sh	968,49,608,398	3
+with a floating window uses 1.0% of a core at rest
+after closing it: 86		-100,0,1800,620	27
+87	Item-0	1357,0,38,24	25
+after closing it uses 0.2% of a core at rest
+pressed Eject Stick Test · Eject Stick Test → 0
+ejected: 0.2 s after 0.2 s
+pressed Eject Stick Test · Eject Stick Test → 0
+ejected: 0.2 s after 0.2 s
+app says: 
+== clicked
+build 76 cores 3 load (8.84912109375, 27.138671875, 17.43408203125)
+running True
+size: 
+in front: NotchIsland
+over NotchIsland  layer 27 alpha 1 (300.0, 40.0, 1800.0, 620.0)
+   over Dock Dock layer 20 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over NotchIsland NotchIsland Settings layer 0 alpha 1 (320.0, 101.0, 960.0, 800.0)
+   over TextEdit prepare.sh layer 0 alpha 1 (165.0, 84.0, 661.0, 433.0)
+   over Finder  layer -2147483603 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over Dock Wallpaper- layer -2147483624 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over Window Server Desktop layer -2147483626 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+ 13.5 just opened, one down → Permissions | the keyboard is with: AXWindow · AXStandardWindow · NotchIsland Settings (320.0, 101.0, 960.0, 800.0)
+ 15.4 18 rows []
+ 17.9 General            longest   477 ms | page General
+ 19.9 Paper & Breaks     longest   443 ms | page Paper & Breaks
+ 23.8 Desk Display       longest   592 ms | page Desk Display
+ 26.2 Lock Screen        longest   289 ms | page Lock Screen
+ 28.1 Code & Jobs        longest   142 ms | page Code & Jobs
+ 30.1 Window Snap        longest    78 ms | page Window Snap
+ 32.3 Capture & Camera   longest   502 ms | page Capture & Camera
+ 34.4 Voice & Shortcuts  longest   484 ms | page Voice & Shortcuts
+ 36.5 Time & Weather     longest   207 ms | page Time & Weather
+ 38.4 Clipboard          longest   277 ms | page Clipboard
+ 41.0 Files & Convert    longest   382 ms | page Files & Convert
+ 43.0 Music              longest   149 ms | page Music
+ 45.0 Mouse & Keys       longest   189 ms | page Mouse & Keys
+ 46.9 Live Activities    longest   472 ms | page Live Activities
+ 49.2 Modules            longest   371 ms | page Modules
+ 51.5 Look               longest   673 ms | page Look
+ 53.4 Permissions        longest    55 ms | page Permissions
+ 55.4 Overview           longest    81 ms | page Overview
+wrong pages: []
+ 60.9 Look → Look
+ 66.8 General → General
+ 72.3 Clipboard → Clipboard
+ 78.2 quickly ['Look', 'Modules', 'Live Activities', 'Mouse & Keys', 'Music'] → Music
+ 84.0 quickly ['General', 'Desk Display', 'Lock Screen', 'Clipboard'] → Clipboard
+ 88.8 quickly ['Lock Screen', 'Desk Display'] → Desk Display
+the keyboard is with: AXOutline · Sidebar (320.0, 129.0, 200.0, 772.0)
+ 97.8 nine times down → Time & Weather | the keyboard is with: AXOutline · Sidebar (320.0, 129.0, 200.0, 772.0)
+103.8 four up → Mouse & Keys
+rows movement 0 at 0.77: 0.18 s, 4 frames, 22 a second, longest gap 67 ms
+rows movement 1 at 2.78: 0.40 s, 9 frames, 23 a second, longest gap 83 ms
+pressed About ·  → 0
+120.4 tab About → General
+pressed General ·  → 0
+122.9 tab General → General
+127.7 ⌘F teleprompter → Capture & Camera
