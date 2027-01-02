@@ -458,7 +458,7 @@ private struct EqualiserPage: View {
             .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
-                    Button(now.isOn ? "On" : "Off") { withAnimation(Motion.quick) { box.s.equaliser.isOn.toggle() } }.buttonStyle(PillButtonStyle(tint: accent, prominent: now.isOn))
+                    Button(now.isOn ? "On" : "Off") { withAnimation(Motion.quick) { box.s.equaliser.isOn.toggle() } }.buttonStyle(PillButtonStyle(tint: now.isOn ? accent : .white, prominent: now.isOn))
                     MenuButton { EqualiserSettings.presets.map { preset in .item(preset.name, isOn: preset.gains == now.gains) { withAnimation(Motion.move) { box.s.equaliser.gains = preset.gains; box.s.equaliser.isOn = true } } } } label: {
                         HStack(spacing: 5) { Text(EqualiserSettings.presets.first { $0.gains == now.gains }?.name ?? "Mine").lineLimit(1); Image(systemName: "chevron.up.chevron.down").font(.system(size: 8, weight: .bold)).opacity(0.55) }
                     }

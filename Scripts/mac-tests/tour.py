@@ -2097,7 +2097,7 @@ if part=='works13':
     # A drive
     run('hdiutil','create','-size','20m','-fs','HFS+','-volname','Stick Test','shots/stick.dmg',t=60); run('hdiutil','attach','shots/stick.dmg',t=60); url('notchisland://open?tab=tools'); time.sleep(1); side('Displays'); time.sleep(2); shot('w-drive',TOP); say(ui('press','^Eject Stick Test')[:60]); time.sleep(4); say('ejected:',not os.path.exists('/Volumes/Stick Test')); run('rm','shots/stick.dmg')
     # The phone's page
-    url('notchisland://open?tab=tools'); time.sleep(.9); side('Files'); time.sleep(.6); ui('press','^Phone$'); time.sleep(2.5); window('w-phone')
+    url('notchisland://open?tab=tools'); time.sleep(.9); side('Files'); time.sleep(.6); ui('press','^Phone$'); time.sleep(2.5); shot('w-phone')
     ports=[l.split(':')[-1].split()[0] for l in run('lsof','-nP','-iTCP','-sTCP:LISTEN','-a','-p',pid()).splitlines() if 'LISTEN' in l]; say('listening at',ports)
     for q in ports: say('without the word:',run('curl','-s','-m','4','-o','/dev/null','-w','%{http_code}','http://127.0.0.1:%s/'%q))
     say(ui('windows').replace('\t',' ')[:200])
@@ -2109,4 +2109,5 @@ if part=='works13':
 if part=='film13':
     house(); box13(**FULL); start(); away(); url('notchisland://open?tab=tools'); time.sleep(1.5)
     film('pages',6,lambda:[(side(s),time.sleep(.7)) for s in ('Text','Files','Displays','Screen')]); strip('pages',nth=[0,1],count=15)
+    busy('seven modules',lambda:[(url('notchisland://open?tab='+t),time.sleep(.45)) for t in NEW],5)
     url('notchisland://open?tab=news'); time.sleep(3); film('swap',5,lambda:[(url('notchisland://open?tab='+t),time.sleep(.8)) for t in ('habits','workspaces','house','tools')]); strip('swap',nth=[0,1,2],count=15)

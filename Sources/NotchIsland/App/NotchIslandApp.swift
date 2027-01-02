@@ -79,6 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var lastHotKeyConfig = ""
     private var cancellables = Set<AnyCancellable>()
 
+    private var stopSignal: DispatchSourceSignal?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         EditorWindow.othersOpen = { [weak self] in self?.isWindowOpen ?? false }
@@ -86,6 +88,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
         PermissionRepair.afterUpdate()
         Watchdog.shared.start()
+        // Told to stop from outside (the Terminal, an update): it still tidies up, so Caps Lock is Caps Lock again.
+        signal(SIGTERM, SIG_IGN)
+        let stop = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .global(qos: .userInitiated))
+        stop.setEventHandler {
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+            // (Whatever holds it up, a question on the screen for example: not for ever.)
+            DispatchQueue.global().asyncAfter(deadline: .now() + 4) { exit(0) }
+        }
+        stop.resume()
+        stopSignal = stop
         Front.watch()
 
         model.openSettingsHandler = { [weak self] in self?.openSettings() }

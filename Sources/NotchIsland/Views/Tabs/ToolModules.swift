@@ -14,6 +14,17 @@ private struct PageCard<Content: View>: View {
     }
 }
 
+/// A list that fades out at its lower edge where there's more, instead of cutting a line in half.
+private struct SoftList<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        ScrollView(.vertical, showsIndicators: false) { content().padding(.bottom, 10) }
+            .mask { VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 10) } }
+            // (The fade lies in the margin below: a list that fits is never touched by it.)
+            .padding(.bottom, -10)
+    }
+}
+
 private struct SmallText: View {
     let text: String
     init(_ text: String) { self.text = text }
@@ -70,7 +81,7 @@ private struct DisplaysPage: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            ScrollView(.vertical, showsIndicators: false) {
+            SoftList {
                 VStack(alignment: .leading, spacing: 8) {
                     CardTitle("Displays", symbol: "display", color: .cyan)
                     ForEach(NSScreen.screens, id: \.number) { screen in display(screen) }
@@ -85,7 +96,7 @@ private struct DisplaysPage: View {
                     if drives.all.count > 1 { Button("Eject All") { drives.eject(drives.all) }.buttonStyle(PillButtonStyle()) }
                 }
                 if drives.all.isEmpty { Text("Sticks, disks and images show up here while they’re connected.").font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.6)).fixedSize(horizontal: false, vertical: true) }
-                ScrollView(.vertical, showsIndicators: false) { VStack(spacing: 4) { ForEach(drives.all) { drive in
+                SoftList { VStack(spacing: 4) { ForEach(drives.all) { drive in
                     HStack(spacing: 8) {
                         Button { Front.open(drive.id) } label: {
                             VStack(alignment: .leading, spacing: 0) {
@@ -132,7 +143,7 @@ private struct NetworkPage: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            ScrollView(.vertical, showsIndicators: false) {
+            SoftList {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
                         Text("DNS").font(.system(size: 12, weight: .semibold))
@@ -164,7 +175,7 @@ private struct NetworkPage: View {
             VStack(alignment: .leading, spacing: 6) {
                 CardTitle("Who’s Using It", symbol: "arrow.up.arrow.down", color: .blue)
                 if net.flows.isEmpty { Text("Quiet right now").font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.6)) }
-                ScrollView(.vertical, showsIndicators: false) { VStack(spacing: 2) { ForEach(net.flows) { FlowRow(flow: $0) } } }
+                SoftList { VStack(spacing: 2) { ForEach(net.flows) { FlowRow(flow: $0) } } }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
@@ -224,10 +235,10 @@ struct WorkspacesView: View {
                 HStack(spacing: 7) { Image(systemName: space.symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(model.accent); Text(space.name).font(.system(size: 14, weight: .semibold)).lineLimit(1) }
                 Spacer(minLength: 0)
                 HStack(spacing: 4) {
-                    ForEach(space.all.prefix(6), id: \.self) { AppIcon(bundleID: $0).frame(width: 24, height: 24) }
-                    if space.all.count > 6 { SmallText("+\(space.all.count - 6)") }
+                    ForEach(space.all.prefix(space.all.count > 5 ? 4 : 5), id: \.self) { AppIcon(bundleID: $0).frame(width: 24, height: 24) }
+                    if space.all.count > 5 { SmallText("+\(space.all.count - 4)") }
                 }
-                SmallText(space.places.count == 1 ? "1 window" : "\(space.places.count) windows")
+                SmallText(space.places.isEmpty ? (space.all.count == 1 ? "1 app" : "\(space.all.count) apps") : space.places.count == 1 ? "1 window" : "\(space.places.count) windows")
             }
             .padding(13).frame(width: 196, alignment: .leading).frame(maxHeight: .infinity).islandCard().contentShape(Rectangle())
         }
@@ -278,7 +289,7 @@ struct PasswordsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             HStack(alignment: .top, spacing: 8) {
-                ScrollView(.vertical, showsIndicators: false) {
+                SoftList {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 6) {
                         ForEach(desk.codes) { code in CodeCell(code: code, tint: model.accent, copy: { desk.copy(code) }).contextMenu { Button("Copy") { desk.copy(code) }; Button("Remove…", role: .destructive) { desk.remove(code) } } }
                     }
@@ -394,14 +405,13 @@ struct NewsView: View {
             if desk.isLoading { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
             else { EmptyHint(symbol: "newspaper.fill", text: desk.problem ?? "Add the feeds of the sites you read", button: box.s.feeds.isEmpty ? "Add a Feed…" : "Try Again") { box.s.feeds.isEmpty ? desk.addFeed() : desk.refresh(now: true) } }
         } else {
-            ScrollView(.vertical, showsIndicators: false) {
+            SoftList {
                 LazyVStack(spacing: 1) {
                     ForEach(desk.items.prefix(80)) { item in
                         Button { if let url = URL(string: item.link), ["http", "https"].contains(url.scheme ?? "") { model.close(); Front.open(url) } } label: {
                             HStack(spacing: 10) {
-                                Text(item.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
-                                Spacer(minLength: 6)
-                                SmallText(item.source).frame(maxWidth: 130, alignment: .trailing).fixedSize(horizontal: false, vertical: true)
+                                Text(item.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                                SmallText(item.source).frame(width: 92, alignment: .trailing)
                                 SmallText(item.date.map { $0.formatted(.relative(presentation: .numeric, unitsStyle: .narrow)) } ?? "").frame(width: 58, alignment: .trailing)
                             }
                         }
@@ -417,7 +427,7 @@ struct NewsView: View {
     @ViewBuilder private var prices: some View {
         if desk.quotes.isEmpty { EmptyHint(symbol: "chart.line.uptrend.xyaxis", text: box.s.quotes.isEmpty ? "Shares, currencies and coins you want to keep an eye on" : "No prices yet", button: "Add…") { desk.addQuote() } }
         else {
-            ScrollView(.vertical, showsIndicators: false) {
+            SoftList {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) { ForEach(desk.quotes) { QuoteCell(quote: $0) { quote in box.s.quotes.removeAll { $0.uppercased() == quote.symbol.uppercased() }; desk.refresh() } } }
             }
         }
@@ -437,7 +447,7 @@ struct NewsView: View {
                     Spacer(minLength: 0)
                     Sparkline(values: quote.points.map { ($0 - low) / reach * 0.9 + 0.05 }, color: color).frame(width: 52, height: 30)
                 }
-                .padding(.horizontal, 9).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white.opacity(0.07))).contentShape(Rectangle())
+                .padding(.horizontal, 9).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white.opacity(0.07))).contentShape(Rectangle())
             }
             .buttonStyle(TileStyle())
             .help("\(quote.name) (\(quote.symbol)) in \(quote.currency)")
@@ -469,7 +479,7 @@ struct HomeDeskView: View {
             if desk.isLoading { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
             else { EmptyHint(symbol: "house.fill", text: desk.problem ?? "Nothing to switch was found", button: "Try Again") { desk.refresh() } }
         } else {
-            ScrollView(.vertical, showsIndicators: false) {
+            SoftList {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: max(4, Int(stageWidth / 176))), spacing: 8) {
                     ForEach(desk.shown) { device in
                         DeviceTile(device: device, isStar: box.s.homeFavourites.contains(device.id), toggle: { desk.toggle(device) }, set: { desk.set(device, $0) })
@@ -484,7 +494,7 @@ struct HomeDeskView: View {
     private struct DeviceTile: View {
         let device: HomeDesk.Device, isStar: Bool, toggle: () -> Void, set: (Double) -> Void
         var body: some View {
-            VStack(spacing: 5) {
+            VStack(spacing: 4) {
                 Button(action: toggle) {
                     HStack(spacing: 9) {
                         Image(systemName: device.symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(device.isOn ? .black : .white.opacity(0.85)).frame(width: 30, height: 30).background(Circle().fill(device.isOn ? (device.kind == "light" ? .yellow : .white) : .white.opacity(0.12)))
@@ -498,9 +508,9 @@ struct HomeDeskView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(TileStyle())
-                if let level = device.level { IslandSlider(value: level, symbol: "sun.max.fill", height: 18, onChange: set).help("Brightness") }
+                if let level = device.level { IslandSlider(value: level, symbol: "sun.max.fill", height: 14, onChange: set).help("Brightness") }
             }
-            .padding(8).frame(maxWidth: .infinity, minHeight: device.level == nil ? 46 : nil, alignment: .top)
+            .padding(.horizontal, 8).padding(.vertical, 7).frame(maxWidth: .infinity).frame(height: 62)
             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(device.isOn ? 0.15 : 0.07)))
             .animation(Motion.quick, value: device.isOn)
         }
@@ -565,7 +575,7 @@ struct HabitsView: View {
         if box.s.projects.isEmpty { EmptyHint(symbol: "briefcase.fill", text: "Time and expenses for each project,\nready as a list at the end of the month", button: "New Project…") { desk.addProject() } }
         else {
             TimelineView(.periodic(from: .now, by: log.v.running == nil ? 60 : 1)) { _ in
-                ScrollView(.vertical, showsIndicators: false) { VStack(spacing: 5) { ForEach(box.s.projects, id: \.self) { row($0) } } }
+                SoftList { VStack(spacing: 5) { ForEach(box.s.projects, id: \.self) { row($0) } } }
             }
         }
     }
@@ -599,7 +609,7 @@ struct MailView: View {
             else if desk.letters.isEmpty {
                 if desk.isLoading { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) } else { EmptyHint(symbol: "tray.fill", text: "All read") }
             } else {
-                ScrollView(.vertical, showsIndicators: false) { LazyVStack(spacing: 1) { ForEach(desk.letters) { letter in LetterRow(letter: letter, desk: desk).transition(.move(edge: .trailing).combined(with: .opacity)) } } .animation(Motion.move, value: desk.letters) }
+                SoftList { LazyVStack(spacing: 1) { ForEach(desk.letters) { letter in LetterRow(letter: letter, desk: desk).transition(.move(edge: .trailing).combined(with: .opacity)) } } .animation(Motion.move, value: desk.letters) }
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
