@@ -1,0 +1,93 @@
+== up13
+before 12.1 (75) the page says {
+ "version": "13.0",
+ "build": "76",
+ "file": "NotchIsland-next.dmg",
+ "sha256": "fb17ceacf1b16344a6f4c3f1412ef722d973b328098fb3bc4d5aa4e7e54bf1fc",
+ "notes": "Seven new modules and fifty tools."
+}
+running True
+found after 16.2 s
+pressed Update ·  → 0
+another one runs after 15.2 s
+now 13.0 (76) | signature fine | width kept 900 | may use other apps: #0	Button		Continue			972,701 124x28	What’s New #1	Button					478,161 16x16	What
+app says: 
+== works13
+running True
+text shortcut: 'Hello from Jan 2, 2027X!,'
+caps lock is now: (         {         HIDKeyboardModifierMappingDst = 30064771181;         HIDKeyboardModifierMappingSrc = 30064771129;     } )
+pressed Kitchen Ceiling Lights, Off ·  → 0
+pressed Film Night, Run ·  → 0
+the house heard: [('/api/services/light/turn_on', {'entity_id': 'light.kitchen'}), ('/api/services/scene/turn_on', {'entity_id': 'scene.film'})]
+pressed Read, 0 of 1 · Click to count one. Right-click for m
+pressed Start the clock · Start the clock → 0
+pressed Writing, 1 window · Open Writing → 0
+windows of TextEdit: 66	Untitled 2	40,60,500,400	0
+65	Untitled	165,86,603,505	0
+card kept: False | words kept: True
+pressed Copy ·  → 0
+password of 20 letters
+gone after 30 s: True
+pressed Eject Stick Test · Eject Stick Test → 0
+ejected: True
+listening at ['52741', '55168']
+without the word: 403
+without the word: 404
+58  -100,0,1800,620 27
+92 Phone 520,215,560,352 0
+dns now: There aren't any DNS Servers set on Ethernet.
+tiles | 70 answers, half within 0 ms, 95% within 17 ms, longest 25 ms, over 100 ms: 0 (0.0 s in all), no answer: 0
+caps lock after quitting: ( )
+app says: 
+== clicked
+build 76 cores 3 load (22.5244140625, 29.76611328125, 16.166015625)
+running True
+size: 
+in front: NotchIsland
+over NotchIsland  layer 27 alpha 1 (-100.0, 0.0, 1800.0, 620.0)
+   over Dock Dock layer 20 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over NotchIsland NotchIsland Settings layer 0 alpha 1 (300.0, 40.0, 900.0, 860.0)
+   over Safari Start Page layer 0 alpha 1 (138.0, 106.0, 1324.0, 940.0)
+   over TextEdit Untitled 2 layer 0 alpha 1 (40.0, 60.0, 500.0, 400.0)
+   over TextEdit Untitled layer 0 alpha 1 (165.0, 86.0, 603.0, 505.0)
+   over Finder  layer -2147483603 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over Dock Wallpaper- layer -2147483624 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over Window Server Display 1 Backstop layer -2147483626 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+ 12.6 just opened, one down → General | the keyboard is with: AXWindow · AXStandardWindow · NotchIsland Settings (300.0, 40.0, 900.0, 860.0)
+ 13.6 18 rows []
+ 15.5 General            longest     6 ms | page General
+ 17.5 Paper & Breaks     longest   387 ms | page Paper & Breaks
+ 21.5 Desk Display       longest   519 ms | page Desk Display
+ 23.6 Lock Screen        longest   286 ms | page Lock Screen
+ 25.7 Code & Jobs        longest   218 ms | page Code & Jobs
+ 27.7 Window Snap        longest    93 ms | page Window Snap
+ 30.1 Capture & Camera   longest   499 ms | page Capture & Camera
+ 32.4 Voice & Shortcuts  longest   721 ms | page Voice & Shortcuts
+ 34.7 Time & Weather     longest   268 ms | page Time & Weather
+ 36.7 Clipboard          longest   259 ms | page Clipboard
+ 39.8 Files & Convert    longest   655 ms | page Files & Convert
+ 41.9 Music              longest   208 ms | page Music
+ 43.7 Mouse & Keys       longest   165 ms | page Mouse & Keys
+ 45.7 Live Activities    longest   420 ms | page Live Activities
+ 47.9 Modules            longest   704 ms | page Modules
+ 50.0 Look               longest   493 ms | page Look
+ 51.9 Permissions        longest    79 ms | page Permissions
+ 53.7 Overview           longest    96 ms | page Overview
+wrong pages: []
+ 59.2 Look → Look
+ 65.8 General → General
+ 71.9 Clipboard → Clipboard
+ 77.8 quickly ['Look', 'Modules', 'Live Activities', 'Mouse & Keys', 'Music'] → Music
+ 83.4 quickly ['General', 'Desk Display', 'Lock Screen', 'Clipboard'] → Clipboard
+ 88.0 quickly ['Lock Screen', 'Desk Display'] → Desk Display
+the keyboard is with: AXOutline · Sidebar (308.0, 128.0, 214.0, 764.0)
+ 97.1 nine times down → Clipboard | the keyboard is with: AXOutline · Sidebar (308.0, 128.0, 214.0, 764.0)
+102.7 four up → Live Activities
+rows movement 0 at 0.60: 0.37 s, 4 frames, 11 a second, longest gap 175 ms
+rows movement 1 at 3.85: 0.30 s, 7 frames, 23 a second, longest gap 100 ms
+rows movement 2 at 5.63: 0.23 s, 4 frames, 17 a second, longest gap 160 ms
+pressed About ·  → 0
+120.0 tab About → General
+pressed General ·  → 0
+123.3 tab General → General
+128.3 ⌘F teleprompter → Capture & Camera
