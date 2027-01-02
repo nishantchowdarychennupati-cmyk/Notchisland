@@ -205,6 +205,10 @@ struct NowPlayingView: View {
                     .opacity(audio.canSetVolume ? 1 : 0.35)
                     .help(audio.canSetVolume ? "Volume" : "This output has no volume of its own to change")
                     .accessibilityLabel("Volume")
+                    if media.current?.source == .music, !media.playlists.isEmpty {
+                        MenuButton { [.title("Play")] + media.playlists.prefix(40).map { name in .item(name) { media.play(playlist: name) } } + [.divider, .menu("Add This Song to", media.playlists.prefix(40).map { name in .item(name) { media.add(to: name) } })] } label: { Image(systemName: "music.note.list").foregroundStyle(.white.opacity(0.7)) }
+                            .buttonStyle(IconButtonStyle(size: 24)).hint("Playlists")
+                    }
                     SleepMenu(sleep: model.sleepTimer, media: media, accent: accent)
                     OutputPicker(audio: audio, accent: accent)
                 }

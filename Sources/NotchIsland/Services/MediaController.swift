@@ -327,6 +327,7 @@ final class MediaController: ObservableObject {
         resyncTimer?.invalidate()
         resyncTimer = nil
         guard visible else { return }
+        readPlaylists()
         let t = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             guard let self, self.isPlaying else { return }
             self.refreshAll()
@@ -752,6 +753,8 @@ final class MediaController: ObservableObject {
         setPlaying(!track.isPlaying)
     }
 
+    @Published fileprivate(set) var playlists: [String] = []
+
     /// Plays or pauses, and makes sure that it happened. Players differ in what they listen to, so when one way
     /// has no effect the next is tried; only when none has does the island say so.
     func setPlaying(_ on: Bool) {
@@ -1071,6 +1074,33 @@ final class MediaController: ObservableObject {
             // Not allowed to talk to it directly: the system's route may still get through.
             if !worked && skipping { self?.system.send(command == "next track" ? .next : .previous) }
             DispatchQueue.main.asyncAfter(deadline: .now() + (skipping ? 0.15 : 0.65)) { self?.refresh(source) }
+        }
+    }
+}
+
+// MARK: - Playlists
+
+extension MediaController {
+    /// Your playlists in Music, if it's running. (Spotify doesn't tell anyone.)
+    func readPlaylists() {
+        guard current?.source == .music else { return }
+        queue.async { [weak self] in
+            let (answer, _) = Self.say("get name of every user playlist whose special kind is none", to: .music)
+            guard let answer, answer.numberOfItems > 0 else { return }
+            let names = (1...answer.numberOfItems).compactMap { answer.atIndex($0)?.stringValue }
+            DispatchQueue.main.async { if let self, self.playlists != names { self.playlists = names } }
+        }
+    }
+    func play(playlist name: String) {
+        let safe = name.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        queue.async { _ = Self.say("play user playlist \"\(safe)\"", to: .music) }
+    }
+    /// The song that's on goes into one of them.
+    func add(to playlist: String) {
+        let safe = playlist.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        queue.async {
+            let (_, error) = Self.say("duplicate current track to user playlist \"\(safe)\"", to: .music)
+            Toolbox.shared.say(error == nil ? "text.badge.plus" : "exclamationmark.triangle.fill", error == nil ? "Added to \(playlist)" : "Music didn’t take it. Add the song to your library first", for: error == nil ? 2.4 : 4)
         }
     }
 }

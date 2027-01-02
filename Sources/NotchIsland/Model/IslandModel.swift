@@ -894,7 +894,7 @@ final class IslandModel: ObservableObject {
         // Starting and stopping matters to the island as a whole; the details are watched by their own views.
         let changes: [AnyPublisher<Void, Never>] = [
             assistant.$phase.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
-            sounds.$playing.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+            sounds.$isOn.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             sleepTimer.$endsAt.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             cameraWatch.$isInUse.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             pacer.$isListening.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),

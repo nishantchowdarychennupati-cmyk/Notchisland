@@ -83,11 +83,11 @@ private extension SleepTimer {
     }
 }
 
-/// Calm background sound made on the spot (no recordings, nothing to download): soft noise shaped into brown
-/// noise, rain or waves.
+/// Calm background sound made on the spot (no recordings, nothing to download): soft noise shaped into rain, waves, a fire…
+/// As many at once as you like, each as loud as you like.
 final class FocusSounds: ObservableObject {
     enum Sound: String, CaseIterable, Identifiable {
-        case brown, pink, rain, waves
+        case rain, waves, wind, fire, night, pink, brown
         var id: Self { self }
 
         var title: String {
@@ -96,6 +96,9 @@ final class FocusSounds: ObservableObject {
             case .pink: return "Soft Noise"
             case .rain: return "Rain"
             case .waves: return "Waves"
+            case .wind: return "Wind"
+            case .fire: return "Fireplace"
+            case .night: return "Night"
             }
         }
 
@@ -105,80 +108,91 @@ final class FocusSounds: ObservableObject {
             case .pink: return "waveform"
             case .rain: return "cloud.rain.fill"
             case .waves: return "water.waves"
+            case .wind: return "wind"
+            case .fire: return "flame.fill"
+            case .night: return "moon.stars.fill"
             }
         }
     }
 
-    @Published private(set) var playing: Sound?
+    /// Those that are on, and how loud each is.
+    @Published private(set) var levels: [Sound: Double] = [:]
+    /// Whether there's anything to hear. (What the rest of the app goes by.)
+    @Published private(set) var isOn = false
     private var engine: AVAudioEngine?
-    private var fade: Timer?
+    private var end: DispatchWorkItem?
     private var moved: NSObjectProtocol?
+    private let mix = Mix()
+    private static let usual = 0.55
+
+    /// How loud each is meant to be. Written here and read by the audio thread, which glides there.
+    private final class Mix {
+        let wanted = UnsafeMutablePointer<Float>.allocate(capacity: Sound.allCases.count)
+        init() { wanted.initialize(repeating: 0, count: Sound.allCases.count) }
+        deinit { wanted.deallocate() }
+    }
 
     /// Headphones connected or unplugged: macOS stops the engine, so it starts again on the new output.
     private func follow(_ engine: AVAudioEngine) {
         if let moved { NotificationCenter.default.removeObserver(moved) }
         moved = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self, weak engine] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                guard let self, let engine, self.engine === engine, !engine.isRunning, let sound = self.playing else { return }
-                self.play(sound)
+                guard let self, let engine, self.engine === engine, !engine.isRunning, self.isOn else { return }
+                self.engine = nil
+                self.start()
             }
         }
     }
 
-    func toggle(_ sound: Sound) {
-        playing == sound ? stop() : play(sound)
+    func toggle(_ sound: Sound) { set(sound, levels[sound] == nil ? memory[sound] ?? Self.usual : 0) }
+    /// How loud it was the last time.
+    private var memory: [Sound: Double] = [:]
+
+    func set(_ sound: Sound, _ level: Double) {
+        let level = min(max(level, 0), 1)
+        levels[sound] = level > 0.01 ? level : nil
+        if level > 0.01 { memory[sound] = level }
+        // (Ears don't hear evenly: half the way is half as loud, not half the power.)
+        mix.wanted[Sound.allCases.firstIndex(of: sound)!] = level > 0.01 ? Float(level * level * 1.9) : 0
+        let on = !levels.isEmpty
+        if isOn != on { isOn = on }
+        end?.cancel()
+        if on { start() } else {
+            let work = DispatchWorkItem { [weak self] in self?.engine?.stop(); self?.engine = nil }
+            end = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: work)
+        }
     }
 
-    func play(_ sound: Sound) {
-        fade?.invalidate()
-        engine?.stop()
-        let engine = AVAudioEngine()
-        let rate = engine.outputNode.outputFormat(forBus: 0).sampleRate
+    func stop() { for sound in levels.keys { set(sound, 0) } }
+
+    private func start() {
+        guard engine == nil else { return }
+        let engine = AVAudioEngine(), rate = engine.outputNode.outputFormat(forBus: 0).sampleRate
         guard rate > 0, let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2) else { return }
-        let left = Generator(sound: sound, seed: 0x9E37_79B9, rate: rate), right = Generator(sound: sound, seed: 0x7F4A_7C15, rate: rate)
+        let all = Sound.allCases, count = all.count, mix = mix
+        let left = all.map { Generator(sound: $0, seed: 0x9E37_79B9, rate: rate) }, right = all.map { Generator(sound: $0, seed: 0x7F4A_7C15, rate: rate) }
+        let glide = Float(1 - exp(-1 / (rate * 0.35)))
         let source = AVAudioSourceNode(format: format) { _, _, frames, buffers in
             let list = UnsafeMutableAudioBufferListPointer(buffers)
             for (channel, buffer) in list.enumerated() {
                 guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
-                let generator = channel == 0 ? left : right
-                for i in 0..<Int(frames) { data[i] = generator.next() }
+                for i in 0..<Int(frames) { data[i] = 0 }
+                for k in 0..<count {
+                    let one = channel == 0 ? left[k] : right[k], wanted = mix.wanted[k]
+                    guard wanted > 0 || one.level > 0.0001 else { continue }
+                    for i in 0..<Int(frames) { one.level += (wanted - one.level) * glide; data[i] += one.next() * one.level }
+                }
+                // (Several at once add up. This keeps them from ever crackling.)
+                for i in 0..<Int(frames) { let x = data[i]; data[i] = x / (1 + abs(x) * 0.35) }
             }
             return noErr
         }
         engine.attach(source)
         engine.connect(source, to: engine.mainMixerNode, format: format)
-        engine.mainMixerNode.outputVolume = 0
-        guard (try? engine.start()) != nil else { self.engine = nil; playing = nil; return }
+        guard (try? engine.start()) != nil else { levels = [:]; isOn = false; return }
         self.engine = engine
-        playing = sound
         follow(engine)
-        glide(to: 0.55, over: 1.2)
-    }
-
-    func stop() {
-        guard playing != nil else { return }
-        playing = nil
-        glide(to: 0, over: 0.8) { [weak self] in
-            self?.engine?.stop()
-            self?.engine = nil
-        }
-    }
-
-    private func glide(to target: Float, over seconds: Double, then: (() -> Void)? = nil) {
-        fade?.invalidate()
-        guard let mixer = engine?.mainMixerNode else { return }
-        let from = mixer.outputVolume, steps = 24
-        var step = 0
-        let t = Timer(timeInterval: seconds / Double(steps), repeats: true) { timer in
-            step += 1
-            mixer.outputVolume = from + (target - from) * Float(step) / Float(steps)
-            if step >= steps {
-                timer.invalidate()
-                then?()
-            }
-        }
-        RunLoop.main.add(t, forMode: .common)
-        fade = t
     }
 
     /// Runs on the audio thread: plain arithmetic only, no allocation.
@@ -191,6 +205,8 @@ final class FocusSounds: ObservableObject {
         private var last: Float = 0
         private var drop: Float = 0, dropTone: Float = 0
         private var time: Double = 0
+        private var low: Float = 0, lower: Float = 0, pop: Float = 0, hum: Float = 0
+        fileprivate var level: Float = 0
 
         init(sound: Sound, seed: UInt32, rate: Double) {
             self.sound = sound
@@ -236,6 +252,28 @@ final class FocusSounds: ObservableObject {
                 let swell = Float(0.5 + 0.5 * sin(time * 0.52) * (0.65 + 0.35 * sin(time * 0.19 + 1)))
                 brown = (brown + 0.02 * w) / 1.02
                 return brown * (0.7 + 1.5 * swell) + pink(w) * 0.42 * swell * swell
+            case .wind:
+                time += 1 / rate
+                // Gusts: a soft noise whose brightness rises and falls with its strength.
+                let gust = Float(0.5 + 0.28 * sin(time * 0.31) + 0.22 * sin(time * 0.83 + 2 * sin(time * 0.11)))
+                let open = 0.012 + 0.05 * gust * gust
+                low += (w - low) * open
+                lower += (low - lower) * open
+                return lower * (1.9 + 3.2 * gust)
+            case .fire:
+                brown = (brown + 0.02 * w) / 1.02
+                // Small crackles all the time, and now and then a log that snaps.
+                if state % 2600 == 0 { pop = 0.25 + 0.5 * abs(w) } else if state % 61_000 == 0 { pop = 1.3 }
+                pop *= 0.985
+                low = low * 0.45 + white() * 0.55
+                return brown * 2.1 + low * pop * 0.95
+            case .night:
+                time += 1 / rate
+                // Crickets: three short chirps and a pause, far away behind a faint breeze.
+                let beat = time.truncatingRemainder(dividingBy: 1.35), chirp = beat < 0.48 ? max(sin(beat / 0.16 * 2 * .pi - .pi / 2) * 0.5 + 0.5, 0) : 0
+                hum += (Float(chirp) - hum) * 0.004
+                let tone = Float(sin(time * 2 * .pi * 4350) * 0.7 + sin(time * 2 * .pi * 4540) * 0.3)
+                return tone * hum * 0.1 + pink(w) * 0.22
             }
         }
     }

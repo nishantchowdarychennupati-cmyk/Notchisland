@@ -19,7 +19,7 @@ struct TimerTabView: View {
         switch mode {
         case .timer: return model.timer.isRunning ? .orange : nil
         case .stopwatch: return stopwatch.isRunning ? .orange : nil
-        case .sounds: return model.sounds.playing != nil ? .teal : nil
+        case .sounds: return model.sounds.isOn ? .teal : nil
         }
     }
 
@@ -367,36 +367,32 @@ private struct OtherTimer: View {
     }
 }
 
-/// Calm sound to work or fall asleep to, made on the spot.
+/// Calm sound to work or fall asleep to, made on the spot. Several together make a place: rain on a fireplace, waves at night.
 struct SoundsView: View {
     @ObservedObject var sounds: FocusSounds
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 7) {
             ForEach(FocusSounds.Sound.allCases) { sound in
-                let on = sounds.playing == sound
-                Button { sounds.toggle(sound) } label: {
-                    VStack(spacing: 10) {
-                        Image(systemName: sound.symbol)
-                            .font(.system(size: 26, weight: .medium))
-                            .symbolEffect(.variableColor.iterative, isActive: on)
-                            .foregroundStyle(on ? Color.white : Color.white.opacity(0.75))
-                            .frame(height: 32)
-                        Text(sound.title).font(.system(size: 12, weight: .semibold))
-                        Text(on ? "Playing" : "Play").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                let level = sounds.levels[sound], on = level != nil
+                VStack(spacing: 6) {
+                    Button { sounds.toggle(sound) } label: {
+                        VStack(spacing: 7) {
+                            Image(systemName: sound.symbol).font(.system(size: 22, weight: .medium)).symbolEffect(.variableColor.iterative, isActive: on).foregroundStyle(.white.opacity(on ? 1 : 0.75)).frame(height: 28)
+                            Text(sound.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(LinearGradient(colors: [.teal.opacity(0.75), .blue.opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            .opacity(on ? 1 : 0)
-                    }
-                    .islandCard()
-                    .contentShape(Rectangle())
+                    .buttonStyle(TileStyle())
+                    .help(on ? "Stop" : "Play \(sound.title.lowercased())")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                    if let level { IslandSlider(value: level, symbol: "speaker.wave.1.fill", height: 18) { sounds.set(sound, max($0, 0.02)) }.padding(.horizontal, 7).padding(.bottom, 8).help("How loud").transition(.move(edge: .bottom).combined(with: .opacity)) }
                 }
-                .buttonStyle(TileStyle())
-                .animation(.easeOut(duration: 0.3), value: on)
-                .help(on ? "Stop" : "Play \(sound.title.lowercased())")
+                .background {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LinearGradient(colors: [.teal.opacity(0.75), .blue.opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)).opacity(on ? 1 : 0)
+                }
+                .islandCard()
+                .animation(Motion.move, value: on)
             }
         }
     }
