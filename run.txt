@@ -1,0 +1,77 @@
+== works13
+running True
+text shortcut: 'Hello from Jan 2, 2027X!'
+caps lock is now: (         {         HIDKeyboardModifierMappingDst = 30064771181;         HIDKeyboardModifierMappingSrc = 30064771129;     } )
+pressed Kitchen Ceiling Lights, Off ·  → 0
+pressed Film Night, Run ·  → 0
+the house heard: [('/api/services/light/turn_on', {'entity_id': 'light.kitchen'}), ('/api/services/scene/turn_on', {'entity_id': 'scene.film'})]
+pressed Read, 0 of 1 · Click to count one. Right-click for m
+pressed Start the clock · Start the clock → 0
+pressed Writing, 1 window · Open Writing → 0
+windows of TextEdit: 30	Untitled 2	40,60,500,400	0
+29	Untitled	165,84,601,491	0
+card kept: False | words kept: True
+pressed Copy ·  → 0
+password of 20 letters
+gone after 30 s: True
+pressed Eject Stick Test · Eject Stick Test → 0
+ejected: False
+listening at ['52741', '57290']
+without the word: 403
+without the word: 404
+24  -100,0,1800,620 27
+25 Item-0 1357,0,38,24 25
+54 Phone 520,214,560,348 0
+dns now: There aren't any DNS Servers set on Ethernet.
+tiles | 67 answers, half within 0 ms, 95% within 7 ms, longest 35 ms, over 100 ms: 0 (0.0 s in all), no answer: 0
+caps lock after quitting: ( )
+app says: 
+== film13
+running True
+pages movement 0 at 1.83: 0.32 s, 6 frames, 19 a second, longest gap 150 ms
+seven modules | 77 answers, half within 0 ms, 95% within 54 ms, longest 80 ms, over 100 ms: 0 (0.0 s in all), no answer: 0
+swap movement 0 at 1.13: 0.37 s, 13 frames, 35 a second, longest gap 67 ms
+swap movement 1 at 1.90: 0.53 s, 13 frames, 24 a second, longest gap 150 ms
+swap movement 2 at 2.90: 0.52 s, 18 frames, 35 a second, longest gap 133 ms
+swap movement 3 at 3.90: 0.45 s, 14 frames, 31 a second, longest gap 117 ms
+== clicked
+build 76 cores 3 load (15.1357421875, 21.51123046875, 11.0693359375)
+running True
+size: 
+ 10.6 just opened, one down → Permissions | the keyboard is with: AXWindow · AXStandardWindow · NotchIsland Settings (320.0, 101.0, 960.0, 800.0)
+ 12.0 18 rows []
+ 14.2 General            longest   640 ms | page General
+ 16.1 Paper & Breaks     longest   412 ms | page Paper & Breaks
+ 19.7 Desk Display       longest   470 ms | page Desk Display
+ 21.9 Lock Screen        longest   313 ms | page Lock Screen
+ 23.7 Code & Jobs        longest    92 ms | page Code & Jobs
+ 25.6 Window Snap        longest    50 ms | page Window Snap
+ 27.5 Capture & Camera   longest   326 ms | page Capture & Camera
+ 29.3 Voice & Shortcuts  longest   198 ms | page Voice & Shortcuts
+ 31.1 Time & Weather     longest    90 ms | page Time & Weather
+ 32.9 Clipboard          longest   110 ms | page Clipboard
+ 35.2 Files & Convert    longest   324 ms | page Files & Convert
+ 37.0 Music              longest    95 ms | page Music
+ 38.8 Mouse & Keys       longest   112 ms | page Mouse & Keys
+ 40.7 Live Activities    longest   243 ms | page Live Activities
+ 42.6 Modules            longest   502 ms | page Modules
+ 44.4 Look               longest   337 ms | page Look
+ 46.2 Permissions        longest    93 ms | page Permissions
+ 48.0 Overview           longest    32 ms | page Overview
+wrong pages: []
+ 52.6 Look → Look
+ 57.5 General → General
+ 62.0 Clipboard → Clipboard
+ 67.9 quickly ['Look', 'Modules', 'Live Activities', 'Mouse & Keys', 'Music'] → Music
+ 73.0 quickly ['General', 'Desk Display', 'Lock Screen', 'Clipboard'] → Clipboard
+ 77.2 quickly ['Lock Screen', 'Desk Display'] → Desk Display
+the keyboard is with: AXOutline · Sidebar (320.0, 129.0, 200.0, 772.0)
+ 86.1 nine times down → Time & Weather | the keyboard is with: AXOutline · Sidebar (320.0, 129.0, 200.0, 772.0)
+ 92.1 four up → Mouse & Keys
+rows movement 0 at 1.82: 0.22 s, 4 frames, 18 a second, longest gap 100 ms
+rows movement 1 at 3.70: 0.27 s, 6 frames, 22 a second, longest gap 83 ms
+pressed About ·  → 0
+107.1 tab About → General
+pressed General ·  → 0
+109.2 tab General → General
+113.9 ⌘F teleprompter → Capture & Camera
