@@ -1,0 +1,108 @@
+== calm13
+running True
+just started 460 uses 6.4% of a core at rest
+closed after tools uses 2.5% of a core at rest
+closed after workspaces uses 0.3% of a core at rest
+closed after mail uses 0.0% of a core at rest
+closed after passwords uses 0.2% of a core at rest
+closed after news uses 0.5% of a core at rest
+closed after house uses 0.5% of a core at rest
+closed after habits uses 0.0% of a core at rest
+closed after system uses 0.2% of a core at rest
+closed after modules uses 0.0% of a core at rest
+a while later uses 0.1% of a core at rest
+running True
+just started 820 uses 3.8% of a core at rest
+closed after tools uses 0.2% of a core at rest
+closed after workspaces uses 0.2% of a core at rest
+closed after mail uses 0.3% of a core at rest
+closed after passwords uses 0.0% of a core at rest
+closed after news uses 0.0% of a core at rest
+closed after house uses 0.8% of a core at rest
+closed after habits uses 0.0% of a core at rest
+closed after system uses 0.0% of a core at rest
+closed after modules uses 1.7% of a core at rest
+a while later uses 0.1% of a core at rest
+== works13
+running True
+text shortcut: ''
+caps lock is now: (         {         HIDKeyboardModifierMappingDst = 30064771181;         HIDKeyboardModifierMappingSrc = 30064771129;     } )
+pressed Kitchen Ceiling Lights, Off ·  → 0
+pressed Film Night, Run ·  → 0
+the house heard: [('/api/services/light/turn_on', {'entity_id': 'light.kitchen'}), ('/api/services/scene/turn_on', {'entity_id': 'scene.film'})]
+pressed Read, 0 of 1 · Click to count one. Right-click for m
+pressed Start the clock · Start the clock → 0
+pressed Writing, 1 window · Open Writing → 0
+windows of TextEdit: 76	Untitled 2	40,60,500,400	0
+75	Untitled	165,86,603,505	0
+card kept: False | words kept: True
+pressed Copy ·  → 0
+password of 20 letters
+gone after 30 s: True
+pressed Eject Stick Test · Eject Stick Test → 0
+ejected: False
+listening at ['52741', '51865']
+without the word: 403
+without the word: 404
+68  -100,0,1800,620 27
+101 Phone 520,215,560,352 0
+dns now: There aren't any DNS Servers set on Ethernet.
+tiles | 70 answers, half within 0 ms, 95% within 28 ms, longest 46 ms, over 100 ms: 0 (0.0 s in all), no answer: 0
+caps lock after quitting: ( )
+app says: 
+== film13
+running True
+seven modules | 78 answers, half within 0 ms, 95% within 83 ms, longest 145 ms, over 100 ms: 3 (0.4 s in all), no answer: 0
+== clicked
+build 76 cores 3 load (5.41552734375, 16.76611328125, 15.32666015625)
+running True
+size: 
+in front: NotchIsland
+over NotchIsland  layer 27 alpha 1 (-100.0, 0.0, 1800.0, 620.0)
+   over Dock Dock layer 20 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over NotchIsland NotchIsland Settings layer 0 alpha 1 (300.0, 40.0, 900.0, 860.0)
+   over Safari Start Page layer 0 alpha 1 (138.0, 106.0, 1324.0, 940.0)
+   over TextEdit Untitled 2 layer 0 alpha 1 (40.0, 60.0, 500.0, 400.0)
+   over TextEdit Untitled layer 0 alpha 1 (165.0, 86.0, 603.0, 505.0)
+   over Finder  layer -2147483603 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over Dock Wallpaper- layer -2147483624 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over Window Server Display 1 Backstop layer -2147483626 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+ 16.5 just opened, one down → Permissions | the keyboard is with: AXWindow · AXStandardWindow · NotchIsland Settings (300.0, 40.0, 900.0, 860.0)
+ 17.9 18 rows []
+ 20.3 General            longest   769 ms | page General
+ 22.9 Paper & Breaks     longest   873 ms | page Paper & Breaks
+ 27.8 Desk Display       longest   772 ms | page Desk Display
+ 29.8 Lock Screen        longest   180 ms | page Lock Screen
+ 31.8 Code & Jobs        longest   192 ms | page Code & Jobs
+ 33.7 Window Snap        longest    52 ms | page Window Snap
+ 35.7 Capture & Camera   longest   317 ms | page Capture & Camera
+ 37.6 Voice & Shortcuts  longest   439 ms | page Voice & Shortcuts
+ 39.6 Time & Weather     longest   192 ms | page Time & Weather
+ 41.6 Clipboard          longest   151 ms | page Clipboard
+ 44.5 Files & Convert    longest   463 ms | page Files & Convert
+ 46.5 Music              longest   191 ms | page Music
+ 48.5 Mouse & Keys       longest   307 ms | page Mouse & Keys
+ 50.4 Live Activities    longest   444 ms | page Live Activities
+ 52.4 Modules            longest   613 ms | page Modules
+ 54.5 Look               longest   382 ms | page Look
+ 56.4 Permissions        longest   130 ms | page Permissions
+ 58.2 Overview           longest    36 ms | page Overview
+wrong pages: []
+ 63.8 Look → Look
+ 69.4 General → General
+ 74.6 Clipboard → Clipboard
+ 80.6 quickly ['Look', 'Modules', 'Live Activities', 'Mouse & Keys', 'Music'] → Music
+ 86.2 quickly ['General', 'Desk Display', 'Lock Screen', 'Clipboard'] → Clipboard
+ 91.0 quickly ['Lock Screen', 'Desk Display'] → Desk Display
+the keyboard is with: AXOutline · Sidebar (308.0, 128.0, 214.0, 764.0)
+100.8 nine times down → Time & Weather | the keyboard is with: AXOutline · Sidebar (308.0, 128.0, 214.0, 764.0)
+107.4 four up → Mouse & Keys
+rows movement 0 at 0.80: 0.27 s, 4 frames, 15 a second, longest gap 100 ms
+rows movement 1 at 1.65: 0.22 s, 4 frames, 18 a second, longest gap 88 ms
+rows movement 2 at 3.80: 0.28 s, 6 frames, 21 a second, longest gap 117 ms
+rows movement 3 at 5.53: 0.32 s, 5 frames, 16 a second, longest gap 200 ms
+pressed About ·  → 0
+125.5 tab About → General
+pressed General ·  → 0
+128.6 tab General → General
+133.3 ⌘F teleprompter → Capture & Camera
