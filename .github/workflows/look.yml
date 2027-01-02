@@ -1,0 +1,23 @@
+name: look
+on: { push: { branches: [probe] } }
+permissions: { contents: write }
+concurrency: { group: probe, cancel-in-progress: true }
+jobs:
+  look:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: bash ci/prepare.sh; ./mouse bigscreen | tail -1; ./mouse wallpaper
+      - name: Tour
+        run: |
+          set +e; mkdir -p /tmp/old
+          for p in calm13 works13 film13 clicked; do echo "== $p"; python3 -u ci/tour.py $p; done 2>&1 | tee shots/run.txt
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i notch && cp ~/Library/Logs/DiagnosticReports/NotchIsland* shots/ || true
+      - name: Bring it back
+        if: always()
+        run: |
+          cd shots; rm -f *.mov; for f in *.png; do sips -s format jpeg -s formatOptions 84 "$f" --out "${f%.png}.jpg" >/dev/null & done; wait; rm -f *.png
+          git init -q -b probe-${{ matrix.os }} && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm shots && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" probe-${{ matrix.os }}
