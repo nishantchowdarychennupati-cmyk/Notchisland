@@ -1,0 +1,80 @@
+== tools13
+running True
+macOS asked: pressed Allow ·  → 0
+Measure        pressed Measure · Measure on the Screen: Distances and sizes | alive True | windows 0 → 1
+Long Shot      pressed Long Shot · Scrolling Screenshot: Scroll, and everyt | alive True | windows 0 → 1
+Which Font     pressed Which Font · Which Font Is This?: Point at words on  | alive True | windows 0 → 1
+Colours        pressed Colours · Colours & Contrast: Your palettes, and whe | alive True | windows 0 → 1
+Float Window   pressed Float Window · Float the Front Window: A live copy o | alive True | windows 0 → 1
+Camera Bubble  pressed Camera Bubble · Camera Bubble: Your face in a corner | alive True | windows 1 → 2
+Show Keys      pressed Show Keys · Show Keys and Clicks: For demonstrations | alive True | windows 1 → 1
+Dim Others     pressed Dim Others · Dim Everything Else: Only the window yo | alive True | windows 1 → 2
+Trim Film      pressed Trim Film · Trim a Film or Make a GIF: Your latest r | alive True | windows 1 → 2
+Zoom Clicks    pressed Zoom Clicks · Zoom In on Clicks: Your latest recordi | alive True | windows 1 → 1
+memory 157 MB
+after all tools uses 2.1% of a core at rest
+app says: 
+== mend13
+running True
+pressed Copy ·  → 0
+checksum right: True
+floating: 109		-100,0,1800,620	27
+126	prepare.sh	968,54,608,397	3
+with a floating window uses 2.0% of a core at rest
+after closing it: 109		-100,0,1800,620	27
+after closing it uses 0.1% of a core at rest
+pressed Eject Stick Test · Eject Stick Test → 0
+ejected: 10.8 s after 10.8 s
+pressed Eject Stick Test · Eject Stick Test → 0
+ejected: 0.1 s after 0.1 s
+app says: 
+== clicked
+build 76 cores 3 load (15.38330078125, 21.00390625, 12.5751953125)
+running True
+size: 
+in front: NotchIsland
+over NotchIsland  layer 27 alpha 1 (300.0, 40.0, 1800.0, 620.0)
+   over Dock Dock layer 20 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over NotchIsland NotchIsland Settings layer 0 alpha 1 (320.0, 103.0, 960.0, 800.0)
+   over TextEdit prepare.sh layer 0 alpha 1 (165.0, 86.0, 673.0, 439.0)
+   over Finder  layer -2147483603 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over Dock Wallpaper- layer -2147483624 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over Window Server Display 1 Backstop layer -2147483626 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+ 13.4 just opened, one down → Permissions | the keyboard is with: AXWindow · AXStandardWindow · NotchIsland Settings (320.0, 103.0, 960.0, 800.0)
+ 15.8 18 rows []
+ 17.6 General            longest   186 ms | page Permissions
+ 19.6 Paper & Breaks     longest     9 ms | page Permissions
+ 23.8 Desk Display       longest   575 ms | page Desk Display
+ 26.0 Lock Screen        longest   234 ms | page Lock Screen
+ 27.8 Code & Jobs        longest   142 ms | page Code & Jobs
+ 29.9 Window Snap        longest    64 ms | page Window Snap
+ 32.0 Capture & Camera   longest   367 ms | page Capture & Camera
+ 34.1 Voice & Shortcuts  longest   453 ms | page Voice & Shortcuts
+ 36.0 Time & Weather     longest   228 ms | page Time & Weather
+ 37.9 Clipboard          longest   126 ms | page Clipboard
+ 40.6 Files & Convert    longest   393 ms | page Files & Convert
+ 42.4 Music              longest   112 ms | page Music
+ 44.3 Mouse & Keys       longest   145 ms | page Mouse & Keys
+ 46.4 Live Activities    longest   562 ms | page Live Activities
+ 49.3 Modules            longest  1248 ms | page Modules
+ 51.5 Look               longest   613 ms | page Look
+ 53.4 Permissions        longest    96 ms | page Permissions
+ 55.4 Overview           longest   103 ms | page Overview
+wrong pages: [('General', 'Permissions'), ('Paper & Breaks', 'Permissions')]
+ 60.9 Look → Look
+ 65.9 General → Look
+ 70.9 Clipboard → Look
+ 76.6 quickly ['Look', 'Modules', 'Live Activities', 'Mouse & Keys', 'Music'] → Music
+ 82.2 quickly ['General', 'Desk Display', 'Lock Screen', 'Clipboard'] → Clipboard
+ 86.6 quickly ['Lock Screen', 'Desk Display'] → Desk Display
+the keyboard is with: AXOutline · Sidebar (328.0, 191.0, 214.0, 704.0)
+ 96.3 nine times down → Time & Weather | the keyboard is with: AXOutline · Sidebar (328.0, 191.0, 214.0, 704.0)
+102.0 four up → Mouse & Keys
+rows movement 0 at 0.68: 0.36 s, 5 frames, 14 a second, longest gap 117 ms
+rows movement 1 at 3.76: 0.30 s, 7 frames, 23 a second, longest gap 67 ms
+rows movement 2 at 5.31: 0.23 s, 10 frames, 43 a second, longest gap 100 ms
+none: ^About$
+119.4 tab About → Desk Display
+none: ^General$
+122.8 tab General → Desk Display
+128.2 ⌘F teleprompter → Desk Display
