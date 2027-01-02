@@ -2040,6 +2040,12 @@ FULL=dict(homeAddress='127.0.0.1:8123',homeFavourites=['switch.coffee'],projects
     habits=[dict(id=U(1),name='Water',symbol='drop.fill',goal=8,days={DAY:5}),dict(id=U(2),name='Stretch',symbol='figure.flexibility',goal=3,days={DAY:3}),dict(id=U(3),name='Read',symbol='book.fill',goal=1,days={})],
     workspaces=[dict(id=U(4),name='Writing',symbol='book.fill',places=[dict(app='com.apple.TextEdit',title='',frame=[[40,60],[500,400]],screen=[[0,0],[W,H]])],apps=['com.apple.Safari'],shortcut='',output='',input='',hidesOthers=True),
                 dict(id=U(5),name='Calls & Planning',symbol='video.fill',places=[],apps=['com.apple.FaceTime','com.apple.iCal','com.apple.Notes','com.apple.Safari','com.apple.reminders','com.apple.mail','com.apple.Music'],shortcut='',output='',input='',hidesOthers=False)])
+def side(name):
+    # (Some modules have the same name as a page: the one in the side menu is below the row of modules.)
+    for l in ui('list').splitlines():
+        r=l.split('\t'); m=re.match(r'(-?\d+),(-?\d+) ',r[-2]) if len(r)>6 else None
+        if m and r[3]==name and int(m.group(2))>36: return ui('press',r[0])
+    return 'none: '+name
 def errors13():
     say('app says:',run('sh','-c','tail -n 12 shots/app.txt')[-900:])
 if part in ('pages13','pages13b'):
@@ -2050,7 +2056,7 @@ if part in ('pages13','pages13b'):
             url('notchisland://open?tab='+tab); time.sleep(2.2 if tab in ('news','house') else 1.1)
             sides=dict(tools=['Screen','Text','Files','Displays','Network'],passwords=['New One','Vault','Codes'],news=['Markets','News'],habits=['Hours','Habits']).get(tab,[''])
             for s in sides:
-                if s: r=ui('press','^%s$'%s); time.sleep(3 if s in ('Network','Markets') else .9); 'pressed' in r or say('no',s,'in',tab,r[:80])
+                if s: r=side(s); time.sleep(3 if s in ('Network','Markets') else .9); 'pressed' in r or say('no',s,'in',tab,r[:80])
                 shot('p%d-%s-%s'%(w,tab,s.replace(' ','')),BOX)
         url('notchisland://open?tab=system'); time.sleep(.8); ui('press','^Equaliser$'); time.sleep(.8); shot('p%d-equaliser'%w,BOX)
         url('notchisland://modules'); time.sleep(1); shot('p%d-modules'%w,BOX); url('notchisland://close'); time.sleep(.6); say('pages at',w,h,'| memory',mem(),'MB')
@@ -2062,8 +2068,8 @@ if part in ('tools13','tools13b'):
     box13(**FULL); start(shelfItems=[os.path.abspath('ci/picture.png')]); run('open','-a','TextEdit','ci/prepare.sh'); time.sleep(2)
     subprocess.run('pbcopy',input='# Title\n\nSome **bold** words',text=True); time.sleep(1); subprocess.run('pbcopy',input='# Title\n\nSome bold words, changed',text=True); time.sleep(1)
     def press(page,name,keep=False):
-        before=run('./ui','windows',pid()).count('\n'); url('notchisland://open?tab=tools'); time.sleep(1); ui('press','^%s$'%page); time.sleep(.6); r=ui('press','^%s$'%name); time.sleep(2.2); alive=bool(pid())
-        shot('t-'+name.replace(' ','')); say('%-14s %s | alive %s | windows %d → %d'%(name,r[:60].replace('\n',' '),alive,before,run('./ui','windows',pid()).count('\n')))
+        before=run('./ui','windows',pid()).count('\n'); url('notchisland://open?tab=tools'); time.sleep(1); side(page); time.sleep(.6); r=ui('press','^%s$'%name); time.sleep(2.2); alive=bool(pid())
+        answer(); shot('t-'+name.replace(' ','')); say('%-14s %s | alive %s | windows %d → %d'%(name,r[:60].replace('\n',' '),alive,before,run('./ui','windows',pid()).count('\n')))
         if not alive: run('open','-a',APP); time.sleep(4); return
         if keep: url('notchisland://open?tab=tools'); time.sleep(.9); ui('press','^%s$'%name); time.sleep(.6)
         for i in range(2): mouse('escape'); time.sleep(.25)
@@ -2081,26 +2087,26 @@ if part=='works13':
     # Lights
     url('notchisland://open?tab=house'); time.sleep(2.5); say(ui('press','Kitchen')[:60]); time.sleep(.8); say(ui('press','Film Night')[:60]); time.sleep(.8); say('the house heard:',Home.asked)
     # Habits and hours
-    url('notchisland://open?tab=habits'); time.sleep(1); ui('press','^Habits$'); time.sleep(.5); say(ui('press','^Read')[:60]); time.sleep(.6); ui('press','^Hours$'); time.sleep(.6); say(ui('press','Start the clock')[:60]); time.sleep(2.2); shot('w-hours',TOP)
+    url('notchisland://open?tab=habits'); time.sleep(1); side('Habits'); time.sleep(.5); say(ui('press','^Read')[:60]); time.sleep(.6); side('Hours'); time.sleep(.6); say(ui('press','Start the clock')[:60]); time.sleep(2.2); shot('w-hours',TOP)
     # Workspaces
     url('notchisland://open?tab=workspaces'); time.sleep(1); say(ui('press','Writing')[:60]); time.sleep(5); shot('w-workspace'); say('windows of TextEdit:',run('./ui','windows',run('pgrep','-x','TextEdit').split('\n')[0])[:200])
     # Secrets aren't kept
     subprocess.run('pbcopy',input='4111 1111 1111 1111',text=True); time.sleep(1.5); subprocess.run('pbcopy',input='just words',text=True); time.sleep(1.5); url('notchisland://open?tab=clipboard'); time.sleep(1); say('card kept:','4111' in ui('list'),'| words kept:','just words' in ui('list'))
     # New password
-    url('notchisland://open?tab=passwords'); time.sleep(.9); ui('press','^New One$'); time.sleep(.6); say(ui('press','^Copy$')[:50]); time.sleep(.5); p=run('pbpaste'); say('password of',len(p),'letters'); time.sleep(31); say('gone after 30 s:',run('pbpaste')=='')
+    url('notchisland://open?tab=passwords'); time.sleep(.9); side('New One'); time.sleep(.6); say(ui('press','^Copy$')[:50]); time.sleep(.5); p=run('pbpaste'); say('password of',len(p),'letters'); time.sleep(31); say('gone after 30 s:',run('pbpaste')=='')
     # A drive
-    run('hdiutil','create','-size','20m','-fs','HFS+','-volname','Stick Test','shots/stick.dmg',t=60); run('hdiutil','attach','shots/stick.dmg',t=60); url('notchisland://open?tab=tools'); time.sleep(1); ui('press','^Displays$'); time.sleep(2); shot('w-drive',TOP); say(ui('press','^Eject Stick Test')[:60]); time.sleep(4); say('ejected:',not os.path.exists('/Volumes/Stick Test')); run('rm','shots/stick.dmg')
+    run('hdiutil','create','-size','20m','-fs','HFS+','-volname','Stick Test','shots/stick.dmg',t=60); run('hdiutil','attach','shots/stick.dmg',t=60); url('notchisland://open?tab=tools'); time.sleep(1); side('Displays'); time.sleep(2); shot('w-drive',TOP); say(ui('press','^Eject Stick Test')[:60]); time.sleep(4); say('ejected:',not os.path.exists('/Volumes/Stick Test')); run('rm','shots/stick.dmg')
     # The phone's page
-    url('notchisland://open?tab=tools'); time.sleep(.9); ui('press','^Files$'); time.sleep(.6); ui('press','^Phone$'); time.sleep(2.5); window('w-phone')
+    url('notchisland://open?tab=tools'); time.sleep(.9); side('Files'); time.sleep(.6); ui('press','^Phone$'); time.sleep(2.5); window('w-phone')
     ports=[l.split(':')[-1].split()[0] for l in run('lsof','-nP','-iTCP','-sTCP:LISTEN','-a','-p',pid()).splitlines() if 'LISTEN' in l]; say('listening at',ports)
     for q in ports: say('without the word:',run('curl','-s','-m','4','-o','/dev/null','-w','%{http_code}','http://127.0.0.1:%s/'%q))
     say(ui('windows').replace('\t',' ')[:200])
     # DNS
-    url('notchisland://open?tab=tools'); time.sleep(.9); ui('press','^Network$'); time.sleep(5); shot('w-network',TOP); say('dns now:',run('networksetup','-getdnsservers','Ethernet')[:80])
+    url('notchisland://open?tab=tools'); time.sleep(.9); side('Network'); time.sleep(5); shot('w-network',TOP); say('dns now:',run('networksetup','-getdnsservers','Ethernet')[:80])
     for r in ('tree',): pass
-    busy('tiles',lambda:[(ui('press','^Screen$'),time.sleep(.3),ui('press','^Text$'),time.sleep(.3),ui('press','^Files$')) for i in range(2)],4)
+    busy('tiles',lambda:[(side('Screen'),time.sleep(.3),side('Text'),time.sleep(.3),side('Files')) for i in range(2)],4)
     quit(); time.sleep(1); say('caps lock after quitting:',run('hidutil','property','--get','UserKeyMapping')[:120].replace('\n',' ')); errors13()
 if part=='film13':
     house(); box13(**FULL); start(); away(); url('notchisland://open?tab=tools'); time.sleep(1.5)
-    film('pages',6,lambda:[(ui('press','^%s$'%s),time.sleep(.7)) for s in ('Text','Files','Displays','Screen')]); strip('pages',nth=[0,1],count=15)
+    film('pages',6,lambda:[(side(s),time.sleep(.7)) for s in ('Text','Files','Displays','Screen')]); strip('pages',nth=[0,1],count=15)
     url('notchisland://open?tab=news'); time.sleep(3); film('swap',5,lambda:[(url('notchisland://open?tab='+t),time.sleep(.8)) for t in ('habits','workspaces','house','tools')]); strip('swap',nth=[0,1,2],count=15)

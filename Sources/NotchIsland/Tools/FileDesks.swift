@@ -14,6 +14,7 @@ enum RenameDesk {
         ToolWindow.show("rename", "Rename \(chosen.count == 1 ? "a File" : "\(chosen.count) Files")", NSSize(width: 720, height: 520)) { RenameView(files: chosen) }
     }
     static func ask(_ button: String, folders: Bool, many: Bool = true) -> [URL] {
+        if Toolbox.shared.model?.isPinned == false { Toolbox.shared.model?.close() }
         let panel = NSOpenPanel()
         (panel.allowsMultipleSelection, panel.canChooseDirectories, panel.canChooseFiles, panel.prompt) = (many, folders, !folders, button)
         NSApp.activate(ignoringOtherApps: true)

@@ -7,6 +7,8 @@ enum ToolWindow {
     private static var open: [String: EditorWindow] = [:]
 
     static func show<Content: View>(_ id: String, _ title: String, _ size: NSSize, min: NSSize? = nil, onEnd: @escaping () -> Void = {}, @ViewBuilder _ content: () -> Content) {
+        // (The island would hang over its upper edge.)
+        if Toolbox.shared.model?.isPinned == false { Toolbox.shared.model?.close() }
         if let window = open[id] { return Front.show(window) }
         let window = EditorWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = title
@@ -121,7 +123,7 @@ enum TextDesk {
             let whole = text ?? "", board = whole.isEmpty ? NSPasteboard.general.string(forType: .string) ?? "" : whole
             guard !board.isEmpty else { return Toolbox.shared.say("text.cursor", "Select some text first") }
             let stats = TextSense.stats(board)
-            var more = ["\(stats.sentences) sentences", "\(stats.lines) lines"]
+            var more = [stats.sentences == 1 ? "1 sentence" : "\(stats.sentences) sentences", stats.lines == 1 ? "1 line" : "\(stats.lines) lines"]
             if let verdict = stats.verdict, let grade = stats.grade { more.append("\(verdict), US grade \(Int(grade.rounded()))") }
             Toolbox.shared.card("stats", "textformat.123", .teal, stats.short, more.joined(separator: " · ") + (whole.isEmpty ? " (clipboard)" : ""), for: 9)
         }
@@ -193,7 +195,7 @@ private struct DifferenceView: View {
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.background))
             }
             HStack {
-                Text(pieces.allSatisfy { $0.kind == .same } ? "The two are the same" : "\(count(.new)) words added, \(count(.gone)) removed").foregroundStyle(.secondary)
+                Text(pieces.allSatisfy { $0.kind == .same } ? "The two are the same" : "Added: \(count(.new)) · Removed: \(count(.gone))").foregroundStyle(.secondary)
                 Spacer()
                 Button("Swap") { (old, new) = (new, old); look() }
                 Button(edits ? "Compare" : "Edit Both") { edits.toggle(); if !edits { look() } }

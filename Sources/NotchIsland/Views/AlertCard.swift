@@ -106,7 +106,7 @@ struct IslandToast: View {
             .padding(.leading, 14)
             .padding(.trailing, hasButtons ? 5 : 14)
             .padding(.vertical, hasButtons ? 5 : 8)
-            .frame(maxWidth: hasButtons ? 560 : 380)
+            .frame(maxWidth: hasButtons ? 560 : 440)
             .fixedSize(horizontal: true, vertical: false)
             .background(ToastSurface())
             .foregroundStyle(.white)

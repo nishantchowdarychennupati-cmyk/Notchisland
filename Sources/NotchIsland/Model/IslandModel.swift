@@ -91,6 +91,9 @@ enum Peek: Equatable {
         }
     }
 
+    /// How long a few words are beside the notch.
+    static func width(of text: String) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11, weight: .semibold)]).width) }
+
     /// Width added on each side of the notch.
     var side: CGFloat {
         switch self {
@@ -98,7 +101,7 @@ enum Peek: Equatable {
         case .device, .track: return 116
         case .notification: return 150
         case .agent, .review, .notice: return 120
-        case .info: return 108
+        case .info(_, let text): return min(max(108, Self.width(of: text) + 20), 168)
         case .score: return 110
         case .shortcut, .pomodoro, .downloaded: return 100
         case .focus: return 92

@@ -464,10 +464,8 @@ final class FloatingCopy: NSObject, SCStreamOutput, SCStreamDelegate {
                 let stream = SCStream(filter: filter, configuration: setup, delegate: self)
                 try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
                 try await stream.startCapture()
-                await MainActor.run {
-                    self.stream = stream
-                    self.panel.fade()
-                }
+                // (It comes with its first picture, never as a black box.)
+                await MainActor.run { self.stream = stream }
             } catch {
                 await MainActor.run { Toolbox.shared.say("exclamationmark.triangle.fill", "That window can’t be shown twice"); self.close() }
             }
@@ -545,7 +543,11 @@ private final class FloatingPanel: NSPanel {
         view.closer = closer
     }
     override var canBecomeKey: Bool { false }
-    func show(_ surface: IOSurfaceRef) { picture.contents = surface }
+    func show(_ surface: IOSurfaceRef) {
+        let isFirst = picture.contents == nil
+        picture.contents = surface
+        if isFirst { fade() }
+    }
     func fade() { alphaValue = 0; orderFrontRegardless(); NSAnimationContext.runAnimationGroup { $0.duration = 0.2; animator().alphaValue = 1 } }
     func fadeOut() { NSAnimationContext.runAnimationGroup({ $0.duration = 0.16; animator().alphaValue = 0 }) { self.orderOut(nil) } }
     @objc func shut() { onClose() }

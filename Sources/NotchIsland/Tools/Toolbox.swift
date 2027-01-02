@@ -194,7 +194,15 @@ final class Toolbox: ObservableObject {
 
     // MARK: Small helpers
 
-    func say(_ symbol: String, _ text: String, for seconds: TimeInterval = 2.4) { DispatchQueue.main.async { self.model?.showPeek(.info(symbol: symbol, text: text), for: seconds) } }
+    /// A few words beside the notch. What's too long for there drops down as a card, so that nothing ends in dots.
+    func say(_ symbol: String, _ text: String, for seconds: TimeInterval = 2.4) {
+        DispatchQueue.main.async {
+            guard let model = self.model else { return }
+            guard !model.isOpen, Peek.width(of: text) > 124 else { return model.showPeek(.info(symbol: symbol, text: text), for: seconds) }
+            let parts = text.components(separatedBy: ". ")
+            model.notify(Notice(id: "said", symbol: symbol, color: symbol.hasPrefix("exclamation") ? .orange : .cyan, title: parts[0], detail: parts.dropFirst().joined(separator: ". ")), for: max(seconds, 3.2))
+        }
+    }
 
     /// A card that stays a while, with its buttons.
     func card(_ id: String, _ symbol: String, _ color: Color, _ title: String, _ detail: String = "", _ choices: [String] = [], files: [URL] = [], for seconds: TimeInterval = 8, act: ((Int?) -> Void)? = nil) {
