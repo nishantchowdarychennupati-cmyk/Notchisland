@@ -341,7 +341,10 @@ final class ScreenCaptureService: NSObject, ObservableObject {
         isRecording = true
         recordingStartedAt = Date()
         recordingURL = url
+        ZoomDesk.begin(recordedPlace)
     }
+    /// What's in the film, counted from the top left of the first screen.
+    private var recordedPlace: CGRect?
 
     private func didFinishRecording(_ url: URL, error: Error?) {
         isRecording = false
@@ -357,6 +360,7 @@ final class ScreenCaptureService: NSObject, ObservableObject {
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
             if FileManager.default.fileExists(atPath: url.path) && size > 0 {
                 self.onCaptured?(url, true)
+                ZoomDesk.end(url, makes: Toolbox.shared.s.zoomsFilms)
                 if self.prefs.captureOpenAfter { Front.open(url) }
             } else if error != nil {
                 self.onMessage?("exclamationmark.triangle.fill", "Recording failed")
@@ -439,6 +443,7 @@ final class ScreenCaptureService: NSObject, ObservableObject {
 
     @available(macOS 15.0, *)
     private func beginModern(filter: SCContentFilter, sourceRect: CGRect?) {
+        recordedPlace = sourceRect.map { $0.offsetBy(dx: filter.contentRect.minX, dy: filter.contentRect.minY) } ?? filter.contentRect
         let url = newRecordingURL()
         let options = StreamRecorder.Options(
             fps: max(prefs.recFPS, 15),
@@ -472,6 +477,7 @@ final class ScreenCaptureService: NSObject, ObservableObject {
 
     private func beginLegacy(rect: NSRect?, screen: NSScreen?) {
         let url = newRecordingURL()
+        recordedPlace = nil
         var args = ["-v"]
         if prefs.screenRecordClicks { args.append("-k") }
         if prefs.screenRecordAudio { args.append("-g") }

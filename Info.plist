@@ -16,7 +16,7 @@
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSAppleEventsUsageDescription</key>
-    <string>NotchIsland shows the current track from Music and Spotify and lets you control playback from the notch. With Finder it moves apps you uninstall to the Trash.</string>
+    <string>NotchIsland shows the current track from Music and Spotify and lets you control playback from the notch. With Mail it lists what's unread, and with Notes it saves what was said in a meeting. With Finder it moves apps you uninstall to the Trash.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
     <string>NotchIsland shows your next calendar event in the notch.</string>
     <key>NSCalendarsUsageDescription</key>
@@ -40,9 +40,34 @@
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>NotchIsland lists your paired devices so you can connect them from the notch, and can switch Bluetooth on and off.</string>
     <key>NSAudioCaptureUsageDescription</key>
-    <string>NotchIsland listens to what your Mac is playing so the visualizer moves with the song, and to change the volume of single apps. Nothing is recorded or saved.</string>
+    <string>NotchIsland listens to what your Mac is playing so the visualizer moves with the song, to change the volume of single apps and the equaliser, and to write captions. Only when you have a meeting written down is the sound kept, until that's done.</string>
     <key>NSCameraUseContinuityCameraDeviceType</key>
     <true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>NotchIsland switches the lights and plugs you've set up, and sends files to and from your phone, over your own network.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+        <key>NSExceptionDomains</key>
+        <dict>
+            <key>10.0.0.0/8</key>
+            <dict>
+                <key>NSExceptionAllowsInsecureHTTPLoads</key>
+                <true/>
+            </dict>
+            <key>172.16.0.0/12</key>
+            <dict>
+                <key>NSExceptionAllowsInsecureHTTPLoads</key>
+                <true/>
+            </dict>
+            <key>192.168.0.0/16</key>
+            <dict>
+                <key>NSExceptionAllowsInsecureHTTPLoads</key>
+                <true/>
+            </dict>
+        </dict>
+    </dict>
     <key>NSCameraUsageDescription</key>
     <string>The Camera tab and camera window show your camera and take photos and videos. The camera only runs while they're open or while recording, or if you turn on the posture watch, which looks at pictures on this Mac and keeps none.</string>
     <key>NSMicrophoneUsageDescription</key>

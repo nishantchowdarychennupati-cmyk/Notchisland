@@ -140,7 +140,7 @@ enum FontFinder {
             hex = String(format: "#%02X%02X%02X", Int((colour.redComponent * 255).rounded()), Int((colour.greenComponent * 255).rounded()), Int((colour.blueComponent * 255).rounded()))
         }
         let whole = [name, size, hex].filter { !$0.isEmpty }.joined(separator: " · ")
-        Toolbox.shared.card("font", "textformat", .indigo, name, [size, hex].filter { !$0.isEmpty }.joined(separator: " · "), ["Copy"], for: 12) { if $0 == 0 { Toolbox.shared.model?.clipboard.copyText(whole) } }
+        Toolbox.shared.card("font", "textformat", .indigo, name, [size, hex].filter { !$0.isEmpty }.joined(separator: " · "), ["Copy"], for: 12) { if $0 == 0 { ToolWindow.copy(whole) } }
         return true
     }
     private static func nothing() { Toolbox.shared.say("textformat", "That app doesn’t say which font it uses", for: 3) }

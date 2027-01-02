@@ -21,7 +21,8 @@ enum ToolWindow {
         window.present()
     }
     static func close(_ id: String) { open[id]?.close() }
-    static func copy(_ text: String) { Toolbox.shared.model?.clipboard.copyText(text) }
+    /// (Never pasted as well, whatever the settings say: nobody is writing in another app right now.)
+    static func copy(_ text: String) { if let clipboard = Toolbox.shared.model?.clipboard { clipboard.withoutPasting { clipboard.copyText(text) } } }
 }
 
 // MARK: - Writing tools for what's selected

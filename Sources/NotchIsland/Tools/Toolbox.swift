@@ -18,6 +18,7 @@ struct ToolSettings: Codable, Equatable {
     var showsKeys = false
     var showsAllKeys = false
     var showsClicks = true
+    var zoomsFilms = false
     var dims = false
     var dimLevel = 0.45
     var palettes = [Palette(name: "Mine", colours: [])]
@@ -51,7 +52,6 @@ struct ToolSettings: Codable, Equatable {
     // News, home and habits
     var feeds = ["https://hnrss.org/frontpage", "https://feeds.bbci.co.uk/news/world/rss.xml"]
     var quotes = ["AAPL", "^GSPC", "BTC-USD", "EURUSD=X"]
-    var tickerInNotch = false
     var homeAddress = ""
     var hueAddress = ""
     var homeFavourites: [String] = []
@@ -62,6 +62,8 @@ struct ToolSettings: Codable, Equatable {
     var recipe = PasswordRecipe()
     var pet = false
     var petKind = "cat"
+    /// Minutes until the vault locks itself. 0: only with the Mac.
+    var vaultMinutes = 10
 }
 
 struct Palette: Codable, Equatable, Identifiable {
