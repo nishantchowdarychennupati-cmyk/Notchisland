@@ -2114,7 +2114,7 @@ if part=='mend13':
     tool('Files','Free Up Space'); time.sleep(2); mouse('key',5,'ms'); time.sleep(1.2); subprocess.run('pbcopy',input=d,text=True); mouse('key',9,'m'); time.sleep(.6); mouse('key',36); time.sleep(1.2); mouse('key',36); time.sleep(4); shot('m-twins'); errors13()
 if part=='works13':
     house(); sets=dict(FULL,expands=True,snippets=[dict(id=U(8),trigger=';hi',text='Hello from {date}{cursor}!')],hyperKey=True,logsSensors=True); box13(**sets); start()
-    def text(): return run('osascript','-e','tell application "TextEdit" to get text of document 1')
+    def text(): return run('osascript','-e','tell application "TextEdit" to get text of documents')
     run('osascript','-e','tell application "TextEdit" to make new document',t=40); run('osascript','-e','tell application "TextEdit" to activate'); time.sleep(1.5)
     mouse('type',';'); mouse('type','h'); mouse('type','i'); time.sleep(1.2); mouse('type','X'); time.sleep(.4); say('text shortcut:',repr(text()))
     say('caps lock is now:',run('hidutil','property','--get','UserKeyMapping')[:200].replace('\n',' '))

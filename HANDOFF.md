@@ -215,6 +215,6 @@ The source also comes as text files, one for each part:
 | `05-services.txt` | Music, calendar, clipboard, capture, sound, system, everything that talks to macOS or the internet | 13,378 |
 | `10-tools.txt` | The tools of 13 | 5,127 |
 | `06-converter.txt` | Formats, pictures, PDFs, documents, films, MP3, speech, archives, fonts | 8,456 |
-| `07-settings.txt` | The settings window | 4,294 |
+| `07-settings.txt` | The settings window | 4,298 |
 | `08-desk.txt` | Desk display, widgets, record rooms, paper, breaks, jobs | 6,917 |
-| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 3,041 |
+| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 3,075 |
