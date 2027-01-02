@@ -23,6 +23,8 @@ P
               ;;
     search)   cp $S/Model/{SearchThinking,QuickThinking}.swift $2/;;
     apps)     cp $S/Model/{HeldKey,MenuKeys,Leftovers,InstallRules,NameLines}.swift $2/;;
+    tools)    for f in OneTimeCodes Passphrases SecretText TextSense RenameRules SnippetBook FeedParser Seams Contrast Equaliser HoursLog CloudPlace MeetingNotes ZoomPath; do
+                sed 's/^import Foundation$/import Foundation\n#if canImport(FoundationXML)\nimport FoundationXML\n#endif/' $S/Model/$f.swift > $2/$f.swift; done;;
     marks)    for f in Marks PhotoEdits; do sed 's/^import CoreGraphics$//' $S/Convert/$f.swift > $2/$f.swift; done;;
     claude)   for f in AgentMonitor AgentQuestions; do plain $S/Services/$f.swift > $2/$f.swift; done;;
     convert)  for f in Tree TreeYAML TreeTOML DataTable Spreadsheet MiniZip Subtitles Prose ProseMarkdown ProseHTML ProseWord ProseBook ProsePages OfficePage Stretches MP3Encoder MP3Tables; do
@@ -39,7 +41,7 @@ P
   esac; }
 one() {
   local d=$W/$1 log=$W/$1.log; mkdir -p $d/home; cp $HERE/$1/*.swift $d/; prepare $1 $d
-  "$SWIFTC" -swift-version 5 -suppress-warnings $d/*.swift -o $d/run > $log 2>&1 || { grep 'error:' $log | head -5; echo "✗ $1: doesn't compile"; return 1; }
+  "$SWIFTC" -swift-version 5 -suppress-warnings $d/*.swift -o $d/run > $log 2>&1 || { grep 'error' $log | head -5; echo "✗ $1: doesn't compile"; return 1; }
   HOME=$d/home CFFIXED_USER_HOME=$d/home $d/run $d/home > $log 2>&1; local code=$?
   if [ $code = 0 ] && ! grep -q '✗\|failed' $log; then echo "✓ $1: $(tail -1 $log)"; else tail -8 $log; echo "✗ $1"; return 1; fi; }
-P=(); for s in "${@:-words players typing claude progress convert search apps marks}"; do for n in $s; do one $n & P+=($!); done; done; bad=0; for p in "${P[@]}"; do wait $p || bad=1; done; exit $bad
+P=(); for s in "${@:-words players typing claude progress convert search apps marks tools}"; do for n in $s; do one $n & P+=($!); done; done; bad=0; for p in "${P[@]}"; do wait $p || bad=1; done; exit $bad
