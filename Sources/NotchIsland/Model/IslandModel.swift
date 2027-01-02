@@ -1563,8 +1563,8 @@ final class IslandModel: ObservableObject {
         if case .notice(let notice) = peek, notice.isCode {
             return CGSize(width: min(max(notchSize.width + 320, 540), maxOpenWidth), height: notchSize.height + 92)
         }
-        // (One about an app goes on for a while, with two buttons at times: as wide from beginning to end.)
-        if case .notice(let notice) = peek, notice.app != nil || notice.choices.count > 1 {
+        // (One about an app goes on for a while, with two buttons at times: as wide from beginning to end. Long words need the room too.)
+        if case .notice(let notice) = peek, notice.app != nil || notice.choices.count > 1 || notice.detail.count > 80 {
             return CGSize(width: min(max(notchSize.width + 230, 440), maxOpenWidth), height: notchSize.height + 76)
         }
         return CGSize(width: min(max(notchSize.width + 180, 384), maxOpenWidth), height: notchSize.height + 76)

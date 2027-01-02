@@ -124,8 +124,10 @@ enum TextDesk {
             guard !board.isEmpty else { return Toolbox.shared.say("text.cursor", "Select some text first") }
             let stats = TextSense.stats(board)
             var more = [stats.sentences == 1 ? "1 sentence" : "\(stats.sentences) sentences", stats.lines == 1 ? "1 line" : "\(stats.lines) lines"]
-            if let verdict = stats.verdict, let grade = stats.grade { more.append("\(verdict), US grade \(Int(grade.rounded()))") }
-            Toolbox.shared.card("stats", "textformat.123", .teal, stats.short, more.joined(separator: " · ") + (whole.isEmpty ? " (clipboard)" : ""), for: 9)
+            // (Short enough for the card. What a grade means is in the window for synonyms.)
+            if let verdict = stats.verdict { more.append("\(verdict) to read") }
+            if whole.isEmpty { more.append("copied text") }
+            Toolbox.shared.card("stats", "textformat.123", .teal, stats.short, more.joined(separator: " · "), for: 9)
         }
     }
 

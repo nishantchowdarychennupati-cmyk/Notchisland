@@ -436,6 +436,7 @@ final class FloatingCopy: NSObject, SCStreamOutput, SCStreamDelegate {
     var onClose: (() -> Void)?
     private let panel: FloatingPanel
     private var stream: SCStream?
+    private var isClosed = false
     private let queue = DispatchQueue(label: "notchisland.floating", qos: .userInteractive)
 
     init(_ window: FrontWindow.Info) {
@@ -461,11 +462,14 @@ final class FloatingCopy: NSObject, SCStreamOutput, SCStreamDelegate {
                 setup.minimumFrameInterval = CMTime(value: 1, timescale: 30)
                 setup.showsCursor = false
                 setup.queueDepth = 4
+                // A still first, so that it's there at once and never as a black box: a window where nothing moves can be slow to
+                // send its first picture.
+                if let still = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: setup) { await MainActor.run { if !self.isClosed { self.panel.show(still) } } }
                 let stream = SCStream(filter: filter, configuration: setup, delegate: self)
                 try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
                 try await stream.startCapture()
-                // (It comes with its first picture, never as a black box.)
-                await MainActor.run { self.stream = stream }
+                // (It may have been closed meanwhile.)
+                await MainActor.run { if self.isClosed { stream.stopCapture { _ in } } else { self.stream = stream } }
             } catch {
                 await MainActor.run { Toolbox.shared.say("exclamationmark.triangle.fill", "That window can’t be shown twice"); self.close() }
             }
@@ -474,7 +478,7 @@ final class FloatingCopy: NSObject, SCStreamOutput, SCStreamDelegate {
 
     func stream(_ stream: SCStream, didOutputSampleBuffer buffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen, let picture = CMSampleBufferGetImageBuffer(buffer), let surface = CVPixelBufferGetIOSurface(picture)?.takeUnretainedValue() else { return }
-        DispatchQueue.main.async { [weak self] in self?.panel.show(surface) }
+        DispatchQueue.main.async { [weak self] in if let self, !self.isClosed { self.panel.show(surface) } }
     }
 
     /// The window was closed, or you stopped sharing in the menu bar.
@@ -490,6 +494,8 @@ final class FloatingCopy: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func close() {
+        guard !isClosed else { return }
+        isClosed = true
         stream?.stopCapture { _ in }
         stream = nil
         panel.fadeOut()
@@ -543,7 +549,7 @@ private final class FloatingPanel: NSPanel {
         view.closer = closer
     }
     override var canBecomeKey: Bool { false }
-    func show(_ surface: IOSurfaceRef) {
+    func show(_ surface: Any) {
         let isFirst = picture.contents == nil
         picture.contents = surface
         if isFirst { fade() }

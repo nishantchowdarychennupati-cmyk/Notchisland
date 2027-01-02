@@ -37,7 +37,11 @@ final class Drives: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async {
             var stuck: [String] = [], why = ""
             for drive in drives {
-                do { try NSWorkspace.shared.unmountAndEjectDevice(at: drive.id) } catch {
+                do {
+                    // (A drive that has just been plugged in is often still being indexed for a moment.)
+                    for _ in 0..<3 { if (try? NSWorkspace.shared.unmountAndEjectDevice(at: drive.id)) != nil || !FileManager.default.fileExists(atPath: drive.id.path) { break }; Thread.sleep(forTimeInterval: 0.8) }
+                    if FileManager.default.fileExists(atPath: drive.id.path) { try NSWorkspace.shared.unmountAndEjectDevice(at: drive.id) }
+                } catch {
                     // (Another part of the same stick has already taken this one along.)
                     guard FileManager.default.fileExists(atPath: drive.id.path) else { continue }
                     stuck.append(drive.name)

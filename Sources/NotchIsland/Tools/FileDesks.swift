@@ -226,7 +226,10 @@ enum Checksum {
         defer { try? handle.close() }
         var hash = Kind()
         while true {
-            let more: Bool? = autoreleasepool { guard let data = try? handle.read(upToCount: 4 << 20) else { return nil }; if data.isEmpty { return false }; hash.update(data: data); return true }
+            // (At the end of a file there's nothing instead of an empty piece, which isn't a mistake.)
+            let more: Bool? = autoreleasepool {
+                do { guard let data = try handle.read(upToCount: 4 << 20), !data.isEmpty else { return false }; hash.update(data: data); return true } catch { return nil }
+            }
             guard let more else { return nil }
             if !more { break }
         }
