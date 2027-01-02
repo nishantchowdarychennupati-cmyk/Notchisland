@@ -28,19 +28,20 @@ final class AppReach {
     private var readAt = Date.distantPast
 
     /// (Waits until Search has opened: that mustn't stutter.)
-    func start() {
+    /// `always`: also when Search itself isn't to look into other apps.
+    func start(always: Bool = false) {
         let app = Front.app, isSame = app == front
         front = app
         // What was there a moment ago is most likely still right, and gets replaced by what's read now.
         if !isSame || readAt.timeIntervalSinceNow < -60 { (commands, isRead) = ([], false) }
         if readAt.timeIntervalSinceNow < -60 { places = [] }
-        guard OtherApps.areAllowed, Preferences.shared.searchApps else { (commands, places, isRead) = ([], [], true); return }
+        guard OtherApps.areAllowed, always || Preferences.shared.searchApps else { (commands, places, isRead) = ([], [], true); return }
         let mine = turn.with { $0 += 1; return $0 }
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0 != .current && !$0.isTerminated && $0.isFinishedLaunching }
-        queue.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+        queue.asyncAfter(deadline: .now() + (always ? 0 : 0.3)) { [weak self] in
             guard let self, isLatest(mine) else { return }
             var places: [Item] = []
-            for app in apps {
+            for app in always ? [] : apps {
                 guard isLatest(mine) else { return }
                 places += windows(of: app, mine)
             }

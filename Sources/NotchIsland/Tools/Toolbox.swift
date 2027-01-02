@@ -29,8 +29,6 @@ struct ToolSettings: Codable, Equatable {
     /// Keeps this microphone, whatever gets connected. Empty: macOS decides.
     var microphone = ""
     var logsSensors = true
-    var joinCards = true
-    var joinMinutes = 5
     var equaliser = EqualiserSettings()
 
     // Private matters
@@ -39,7 +37,6 @@ struct ToolSettings: Codable, Equatable {
     var forgetsSecrets = true
 
     // Notifications in the notch
-    var closesBanners = false
     var mutedApps: [String] = []
     var people: [String] = []
 
@@ -145,7 +142,6 @@ final class Toolbox: ObservableObject {
     let sensors = SensorLog()
     let veil = SharingVeil()
     let layouts = WindowLayouts()
-    let meetings = MeetingCards()
     let pet = PetKeeper()
 
     func begin(_ model: IslandModel) {
@@ -178,7 +174,6 @@ final class Toolbox: ObservableObject {
         sensors.setOn(s.logsSensors)
         veil.setOn(s.hidesWhileSharing, desktop: s.hidesDesktop)
         layouts.setOn(s.restoresWindows)
-        meetings.setOn(s.joinCards)
         pet.setOn(s.pet)
         EqualiserKeeper.shared.set(s.equaliser)
         model?.objectWillChange.send()
@@ -189,7 +184,6 @@ final class Toolbox: ObservableObject {
         hyper.setOn(false, escape: false)
         talk.setOn(false, key: 0)
         EqualiserKeeper.shared.stop()
-        layouts.saveNow()
     }
 
     // MARK: Small helpers

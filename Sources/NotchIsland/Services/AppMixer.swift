@@ -2,6 +2,7 @@ import AppKit
 import AudioToolbox
 import CoreAudio
 import Foundation
+import os
 
 /// A volume slider for each app that's making sound.
 ///
@@ -24,7 +25,12 @@ final class AppMixer: ObservableObject {
     /// macOS refused (the permission was turned down).
     @Published private(set) var problem: String?
 
-    private var taps: [String: AnyObject] = [:]
+    private var taps: [String: AnyObject] = [:] {
+        didSet {
+            guard #available(macOS 14.2, *) else { return }
+            EqualiserKeeper.shared.leaveOut(taps.values.compactMap { $0 as? VolumeTap }.flatMap(\.objects))
+        }
+    }
     private let queue = DispatchQueue(label: "notchisland.mixer", qos: .userInitiated)
     private var watching = false
     private var visible = false
@@ -181,7 +187,7 @@ final class AppMixer: ObservableObject {
 
 /// Plays one app's sound again at another level, with the original silenced.
 @available(macOS 14.2, *)
-private final class VolumeTap {
+final class VolumeTap {
     /// Read on the audio thread; a plain aligned float, so it's never half-written.
     var gain: Float
     private var current: Float
@@ -189,15 +195,46 @@ private final class VolumeTap {
     private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var deviceID = AudioObjectID(kAudioObjectUnknown)
     private var procID: AudioDeviceIOProcID?
+    /// `objects` are then the ones that are left alone.
+    private let isForAllOthers: Bool
 
-    init(objects: [AudioObjectID], gain: Float) {
+    // The equaliser goes over the sound here, too. Its settings are handed over without ever holding up the audio thread.
+    private static let players = NSHashTable<VolumeTap>.weakObjects()
+    private static let equaliser = Locked(EqualiserSettings())
+    private let next = OSAllocatedUnfairLock<EqualiserSettings?>(initialState: nil)
+    private var engine = EqualiserEngine()
+    private var equalises = false
+    private var rate = 48_000.0
+    private static let most = 8192
+    private let scratch = UnsafeMutablePointer<Float>.allocate(capacity: VolumeTap.most * 2)
+
+    init(objects: [AudioObjectID], gain: Float, isForAllOthers: Bool = false) {
         self.objects = objects
         self.gain = gain
+        self.isForAllOthers = isForAllOthers
         current = 1
+        scratch.initialize(repeating: 0, count: Self.most * 2)
+        let now = Self.equaliser.with { $0 }
+        next.withLock { $0 = now }
+        Self.players.add(self)
+    }
+    deinit { scratch.deallocate() }
+
+    /// (On the main thread.)
+    static func share(_ settings: EqualiserSettings) {
+        equaliser.with { $0 = settings }
+        for player in players.allObjects { player.next.withLock { $0 = settings } }
+    }
+
+    /// NotchIsland as Core Audio sees it: what it plays must never come back in.
+    static func ownProcess() -> AudioObjectID? {
+        var address = AppMixer.property(kAudioHardwarePropertyTranslatePIDToProcessObject), pid = ProcessInfo.processInfo.processIdentifier, id = AudioObjectID(kAudioObjectUnknown), size = UInt32(MemoryLayout<AudioObjectID>.size)
+        let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, UInt32(MemoryLayout<pid_t>.size), &pid, &size, &id)
+        return status == noErr && id != kAudioObjectUnknown ? id : nil
     }
 
     func start() -> Bool {
-        let description = CATapDescription(stereoMixdownOfProcesses: objects)
+        let description = isForAllOthers ? CATapDescription(stereoGlobalTapButExcludeProcesses: objects) : CATapDescription(stereoMixdownOfProcesses: objects)
         description.uuid = UUID()
         description.name = "NotchIsland volume"
         description.isPrivate = true
@@ -219,6 +256,8 @@ private final class VolumeTap {
             kAudioAggregateDeviceTapListKey: [[kAudioSubTapDriftCompensationKey: true, kAudioSubTapUIDKey: description.uuid.uuidString]]
         ]
         guard AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &deviceID) == noErr else { return false }
+        var nominal = AppMixer.property(kAudioDevicePropertyNominalSampleRate), rateSize = UInt32(MemoryLayout<Double>.size), found = 0.0
+        if AudioObjectGetPropertyData(deviceID, &nominal, 0, nil, &rateSize, &found) == noErr, found > 0 { rate = found }
         let status = AudioDeviceCreateIOProcIDWithBlock(&procID, deviceID, nil) { [unowned self] _, input, _, output, _ in
             self.render(input, output)
         }
@@ -247,6 +286,17 @@ private final class VolumeTap {
         let sourceChannels = Int(source.mNumberChannels)
         let sourceFrames = Int(source.mDataByteSize) / MemoryLayout<Float>.size / sourceChannels
         let goal = gain, begin = current
+        if let new = next.withLockIfAvailable({ value -> EqualiserSettings? in defer { value = nil }; return value }), let new {
+            equalises = new.isOn && !new.isFlat
+            engine.set(new, rate: rate)
+        }
+        let isChanged = equalises && sourceFrames <= Self.most
+        if isChanged {
+            for frame in 0..<sourceFrames {
+                let left = from[frame * sourceChannels], right = from[frame * sourceChannels + min(1, sourceChannels - 1)]
+                (scratch[frame * 2], scratch[frame * 2 + 1]) = engine.run(left, right)
+            }
+        }
         var firstChannel = 0
         for target in targets {
             guard let to = target.mData?.assumingMemoryBound(to: Float.self), target.mNumberChannels > 0 else { continue }
@@ -257,7 +307,8 @@ private final class VolumeTap {
                 let level = begin + (goal - begin) * Float(frame) / Float(max(frames, 1))
                 for channel in 0..<channels {
                     let index = firstChannel + channel
-                    to[frame * channels + channel] = frame < sourceFrames && index < 2 ? from[frame * sourceChannels + min(index, sourceChannels - 1)] * level : 0
+                    guard frame < sourceFrames, index < 2 else { to[frame * channels + channel] = 0; continue }
+                    to[frame * channels + channel] = (isChanged ? scratch[frame * 2 + index] : from[frame * sourceChannels + min(index, sourceChannels - 1)]) * level
                 }
             }
             firstChannel += channels

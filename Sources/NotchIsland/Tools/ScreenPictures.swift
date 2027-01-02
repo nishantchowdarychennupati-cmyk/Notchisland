@@ -61,10 +61,10 @@ final class ScreenRuler {
         if panel != nil { return stop() }
         guard ScreenPicture.isAllowed(), let screen = NSScreen.underPointer else { return }
         let id = screen.number, scale = screen.backingScaleFactor
-        Task {
+        Task { @MainActor in
             guard let filter = try? await ScreenPicture.filter(id), let image = try? await ScreenPicture.take(filter, part: nil, scale: scale) else { return Toolbox.shared.say("exclamationmark.triangle.fill", "No picture of the screen") }
-            let pixels = ScreenPicture.pixels(image)
-            await MainActor.run { self.show(image, pixels, on: screen) }
+            let pixels = await Task.detached { ScreenPicture.pixels(image) }.value
+            self.show(image, pixels, on: screen)
         }
     }
 
@@ -237,13 +237,16 @@ final class HelpLabel: NSView {
         self.text = text
     }
     required init?(coder: NSCoder) { fatalError() }
+    private var high: CGFloat = 36
+    /// For keys that everyone should be able to read.
+    func big() { label.font = .systemFont(ofSize: 28, weight: .semibold); high = 62 }
     private func fit() {
         label.sizeToFit()
         let old = NSPoint(x: frame.midX, y: frame.minY)
-        setFrameSize(NSSize(width: label.frame.width + 32, height: 36))
+        setFrameSize(NSSize(width: label.frame.width + 32, height: high))
         if frame.minX != 0 || frame.minY != 0 { setFrameOrigin(NSPoint(x: old.x - frame.width / 2, y: old.y)) }
-        label.frame.origin = NSPoint(x: 16, y: (36 - label.frame.height) / 2)
-        layer?.cornerRadius = 18
+        label.frame.origin = NSPoint(x: 16, y: (high - label.frame.height) / 2)
+        layer?.cornerRadius = high / 2
     }
 }
 
