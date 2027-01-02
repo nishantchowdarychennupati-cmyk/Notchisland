@@ -98,6 +98,12 @@ case "switch":
     if a.count > 4 { print("switch at", Int(hit.box.midX), Int(hit.box.midY), "is", was); exit(0) }
     let r = AXUIElementPerformAction(hit.e, kAXPressAction as CFString); usleep(600_000)
     print("switch at", Int(hit.box.midX), Int(hit.box.midY), "was", was, "pressed", r.rawValue, "is", get(hit.e, "AXValue").map { "\($0)" } ?? "?")
+case "under":
+    let at = CGEvent(source: nil)!.location
+    for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [] {
+        let b = w[kCGWindowBounds as String] as! [String: Double], box = CGRect(x: b["X"]!, y: b["Y"]!, width: b["Width"]!, height: b["Height"]!)
+        if box.contains(at) { print("   over", w[kCGWindowOwnerName as String] ?? "", w[kCGWindowName as String] ?? "", "layer", w[kCGWindowLayer as String] ?? "", "alpha", w[kCGWindowAlpha as String] ?? "", box) }
+    }
 case "windows":
     for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [] where (w[kCGWindowOwnerPID as String] as? Int32) == pid { let b = w[kCGWindowBounds as String] as! [String: Double]; print("\(w[kCGWindowNumber as String]!)\t\(w[kCGWindowName as String] ?? "")\t\(Int(b["X"]!)),\(Int(b["Y"]!)),\(Int(b["Width"]!)),\(Int(b["Height"]!))\t\(w[kCGWindowLayer as String]!)") }
 default: break

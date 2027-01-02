@@ -46,6 +46,9 @@ def idle(name,sec=8):
     def used():
         t=run('ps','-o','cputime=','-p',pid()).strip().replace('-',':').split(':'); return sum(float(v)*60**i for i,v in enumerate(reversed(t))) if t and t[0] else 0
     a=used(); time.sleep(sec); b=used(); say(name,'uses %.1f%% of a core at rest'%((b-a)/sec*100))
+def over():
+    # Everything that lies over the settings where the pointer is, from the top down, and the whole screen.
+    shot('over-all'); say('in front:',mouse('front').strip()); say(run('./ui','under',pid()))
 def busy(name,act,sec=2):
     b=subprocess.Popen(['./beat',pid(),str(sec)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); time.sleep(.25); act(); say(name,'|',b.communicate(timeout=60)[0].strip())
 def strip(name,nth=0,seconds=0.6,count=20,cols=5,scale='0.5',lead=0.05):
@@ -1954,7 +1957,8 @@ if part in ('clicked','clickedold'):
     if part=='clickedold': quit(); run('mkdir','-p','/tmp/old'); run('hdiutil','attach','-nobrowse','-mountpoint','/tmp/old','ci/old.dmg'); run('rm','-rf',APP); run('ditto','/tmp/old/NotchIsland.app',APP)
     o='old-' if part=='clickedold' else ''; t0=time.time(); at=lambda: '%5.1f'%(time.time()-t0)
     say('build',run('defaults','read',APP+'/Contents/Info.plist','CFBundleVersion'),'cores',os.cpu_count(),'load',os.getloadavg()); start(expandedWidth=820,contentHeight=140); url('notchisland://settings?page=home'); time.sleep(2)
-    say('size:',run('osascript','-e','tell application "System Events" to tell process "NotchIsland" to set size of window 1 to {900, 860}','-e','tell application "System Events" to tell process "NotchIsland" to set position of window 1 to {300, 40}')); time.sleep(.6)
+    say('size:',run('osascript','-e','tell application "System Events" to tell process "NotchIsland" to set size of (first window whose name contains "Settings") to {900, 860}','-e','tell application "System Events" to tell process "NotchIsland" to set position of (first window whose name contains "Settings") to {300, 40}')); time.sleep(.6)
+    mouse('move',420,300,.2); over()
     def spots():
         out=[]
         for l in ui('spots').splitlines():
@@ -2072,12 +2076,42 @@ if part in ('tools13','tools13b'):
         answer(); shot('t-'+name.replace(' ','')); say('%-14s %s | alive %s | windows %d → %d'%(name,r[:60].replace('\n',' '),alive,before,run('./ui','windows',pid()).count('\n')))
         if not alive: run('open','-a',APP); time.sleep(4); return
         if keep: url('notchisland://open?tab=tools'); time.sleep(.9); ui('press','^%s$'%name); time.sleep(.6)
+        mouse('move',W/2+40,H*.6,.1); mouse('move',W/2+60,H*.62,.1)
         for i in range(2): mouse('escape'); time.sleep(.25)
         if mouse('front')=='NotchIsland' : mouse('key',13,'m'); time.sleep(.4)
         url('notchisland://close'); run('open','-a','TextEdit'); time.sleep(.6)
     for page,names in ((('Screen',['Measure','Long Shot','Which Font','Colours','Float Window','Camera Bubble','Show Keys','Dim Others','Trim Film','Zoom Clicks']),) if part=='tools13' else (('Text',['Writing','Count Words','Synonyms','Compare','Scratchpad','To Markdown','To Rich Text','Captions','Meeting Notes','App Shortcuts']),('Files',['Rename','Free Up Space','Checksum','Encrypt','Clean Photos','Share Link','Save from Link','Phone','Eject All']))):
         for n in names: press(page,n,keep=n in ('Camera Bubble','Show Keys','Dim Others','Captions','Meeting Notes'))
     say('memory',mem(),'MB'); idle('after all tools'); errors13()
+if part=='up13':
+    # From 12.1, as people have it, to this version: its own updater finds it, fetches it and starts it, and what was set stays set.
+    B=os.environ.get('GITHUB_REF_NAME','probe'); R=os.environ.get('GITHUB_REPOSITORY','')
+    quit(); run('mkdir','-p','/tmp/old'); run('hdiutil','attach','-nobrowse','-mountpoint','/tmp/old','ci/old.dmg'); run('rm','-rf',APP); run('ditto','/tmp/old/NotchIsland.app',APP); before=about(APP)
+    say('before',before,'the page says',run('curl','-s','https://raw.githubusercontent.com/%s/%s/latest.json'%(R,B))[:260])
+    start(expandedWidth=900,contentHeight=150,whatsNewSeen='12.1',updateBranch=B,updateRepository=R,updateAskedFor=''); say('found after',until(lambda:any('Later' in r for r in rows(12)),45)); time.sleep(.8); shot('up-card',PAGE); old=pid(); say(ui('press','^Update$'))
+    say('another one runs after',until(lambda:pid() and pid()!=old,90)); time.sleep(6); shot('up-after'); say('now',about(APP),'| signature',run('codesign','--verify','--deep','--strict',APP) or 'fine','| width kept',run('defaults','read',D,'expandedWidth'),'| may use other apps:',run('./ui','list',pid())[:80].replace('\n',' ')); errors13()
+if part=='calm13':
+    # Why the closed island isn't quite still after the smallest size: how much it uses after every page, and a sample of it.
+    house(); box13(**FULL)
+    for w,h in ((460,100),(820,140)):
+        full(w,h); away(); idle('just started %d'%w)
+        for tab in NEW+['system']:
+            url('notchisland://open?tab='+tab); time.sleep(2); url('notchisland://close'); time.sleep(1.5); idle('closed after '+tab,4)
+        url('notchisland://modules'); time.sleep(1); url('notchisland://close'); time.sleep(.6); idle('closed after modules',4); run('sample',pid(),'4','-file','shots/calm-%d.txt'%w,t=40); time.sleep(8); idle('a while later')
+if part=='mend13':
+    # Checksums, duplicates and the floating window, each against the truth.
+    d=os.path.expanduser('~/Documents/twins'); os.makedirs(d,exist_ok=True)
+    for n,t in (('one.txt','same words '*9000),('two.txt','same words '*9000),('other.txt','other word '*9000)): open(d+'/'+n,'w').write(t)
+    f=os.path.abspath('ci/picture.png'); truth=run('shasum','-a','256',f).split()[0]; box13(**FULL); start(shelfItems=[f]); run('open','-a','TextEdit','ci/prepare.sh'); time.sleep(2)
+    def tool(page,name): url('notchisland://open?tab=tools'); time.sleep(1); side(page); time.sleep(.6); return ui('press','^%s$'%name)[:50]
+    subprocess.run('pbcopy',input='nothing',text=True); tool('Files','Checksum'); time.sleep(1.5); shot('m-sum',TOP); say(ui('press','^Copy$')[:40]); time.sleep(.5); say('checksum right:',run('pbpaste').strip()==truth or run('pbpaste')[:70])
+    subprocess.run('pbcopy',input=truth,text=True); time.sleep(.5); tool('Files','Checksum'); time.sleep(1.5); shot('m-sum-same',TOP)
+    subprocess.run('pbcopy',input='0'*64,text=True); time.sleep(.5); tool('Files','Checksum'); time.sleep(1.5); shot('m-sum-other',TOP)
+    url('notchisland://close'); run('open','-a','TextEdit'); time.sleep(1); tool('Screen','Float Window'); answer(); time.sleep(2); url('notchisland://close'); time.sleep(.8); shot('m-float1'); mouse('type','Z'); mouse('type','Z'); mouse('key',36); time.sleep(1.5); shot('m-float2')
+    say('floating:',run('./ui','windows',pid())); idle('with a floating window'); tool('Screen','Float Window'); time.sleep(1); url('notchisland://close'); say('after closing it:',run('./ui','windows',pid())); idle('after closing it')
+    for i in range(2):
+        run('hdiutil','create','-size','20m','-fs','HFS+','-volname','Stick Test','shots/stick%d.dmg'%i,t=60); run('hdiutil','attach','shots/stick%d.dmg'%i,t=60); url('notchisland://open?tab=tools'); time.sleep(1); side('Displays'); time.sleep(1 if i==0 else 6); say(ui('press','^Eject Stick Test')[:60]); t=time.time(); say('ejected:',until(lambda:not os.path.exists('/Volumes/Stick Test'),15),'after %.1f s'%(time.time()-t)); time.sleep(.6); shot('m-eject%d'%i,TOP); url('notchisland://close'); time.sleep(1); run('hdiutil','detach','/Volumes/Stick Test','-force'); run('rm','shots/stick%d.dmg'%i)
+    tool('Files','Free Up Space'); time.sleep(2); mouse('key',5,'ms'); time.sleep(1.2); subprocess.run('pbcopy',input=d,text=True); mouse('key',9,'m'); time.sleep(.6); mouse('key',36); time.sleep(1.2); mouse('key',36); time.sleep(4); shot('m-twins'); errors13()
 if part=='works13':
     house(); sets=dict(FULL,expands=True,snippets=[dict(id=U(8),trigger=';hi',text='Hello from {date}{cursor}!')],hyperKey=True,logsSensors=True); box13(**sets); start()
     def text(): return run('osascript','-e','tell application "TextEdit" to get text of document 1')
