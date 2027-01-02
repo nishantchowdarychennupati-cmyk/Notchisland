@@ -13,7 +13,7 @@ Seven new modules and more than thirty tools. None of it is in your way: new mod
 - **News & Markets.** Your feeds, and shares, currencies and coins with the line of the day.
 - **Home.** Home Assistant and Philips Hue: lights, switches, blinds, scenes.
 - **Habits & Hours.** Glasses of water and whatever else you count, a clock for each project, expenses, and a month as a CSV file.
-- **Passwords.** One-time codes behind Touch ID (scan the QR code from the screen), new passwords and passphrases that leave the clipboard after 30 seconds, and a private vault for files that locks by itself.
+- **Passwords.** One-time codes behind Touch ID (scan the QR code from the screen), new passwords and passphrases that leave the clipboard after 30 seconds, and a private vault for files that locks by itself, also when NotchIsland quits.
 - **Workspaces.** Your windows, where they are, as a button: apps open, windows go to their places, sound goes to the right device. One can come back by itself when a display is plugged in.
 - **Meetings.** Write down both sides of a call and get the text with what's to do, all on this Mac. Live captions for anything that plays. While you share your screen, the clipboard, notes and messages in the island are covered.
 - **Writing anywhere.** ⌃⌥W corrects, shortens or changes the tone of what's selected (macOS 26 with Apple Intelligence). Short words become whole sentences: “;addr” becomes your address. Caps Lock can be a Hyper key.

@@ -1,6 +1,6 @@
 # NotchIsland: briefing for the next AI (or developer)
 
-**How to use this, for the owner:** paste this whole file into the other AI first. Then give it the source: the branch `release12` of the repository on GitHub (Code → Download ZIP), or, if it can't open a zip, the files for the part you want changed (section 9 says which). Then say what you want, for example: *"Here is how 12.1 behaves on my Mac: … Fix that first."* If it is going to build the app, it also needs the **signing key** (section 6), which isn't on GitHub.
+**How to use this, for the owner:** paste this whole file into the other AI first. Then give it the source: the branch `release13` of the repository on GitHub (Code → Download ZIP), or, if it can't open a zip, the files for the part you want changed (section 9 says which). Then say what you want, for example: *"Here is how 12.1 behaves on my Mac: … Fix that first."* If it is going to build the app, it also needs the **signing key** (section 6), which isn't on GitHub.
 
 ---
 
@@ -8,18 +8,18 @@ You are taking over a finished, working codebase. Read this before changing anyt
 
 ## 1. The app and what the owner wants
 
-NotchIsland is a Dynamic-Island-style app for Macs with a notch (built around a 15" MacBook Air; other Macs and displays get a virtual notch). It sits over the notch, opens with spring animations, shows live activities (music, timers, calls, downloads, conversions, Claude Code…) and holds 21 modules. Files dragged to the notch meet a ring of formats and come out as something else. Search (⌃⌥K) grows out of the notch and finds apps, files, settings, sums and more. It also has a full-screen "desk display", a lock-screen player, paper over the screen, and a browser extension for web players.
+NotchIsland is a Dynamic-Island-style app for Macs with a notch (built around a 15" MacBook Air; other Macs and displays get a virtual notch). It sits over the notch, opens with spring animations, shows live activities (music, timers, calls, downloads, conversions, Claude Code…) and holds 28 modules. Files dragged to the notch meet a ring of formats and come out as something else. Search (⌃⌥K) grows out of the notch and finds apps, files, settings, sums and more. It also has a full-screen "desk display", a lock-screen player, paper over the screen, and a browser extension for web players.
 
 - Swift 5 mode, SwiftUI plus AppKit, macOS 14 or later, Apple silicon and Intel. No Xcode project: Swift Package Manager, `build.sh`, one package (SkyLightWindow), Google's WebP encoder in C (`ThirdParty/libwebp`, target `CWebP`), and a small Objective-C helper (`ThirdParty/mediaremote-adapter`).
-- 228 Swift files, about 61,900 lines. Bundle id `local.notchisland.app`. Menu-bar app without a Dock icon.
+- 263 Swift files, about 69,200 lines. Bundle id `local.notchisland.app`. Menu-bar app without a Dock icon.
 
 The owner's standing wishes, in order: **no glitches; very smooth animations; every button and every permission works; nothing cluttered, a premium look; more useful features; a DMG they can download.** Nothing may run on the owner's own Mac: "run everything somewhere else". Section 6 shows how.
 
 ## 2. Where things stand
 
-- Version **12.1 (build 75)**, branch **`release12`** of the owner's GitHub repository, which is public. `main` is still at 10.2.
+- Version **13.0 (build 76)**, branch **`release13`** of the owner's GitHub repository, which is public. `main` is still at 10.2.
 - **Do not push to `main` or push a tag unless the owner wants a public release.** The workflow there publishes one, and the app's own updater offers it to everyone who has it installed.
-- 12.1 (build 75) is finished and delivered as a DMG (branch `download`, with `latest.json` beside it). It was built on Linux (`Scripts/linux-build`) and signed with the project's own certificate. **Tried on GitHub's Macs (macOS 15 and 26, most of it on 27.0.1 as well), with the real pointer and keys.** New in this version: drawing on pictures (every tool, taking hold of things again, undo, copy, save, turned, cropped and shrunk pictures, see-through ones; the saved file was compared with the screen, and hidden places with the original); commands, windows and tabs of TextEdit, Safari, Chrome and Edge in Search; uninstalling apps with planted leftovers and with files of other apps beside them that have to stay; disk images with a new, a newer, the same and an older app, one that's running, and this app itself; the update through `latest.json`, and that a wrong sum and a foreign signature are refused; ⌘Q tapped, held and in apps that are left alone; rows that fade at their ends. The app's icon has layers now; macOS 15, 26 and 27 were asked to draw it in every size, and 26 and 27 in every look. The settings window was used by hand (every row of the list, several quickly one after another, the arrow keys, the tabs of a page, ⌘F), and how long the main thread takes for each page was measured. Every page, every settings page and the header's names were looked at on a Retina display, too. Since build 73 every word of all 21 modules has been read at nine sizes from 460 × 100 to 1300 × 400, with a build that marks each text that's cut short or wraps, and lists start at their top and spring back exactly (`App/SteadyScrolling.swift`). **The thin dark line along the lower edge of the menu bar** in a photo of the owner's Mac couldn't be brought about: with and without NotchIsland the lower edge is the same, pixel for pixel, on macOS 15.8 and 26.7 with a Retina display and a see-through menu bar, in every state (`tour.py barauto`, `shadowline`), and NotchIsland draws nothing across the screen. Not tried for it: desktop widgets, other menu bar apps, macOS 27.2 and later. With builds 61 to 72: the closed island's outline with the pointer in, out and passing by; the bubbles, cards and Search filmed at 60 frames a second and measured frame by frame; lists as long as they get; menus and questions left open for 25 seconds; the island opened 60 times in a row (3 MB more memory); files carried over the row; quitting Music in every way (it never came back); who has the keyboard after questions and System Settings; the whole way to a permission with macOS's real switch and an administrator's password, after a "no", and for Music with Music closed; whose menus are at the top after every way a window opens, and what stays on screen after ⌘H and “Hide Others”. No crash. **Not tried, because those Macs are virtual:** a real notch, camera, speakers, microphone, trackpad, Bluetooth, battery, the lock screen, live dictation, Spotify, and how smooth it is on a real graphics chip. **macOS 27.2 and 27.3** can't be tried there either: how the menu bar and the new permission list work in them comes from Apple's release notes and from what other developers found. On GitHub, the branches `look*`, `probe*`, `zoo*`, `seven*`, `press*`, `clicks` and `intel` only hold test material and can be deleted; `download` holds the DMG.
+- 13.0 (build 76) is finished and delivered as a DMG (branch `download`, with `latest.json` beside it). It was built on Linux (`Scripts/linux-build`) and signed with the project's own certificate. **Tried on GitHub's Macs (macOS 15, 26 and 27.0.1), with the real pointer and keys:** the seven new modules and their pages at 460, 600, 820 and 1160 points; every tool of the Tools module opened and closed once; text shortcuts typed into TextEdit (not on 27, where the test may not read TextEdit); Caps Lock as Hyper key, and that it's given back when the app quits or is ended; a lamp and a scene switched in a stand-in for Home Assistant; habits and hours; a workspace that puts windows in their places; that card numbers stay out of the clipboard history and a new password leaves the clipboard after 30 seconds; drives ejected, also just after they were plugged in; duplicates and checksums compared with the truth; the floating window while the original changes; that the page for phones turns away whoever doesn't have its secret address; and how long the main thread takes while pages change. **Not tried, for want of the thing itself:** a real Hue bridge or Home Assistant, external monitors over DDC, a VPN, your own cloud storage and the public one for share links, Touch ID, a phone, Apple Intelligence, captions and meeting notes with real speech (Dictation is off on those Macs), the equaliser with real speakers, push to talk in a real call, Mail with real accounts. **Nor, because those Macs are virtual:** a real notch, camera, speakers, microphone, trackpad, Bluetooth, battery, the lock screen, Spotify, and how smooth it is on a real graphics chip. **macOS 27.2 and 27.3** can't be tried there either: how the menu bar and the new permission list work in them comes from Apple's release notes and from what other developers found. On GitHub, the branches `look*`, `probe*`, `zoo*`, `seven*`, `press*`, `clicks` and `intel` only hold test material and can be deleted; `download` holds the DMG.
 
 ## 3. How it's put together
 
@@ -39,6 +39,10 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 | Installing from a disk image, and the app's own updates | `Model/InstallRules.swift` (which app, which version, whose), `Services/Installer.swift`, `Services/Updater.swift`, `Model/AppDesk.swift` (what the cards say) |
 | Hold ⌘Q | `Model/HeldKey.swift`, `Services/HoldToQuit.swift`, `QuitBadge` in the views |
 | Drawing on pictures | `Convert/Marks.swift` (what's drawn, and what a press takes hold of), `App/MarkPainter.swift` (draws it, the same way on the screen and in the file), `App/MarkBoard.swift` (pointer, keys, text, tools), all inside `App/PhotoEditor.swift` |
+| **The tools of 13** | `Tools/ToolList.swift` is the catalogue: one entry there, and the tool is in the Tools module and in Search. `Tools/Toolbox.swift` holds the settings of all of them (`ToolSettings`, one value, saved as a whole), starts and stops those that stay on (`follow()`), lets go of keys and sound when the app ends (`end()`), and has the helpers `say`, `card`, `run`. Windows of tools: `ToolWindow.show` (`TextWindows.swift`) |
+| What each tool does | `ScreenPictures` (ruler, long screenshots, floating windows), `ScreenHelpers` (dimmer, fonts, camera bubble, microphone lock, log, veil), `KeyTools` (text shortcuts, Hyper key, push to talk, keys shown, cheat sheet), `TextWindows`, `FileDesks`, `FilmTools`, `SpeechTools` (captions, meetings), `SoundTools` (equaliser, pet), `MacTools` (drives, resolutions, DDC, DNS, VPN, Wi-Fi), `PhoneDrop` (a small web server, only while its window is open), `Passwords`, `Workspaces`, `FolderRules`, `DailyDesks` (news, home, hours, Mail) |
+| What they think with | `Model/` `OneTimeCodes`, `Passphrases`, `SecretText`, `TextSense`, `RenameRules`, `SnippetBook`, `FeedParser`, `Seams`, `Contrast`, `Equaliser`, `HoursLog`, `CloudPlace`, `MeetingNotes`, `ZoomPath`: no macOS in them, tested on Linux (`Tests/logic/run.sh tools`) |
+| Their modules and settings | `Views/Tabs/ToolModules.swift`, `EqualiserPage` in `SystemView.swift`, `Settings/ToolPanes.swift` |
 | How big everything is | `Model/IslandSize.swift` |
 | The ring | `Model/RingModel.swift` (what's on offer), `Views/ConvertRing.swift` (how it looks), `DropZones` in `ShelfView.swift` (dragging), `Views/Tabs/ConvertView.swift` (clicking) |
 | The converter | `Convert/*`; section 4 |
@@ -97,6 +101,8 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 21. **Settings.** What a column of the split view shows, and what changes it without a click or a key, is kept in that column (`PageBeside`): macOS 26 draws the columns on their own, and a page that was kept around them stayed one click behind. On macOS 27 a list with a search field above it doesn't get the keyboard from a click, so `SettingsWindow` hands it the arrow keys nobody else took. A page with many drawings on it lets them wait for their `Turns`.
 
 **Style.** Comments are short, in plain British English, and say *why*. A new setting is one `@Published var x: T = d { didSet { save(x, "x") } }` plus one line in `load()`; personal data also goes into `personalKeys`. A missing SF Symbol draws nothing, so use `Symbol.first("new.name", "old.name")` when unsure. A button that is only a picture gets `.hint("What it does")`, which also names it for VoiceOver. An empty module says what belongs there and offers the button that gets you there (`EmptyHint`). Shortcuts are registered in `registerHotKeys()`. A new module is a case in `IslandTab` and in `ModuleContent`. When the version changes, change `Info.plist`, `WhatsNewView.version`, `RELEASE_NOTES.md` and the User-Agent in `LyricsService`.
+22. **The desks of 13 only look things up while you look at them** (`setVisible` from `IslandModel.desks`). Keep it so for new ones, and give their timers a tolerance.
+23. **Two files never have the same name,** not even in different folders: the compiler refuses them.
 
 ## 6. Building and testing
 
@@ -104,11 +110,15 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 - **On Linux, without a Mac** (how everything since 10.4 was made): `Scripts/linux-build/setup.sh` once, then `Scripts/linux-build/build.sh`. After every edit `check.sh arm64` (10 to 20 seconds), and `sil.sh File.swift` for mistakes the first one can't see. `trial.sh out.dmg` builds one for trying things out in about two minutes. `slow.sh` lists long expressions: Apple's own compiler is older than the one here and gives up on them, so keep sums of texts and numbers short, or give the parts a type. Apple's licence only allows its SDK on Apple computers; that's the owner's call.
 - **The icon:** `python3 Scripts/icon/draw.py` draws it: layers for macOS 26 and later (`Resources/AppIcon.icon`), a finished picture for 14 and 15 (`AppIcon.icns`). `Scripts/icon/compile.sh` turns the layers into `Resources/Assets.car`, on a Mac with macOS 26 and Xcode 26 (the `icons` part of the tests does it on a cloud Mac; on macOS 15 Xcode's tool crashed). macOS 26 puts every icon that doesn't have Apple's exact shape into a grey box.
 - **The signing key** is `NotchIsland-signing.p12` with its password, which only the owner has. It must never get into the repository, a test branch or a log: whoever has it can make an app that macOS takes for this one, with all its permissions. `package.sh` uses it when it lies in `$NOTCH_BUILD/sign/` (with `password.txt` beside it). On a Mac: import it into the keychain and set `NOTCH_SIGN_ID="NotchIsland Self-Signed"` for `build.sh`. It doesn't replace Apple's notarization, so the first start still needs "Open Anyway".
-- **Logic tests:** `Tests/logic/run.sh`, on Linux or a Mac, about a quarter of a minute, 764 checks.
+- **Logic tests:** `Tests/logic/run.sh`, on Linux or a Mac, about a quarter of a minute, 1,507 checks.
 - **On a real Mac, free of charge:** `Scripts/mac-tests/` holds what was used. GitHub gives public repositories Macs with macOS 15 and 26. Its README explains how to push a temporary branch and get pictures back: a tour of every window, the ring under a real drag, a film of the island opening with its frame rate, every conversion, and a tool that presses every button and reports the ones that do nothing. Set `pretendNotch` (see below) and it looks like a MacBook.
 - For pictures and tests, `defaults write local.notchisland.app …`: `pretendNotch 190x34` gives any screen a notch, `pretendCamera -bool YES` a camera picture, `pretendBattery -bool YES` a battery, and `pretendFreeze -bool YES` hangs the app to try the guard.
 
 ## 7. What came since 10.4
+
+**13.0**
+- **Seven modules** (Tools, Workspaces, Mail, Passwords, News & Markets, Home, Habits & Hours), **more than thirty tools**, **an equaliser**, **captions and meeting notes**, **text shortcuts**, **a Hyper key**, **seven sounds to mix** (`FocusSounds` in `Services/Sounds.swift`) and **playlists** (`Services/Playlists.swift`). Section 3 says where each lives.
+- What the owner asked for and macOS doesn't let an app do (so don't try again): hold back macOS's own banners, get through a Focus, limit charging or set fans without a helper that runs as root, reach Apple's Home or Hide My Email or ShazamKit without Apple's own permission, make other apps' windows see-through or keep them on top (a live copy floats instead), pictures of other Spaces, block an app's traffic, switch the camera off for everyone
 
 **12.1**
 - **Search reaches into other apps**, **Mark Up**, **uninstalling**, **installing from disk images**, **open apps**, **hold ⌘Q** and **updates in one click** (section 3 says where each lives)
@@ -137,7 +147,7 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 
 ## 8. What's left to do
 
-**First: hear how 12.1 behaves on the owner's own Mac.** The test Macs are virtual: no notch, no camera, no speakers, no trackpad, no Bluetooth, no battery. Ask for these, ideally as a screen recording:
+**First: hear how 13.0 behaves on the owner's own Mac.** The test Macs are virtual: no notch, no camera, no speakers, no trackpad, no Bluetooth, no battery. Ask for these, ideally as a screen recording:
 
 1. Settings → Permissions: let NotchIsland use other apps once more (since 12.0 it is signed with the project's own certificate, which macOS sees as a new app), install the same version again over it, and see that it's still allowed. macOS calls that page Accessibility up to 26, “Device Control and Data Access” in 27.0 to 27.2 and “System & App Protection Override” from 27.3. **27.3 matters most:** no test Mac had it, so the way through its list is written from other developers' findings.
 2. Rest on the notch: the black swells under the pointer and the island opens without a stutter.
@@ -150,6 +160,8 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 9. Search for a command of the app in front, and for a tab in the browser.
 10. Right-click an app in Apps → Uninstall…, and look whether the list makes sense before anything goes.
 11. Play a song, then a film as well; turn the volume with the keys; lock the screen while music plays.
+
+12. Of the tools of 13, what needs things the test Macs don't have: the equaliser and the booster with real speakers, captions under a film, a meeting written down, push to talk in a call, brightness of an external monitor, the page for the phone, one-time codes and the vault with Touch ID, Mail, and Home with the owner's own lamps.
 
 **If something is wrong, look here first**
 
@@ -183,7 +195,7 @@ The owner's standing wishes, in order: **no glitches; very smooth animations; ev
 
 **Then, in this order**
 
-1. **Release:** merge `release12` into `main` when the owner is happy.
+1. **Release:** merge `release13` into `main` when the owner is happy.
 2. **Apple's own signature** (99 dollars a year) would end the "Open Anyway" step. The project's own certificate already keeps permissions; its private key is with the owner and never in the repository.
 3. **From flipfile, not in here:** colouring black-and-white photos and its own models for faces and text (they need learned models of tens of megabytes; ours enlarges with Apple's), 7Z passwords (ZIP has AES-256), writing JPEG XL (nothing on a Mac does it).
 4. **What people ask notch apps for most that is still missing here:** receiving files from Android phones. [NearDrop](https://github.com/grishka/NearDrop) (Swift; check its licence first) shows how Quick Share works. Playback speed for podcasts: the system command only takes whole numbers, the browser extension could do it for web players.
@@ -196,12 +208,13 @@ The source also comes as text files, one for each part:
 
 | File | What's in it | Lines |
 |---|---|---|
-| `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 11,326 |
-| `02-island-views.txt` | How the island, its alerts, the ring and the welcome look and move | 7,402 |
-| `03-modules.txt` | The 21 modules | 6,966 |
-| `04-model.txt` | Timers, words and sums, notes, the ring's state, conversions as the island sees them | 3,581 |
-| `05-services.txt` | Music, calendar, clipboard, capture, sound, system, everything that talks to macOS or the internet | 13,212 |
+| `01-core.txt` | Start-up, windows, the panel over the notch, permissions, the state of it all, every setting | 11,389 |
+| `02-island-views.txt` | How the island, its alerts, the ring and the welcome look and move | 7,412 |
+| `03-modules.txt` | The 28 modules | 7,725 |
+| `04-model.txt` | Timers, words and sums, notes, the ring's state, conversions as the island sees them | 4,529 |
+| `05-services.txt` | Music, calendar, clipboard, capture, sound, system, everything that talks to macOS or the internet | 13,378 |
+| `10-tools.txt` | The tools of 13 | 5,127 |
 | `06-converter.txt` | Formats, pictures, PDFs, documents, films, MP3, speech, archives, fonts | 8,456 |
-| `07-settings.txt` | The settings window | 4,057 |
+| `07-settings.txt` | The settings window | 4,294 |
 | `08-desk.txt` | Desk display, widgets, record rooms, paper, breaks, jobs | 6,917 |
-| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 2,915 |
+| `09-building-and-tests.txt` | Package, Info.plist, build scripts, tests | 3,041 |
