@@ -274,6 +274,12 @@ final class OverlayPanel: NSPanel {
     var takesKeys = false
     override var canBecomeKey: Bool { takesKeys }
 
+    /// After a question from macOS the keyboard is with the app below, and esc would go there.
+    override func sendEvent(_ event: NSEvent) {
+        if takesKeys, !isKeyWindow, event.type == .mouseMoved || event.type == .leftMouseDown { makeKey() }
+        super.sendEvent(event)
+    }
+
     init(_ frame: NSRect, level: NSWindow.Level = .screenSaver, clicks: Bool = false) {
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false

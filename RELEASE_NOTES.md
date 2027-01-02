@@ -5,7 +5,7 @@ First launch: the app isn't notarized, so macOS stops it. Click **Done** (not �
 
 ## New in 13.0
 
-Seven new modules and more than thirty tools. None of it is in your way: new modules wait in the grid at the top right of the island until you add them, and everything else is off or asleep until you use it. Search (⌃⌥K) finds each tool by name.
+Seven new modules and more than thirty tools. None of it is in your way: new modules wait behind ⋯ in the island (right-click one to keep it in the row), and everything else is off or asleep until you use it. Search (⌃⌥K) finds each tool by name.
 
 - **Tools.** *Screen:* measure in pixels with a magnifier, a screenshot of a whole page as you scroll, which font is this, palettes with a contrast check (WCAG), a live copy of any window that floats on top, a camera bubble, keys and clicks shown for demonstrations, dimming everything but the window you're in, trimming films or making GIFs, and recordings that zoom in where you clicked. *Text:* rewrite, count words, synonyms, rhymes and readability, compare two copies, a scratchpad that colours code, Markdown to rich text and back. *Files:* rename many, find duplicates and big files, checksums, encrypted disk images (AES-256), photos without their place, a link to a file (your own S3 or R2, or a public host that deletes it by itself), and saving what's behind a link.
 - **Displays and network,** in Tools: brightness, contrast, volume and input of external monitors (DDC), resolutions that go back by themselves if the picture is gone, drives with Eject All, the DNS server in one click, your VPNs, your internet address and its country, what each app sends and receives, and a code guests point their phone at to join your Wi-Fi.

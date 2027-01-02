@@ -1365,7 +1365,10 @@ final class IslandModel: ObservableObject {
         guard !power.isScreenAsleep else { return }
         if let current = peek, current.key != new.key {
             let left = peekUntil.timeIntervalSinceNow
-            if new.isCard && left > 0.25 {
+            // ("Reading…" holds on for as long as it may take. What comes of it doesn't wait for that.)
+            var isWorking = false
+            if case .info = current, left > 4 { isWorking = true }
+            if new.isCard && left > 0.25 && !isWorking {
                 waiting.removeAll { $0.peek.key == new.key }
                 waiting.append(Alert(peek: new, seconds: seconds))
                 if waiting.count > 4 { waiting.removeFirst() }

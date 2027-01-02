@@ -18,7 +18,7 @@ struct WhatsNewView: View {
     private let recheck = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private let items: [(title: String, text: String)] = [
-        ("Seven new modules", "Mail, News, Home, Habits, Passwords, Workspaces and Tools. Add the ones you want with the grid at the top right of the island."),
+        ("Seven new modules", "Mail, News, Home, Habits, Passwords, Workspaces and Tools. They wait behind ⋯ in the island. Right-click one to keep it in the row."),
         ("Anything you type, shorter", "Short words become whole sentences, Caps Lock becomes a key of its own, and ⌃⌥W rewrites what’s selected."),
         ("Yours alone", "One-time codes and a vault behind Touch ID. Passwords leave the clipboard after 30 seconds, and cards never enter its history."),
         ("Sound, your way", "An equaliser for everything you hear, captions under any film or call, and seven calm sounds you can mix.")

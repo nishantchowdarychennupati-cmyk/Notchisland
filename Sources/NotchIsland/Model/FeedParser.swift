@@ -20,7 +20,8 @@ final class FeedParser: NSObject, XMLParserDelegate {
         parser.shouldResolveExternalEntities = false
         parser.delegate = reader
         parser.parse()
-        let name = clean(reader.source)
+        // ("Hacker News: Front Page" is Hacker News.)
+        let whole = clean(reader.source), name = [": ", " - ", " – ", " | "].compactMap { whole.range(of: $0)?.lowerBound }.min().map { String(whole[..<$0]) }.flatMap { $0.count > 2 ? $0 : nil } ?? whole
         return (name, reader.items.map { FeedItem(title: $0.title, link: $0.link, source: name, date: $0.date) })
     }
 

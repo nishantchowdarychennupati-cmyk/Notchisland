@@ -503,7 +503,7 @@ struct HomeDeskView: View {
                     HStack(spacing: 9) {
                         Image(systemName: device.symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(device.isOn ? .black : .white.opacity(0.85)).frame(width: 30, height: 30).background(Circle().fill(device.isOn ? (device.kind == "light" ? .yellow : .white) : .white.opacity(0.12)))
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(device.name).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+                            Text(device.name).font(.system(size: 11.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).allowsTightening(true)
                             SmallText(device.level.map { device.isOn ? "\(Int(($0 * 100).rounded()))%" : "Off" } ?? device.note)
                         }
                         Spacer(minLength: 0)
