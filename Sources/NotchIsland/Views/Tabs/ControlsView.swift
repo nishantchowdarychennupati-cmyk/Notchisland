@@ -193,7 +193,7 @@ struct ControlFace: View {
 
     var body: some View {
         VStack(spacing: isSmall ? 2 : 5) {
-            Image(systemName: symbol).font(.system(size: isSmall ? 14 : 16, weight: .semibold)).frame(height: isSmall ? 17 : 20).contentTransition(.symbolEffect(.replace))
+            Image(systemName: symbol).font(.system(size: isSmall ? 14 : 16, weight: .semibold)).frame(height: isSmall ? 17 : 20).contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce.up.byLayer, options: .speed(1.4), value: isOn)
             // (Always as high, so a name in slightly smaller letters stands level with its neighbours.)
             Text(name).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).frame(height: 13).padding(.horizontal, 3)
         }
