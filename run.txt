@@ -1,0 +1,62 @@
+== up13
+before 12.1 (75) the page says {
+ "version": "13.0",
+ "build": "76",
+ "file": "NotchIsland-next.dmg",
+ "sha256": "fb17ceacf1b16344a6f4c3f1412ef722d973b328098fb3bc4d5aa4e7e54bf1fc",
+ "notes": "Seven new modules and fifty tools."
+}
+running True
+found after 17.8 s
+pressed Update ·  → 0
+another one runs after 16.4 s
+now 13.0 (76) | signature fine | width kept 900 | may use other apps: #0	Button		Continue			972,701 124x28	What’s New #1	Button					478,161 16x16	What
+app says: 
+== clicked
+build 76 cores 3 load (37.76904296875, 36.88330078125, 17.37890625)
+running True
+size: 
+in front: NotchIsland
+over NotchIsland  layer 27 alpha 1 (-100.0, 0.0, 1800.0, 620.0)
+   over Dock Dock layer 20 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over NotchIsland NotchIsland Settings layer 0 alpha 1 (300.0, 40.0, 900.0, 860.0)
+   over Finder  layer -2147483603 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over WindowManager Wallpaper layer -2147483624 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+   over Window Server Display 1 Backstop layer -2147483626 alpha 1 (0.0, 0.0, 1600.0, 1200.0)
+ 16.5 just opened, one down → General | the keyboard is with: AXWindow · AXStandardWindow · NotchIsland Settings (300.0, 40.0, 900.0, 860.0)
+ 18.2 18 rows []
+ 20.3 General            longest    12 ms | page General
+ 22.6 Paper & Breaks     longest   569 ms | page Paper & Breaks
+ 27.2 Desk Display       longest   556 ms | page Desk Display
+ 29.7 Lock Screen        longest   210 ms | page Lock Screen
+ 31.8 Code & Jobs        longest   155 ms | page Code & Jobs
+ 33.8 Window Snap        longest   122 ms | page Window Snap
+ 35.9 Capture & Camera   longest   330 ms | page Capture & Camera
+ 38.1 Voice & Shortcuts  longest   455 ms | page Voice & Shortcuts
+ 40.1 Time & Weather     longest   309 ms | page Time & Weather
+ 42.1 Clipboard          longest   241 ms | page Clipboard
+ 44.8 Files & Convert    longest   377 ms | page Files & Convert
+ 46.8 Music              longest   188 ms | page Music
+ 48.8 Mouse & Keys       longest   201 ms | page Mouse & Keys
+ 50.8 Live Activities    longest   420 ms | page Live Activities
+ 53.3 Modules            longest   883 ms | page Modules
+ 55.3 Look               longest   424 ms | page Look
+ 57.3 Permissions        longest    76 ms | page Permissions
+ 59.1 Overview           longest    78 ms | page Overview
+wrong pages: []
+ 65.3 Look → Look
+ 71.4 General → General
+ 77.0 Clipboard → Clipboard
+ 83.1 quickly ['Look', 'Modules', 'Live Activities', 'Mouse & Keys', 'Music'] → Music
+ 89.5 quickly ['General', 'Desk Display', 'Lock Screen', 'Clipboard'] → Clipboard
+ 94.3 quickly ['Lock Screen', 'Desk Display'] → Desk Display
+the keyboard is with: AXWindow · AXStandardWindow · NotchIsland Settings (300.0, 40.0, 900.0, 860.0)
+105.3 nine times down → Clipboard | the keyboard is with: AXWindow · AXStandardWindow · NotchIsland Settings (300.0, 40.0, 900.0, 860.0)
+112.2 four up → Live Activities
+rows movement 0 at 1.65: 0.32 s, 4 frames, 13 a second, longest gap 160 ms
+rows movement 1 at 3.79: 0.20 s, 5 frames, 25 a second, longest gap 83 ms
+pressed About ·  → 0
+129.4 tab About → General
+pressed General ·  → 0
+132.3 tab General → General
+137.7 ⌘F teleprompter → Capture & Camera
