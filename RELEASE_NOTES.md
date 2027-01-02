@@ -1,7 +1,29 @@
 Download **NotchIsland.dmg** below, open it and drag NotchIsland into Applications.
-Already installed? Quit NotchIsland first (its icon in the menu bar → Quit NotchIsland; Finder doesn’t replace an app that’s open), then drag the new one over the old one. (Settings → Overview says which build you have: “Version 12.1 (75)”.) From 12.1 on it updates itself: Settings → General → About → Check Now. It knows this page from the disk image in your Downloads; if that’s gone, paste the page’s address under Update source.
+Already installed? Quit NotchIsland first (its icon in the menu bar → Quit NotchIsland; Finder doesn’t replace an app that’s open), then drag the new one over the old one. (Settings → Overview says which build you have: “Version 13.0 (76)”.) From 12.1 on it updates itself: Settings → General → About → Check Now. It knows this page from the disk image in your Downloads; if that’s gone, paste the page’s address under Update source.
 
 First launch: the app isn't notarized, so macOS stops it. Click **Done** (not “Move to Trash”), then go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
+## New in 13.0
+
+Seven new modules and more than thirty tools. None of it is in your way: new modules wait in the grid at the top right of the island until you add them, and everything else is off or asleep until you use it. Search (⌃⌥K) finds each tool by name.
+
+- **Tools.** *Screen:* measure in pixels with a magnifier, a screenshot of a whole page as you scroll, which font is this, palettes with a contrast check (WCAG), a live copy of any window that floats on top, a camera bubble, keys and clicks shown for demonstrations, dimming everything but the window you're in, trimming films or making GIFs, and recordings that zoom in where you clicked. *Text:* rewrite, count words, synonyms, rhymes and readability, compare two copies, a scratchpad that colours code, Markdown to rich text and back. *Files:* rename many, find duplicates and big files, checksums, encrypted disk images (AES-256), photos without their place, a link to a file (your own S3 or R2, or a public host that deletes it by itself), and saving what's behind a link.
+- **Displays and network,** in Tools: brightness, contrast, volume and input of external monitors (DDC), resolutions that go back by themselves if the picture is gone, drives with Eject All, the DNS server in one click, your VPNs, your internet address and its country, what each app sends and receives, and a code guests point their phone at to join your Wi-Fi.
+- **Mail.** What's new in Apple's Mail, and archive, delete, mark as read, flag, or “remind me later”.
+- **News & Markets.** Your feeds, and shares, currencies and coins with the line of the day.
+- **Home.** Home Assistant and Philips Hue: lights, switches, blinds, scenes.
+- **Habits & Hours.** Glasses of water and whatever else you count, a clock for each project, expenses, and a month as a CSV file.
+- **Passwords.** One-time codes behind Touch ID (scan the QR code from the screen), new passwords and passphrases that leave the clipboard after 30 seconds, and a private vault for files that locks by itself.
+- **Workspaces.** Your windows, where they are, as a button: apps open, windows go to their places, sound goes to the right device. One can come back by itself when a display is plugged in.
+- **Meetings.** Write down both sides of a call and get the text with what's to do, all on this Mac. Live captions for anything that plays. While you share your screen, the clipboard, notes and messages in the island are covered.
+- **Writing anywhere.** ⌃⌥W corrects, shortens or changes the tone of what's selected (macOS 26 with Apple Intelligence). Short words become whole sentences: “;addr” becomes your address. Caps Lock can be a Hyper key.
+- **Sound.** An equaliser with a booster and mono for everything you hear, in System. Push to talk, and a microphone that doesn't change just because headphones were connected. Rain, waves, wind, a fireplace and a night, mixed as you like. Your playlists in Music, and the song that's on added to one.
+- **Notices.** Choose which apps show in the island, and people whose messages stay longer. Codes from messages are one click to copy.
+- **Privacy.** Cards, keys and passwords never enter the clipboard history. A list says which app used the microphone or camera, and when.
+- **Folders with rules.** What lands in a folder is moved, put on the shelf, made into a JPEG or cleaned, by itself.
+- **Phone.** Open a code with your iPhone or Android phone and send files and text both ways over your Wi-Fi. No app needed.
+- **Keep awake** while one app is open.
+- **Smoother:** buttons answer with a small bounce of their picture, the side menus fit more pages without scrolling, the grid of modules always fills the island, and nothing of the new parts runs while you don't look at it.
 
 ## New in 12.1
 

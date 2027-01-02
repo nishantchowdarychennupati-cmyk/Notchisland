@@ -1,4 +1,4 @@
-# NotchIsland 12
+# NotchIsland 13
 
 Your Mac's notch, put to work: music, files, timers, calendar and controls, there when you point at it and gone when you don't. For macOS 14 and later, on Apple silicon and Intel, with or without a notch.
 
@@ -35,7 +35,7 @@ MKV, WebM, AVI, FLV, OGG, Opus and WMA need [ffmpeg](https://ffmpeg.org) (free).
 
 ## What else it does
 
-![Six of the twenty-one modules](docs/modules.jpg)
+![Six of the twenty-eight modules](docs/modules.jpg)
 
 - **Music:** any player and most websites, with covers, synced lyrics, shuffle, a volume for each app, and two players side by side. Also on the lock screen.
 - **Live activities:** timers, downloads, recordings, calls, the next event, live scores and conversions beside the notch; volume and brightness too.
@@ -44,6 +44,9 @@ MKV, WebM, AVI, FLV, OGG, Opus and WMA need [ffmpeg](https://ffmpeg.org) (free).
 - **Clipboard:** a history with search and tags, text in another form, several things pasted in order.
 - **Capture:** screenshots to draw on (arrows, text, numbered steps, and hiding what's private), recordings, text and QR codes from the screen, a colour picker, and parts of the screen that stay on top.
 - **Speak:** hold the notch and say "timer for ten minutes" or "remind me to call mum at six".
+- **Tools:** measure the screen, scrolling screenshots, which font is this, colours and contrast, floating windows, a camera bubble, keys shown, films trimmed or zoomed; rewriting, synonyms, comparing, a scratchpad, live captions, meeting notes; renaming, duplicates, checksums, encryption, share links, sending to a phone; external displays, drives, DNS, VPN and what each app sends.
+- **Every day:** Mail, News & Markets, Home (Home Assistant and Hue), Habits & Hours, Passwords (one-time codes and a vault behind Touch ID), and Workspaces that put windows back where they belong.
+- **While you type:** short words that become sentences, a Hyper key, push to talk, ⌃⌥W to rewrite what's selected.
 - **More modules:** agenda, notes and to-dos, timer and focus sessions, controls, system with battery health, dashboard, weather and world clocks, camera, teleprompter, Siri Shortcuts, Bluetooth, translation, screen time, Claude Code and pull requests, a terminal. The row shows the ones you keep; ⋯ shows all of them.
 - **The whole screen:** a desk display with 40 looks and 50 widgets, record rooms for the lock screen and desktop, paper over the screen, and breaks for your eyes.
 
@@ -51,7 +54,7 @@ Shortcuts: ⌃⌥Space opens the island, ⌃⌥1–9 a module, ⌃⌥K Search, �
 
 ## Privacy
 
-Files, notes, clipboard and speech stay on your Mac. The network is used for lyrics (LRCLIB: title and artist), the weather (Open-Meteo: a rough place), scores and flights if you switch them on, exchange rates (frankfurter.dev, only when you ask what money is worth), pull requests with your own GitHub token, the speed test when you run it, and checking this page for updates.
+Files, notes, clipboard and speech stay on your Mac. The network is used for lyrics (LRCLIB: title and artist), the weather (Open-Meteo: a rough place), scores and flights if you switch them on, exchange rates (frankfurter.dev, only when you ask what money is worth), pull requests with your own GitHub token, the speed test when you run it, and checking this page for updates. New in 13, and only when you use them: your news feeds, share prices (Yahoo Finance), synonyms and rhymes (Datamuse: the one word), your internet address (ipwho.is), your own Home Assistant or Hue bridge, and links to files, which go to your own S3 or R2 storage or to Litterbox, a public host where anyone who has the link can open them until they're deleted. Meetings, captions, codes, passwords and the vault never leave this Mac.
 
 Every permission is optional and asked for when you use what needs it. **Settings → Permissions** shows all of them, and a small guide beside System Settings shows what to click (since macOS 27.3 some have to be added there by hand). What you've allowed stays when the app is updated (since 12.0, which macOS sees as a new app once).
 

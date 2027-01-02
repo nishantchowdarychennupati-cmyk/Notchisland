@@ -151,6 +151,7 @@ final class Toolbox: ObservableObject {
     func begin(_ model: IslandModel) {
         guard self.model == nil else { return }
         self.model = model
+        model.media.onShown = { [weak model] in model?.media.readPlaylists() }
         settings.objectWillChange.sink { [weak self] in
             self?.objectWillChange.send()
             DispatchQueue.main.async { self?.follow() }

@@ -12,7 +12,7 @@ def pid(): return run('pgrep','-x','NotchIsland').split('\n')[0]
 def ui(*a): return run('./ui',a[0],pid(),*a[1:])
 def away(): mouse('move',W*0.5+30,H*0.85,0.12); time.sleep(0.7)
 def quit(): run('pkill','-x','NotchIsland'); time.sleep(1)
-BASE=dict(hasLaunchedBefore=True,sizeIsTrue=True,whatsNewSeen='12.1',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True,pretendCamera=True)
+BASE=dict(hasLaunchedBefore=True,sizeIsTrue=True,whatsNewSeen='13.0',floatingPill=False,weatherUseLocation=False,weatherCity='Lisbon',weatherEnabled=True,pretendNotch='190x34',tidyRow=True,pretendCamera=True)
 def start(**d):
     quit()
     for k,v in {**BASE,**d}.items(): run('defaults','write',D,k,*(['-bool','YES' if v else 'NO'] if isinstance(v,bool) else ['-int',v] if isinstance(v,int) else ['-array',*v] if isinstance(v,list) else ['-string',v]))
@@ -864,7 +864,7 @@ if part=='photos':
 
 if part=='search':
     open(HOME+'/Desktop/quarterly report.txt','w').write('numbers'); open(HOME+'/Documents/Holiday plan.md','w').write('sun'); run('mdimport',HOME+'/Desktop',HOME+'/Documents')
-    start(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,clipboardPasteDirectly=False,islandStyle='clear'); time.sleep(8)
+    start(whatsNewSeen='13.0',expandedWidth=860,contentHeight=150,clipboardPasteDirectly=False,islandStyle='clear'); time.sleep(8)
     for t in ('https://www.apple.com/mac','The quick brown fox jumps over the lazy dog'): subprocess.run('pbcopy',input=t,text=True); time.sleep(1.1)
     BIG=(W//2-430,0,860,560)
     def clear(): mouse('escape'); time.sleep(.35)
@@ -903,7 +903,7 @@ if part=='search':
     url('notchisland://search'); time.sleep(1); mouse('type','safari'); time.sleep(.6); mouse('click'); time.sleep(3); idle('After Search'); shot('f-after')
 
 if part=='abuse':
-    start(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,visualizerReactive=False); crashes=lambda: len([f for f in os.listdir(HOME+'/Library/Logs/DiagnosticReports') if 'NotchIsland' in f]) if os.path.isdir(HOME+'/Library/Logs/DiagnosticReports') else 0
+    start(whatsNewSeen='13.0',expandedWidth=860,contentHeight=150,visualizerReactive=False); crashes=lambda: len([f for f in os.listdir(HOME+'/Library/Logs/DiagnosticReports') if 'NotchIsland' in f]) if os.path.isdir(HOME+'/Library/Logs/DiagnosticReports') else 0
     AREA=(W//2-480,0,960,320); mem=lambda: int(run('ps','-o','rss=','-p',pid()) or 0)//1024
     def calm(name,wait=1.6):
         mouse('move',W/2+300,H*.8,.1); time.sleep(wait); shot('ab-'+name,AREA); say(name,'| processor',run('ps','-o','%cpu=','-p',pid()),'| memory',mem(),'MB | running',bool(pid()),'| crashes',crashes())
@@ -935,7 +935,7 @@ if part=='heavy':
     def longest(t,sec='1.2'):
         b=subprocess.Popen(['./beat',pid(),sec],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); time.sleep(.12); url('notchisland://open?tab='+t); r=b.communicate(timeout=60)[0]; m=re.search(r'longest (\d+) ms',r); return t+' '+(m[1] if m else '?')
     TABS=('shelf','clipboard','notes','teleprompter','terminal','apps','home','controls')
-    start(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,clipboardPersist=True,clipboardLimit=400,shelfItems=files,teleprompterScripts=[speech],tellTimes=True,terminalFavorites=['seq 1 20000','uptime'],enabledTabs=['home','controls','apps','shelf','clipboard','notes','teleprompter','terminal']); time.sleep(13)
+    start(whatsNewSeen='13.0',expandedWidth=860,contentHeight=150,clipboardPersist=True,clipboardLimit=400,shelfItems=files,teleprompterScripts=[speech],tellTimes=True,terminalFavorites=['seq 1 20000','uptime'],enabledTabs=['home','controls','apps','shelf','clipboard','notes','teleprompter','terminal']); time.sleep(13)
     say('memory',mem(),'MB, warming up:',', '.join(re.findall(r'warmed (.*)',open('shots/app.txt').read()))); url('notchisland://open?tab=home'); time.sleep(2)
     def watched(name,sec): return subprocess.Popen(['sample',pid(),str(sec),'2','-mayDie','-file','shots/sample-%s.txt'%name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     for n in (1,2):
@@ -962,7 +962,7 @@ if part=='heavy':
 if part=='feel':
     say('keys held at the start:',mouse('flags')); mouse('key',53)
     # The moments that matter, filmed: opening by hovering, closing, the pointer behind the camera, Apps under the pointer, news.
-    start(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle='clear',tellTimes=True); BOX=(W//2-480,0,960,300); away(); busy('The first 14 seconds after the start',lambda:None,14); say('warming up:',', '.join(re.findall(r'warmed (.*)',open('shots/app.txt').read())))
+    start(whatsNewSeen='13.0',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle='clear',tellTimes=True); BOX=(W//2-480,0,960,300); away(); busy('The first 14 seconds after the start',lambda:None,14); say('warming up:',', '.join(re.findall(r'warmed (.*)',open('shots/app.txt').read())))
     film('hover',5,lambda:(mouse('move',W/2+40,120,.15),mouse('move',W/2,8,.12),time.sleep(1.7),mouse('move',W/2+200,H*.8,.25)),BOX); strip('hover',(0,1,2)); spring('hover'); strip('hover',0,1.5,30,6,'0.5',0)
     run('defaults','write',D,'openMode','click'); quit(); run('open','-a',APP); time.sleep(5); away()
     film('swell',5,lambda:(mouse('move',W/2-70,60,.1),mouse('move',W/2-60,12,.15),mouse('move',W/2+60,14,.9),mouse('move',W/2-20,10,.6),mouse('move',W/2,H*.7,.2)),(W//2-240,0,480,150)); run('./frames','shots/swell.mov','shots/film-swell.png','1.4','3.2','18','6','0.7',t=60)
@@ -977,7 +977,7 @@ if part=='feel':
 if part=='hovertest':
     def state(n): rows=ui('list').splitlines(); say(n,'| things:',len(rows),'| open:',any('All modules' in r or 'All Modules' in r for r in rows),'|',mouse('flags'))
     for style in ('clear','black'):
-        start(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle=style); away(); time.sleep(3); state(style+' before')
+        start(whatsNewSeen='13.0',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle=style); away(); time.sleep(3); state(style+' before')
         for wait in (0,14):
             time.sleep(wait); b=subprocess.Popen(['./beat',pid(),'3'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
             q=subprocess.Popen(['sample',pid(),'2','2','-mayDie','-file','shots/sample-%s-%d.txt'%(style,wait)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -991,7 +991,7 @@ if part=='fresh':
         r=next((r for r in things() if re.search(label,r[3]+' '+r[4])),None)
         if not r: say('nothing called',label); return None
         a,b=r[6].split(' '); x,y=[int(v) for v in a.split(',')]; w,h=[int(v) for v in b.split('x')]; return x+w/2,y+h/2
-    KEEP=dict(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle='clear')
+    KEEP=dict(whatsNewSeen='13.0',expandedWidth=860,contentHeight=150,visualizerReactive=False,islandStyle='clear')
     start(**KEEP,pretendBattery=True,enabledTabs=['home','controls','apps','shelf','convert','system']); away(); time.sleep(4)
     url('notchisland://open?tab=system'); time.sleep(2); shot('sys-1',BOX); say(ui('press','^Battery')); time.sleep(1.4); shot('battery',BOX); p=middle('^Battery')
     if p: mouse('move',W/2+40,110,.3); time.sleep(.5); shot('battery-hover',BOX)
@@ -1034,7 +1034,7 @@ if part=='fresh':
 
 if part=='profile':
     # Where the time goes when the island opens, when its page is turned and when Search opens.
-    start(whatsNewSeen='12.1',expandedWidth=860,contentHeight=150,tellTimes=True); time.sleep(13); say('warming up:',', '.join(re.findall(r'warmed (.*)',open('shots/app.txt').read())))
+    start(whatsNewSeen='13.0',expandedWidth=860,contentHeight=150,tellTimes=True); time.sleep(13); say('warming up:',', '.join(re.findall(r'warmed (.*)',open('shots/app.txt').read())))
     def hovers(n=4):
         for i in range(n): mouse('move',W/2,5,.15); time.sleep(.75); mouse('move',W/2+30,H*.7,.15); time.sleep(.75)
     def searches(n=4):
@@ -1055,7 +1055,7 @@ if part=='keys':
     # Whose keyboard is it? Search has to hand it back the moment it goes.
     BOX=(W//2-430,0,860,560); TOP2=(W//2-520,0,1040,320)
     def words(): return run('osascript','-e','tell application "TextEdit" to get text of document 1')
-    start(whatsNewSeen='12.1',clipboardPasteDirectly=True,expandedWidth=860,contentHeight=150,islandStyle='clear'); away()
+    start(whatsNewSeen='13.0',clipboardPasteDirectly=True,expandedWidth=860,contentHeight=150,islandStyle='clear'); away()
     run('osascript','-e','tell application "TextEdit" to activate','-e','tell application "TextEdit" to make new document',t=40); time.sleep(3); mouse('type','one '); time.sleep(.6); say('typed into TextEdit:',words())
     front=lambda: run('osascript','-e','tell application "System Events" to get name of first process whose frontmost is true')
     mouse('key',40,'co'); time.sleep(1); mouse('type','zzz'); time.sleep(.5); mouse('escape'); mouse('escape'); mouse('type','two '); time.sleep(.9); say('opened by its keys, typed right after Esc:',words())
