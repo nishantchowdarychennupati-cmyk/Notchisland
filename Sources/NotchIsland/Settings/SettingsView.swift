@@ -183,7 +183,12 @@ private struct Subject: Identifiable, Hashable {
 
     /// From what you see most to what you need least.
     static let groups: [(title: String, subjects: [Subject])] = [
-        ("", [Subject("Overview", .home), Subject("Permissions", .permissions)]),
+        ("", [
+            Subject("Overview", .home),
+            // (Updates and quitting are in here: never below the window's edge.)
+            Subject("General", .general, [("General", .general), ("Integrations", .integrations), ("Battery", .performance), ("About", .about)]),
+            Subject("Permissions", .permissions)
+        ]),
         ("The Island", [
             Subject("Look", .appearance, [("Appearance", .appearance), ("Animation", .animation)]),
             Subject("Modules", .tabs, [("Row & Order", .tabs), ("Dashboard", .dashboard)]),
@@ -205,8 +210,7 @@ private struct Subject: Identifiable, Hashable {
             Subject("Lock Screen", .lock),
             Subject("Desk Display", .desk, [("Display", .desk), ("Widgets", .studio)]),
             Subject("Paper & Breaks", .paper, [("Paper", .paper), ("Breaks", .breaks)])
-        ]),
-        ("App", [Subject("General", .general, [("General", .general), ("Integrations", .integrations), ("Battery", .performance), ("About", .about)])])
+        ])
     ]
     static let all = groups.flatMap(\.subjects)
     static func holding(_ pane: SettingsPane) -> Subject { all.first { $0.pages.contains { $0.pane == pane } } ?? all[0] }

@@ -361,7 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             // High enough for the whole list of pages, if the screen is.
-            let high = min(800, (NSScreen.main?.visibleFrame.height ?? 900) - 24)
+            let high = min(820, (NSScreen.main?.visibleFrame.height ?? 900) - 24)
             window.setContentSize(NSSize(width: 960, height: high))
             window.contentMinSize = NSSize(width: 760, height: 520)
             window.isReleasedWhenClosed = false
